@@ -10,6 +10,7 @@ export type Shortcut =
   | { readonly type: 'focus' }
   | { readonly type: 'cover' }
   | { readonly type: 'reveal' }
+  | { readonly type: 'hint' }
   | { readonly type: 'step'; readonly step: Step };
 
 export interface KeyPress {
@@ -30,6 +31,7 @@ export type KeyTarget = Pick<HTMLElement, 'closest' | 'isContentEditable'>;
 const CHARACTER_KEYS: ReadonlyMap<string, Shortcut> = new Map([
   ['f', { type: 'focus' }],
   ['z', { type: 'cover' }],
+  ['h', { type: 'hint' }],
   [' ', { type: 'reveal' }],
 ]);
 

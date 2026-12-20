@@ -4,7 +4,14 @@ import { sampleSubject, subjectWithTree } from '../../testing/sample-subject';
 import { dueAt, type Rating } from '../fsrs/fsrs-state';
 import { branchOf, outlineOf } from '../knowledge/outline';
 import { type CardProgress, progressOf, recordReview } from '../progress/card-progress';
-import { cardIdOfNode, cardsOf, NEW_CARDS_PER_SESSION, nodeStates, reviewQueue } from './cards';
+import {
+  cardIdOfNode,
+  cardsOf,
+  NEW_CARDS_PER_SESSION,
+  nodeStates,
+  reviewCardsOf,
+  reviewQueue,
+} from './cards';
 
 const subject = subjectWithTree([
   ['root', null],
@@ -44,6 +51,17 @@ describe('cardsOf', () => {
     expect(cardIdOfNode(root)).toBeNull();
     expect(cardIdOfNode({ ...root, topicId: 'motion' })).toBe('topic:motion');
   });
+});
+
+it('reviews an exercise only after it has a flashcard, and never counts it as a card to learn', () => {
+  const ids = (...items: (CardProgress | null)[]) =>
+    reviewCardsOf(subject, progressWith(...items)).map(({ id }) => id);
+  expect(ids()).toEqual(cardsOf(subject).map(({ id }) => id));
+  expect(ids(review('exercise:average-speed', ['again']))).toEqual([
+    ...ids(),
+    'exercise:average-speed',
+  ]);
+  expect(ids(review('exercise:dropped-from-the-kb', ['again']))).toEqual(ids());
 });
 
 describe('nodeStates', () => {

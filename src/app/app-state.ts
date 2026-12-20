@@ -1,8 +1,22 @@
-import { type Card, cardIdOfNode, cardsOf, reviewQueue, topicCardId } from '../domain/cards/cards';
+import {
+  type Card,
+  cardIdOfNode,
+  reviewCardsOf,
+  reviewQueue,
+  topicCardId,
+} from '../domain/cards/cards';
+import type { ExerciseAttempt, GradedAnswer } from '../domain/exercises/attempt';
 import { outlineOf } from '../domain/knowledge/outline';
 import type { LocalizedText, Subject, Topic } from '../domain/knowledge/subject';
 import { type CardProgress, progressOf } from '../domain/progress/card-progress';
 import type { ExportState, ImportState } from './data-transfer';
+import {
+  type ExerciseAction,
+  type ExerciseState,
+  startExercises,
+  updateExercise,
+  withAttempt,
+} from './exercise-state';
 import {
   isCovered,
   itemOf,
@@ -32,6 +46,8 @@ export type Screen =
       readonly done: number;
       readonly step: ReviewStep;
     }
+  /** Null when the subject has no exercises. */
+  | { readonly name: 'exercise'; readonly exercise: ExerciseState | null }
   | { readonly name: 'glossary'; readonly termId: string | null }
   | { readonly name: 'data'; readonly exporting: ExportState; readonly importing: ImportState };
 
@@ -59,6 +75,7 @@ type NavigationAction =
   | { readonly type: 'open-subject'; readonly subject: Subject }
   | { readonly type: 'read-topic'; readonly topic: Topic }
   | { readonly type: 'show-term'; readonly termId: string }
+  | { readonly type: 'open-exercises' }
   | { readonly type: 'back' };
 
 export type AppAction =
@@ -72,6 +89,8 @@ export type AppAction =
   | { readonly type: 'reveal' }
   | { readonly type: 'rating'; readonly step: 'saving' | 'failed' }
   | { readonly type: 'reviewed'; readonly progress: CardProgress }
+  | { readonly type: 'exercise'; readonly action: ExerciseAction }
+  | { readonly type: 'answered'; readonly graded: GradedAnswer }
   | { readonly type: 'export'; readonly state: ExportState }
   | { readonly type: 'import'; readonly state: ImportState }
   | { readonly type: 'reload'; readonly saved: SavedData };
@@ -130,6 +149,19 @@ export function updateApp(state: AppState, action: AppAction): AppState {
       return updateMapOf(state, (map) => withCoverStep(map, action.step));
     case 'reviewed':
       return afterReview(state, action.progress);
+    case 'exercise':
+      return updateExerciseOf(state, (exercise, subject) =>
+        updateExercise(exercise, action.action, subject, attemptsOf(state, subject)),
+      );
+    case 'answered': {
+      const { attempt, topic, card } = action.graded;
+      const reviewed = withReviews(state, card === null ? [topic] : [topic, card]);
+      const { saved } = reviewed.session;
+      return updateExerciseOf(
+        withSaved(reviewed, { ...saved, attempts: [...saved.attempts, attempt] }),
+        (exercise) => withAttempt(exercise, attempt),
+      );
+    }
     case 'export':
       return screen.name === 'data'
         ? { ...state, screen: { ...screen, exporting: action.state } }
@@ -167,6 +199,12 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
     }
     case 'show-term':
       return show({ name: 'glossary', termId: action.termId });
+    case 'open-exercises':
+      if (learning === null || screen.name === 'exercise') return state;
+      return show({
+        name: 'exercise',
+        exercise: startExercises(learning.subject, attemptsOf(state, learning.subject)),
+      });
     case 'back':
       return parentOf(screen) === null ? state : show({ name: 'map' });
     case 'go': {
@@ -194,7 +232,8 @@ export function isAvailable(state: ReadyState, section: Section): boolean {
 }
 
 export function sectionOf(screen: Screen): Section {
-  return screen.name === 'study' ? 'map' : screen.name;
+  if (screen.name === 'study') return 'map';
+  return screen.name === 'exercise' ? 'review' : screen.name;
 }
 
 export function parentOf(screen: Screen): Section | null {
@@ -204,7 +243,8 @@ export function parentOf(screen: Screen): Section | null {
 export function dueCards({ learning, session }: ReadyState, now: number): readonly Card[] {
   if (learning === null) return [];
   const { subject } = learning;
-  return reviewQueue(cardsOf(subject), progressOf(session.saved.progress, subject.id), now);
+  const progress = progressOf(session.saved.progress, subject.id);
+  return reviewQueue(reviewCardsOf(subject, progress), progress, now);
 }
 
 export interface OpenCard {
@@ -238,6 +278,7 @@ export function openCard({ learning, screen }: ReadyState): OpenCard | null {
 export function isWriting({ screen, learning }: ReadyState): boolean {
   return (
     ((screen.name === 'study' || screen.name === 'review') && screen.step === 'saving') ||
+    (screen.name === 'exercise' && screen.exercise?.input === 'saving') ||
     (screen.name === 'data' && screen.importing.status === 'importing') ||
     learning?.map.cover?.step === 'saving'
   );
@@ -260,6 +301,8 @@ export function actionFor(
       return onMap({ type: 'toggle-focus' });
     case 'cover':
       return onMap({ type: 'toggle-cover' });
+    case 'hint':
+      return screen.name === 'exercise' ? { type: 'exercise', action: { type: 'hint' } } : null;
     case 'step':
       return onMap({ type: 'step', step: shortcut.step });
     case 'back':
@@ -280,18 +323,17 @@ function cardName(card: Card): LocalizedText {
       return card.node.label;
     case 'term':
       return card.term.term;
+    case 'exercise':
+      return card.exercise.title;
   }
 }
 
 function afterReview(state: ReadyState, progress: CardProgress): ReadyState {
   const card = openCard(state);
-  const { session, screen } = state;
+  const { screen } = state;
   if (card === null) return state;
-  const others = session.saved.progress.filter(
-    ({ subjectId, cardId }) => subjectId !== progress.subjectId || cardId !== progress.cardId,
-  );
   const reviewed: ReadyState = {
-    ...withSaved(state, { ...session.saved, progress: [...others, progress] }),
+    ...withReviews(state, [progress]),
     notice: { type: 'reviewed', name: card.name, progress },
   };
   switch (screen.name) {
@@ -310,6 +352,31 @@ function afterReview(state: ReadyState, progress: CardProgress): ReadyState {
     default:
       return withMap(reviewed, (map, subject) => moveOn(map, outlineOf(subject)));
   }
+}
+
+function withReviews(state: ReadyState, reviews: readonly CardProgress[]): ReadyState {
+  const { saved } = state.session;
+  const others = saved.progress.filter(
+    (old) =>
+      !reviews.some(
+        ({ subjectId, cardId }) => subjectId === old.subjectId && cardId === old.cardId,
+      ),
+  );
+  return withSaved(state, { ...saved, progress: [...others, ...reviews] });
+}
+
+function attemptsOf({ session }: ReadyState, { id }: Subject): readonly ExerciseAttempt[] {
+  return session.saved.attempts.filter(({ subjectId }) => subjectId === id);
+}
+
+function updateExerciseOf(
+  state: ReadyState,
+  change: (exercise: ExerciseState, subject: Subject) => ExerciseState,
+): ReadyState {
+  const { screen, learning } = state;
+  if (screen.name !== 'exercise' || screen.exercise === null || learning === null) return state;
+  const exercise = change(screen.exercise, learning.subject);
+  return exercise === screen.exercise ? state : { ...state, screen: { ...screen, exercise } };
 }
 
 type ChangeMap = (map: MapState, subject: Subject) => MapState;

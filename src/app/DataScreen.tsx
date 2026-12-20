@@ -217,6 +217,7 @@ function PreviewTable({ locale, preview }: { locale: Locale; preview: ImportPrev
   const rows = [
     { label: 'data.kindSubjects', updated: 0, ...preview.subjects },
     { label: 'data.kindProgress', ...preview.progress },
+    { label: 'data.kindAttempts', updated: 0, ...preview.attempts },
     { label: 'data.kindSettings', updated: 0, ...preview.settings },
   ] as const;
   return (

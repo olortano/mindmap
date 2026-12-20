@@ -1,7 +1,13 @@
+import { topicCardId } from '../domain/cards/cards';
+import { drawTask } from '../domain/exercises/task';
 import { dueAt } from '../domain/fsrs/fsrs-state';
 import { outlineOf } from '../domain/knowledge/outline';
+import type { Subject } from '../domain/knowledge/subject';
+import { type ProgressByCard, progressOf } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
 import type { Learning, Notice, ReadyState } from './app-state';
+import { type ExerciseState, exerciseHints, exercisePosition } from './exercise-state';
+import { hintText, masteryText, queuedText, VERDICTS } from './exercise-text';
 import { coverPosition, isCovered, itemOf, visibleOutline } from './map-state';
 import { formatWhen } from './when';
 
@@ -15,6 +21,10 @@ export function announcementOf(state: ReadyState, locale: Locale, now: number): 
     );
   }
   if (screen.name === 'map' && learning !== null) parts.push(...coverTexts(learning, locale));
+  if (screen.name === 'exercise' && screen.exercise !== null && learning !== null) {
+    const progress = progressOf(state.session.saved.progress, learning.subject.id);
+    parts.push(...exerciseTexts(screen.exercise, learning.subject, progress, locale, now));
+  }
   return parts.filter((part) => part !== '').join(' ');
 }
 
@@ -27,6 +37,39 @@ export function reviewedText(
     name: name[locale],
     when: formatWhen(locale, dueAt(progress.fsrs), now),
   });
+}
+
+/** What changed last: a new hint, else the verdict, else the exercise that is open. */
+function exerciseTexts(
+  state: ExerciseState,
+  subject: Subject,
+  progress: ProgressByCard,
+  locale: Locale,
+  now: number,
+): string[] {
+  const { exercise, variant, attempt, hintsShown } = state;
+  const hints = exerciseHints(state, subject);
+  const hint = hints[hintsShown - 1];
+  const task = drawTask(exercise, variant);
+  if (task !== null && hint !== undefined && hintsShown > (attempt?.hintsUsed ?? 0)) {
+    const { text, formulas } = hintText(hint, task, locale);
+    const position = { shown: hintsShown, total: hints.length };
+    return [translate(locale, 'exercise.hint', position), text, ...formulas];
+  }
+  if (attempt === null) {
+    return [
+      translate(locale, 'exercise.position', { ...exercisePosition(state, subject) }),
+      exercise.title[locale],
+      translate(locale, 'exercise.variant', { variant }),
+    ];
+  }
+  const topic = progress.get(topicCardId(exercise.topicId));
+  const card = attempt.outcome === 'correct' ? undefined : progress.get(attempt.cardId ?? '');
+  return [
+    translate(locale, VERDICTS[attempt.outcome].text),
+    topic === undefined ? '' : masteryText(topic, locale),
+    card === undefined ? '' : queuedText(card, locale, now),
+  ];
 }
 
 function coverTexts({ subject, map }: Learning, locale: Locale): string[] {

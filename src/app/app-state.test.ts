@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { recordAnswer } from '../domain/exercises/attempt';
+import { drawTask } from '../domain/exercises/task';
 import type { Rating } from '../domain/fsrs/fsrs-state';
 import type { Subject, Topic } from '../domain/knowledge/subject';
-import { recordReview } from '../domain/progress/card-progress';
+import { progressOf, recordReview } from '../domain/progress/card-progress';
 import type { ImportPreview, Snapshot } from '../domain/snapshot/snapshot';
 import { inMemoryDatabase } from '../testing/in-memory-database';
 import { sampleSubject } from '../testing/sample-subject';
@@ -31,7 +33,14 @@ const topic = subject.topics[0] as Topic;
 
 const session = {
   database: inMemoryDatabase(),
-  saved: { subjects: [subject, other], progress: [], locale: null, theme: null, singleKeys: null },
+  saved: {
+    subjects: [subject, other],
+    progress: [],
+    attempts: [],
+    locale: null,
+    theme: null,
+    singleKeys: null,
+  },
 };
 const opened = updateApp({ status: 'opening' }, { type: 'opened', session });
 
@@ -186,6 +195,147 @@ describe('review', () => {
   it('does not restart a session that is under way', () => {
     const second = rate(run([{ type: 'reveal' }], start));
     expect(run([go('review')], second)).toBe(second);
+  });
+});
+
+describe('exercises', () => {
+  const practice = run([{ type: 'open-exercises' }]);
+  const solo = (state: ReadyState) => {
+    if (state.screen.name !== 'exercise' || state.screen.exercise === null) {
+      throw new Error('Expected an open exercise');
+    }
+    return state.screen.exercise;
+  };
+  const onExercise = (action: Extract<AppAction, { type: 'exercise' }>['action']): AppAction => ({
+    type: 'exercise',
+    action,
+  });
+  const savingAnswer = onExercise({ type: 'input', input: 'saving' });
+
+  function answer(state: ReadyState, isRight: boolean, now = NOW): ReadyState {
+    const { exercise, variant, hintsShown, attempt } = solo(state);
+    const task = drawTask(exercise, variant);
+    if (task === null) throw new Error('Expected a task');
+    const graded = recordAnswer(
+      {
+        subjectId: 'physics',
+        task,
+        answer: { value: isRight ? task.result : task.result * 2, unit: '' },
+        hintsUsed: hintsShown,
+        isRetry: attempt !== null,
+      },
+      progressOf(state.session.saved.progress, 'physics'),
+      now,
+    );
+    return run([savingAnswer, { type: 'answered', graded }], state);
+  }
+
+  it('opens the first exercise with numbers nobody has seen', () => {
+    expect(solo(practice)).toMatchObject({
+      exercise: { id: 'average-speed' },
+      variant: 1,
+      hintsShown: 0,
+      attempt: null,
+      input: 'ready',
+    });
+    const later = run([go('map'), { type: 'open-exercises' }], answer(practice, false));
+    expect(solo(later)).toMatchObject({ variant: 2, attempt: null });
+  });
+
+  it('has nothing to open in a subject without exercises', () => {
+    const bare = { ...subject, id: 'art', exercises: [] };
+    const state = run([{ type: 'open-subject', subject: bare }, { type: 'open-exercises' }]);
+    expect(state.screen).toEqual({ name: 'exercise', exercise: null });
+    expect(run([onExercise({ type: 'hint' })], state)).toBe(state);
+  });
+
+  it('takes another try and more hints after a wrong answer, with the same numbers', () => {
+    const wrong = answer(practice, false);
+    expect(solo(wrong)).toMatchObject({
+      variant: 1,
+      attempt: { outcome: 'wrong-value', cardId: 'exercise:average-speed' },
+      input: 'ready',
+    });
+    expect(wrong.session.saved.attempts).toHaveLength(1);
+    expect(wrong.session.saved.progress.map(({ cardId }) => cardId)).toEqual([
+      'topic:motion',
+      'exercise:average-speed',
+    ]);
+    const right = answer(run([onExercise({ type: 'hint' })], wrong), true, NOW + 1);
+    expect(solo(right).attempt).toMatchObject({ outcome: 'correct', hintsUsed: 1 });
+    expect(right.session.saved.progress).toMatchObject([{ reviewCount: 2 }, { reviewCount: 2 }]);
+  });
+
+  it('shows the solution only after an answer', () => {
+    const open = onExercise({ type: 'solution' });
+    expect(run([open], practice)).toBe(practice);
+    expect(solo(run([open], answer(practice, false))).isSolutionShown).toBe(true);
+  });
+
+  it('starts clean with new numbers and with another exercise', () => {
+    const used = run([onExercise({ type: 'hint' })], answer(practice, false));
+    const clean = { hintsShown: 0, isSolutionShown: false, attempt: null, input: 'ready' };
+    expect(solo(run([onExercise({ type: 'new-numbers' })], used))).toMatchObject({
+      ...clean,
+      variant: 2,
+    });
+    const [first] = subject.exercises;
+    if (first === undefined) throw new Error('Expected an exercise');
+    const two = { ...subject, exercises: [first, { ...first, id: 'second' }] };
+    const state = run([
+      { type: 'reload', saved: { ...session.saved, subjects: [two] } },
+      { type: 'open-exercises' },
+      onExercise({ type: 'hint' }),
+    ]);
+    const next = run([onExercise({ type: 'step', step: 'next' })], state);
+    expect(solo(next)).toMatchObject({ ...clean, exercise: { id: 'second' }, variant: 1 });
+    expect(run([onExercise({ type: 'step', step: 'next' })], next)).toBe(next);
+  });
+
+  it('reveals hints one by one with H, until none is left', () => {
+    const pressH = (state: ReadyState) => {
+      const action = actionFor(state, { type: 'hint' }, NOW);
+      return action === null ? state : run([action], state);
+    };
+    let state = practice;
+    for (const expected of [1, 2, 3]) {
+      state = pressH(state);
+      expect(solo(state).hintsShown).toBe(expected);
+    }
+    expect(pressH(state)).toBe(state);
+    const map = run([go('map')]);
+    expect(pressH(map)).toBe(map);
+  });
+
+  it('lets nobody leave while an answer is being saved, and can send it again', () => {
+    const busy = run([savingAnswer], practice);
+    expect(isWriting(busy)).toBe(true);
+    const leave: AppAction[] = [go('data'), go('review'), onExercise({ type: 'new-numbers' })];
+    expect(run(leave, busy)).toBe(busy);
+    const state = run([onExercise({ type: 'input', input: 'failed' })], busy);
+    expect(solo(state)).toMatchObject({ variant: 1, attempt: null, input: 'failed' });
+    expect(solo(answer(state, true)).attempt?.outcome).toBe('correct');
+  });
+
+  it('brings a wrong answer back as a flashcard', () => {
+    const wrong = answer(practice, false);
+    const ids = (now: number) => {
+      const { screen } = run([go('review', now)], wrong);
+      return screen.name === 'review' ? screen.queue.map(({ id }) => id) : [];
+    };
+    expect(ids(NOW)).not.toContain('exercise:average-speed');
+    expect(ids(NOW + 2 * 86_400_000)).toContain('exercise:average-speed');
+  });
+
+  it('announces the exercise, then the verdict, then each hint', () => {
+    const says = (state: ReadyState) => announcementOf(state, 'en', NOW);
+    expect(says(practice)).toBe('Exercise 1 of 1 Average speed Variant #1');
+    const wrong = answer(practice, false);
+    expect(says(wrong)).toBe(
+      'Not yet. Check your calculation or use a hint. Topic mastery: 18% In FSRS cards, review tomorrow',
+    );
+    expect(says(run([onExercise({ type: 'hint' })], wrong))).toBe('Hint 1/3 Change of position.');
+    expect(says(answer(practice, true))).toBe('That is right! Topic mastery: 60%');
   });
 });
 

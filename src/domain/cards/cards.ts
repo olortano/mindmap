@@ -1,6 +1,6 @@
 import { dueAt } from '../fsrs/fsrs-state';
 import { type Outline, outlineOf } from '../knowledge/outline';
-import type { GlossaryTerm, MindMapNode, Subject, Topic } from '../knowledge/subject';
+import type { Exercise, GlossaryTerm, MindMapNode, Subject, Topic } from '../knowledge/subject';
 import {
   type KnowledgeState,
   knowledgeState,
@@ -18,7 +18,8 @@ export type Card =
       /** All children of the parent in order, this node included. */
       readonly siblings: readonly MindMapNode[];
     }
-  | { readonly kind: 'term'; readonly id: string; readonly term: GlossaryTerm };
+  | { readonly kind: 'term'; readonly id: string; readonly term: GlossaryTerm }
+  | { readonly kind: 'exercise'; readonly id: string; readonly exercise: Exercise };
 
 export const NEW_CARDS_PER_SESSION = 10;
 
@@ -47,6 +48,16 @@ export function cardsOf(subject: Subject): readonly Card[] {
     term,
   }));
   return [...cards.values(), ...terms];
+}
+
+/** The cards that can come up for review. An exercise joins them with its first wrong answer. */
+export function reviewCardsOf(subject: Subject, progress: ProgressByCard): readonly Card[] {
+  const exercises = subject.exercises.map((exercise) => ({
+    kind: 'exercise' as const,
+    id: exerciseCardId(exercise.id),
+    exercise,
+  }));
+  return [...cardsOf(subject), ...exercises.filter(({ id }) => progress.has(id))];
 }
 
 /** Null only for a root without a topic. A node with a topic shares the card of the topic. */
