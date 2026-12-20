@@ -1,0 +1,118 @@
+$ pnpm run --no-bail --aggregate-output "/^check:/"
+. check:i18n$ node scripts/check-i18n.ts
+. check:i18n: i18n: en.json and pl.json match
+. check:i18n: Done
+. check:theme$ node scripts/check-theme.ts
+. check:theme: theme: 16 color tokens are used correctly in both themes
+. check:theme: Done
+. check:types$ tsc -p tsconfig.json && tsc -p src/domain && tsc -p tsconfig.test.json && tsc -p scripts
+. check:types: Done
+. check:lint$ biome check .
+. check:lint: Checked 89 files in 1087ms. No fixes applied.
+. check:lint: Done
+. check:imports$ depcruise src --output-type err-long
+. check:imports: 
+. check:imports: ✔ no dependency violations found (70 modules, 190 dependencies cruised)
+. check:imports: 
+. check:imports: Done
+. check:test$ vitest run
+. check:test: 
+. check:test:  RUN  v5.1.2 .
+. check:test: 
+. check:test: 
+. check:test:  Test Files  20 passed (20)
+. check:test:       Tests  161 passed (161)
+. check:test:    Start at  09:17:15
+. check:test:    Duration  515ms (transform 50%, import 24%, tests 18%, worker 7%)
+. check:test: 
+. check:test: Done
+. check:rust$ vite build && cd src-tauri && cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings && cargo test
+. check:rust: vite v8.4.4 building client environment for production...
+. check:rust: transforming...
+. check:rust: ✓ 67 modules transformed.
+. check:rust: rendering chunks...
+. check:rust: computing gzip size...
+. check:rust: dist/index.html                                                   0.39 kB │ gzip:   0.26 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-400-normal-C-AVHoYA.woff     11.75 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-400-normal-VQZwGNOI.woff         13.11 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-400-normal-BAy4Vx0-.woff2    13.35 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-400-normal-RBey6euL.woff     14.36 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-400-normal-B6RhGwqP.woff2        14.64 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-600-normal-DIrixKbi.woff     14.77 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-400-normal-C5H60-Va.woff2    15.98 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-600-normal-DOrvGEcy.woff2    16.44 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-400-normal-B5LksYz5.woff2   17.84 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-600-normal-pa-C5Dkf.woff2   18.33 kB
+. check:rust: dist/assets/source-serif-4-latin-400-normal-DJ5YJwmz.woff2       20.08 kB
+. check:rust: dist/assets/source-serif-4-latin-600-normal-DouSKlru.woff2       21.53 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-400-normal-DKmgyNre.woff    21.96 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-400-normal-CYLoc0-x.woff         22.10 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-600-normal-B2fExS53.woff    22.56 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-400-normal-CDDApCn2.woff2        22.58 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-600-normal-Cu4Hd6ag.woff         23.87 kB
+. check:rust: dist/assets/source-serif-4-latin-400-normal-C1O10bxN.woff        24.11 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-600-normal-CuJfVYMP.woff2        24.25 kB
+. check:rust: dist/assets/source-serif-4-latin-600-normal-DeJomR3S.woff        25.71 kB
+. check:rust: dist/assets/index-DUfzMkxv.css                                   12.53 kB │ gzip:   2.90 kB
+. check:rust: dist/assets/index-Ck5AK1og.js                                   325.21 kB │ gzip: 101.77 kB
+. check:rust: 
+. check:rust: ✓ built in 135ms
+. check:rust:     Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.34s
+. check:rust:     Finished `test` profile [unoptimized + debuginfo] target(s) in 1.18s
+. check:rust:      Running unittests src/lib.rs (target/debug/build/mindmap/92ae0f1d7a012d93/out/mindmap_lib-92ae0f1d7a012d93)
+. check:rust: 
+. check:rust: running 8 tests
+. check:rust: test files::tests::cancelling_writes_nothing ... ok
+. check:rust: test database::tests::numbers_from_the_ui_keep_every_digit ... ok
+. check:rust: test files::tests::write_errors_are_returned ... ok
+. check:rust: test keychain::tests::deleting_a_missing_key_succeeds ... ok
+. check:rust: test keychain::tests::missing_key_reads_as_none ... ok
+. check:rust: test keychain::tests::saved_key_reads_back_until_deleted ... ok
+. check:rust: test database::tests::registers_every_migration_file_in_order ... ok
+. check:rust: test files::tests::chosen_file_holds_the_content ... ok
+. check:rust: 
+. check:rust: test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+. check:rust: 
+. check:rust:      Running unittests src/main.rs (target/debug/build/mindmap/f5c2cee116c2f2d7/out/mindmap-f5c2cee116c2f2d7)
+. check:rust: 
+. check:rust: running 0 tests
+. check:rust: 
+. check:rust: test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+. check:rust: 
+. check:rust:    Doc-tests mindmap_lib
+. check:rust: 
+. check:rust: running 0 tests
+. check:rust: 
+. check:rust: test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+. check:rust: 
+. check:rust: Done
+. check:guards$ node scripts/check-guards.ts
+. check:guards: caught  fetch in src/domain/ (biome, exit 1)
+. check:guards: caught  eval in src/domain/ (biome, exit 1)
+. check:guards: caught  new Function in src/domain/ (biome, exit 1)
+. check:guards: caught  globalThis.fetch in src/kb/ (biome, exit 1)
+. check:guards: caught  current time in src/domain/ (biome, exit 1)
+. check:guards: caught  Math.random in src/domain/ (biome, exit 1)
+. check:guards: caught  localStorage in src/secrets/ (biome, exit 1)
+. check:guards: caught  sessionStorage in src/secrets/ (biome, exit 1)
+. check:guards: caught  document.cookie in src/secrets/ (biome, exit 1)
+. check:guards: caught  API key unwrapped in src/app/ (biome, exit 1)
+. check:guards: caught  src/storage/ imported in src/kb/ (imports, exit 1)
+. check:guards: caught  src/secrets/ type imported in src/kb/ (imports, exit 1)
+. check:guards: caught  SQL plugin imported in src/kb/ (imports, exit 1)
+. check:guards: caught  src/storage/ imported in src/files/ (imports, exit 1)
+. check:guards: caught  src/files/ imported in src/kb/ (imports, exit 1)
+. check:guards: caught  node:fs imported in src/domain/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/domain/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/ai/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/main.tsx (imports, exit 1)
+. check:guards: caught  AI SDK imported in src/app/ (imports, exit 3)
+. check:guards: caught  missing pl key (i18n, exit 1)
+. check:guards: caught  extra pl key (i18n, exit 1)
+. check:guards: caught  empty pl message (i18n, exit 1)
+. check:guards: caught  placeholder mismatch (i18n, exit 1)
+. check:guards: caught  hex color in src/app/app.css (theme, exit 1)
+. check:guards: caught  custom property without the --osa- prefix (theme, exit 1)
+. check:guards: caught  secondary text too faint in the dark theme (theme, exit 1)
+. check:guards: caught  decorative hairline around a button (theme, exit 1)
+. check:guards: Done

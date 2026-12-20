@@ -1,0 +1,90 @@
+
+ RUN  v5.1.2 .
+
+ ✓ src/storage/settings.test.ts > returns null for a setting that was never saved 4ms
+ ✓ src/storage/settings.test.ts > keeps the latest value of each setting 1ms
+ ✓ src/storage/progress.test.ts > keeps the latest progress of each topic 4ms
+ ✓ src/storage/progress.test.ts > the schema > refuses mastery below 0 1ms
+ ✓ src/storage/progress.test.ts > the schema > refuses mastery above 1 1ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a review count of 0 0ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a fractional review count 0ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a stability of 0 0ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a difficulty below 1 0ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a difficulty above 10 0ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a fractional review date 0ms
+ ✓ src/kb/subject-json.test.ts > round-trips a subject 3ms
+ ✓ src/kb/subject-json.test.ts > drops private fields that were attached to exported objects 0ms
+ ✓ src/kb/subject-json.test.ts > refuses to write a subject that could not be read back 1ms
+ ✓ src/kb/subject-json.test.ts > says what is wrong with a malformed file 0ms
+ ✓ src/storage/subjects.test.ts > replaces a stored subject only when the bundled version differs 4ms
+ ✓ src/storage/subjects.test.ts > rejects stored content that is not a subject 1ms
+ ✓ src/storage/subjects.test.ts > has a schema that refuses content that is not JSON 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > round-trips every field, including progress on a topic the file does not have 3ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > writes readable JSON that ends with a newline 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > accepts an export of an empty database 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > keeps a setting named __proto__ as plain data 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": 1" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "[]" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "null" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": 2, \"cards\": []}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": \"1\"}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"__proto__\": {\"schemaVersion\": 1}}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is 1767225600000 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31T12:00:00+01:00" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-02-29T12:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-04-31T12:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-00T12:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31T24:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.theme is true 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.font size is 12 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.theme is "\ud800" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when notes is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress is {} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.0 is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.subjectId is "Physics" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is 1.01 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is "0.5" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.reviewCount is 0 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.reviewCount is 1.5 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.stability is 0 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.stability is 1e+300 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.difficulty is 0.9 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.difficulty is 10.1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is 0.5 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is -1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is 10000000000000000 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.topicId is "motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.1 is {"id":"physics","title":{"pl":"Physics (pl)","en":"Physics"},"description":{"pl":"How things move. (pl)","en":"How things move."},"mindMap":{"nodes":[{"id":"root","label":{"pl":"Physics (pl)","en":"Physics"},"parentId":null},{"id":"motion","label":{"pl":"Motion (pl)","en":"Motion"},"parentId":"root","topicId":"motion"}]},"topics":[{"id":"motion","title":{"pl":"Motion (pl)","en":"Motion"},"summary":{"pl":"Change of position. (pl)","en":"Change of position."},"body":{"pl":"First paragraph.\n\nSecond paragraph. (pl)","en":"First paragraph.\n\nSecond paragraph."},"glossaryIds":["speed"],"sourceRef":{"type":"own-words","note":"Written for tests.","url":"https://example.com/motion?page=1"}}],"glossary":[{"id":"speed","term":{"pl":"speed (pl)","en":"speed"},"definition":{"pl":"Distance over time. (pl)","en":"Distance over time."},"sourceRef":{"type":"own-words","note":"Written for tests."}}],"exercises":[{"id":"average-speed","topicId":"motion","title":{"pl":"Average speed (pl)","en":"Average speed"},"prompt":{"pl":"You walk {{s}} m in {{t}} s. (pl)","en":"You walk {{s}} m in {{t}} s."},"parameters":[{"name":"s","type":"int","min":10,"max":100,"step":10,"unit":"m"},{"name":"t","type":"float","min":0.5,"max":2,"step":0.1,"unit":"s"}],"answer":{"formula":"s / t","unit":"m/s","tolerance":{"type":"relative","value":0.01}},"sourceRef":{"type":"own-words","note":"Written for tests."}}]} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.schemaVersion is 1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.topics.1 is {"id":"motion","title":{"pl":"Motion (pl)","en":"Motion"},"summary":{"pl":"Change of position. (pl)","en":"Change of position."},"body":{"pl":"First paragraph.\n\nSecond paragraph. (pl)","en":"First paragraph.\n\nSecond paragraph."},"glossaryIds":["speed"],"sourceRef":{"type":"own-words","note":"Written for tests.","url":"https://example.com/motion?page=1"}} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.exercises.0.constructor is 1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > accepts 29 February in a leap year 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports an unknown __proto__ field and a number too large for JSON 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > collects every problem, including a duplicate of a broken item 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts what is new, what is later and what stays 0ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > adds what is missing, takes later reviews and keeps everything else 5ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > changes nothing the second time 1ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > finishes after an interruption at any statement 9ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > changes exactly as many records as previewImport announces 1ms
+ ✓ src/storage/snapshot.test.ts > readSnapshot > gives the same file whatever order the records were saved in 1ms
+ ✓ src/kb/starter-subjects.test.ts > starterSubjects > loads both bundled subjects with their topics in mind-map order 5ms
+ ✓ src/kb/starter-subjects.test.ts > starterSubjects > links every exercise and glossary reference to an existing record 1ms
+ ✓ src/kb/starter-subjects.test.ts > assembleSubjects > orders topics by the mind map, not by file name 0ms
+ ✓ src/kb/starter-subjects.test.ts > assembleSubjects > throws on a newer document 0ms
+ ✓ src/kb/starter-subjects.test.ts > assembleSubjects > throws on a missing glossary 0ms
+ ✓ src/kb/starter-subjects.test.ts > assembleSubjects > throws on an invalid topic 0ms
+ ✓ src/kb/starter-subjects.test.ts > assembleSubjects > throws on a mind map without its topic 0ms
+ ✓ src/testing/backup-round-trip.test.ts > restores a full database from its own export 15ms
+
+ Test Files  8 passed (8)
+      Tests  81 passed (81)
+   Start at  09:17:25
+   Duration  219ms (transform 53%, import 23%, tests 17%, worker 6%)
+
