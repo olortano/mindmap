@@ -23,12 +23,16 @@
     "check:imports": "depcruise src --output-type err-long",
     "check:types": "tsc -p tsconfig.json && tsc -p src/domain && tsc -p tsconfig.test.json && tsc -p scripts",
     "check:i18n": "node scripts/check-i18n.ts",
+    "check:theme": "node scripts/check-theme.ts",
     "check:guards": "node scripts/check-guards.ts",
     "check:test": "vitest run",
     "check:rust": "vite build && cd src-tauri && cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings && cargo test",
     "verify:offline": "node scripts/verify-offline-boot.ts"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@fontsource/source-serif-4": "5.3.2",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-fs": "2.8.0",
     "@tauri-apps/plugin-sql": "2.7.0",
