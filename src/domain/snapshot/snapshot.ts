@@ -1,3 +1,4 @@
+import { topicCardId } from '../cards/cards';
 import {
   decode,
   integer,
@@ -17,20 +18,20 @@ import {
   MIN_DIFFICULTY,
   MIN_STABILITY,
 } from '../fsrs/fsrs-state';
-import { slug, subject } from '../knowledge/decode-subject';
+import { SLUG, slug, subject } from '../knowledge/decode-subject';
 import type { Subject } from '../knowledge/subject';
-import type { TopicProgress } from '../progress/topic-progress';
+import type { CardProgress } from '../progress/card-progress';
 
 export type { Problem, ProblemCode } from '../decoding/decoder';
 
 /** Everything the app keeps in SQLite. API keys live in the OS keychain and are never part of it. */
 export interface Snapshot {
-  readonly schemaVersion: 1;
+  readonly schemaVersion: 2;
   /** ISO 8601, UTC. */
   readonly exportedAt: string;
   readonly settings: Readonly<Record<string, string>>;
   readonly subjects: readonly Subject[];
-  readonly progress: readonly TopicProgress[];
+  readonly progress: readonly CardProgress[];
 }
 
 export type ParsedSnapshot =
@@ -40,9 +41,7 @@ export type ParsedSnapshot =
 /** 9999-12-31T23:59:59.999Z, which leaves room to add any review interval. */
 const MAX_TIMESTAMP = 253_402_300_799_999;
 
-const progress = object<TopicProgress>({
-  subjectId: slug,
-  topicId: slug,
+const reviewFields = {
   mastery: number((value) => value >= 0 && value <= 1),
   reviewCount: integer((value) => value >= 1 && value <= Number.MAX_SAFE_INTEGER),
   fsrs: object<FsrsState>({
@@ -50,18 +49,44 @@ const progress = object<TopicProgress>({
     difficulty: number((value) => value >= MIN_DIFFICULTY && value <= MAX_DIFFICULTY),
     reviewedAt: integer((value) => value >= 0 && value <= MAX_TIMESTAMP),
   }),
+};
+
+const cardProgress = object<CardProgress>({
+  subjectId: slug,
+  cardId: string(new RegExp(`^(?:topic|node|term):${SLUG}`)),
+  ...reviewFields,
 });
 
-// Progress may refer to a subject or topic that is not in the file: a later knowledge base can drop
-// topics, and rejecting their progress would lose it.
-const snapshot = object<Snapshot>({
-  schemaVersion: oneOf([1]),
+const contentFields = {
   exportedAt: string({ test: isUtcTimestamp }),
   settings: record(string()),
   subjects: list(subject, { uniqueBy: ['id'] }),
-  progress: list(progress, { uniqueBy: ['subjectId', 'topicId'] }),
+};
+
+const snapshot = object<Snapshot>({
+  schemaVersion: oneOf([2]),
+  ...contentFields,
+  progress: list(cardProgress, { uniqueBy: ['subjectId', 'cardId'] }),
 });
 
+interface TopicProgress extends Omit<CardProgress, 'cardId'> {
+  readonly topicId: string;
+}
+
+interface SnapshotVersion1 extends Omit<Snapshot, 'schemaVersion' | 'progress'> {
+  readonly schemaVersion: 1;
+  readonly progress: readonly TopicProgress[];
+}
+
+const snapshotVersion1 = object<SnapshotVersion1>({
+  schemaVersion: oneOf([1]),
+  ...contentFields,
+  progress: list(object<TopicProgress>({ subjectId: slug, topicId: slug, ...reviewFields }), {
+    uniqueBy: ['subjectId', 'topicId'],
+  }),
+});
+
+/** Reads a file of this version or of version 1. The result is always of this version. */
 export function parseSnapshot(json: string): ParsedSnapshot {
   let data: unknown;
   try {
@@ -69,13 +94,28 @@ export function parseSnapshot(json: string): ParsedSnapshot {
   } catch {
     return reject({ path: '', code: 'not-json' });
   }
-  // Without version 1 the other rules do not apply, so they would only add noise.
-  if (isRecord(data) && data.schemaVersion !== 1) {
+  if (isRecord(data) && data.schemaVersion === 1) {
+    const result = decode(snapshotVersion1, data);
+    return result.ok ? { ok: true, snapshot: upgrade(result.value) } : result;
+  }
+  if (isRecord(data) && data.schemaVersion !== 2) {
     const code = Object.hasOwn(data, 'schemaVersion') ? 'unsupported-version' : 'missing';
     return reject({ path: 'schemaVersion', code });
   }
   const result = decode(snapshot, data);
   return result.ok ? { ok: true, snapshot: result.value } : result;
+}
+
+function upgrade(old: SnapshotVersion1): Snapshot {
+  return {
+    ...old,
+    schemaVersion: 2,
+    progress: old.progress.map(({ subjectId, topicId, ...review }) => ({
+      subjectId,
+      cardId: topicCardId(topicId),
+      ...review,
+    })),
+  };
 }
 
 function reject(problem: Problem): ParsedSnapshot {
@@ -95,14 +135,12 @@ export interface ImportPreview {
 
 export function previewImport(current: Snapshot, incoming: Snapshot): ImportPreview {
   const subjectIds = new Set(current.subjects.map(({ id }) => id));
-  const reviewedAt = new Map(
-    current.progress.map((item) => [progressKey(item), item.fsrs.reviewedAt]),
-  );
+  const progressOfCard = new Map(current.progress.map((item) => [progressKey(item), item]));
   const progress = { added: 0, updated: 0, kept: 0 };
   for (const item of incoming.progress) {
-    const local = reviewedAt.get(progressKey(item));
+    const local = progressOfCard.get(progressKey(item));
     if (local === undefined) progress.added += 1;
-    else if (item.fsrs.reviewedAt > local) progress.updated += 1;
+    else if (isLater(item, local)) progress.updated += 1;
     else progress.kept += 1;
   }
   return {
@@ -115,13 +153,19 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
   };
 }
 
+/** After the clock was set back, reviews share the latest date and only their count grows. */
+function isLater(item: CardProgress, local: CardProgress): boolean {
+  const difference = item.fsrs.reviewedAt - local.fsrs.reviewedAt;
+  return difference > 0 || (difference === 0 && item.reviewCount > local.reviewCount);
+}
+
 function countAdded<T>(items: readonly T[], isNew: (item: T) => boolean) {
   const added = items.filter(isNew).length;
   return { added, kept: items.length - added };
 }
 
-function progressKey({ subjectId, topicId }: TopicProgress): string {
-  return `${subjectId}/${topicId}`;
+function progressKey({ subjectId, cardId }: CardProgress): string {
+  return `${subjectId}/${cardId}`;
 }
 
 /** `Date` is off limits in src/domain/, and it would also accept 30 February as 2 March. */

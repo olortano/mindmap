@@ -38,14 +38,15 @@ describe('assembleSubjects', () => {
     glossaryIds: [],
     sourceRef,
   });
-  const node = (id: string, topicId: string) => ({ id, label: text, parentId: null, topicId });
+  const root = { id: 'root', label: text, parentId: null };
+  const node = (id: string, topicId: string) => ({ id, label: text, parentId: 'root', topicId });
   const files = {
     './starter/art/subject.json': {
       schemaVersion: 1,
       id: 'art',
       title: text,
       description: text,
-      mindMap: { nodes: [node('one', 'sculpture'), node('two', 'painting')] },
+      mindMap: { nodes: [root, node('one', 'sculpture'), node('two', 'painting')] },
     },
     './starter/art/glossary.json': { schemaVersion: 1, terms: [] },
     './starter/art/topics/painting.json': topic('painting'),
@@ -72,7 +73,7 @@ describe('assembleSubjects', () => {
     [
       'a mind map without its topic',
       { './starter/art/topics/painting.json': topic('drawing') },
-      '"painting"',
+      'mindMap.nodes[2].topicId: out-of-range',
     ],
   ])('throws on %s', (_name, change, message) => {
     expect(() => assembleSubjects({ ...files, ...change })).toThrow(message);

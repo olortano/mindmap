@@ -7,7 +7,7 @@ import { importSubject, readSubjects } from './subjects';
 /** Reads everything in a fixed order, so equal databases give equal exports. */
 export async function readSnapshot(database: LocalDatabase, now: number): Promise<Snapshot> {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: new Date(now).toISOString(),
     settings: await readSettings(database),
     subjects: await readSubjects(database),

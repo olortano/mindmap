@@ -40,13 +40,12 @@ function readDocument(path: string, document: unknown): Record<string, unknown> 
   return content;
 }
 
-function topicsInMapOrder({ id, mindMap, topics }: Subject): Topic[] {
+function topicsInMapOrder({ mindMap, topics }: Subject): Topic[] {
   const remaining = new Map(topics.map((topic) => [topic.id, topic]));
   const ordered: Topic[] = [];
   for (const topicId of new Set(mindMap.nodes.flatMap((node) => node.topicId ?? []))) {
     const topic = remaining.get(topicId);
-    if (topic === undefined) throw new Error(`${id}: the mind map needs topic "${topicId}"`);
-    ordered.push(topic);
+    if (topic !== undefined) ordered.push(topic);
     remaining.delete(topicId);
   }
   return [...ordered, ...remaining.values()];

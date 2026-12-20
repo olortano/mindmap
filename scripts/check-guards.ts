@@ -158,6 +158,27 @@ const VIOLATIONS: readonly Violation[] = [
     expected: ['domain-imports', 'Fix: keep src/domain/ pure'],
   },
   {
+    name: 'react imported in src/domain/',
+    tool: 'imports',
+    file: 'src/domain/mastery/violation.ts',
+    content: "export { useState } from 'react';\n",
+    expected: ['domain-imports', 'Fix: keep src/domain/ pure'],
+  },
+  {
+    name: 'src/storage/ imported in src/layout/',
+    tool: 'imports',
+    file: 'src/layout/violation.ts',
+    content: "export { readSetting } from '../storage/settings';\n",
+    expected: ['layout-imports', 'Fix: src/layout/ only turns an Outline into coordinates'],
+  },
+  {
+    name: 'elkjs imported in src/app/',
+    tool: 'imports',
+    file: 'src/app/violation.ts',
+    content: "export { default } from 'elkjs/lib/elk.bundled.js';\n",
+    expected: ['app-imports', 'Fix: src/app/ composes layers'],
+  },
+  {
     name: '@tauri-apps/api imported in src/ai/',
     tool: 'imports',
     file: 'src/ai/violation.ts',

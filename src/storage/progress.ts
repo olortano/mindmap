@@ -1,9 +1,9 @@
-import type { TopicProgress } from '../domain/progress/topic-progress';
+import type { CardProgress } from '../domain/progress/card-progress';
 import type { LocalDatabase } from './database';
 
 interface ProgressRow {
   readonly subject_id: string;
-  readonly topic_id: string;
+  readonly card_id: string;
   readonly mastery: number;
   readonly review_count: number;
   readonly fsrs_stability: number;
@@ -12,23 +12,23 @@ interface ProgressRow {
 }
 
 const UPSERT = `
-  INSERT INTO topic_progress (
-    subject_id, topic_id, mastery, review_count, fsrs_stability, fsrs_difficulty, fsrs_reviewed_at
+  INSERT INTO card_progress (
+    subject_id, card_id, mastery, review_count, fsrs_stability, fsrs_difficulty, fsrs_reviewed_at
   ) VALUES (?, ?, ?, ?, ?, ?, ?)
-  ON CONFLICT (subject_id, topic_id) DO UPDATE SET
+  ON CONFLICT (subject_id, card_id) DO UPDATE SET
     mastery = excluded.mastery,
     review_count = excluded.review_count,
     fsrs_stability = excluded.fsrs_stability,
     fsrs_difficulty = excluded.fsrs_difficulty,
     fsrs_reviewed_at = excluded.fsrs_reviewed_at`;
 
-export async function readProgress(database: LocalDatabase): Promise<TopicProgress[]> {
+export async function readProgress(database: LocalDatabase): Promise<CardProgress[]> {
   const rows = await database.select<ProgressRow[]>(
-    'SELECT * FROM topic_progress ORDER BY subject_id, topic_id',
+    'SELECT * FROM card_progress ORDER BY subject_id, card_id',
   );
   return rows.map((row) => ({
     subjectId: row.subject_id,
-    topicId: row.topic_id,
+    cardId: row.card_id,
     mastery: row.mastery,
     reviewCount: row.review_count,
     fsrs: {
@@ -39,27 +39,25 @@ export async function readProgress(database: LocalDatabase): Promise<TopicProgre
   }));
 }
 
-export async function saveProgress(
-  database: LocalDatabase,
-  progress: TopicProgress,
-): Promise<void> {
+export async function saveProgress(database: LocalDatabase, progress: CardProgress): Promise<void> {
   await database.execute(UPSERT, toValues(progress));
 }
 
 export async function importProgress(
   database: LocalDatabase,
-  progress: TopicProgress,
+  progress: CardProgress,
 ): Promise<void> {
   await database.execute(
-    `${UPSERT} WHERE excluded.fsrs_reviewed_at > topic_progress.fsrs_reviewed_at`,
+    `${UPSERT} WHERE (excluded.fsrs_reviewed_at, excluded.review_count)
+      > (card_progress.fsrs_reviewed_at, card_progress.review_count)`,
     toValues(progress),
   );
 }
 
-function toValues({ subjectId, topicId, mastery, reviewCount, fsrs }: TopicProgress) {
+function toValues({ subjectId, cardId, mastery, reviewCount, fsrs }: CardProgress) {
   return [
     subjectId,
-    topicId,
+    cardId,
     mastery,
     reviewCount,
     fsrs.stability,
