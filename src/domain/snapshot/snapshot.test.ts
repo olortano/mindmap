@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { sampleSubject } from '../../testing/sample-subject';
 import { civilDate, clockTime } from '../calendar/civil-date';
 import type { ExerciseAttempt } from '../exercises/attempt';
-import type { OrganizerEntry, StudyCheck } from '../organizer/entry';
+import type { Organizer, OrganizerEntry, StudyCheck } from '../organizer/entry';
 import type { CardProgress } from '../progress/card-progress';
+import type { TutorData, TutorThread } from '../tutor/thread';
 import { parseSnapshot, previewImport, type Snapshot, serializeSnapshot } from './snapshot';
 
 const progress = (cardId: string, reviewedAt = 1_767_225_600_000): CardProgress => ({
@@ -51,8 +52,36 @@ const entry = (change: Partial<OrganizerEntry> = {}): OrganizerEntry => ({
 
 const check = (taskId: string, date = day(2026, 12, 20)): StudyCheck => ({ day: date, taskId });
 
+const THREAD_ID = '5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942';
+
+const thread = (change: Partial<TutorThread> = {}): TutorThread => ({
+  id: THREAD_ID,
+  subjectId: 'physics',
+  startedAt: 100,
+  topic: { topicId: 'motion', pinnedAt: 110 },
+  messages: [
+    { role: 'student', request: 'question', text: 'Czym jest prędkość?', sentAt: 100 },
+    { role: 'tutor', request: null, text: 'To…', sentAt: 110 },
+  ],
+  quizzes: [
+    {
+      askedAt: 120,
+      questions: [
+        { termId: 'path', optionIds: ['speed', 'path'], chosenId: 'speed' },
+        { termId: 'speed', optionIds: ['speed', 'path'], chosenId: null },
+      ],
+    },
+  ],
+  ...change,
+});
+
+const tutor = (): TutorData => ({
+  provider: { provider: 'custom', model: 'm', baseUrl: 'https://example.com/v1' },
+  threads: [thread()],
+});
+
 const sample = (): Snapshot => ({
-  schemaVersion: 4,
+  schemaVersion: 5,
   exportedAt: '2026-01-31T12:00:00.000Z',
   settings: { locale: 'pl' },
   subjects: [sampleSubject()],
@@ -80,6 +109,7 @@ const sample = (): Snapshot => ({
     ],
     checks: [check('topic:physics/motion'), check(`entry:${DEADLINE_ID}`)],
   },
+  tutor: tutor(),
 });
 
 /** Applies `edits` (path to new value, undefined deletes) to the JSON of a valid file. */
@@ -107,7 +137,7 @@ describe('serializeSnapshot and parseSnapshot', () => {
   });
 
   it('writes readable JSON that ends with a newline', () => {
-    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 4,\n[\s\S]*\n\}\n$/);
+    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 5,\n[\s\S]*\n\}\n$/);
   });
 
   it('accepts an export of an empty database', () => {
@@ -118,6 +148,7 @@ describe('serializeSnapshot and parseSnapshot', () => {
       progress: [],
       attempts: [],
       organizer: { entries: [], checks: [] },
+      tutor: { provider: null, threads: [] },
     };
     expect(parseSnapshot(serializeSnapshot(empty))).toEqual({ ok: true, snapshot: empty });
   });
@@ -139,8 +170,8 @@ describe('rejecting a file', () => {
     ['[]', ' wrong-type'],
     ['null', ' wrong-type'],
     ['{}', 'schemaVersion missing'],
-    ['{"schemaVersion": 5, "cards": []}', 'schemaVersion unsupported-version'],
-    ['{"schemaVersion": "4"}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": 6, "cards": []}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": "5"}', 'schemaVersion unsupported-version'],
     ['{"__proto__": {"schemaVersion": 1}}', 'schemaVersion missing'],
   ])('reports one problem for %j', (json, expected) => {
     expect(problemsOf(json)).toEqual([expected]);
@@ -238,6 +269,11 @@ describe('rejecting a file', () => {
       taskId,
       'organizer.checks[0].taskId bad-format',
     ]),
+    ['tutor', undefined, 'tutor missing'],
+    ['tutor', [], 'tutor wrong-type'],
+    ['tutor.provider.apiKey', 'secret', 'tutor.provider.apiKey unknown-field'],
+    ['tutor.threads.0.id', 'thread-1', 'tutor.threads[0].id bad-format'],
+    ['tutor.threads.0.messages.1.sentAt', 100, 'tutor.threads[0].messages[1].sentAt duplicate'],
     ['subjects.1', sampleSubject(), 'subjects[1].id duplicate'],
     [
       'subjects.0.mindMap.nodes.1.parentId',
@@ -295,10 +331,14 @@ describe('files of earlier versions', () => {
     `{"schemaVersion": ${version}, "exportedAt": "2026-01-31T12:00:00.000Z", "settings": {"locale": "pl"}, "subjects": []`;
   const review =
     '"mastery": 0.6, "reviewCount": 3, "fsrs": {"stability": 2.3065, "difficulty": 2.5, "reviewedAt": 1767225600000}';
-  const upgraded = (cardIds: readonly string[], attempts: readonly ExerciseAttempt[] = []) => ({
+  const upgraded = (
+    cardIds: readonly string[],
+    attempts: readonly ExerciseAttempt[] = [],
+    organizer: Organizer = { entries: [], checks: [] },
+  ) => ({
     ok: true,
     snapshot: {
-      schemaVersion: 4,
+      schemaVersion: 5,
       exportedAt: '2026-01-31T12:00:00.000Z',
       settings: { locale: 'pl' },
       subjects: [],
@@ -310,7 +350,8 @@ describe('files of earlier versions', () => {
         fsrs: { stability: 2.3065, difficulty: 2.5, reviewedAt: 1_767_225_600_000 },
       })),
       attempts,
-      organizer: { entries: [], checks: [] },
+      organizer,
+      tutor: { provider: null, threads: [] },
     },
   });
 
@@ -343,6 +384,22 @@ describe('files of earlier versions', () => {
     );
   });
 
+  const version4 = (taskId: string) => `${version3('exercise:average-speed').replace('3', '4')},
+    "organizer": {"entries": [
+      {"id": "${EXAM_ID}", "subjectId": "physics", "kind": "exam", "note": "sala 12",
+       "date": "2026-12-25", "time": "10:00", "weight": 60, "isCompleted": false,
+       "updatedAt": 1767225600000}
+    ], "checks": [{"day": "2026-12-20", "taskId": "${taskId}"}]}`;
+
+  it('reads version 4 as a file without Tutor conversations', () => {
+    expect(parseSnapshot(`${version4('topic:physics/motion')}}`)).toEqual(
+      upgraded(['exercise:average-speed'], [attempt({ answer: 2.5 })], {
+        entries: [entry()],
+        checks: [check('topic:physics/motion')],
+      }),
+    );
+  });
+
   it('checks each version by its own rules', () => {
     const topics = ['motion', 'topic:motion', 'motion'].map(
       (topicId) => `{"subjectId": "physics", "topicId": "${topicId}", ${review}}`,
@@ -362,6 +419,12 @@ describe('files of earlier versions', () => {
         `${version3('exercise:average-speed')}, "organizer": {"entries": [], "checks": []}}`,
       ),
     ).toEqual(['organizer unknown-field']);
+    expect(problemsOf(`${version4('motion')}}`)).toEqual(['organizer.checks[0].taskId bad-format']);
+    expect(
+      problemsOf(
+        `${version4('topic:physics/motion')}, "tutor": {"provider": null, "threads": []}}`,
+      ),
+    ).toEqual(['tutor unknown-field']);
   });
 });
 
@@ -374,6 +437,7 @@ describe('previewImport', () => {
         entries: ['a', 'b', 'c'].map((id) => entry({ id, updatedAt: 10 })),
         checks: [check('topic:physics/motion')],
       },
+      tutor: { provider: null, threads: ['a', 'b'].map((id) => thread({ id })) },
     };
     const incoming = {
       ...sample(),
@@ -401,6 +465,15 @@ describe('previewImport', () => {
           check('topic:physics/energy'),
         ],
       },
+      tutor: {
+        ...tutor(),
+        threads: [
+          thread({ id: 'a' }),
+          thread({ id: 'b', topic: { topicId: 'energy', pinnedAt: 111 } }),
+          thread({ id: 'c' }),
+          thread({ id: 'd' }),
+        ],
+      },
     };
     expect(previewImport(current, incoming)).toEqual({
       subjects: { added: 1, kept: 1 },
@@ -408,7 +481,62 @@ describe('previewImport', () => {
       attempts: { added: 2, kept: 1 },
       entries: { added: 2, updated: 1, kept: 2 },
       checks: { added: 2, kept: 1 },
-      settings: { added: 2, kept: 1 },
+      threads: { added: 2, updated: 1, kept: 1 },
+      settings: { added: 3, kept: 1 },
+    });
+  });
+
+  it('counts provider settings as a setting that is kept when some are here', () => {
+    const none = { ...sample(), tutor: { provider: null, threads: [] } };
+    expect(previewImport(sample(), sample()).settings).toEqual({ added: 0, kept: 2 });
+    expect(previewImport(sample(), none).settings).toEqual({ added: 0, kept: 1 });
+  });
+
+  const [path, speed] = thread().quizzes[0]?.questions ?? [];
+  if (path === undefined || speed === undefined) throw new Error('expected two questions');
+  const message = (sentAt: number, text = 'Nowe') =>
+    ({ role: 'tutor', request: null, text, sentAt }) as const;
+
+  it.each<[string, 'updated' | 'kept', Partial<TutorThread>]>([
+    ['a later pin', 'updated', { topic: { topicId: 'motion', pinnedAt: 111 } }],
+    ['a pin at the same time', 'kept', { topic: { topicId: 'energy', pinnedAt: 110 } }],
+    ['no pin', 'kept', { topic: null }],
+    ['a new message', 'updated', { messages: [message(105)] }],
+    ['other text of a message that is here', 'kept', { messages: [message(110)] }],
+    ['no messages and quizzes', 'kept', { messages: [], quizzes: [] }],
+    ['a new quiz', 'updated', { quizzes: [{ askedAt: 130, questions: [path] }] }],
+    ['a new question', 'updated', { quizzes: [{ askedAt: 120, questions: [path, speed, path] }] }],
+    [
+      'a new answer',
+      'updated',
+      { quizzes: [{ askedAt: 120, questions: [path, { ...speed, chosenId: 'path' }] }] },
+    ],
+    [
+      'another answer',
+      'kept',
+      { quizzes: [{ askedAt: 120, questions: [{ ...path, chosenId: 'path' }] }] },
+    ],
+    [
+      'an answer to a different question',
+      'kept',
+      { quizzes: [{ askedAt: 120, questions: [path, { ...path, chosenId: 'path' }] }] },
+    ],
+  ])('counts a thread with %s as %s', (_name, expected, change) => {
+    const incoming = { ...sample(), tutor: { provider: null, threads: [thread(change)] } };
+    expect(previewImport(sample(), incoming).threads).toEqual({
+      added: 0,
+      updated: 0,
+      kept: 0,
+      [expected]: 1,
+    });
+  });
+
+  it('counts the first pin of a thread as an update', () => {
+    const unpinned = { provider: null, threads: [thread({ topic: null })] };
+    expect(previewImport({ ...sample(), tutor: unpinned }, sample()).threads).toEqual({
+      added: 0,
+      updated: 1,
+      kept: 0,
     });
   });
 });

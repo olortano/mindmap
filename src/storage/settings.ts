@@ -1,3 +1,4 @@
+import { redactApiKeys } from '../domain/tutor/redact-api-keys';
 import type { LocalDatabase } from './database';
 
 export async function readSetting(database: LocalDatabase, key: string): Promise<string | null> {
@@ -22,7 +23,7 @@ export async function saveSetting(
 ): Promise<void> {
   await database.execute(
     'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-    [key, value],
+    [key, redactApiKeys(value)],
   );
 }
 
@@ -45,6 +46,6 @@ export async function importSetting(
 ): Promise<void> {
   await database.execute(
     'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING',
-    [key, value],
+    [key, redactApiKeys(value)],
   );
 }

@@ -34,12 +34,15 @@ import {
   type StudyCheck,
 } from '../organizer/entry';
 import type { CardProgress } from '../progress/card-progress';
+import { tutorData } from '../tutor/decode-tutor';
+import { EMPTY_TUTOR, type QuizQuestion, type TutorData, type TutorThread } from '../tutor/thread';
+import { timestamp, UUID } from './fields';
 
 export type { Problem, ProblemCode } from '../decoding/decoder';
 
 /** Everything the app keeps in SQLite. API keys live in the OS keychain and are never part of it. */
 export interface Snapshot {
-  readonly schemaVersion: 4;
+  readonly schemaVersion: 5;
   /** ISO 8601, UTC. */
   readonly exportedAt: string;
   readonly settings: Readonly<Record<string, string>>;
@@ -47,16 +50,13 @@ export interface Snapshot {
   readonly progress: readonly CardProgress[];
   readonly attempts: readonly ExerciseAttempt[];
   readonly organizer: Organizer;
+  readonly tutor: TutorData;
 }
 
 export type ParsedSnapshot =
   | { readonly ok: true; readonly snapshot: Snapshot }
   | { readonly ok: false; readonly problems: readonly Problem[] };
 
-/** 9999-12-31T23:59:59.999Z, which leaves room to add any review interval. */
-const MAX_TIMESTAMP = 253_402_300_799_999;
-
-const timestamp = integer((value) => value >= 0 && value <= MAX_TIMESTAMP);
 const count = (min: number) => integer((value) => value >= min && value <= Number.MAX_SAFE_INTEGER);
 
 const reviewFields = {
@@ -91,7 +91,6 @@ const attempt = refine(
     outcome !== 'correct' && cardId === null ? [{ path: 'cardId', code: 'missing' }] : [],
 );
 
-const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 const SUBJECT_SLUG = '(?=[^/]{1,64}/)[a-z0-9]+(?:-[a-z0-9]+)*';
 const civilDay = parsed(parseCivilDate);
 const boolean: Decoder<boolean> = (value, path, problems) => {
@@ -125,16 +124,19 @@ const contentFields = {
 const progressField = list(cardProgress, { uniqueBy: ['subjectId', 'cardId'] });
 const attemptsField = list(attempt, { uniqueBy: ['subjectId', 'exerciseId', 'answeredAt'] });
 
+const organizerField = object<Organizer>({
+  entries: list(organizerEntry, { uniqueBy: ['id'] }),
+  checks: list(studyCheck, { uniqueBy: ['day', 'taskId'] }),
+});
+
 const snapshot = refine(
   object<Snapshot>({
-    schemaVersion: oneOf([4]),
+    schemaVersion: oneOf([5]),
     ...contentFields,
     progress: progressField,
     attempts: attemptsField,
-    organizer: object<Organizer>({
-      entries: list(organizerEntry, { uniqueBy: ['id'] }),
-      checks: list(studyCheck, { uniqueBy: ['day', 'taskId'] }),
-    }),
+    organizer: organizerField,
+    tutor: tutorData,
   }),
   checkAttemptCards,
 );
@@ -152,7 +154,22 @@ function checkAttemptCards({
   );
 }
 
-interface SnapshotVersion3 extends Omit<Snapshot, 'schemaVersion' | 'organizer'> {
+interface SnapshotVersion4 extends Omit<Snapshot, 'schemaVersion' | 'tutor'> {
+  readonly schemaVersion: 4;
+}
+
+const snapshotVersion4 = refine(
+  object<SnapshotVersion4>({
+    schemaVersion: oneOf([4]),
+    ...contentFields,
+    progress: progressField,
+    attempts: attemptsField,
+    organizer: organizerField,
+  }),
+  checkAttemptCards,
+);
+
+interface SnapshotVersion3 extends Omit<SnapshotVersion4, 'schemaVersion' | 'organizer'> {
   readonly schemaVersion: 3;
 }
 
@@ -205,13 +222,17 @@ export function parseSnapshot(json: string): ParsedSnapshot {
   switch (data.schemaVersion) {
     case 1:
       return toParsed(decode(snapshotVersion1, data), (old) =>
-        fromVersion3(fromVersion2(fromVersion1(old))),
+        fromVersion4(fromVersion3(fromVersion2(fromVersion1(old)))),
       );
     case 2:
-      return toParsed(decode(snapshotVersion2, data), (old) => fromVersion3(fromVersion2(old)));
+      return toParsed(decode(snapshotVersion2, data), (old) =>
+        fromVersion4(fromVersion3(fromVersion2(old))),
+      );
     case 3:
-      return toParsed(decode(snapshotVersion3, data), fromVersion3);
+      return toParsed(decode(snapshotVersion3, data), (old) => fromVersion4(fromVersion3(old)));
     case 4:
+      return toParsed(decode(snapshotVersion4, data), fromVersion4);
+    case 5:
       return toParsed(decode(snapshot, data), (current) => current);
     default: {
       const code = Object.hasOwn(data, 'schemaVersion') ? 'unsupported-version' : 'missing';
@@ -240,8 +261,12 @@ function fromVersion2(old: SnapshotVersion2): SnapshotVersion3 {
   return { ...old, schemaVersion: 3, attempts: [] };
 }
 
-function fromVersion3(old: SnapshotVersion3): Snapshot {
+function fromVersion3(old: SnapshotVersion3): SnapshotVersion4 {
   return { ...old, schemaVersion: 4, organizer: EMPTY_ORGANIZER };
+}
+
+function fromVersion4(old: SnapshotVersion4): Snapshot {
+  return { ...old, schemaVersion: 5, tutor: EMPTY_TUTOR };
 }
 
 function reject(problem: Problem): ParsedSnapshot {
@@ -259,6 +284,9 @@ export interface ImportPreview {
   readonly attempts: { readonly added: number; readonly kept: number };
   readonly entries: { readonly added: number; readonly updated: number; readonly kept: number };
   readonly checks: { readonly added: number; readonly kept: number };
+  /** A thread counts as updated when anything in it would change. */
+  readonly threads: { readonly added: number; readonly updated: number; readonly kept: number };
+  /** The provider settings of the Tutor count as one more setting. */
   readonly settings: { readonly added: number; readonly kept: number };
 }
 
@@ -268,6 +296,15 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
   const progressOfCard = new Map(current.progress.map((item) => [progressKey(item), item]));
   const entryOfId = new Map(current.organizer.entries.map((entry) => [entry.id, entry]));
   const checkKeys = new Set(current.organizer.checks.map(checkKey));
+  const threadOfId = new Map(current.tutor.threads.map((thread) => [thread.id, thread]));
+  const settings = countAdded(
+    Object.keys(incoming.settings),
+    (key) => !Object.hasOwn(current.settings, key),
+  );
+  const provider = countAdded(
+    incoming.tutor.provider === null ? [] : [incoming.tutor.provider],
+    () => current.tutor.provider === null,
+  );
   return {
     subjects: countAdded(incoming.subjects, ({ id }) => !subjectIds.has(id)),
     progress: countChanged(
@@ -282,10 +319,8 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
       (entry, local) => entry.updatedAt > local.updatedAt,
     ),
     checks: countAdded(incoming.organizer.checks, (check) => !checkKeys.has(checkKey(check))),
-    settings: countAdded(
-      Object.keys(incoming.settings),
-      (key) => !Object.hasOwn(current.settings, key),
-    ),
+    threads: countChanged(incoming.tutor.threads, ({ id }) => threadOfId.get(id), addsToThread),
+    settings: { added: settings.added + provider.added, kept: settings.kept + provider.kept },
   };
 }
 
@@ -293,6 +328,30 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
 function isLaterReview(item: CardProgress, local: CardProgress): boolean {
   const difference = item.fsrs.reviewedAt - local.fsrs.reviewedAt;
   return difference > 0 || (difference === 0 && item.reviewCount > local.reviewCount);
+}
+
+function addsToThread({ topic, messages, quizzes }: TutorThread, local: TutorThread): boolean {
+  if (topic !== null && (local.topic === null || topic.pinnedAt > local.topic.pinnedAt)) {
+    return true;
+  }
+  const sentAt = new Set(local.messages.map((message) => message.sentAt));
+  if (messages.some((message) => !sentAt.has(message.sentAt))) return true;
+  const questionsOf = new Map(local.quizzes.map((quiz) => [quiz.askedAt, quiz.questions]));
+  return quizzes.some(({ askedAt, questions }) =>
+    questions.some((question, position) =>
+      addsToQuiz(question, questionsOf.get(askedAt)?.[position]),
+    ),
+  );
+}
+
+function addsToQuiz(question: QuizQuestion, local: QuizQuestion | undefined): boolean {
+  if (local === undefined) return true;
+  return (
+    question.chosenId !== null &&
+    local.chosenId === null &&
+    question.termId === local.termId &&
+    question.optionIds.join() === local.optionIds.join()
+  );
 }
 
 function countChanged<T>(

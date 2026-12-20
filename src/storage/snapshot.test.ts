@@ -4,6 +4,7 @@ import type { ExerciseAttempt } from '../domain/exercises/attempt';
 import type { OrganizerEntry, StudyCheck } from '../domain/organizer/entry';
 import type { CardProgress } from '../domain/progress/card-progress';
 import { previewImport, type Snapshot, serializeSnapshot } from '../domain/snapshot/snapshot';
+import type { Quiz, TutorMessage, TutorThread } from '../domain/tutor/thread';
 import { inMemoryDatabase } from '../testing/in-memory-database';
 import { sampleSubject } from '../testing/sample-subject';
 import type { LocalDatabase } from './database';
@@ -52,14 +53,42 @@ const entry = (id: string, updatedAt: number, weight = 50): OrganizerEntry => ({
 
 const check = (taskId: string): StudyCheck => ({ day: day(20), taskId });
 
+const message = (sentAt: number, text: string): TutorMessage => ({
+  role: 'student',
+  request: 'question',
+  text,
+  sentAt,
+});
+
+const quiz = (askedAt: number, chosenIds: readonly (string | null)[]): Quiz => ({
+  askedAt,
+  questions: chosenIds.map((chosenId) => ({
+    termId: 'path',
+    optionIds: ['speed', 'path'],
+    chosenId,
+  })),
+});
+
+/** The last digit tells the threads apart, and they are read in this order. */
+const thread = (digit: number, change: Partial<TutorThread> = {}): TutorThread => ({
+  id: `5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f94${digit}`,
+  subjectId: 'physics',
+  startedAt: 100,
+  topic: null,
+  messages: [],
+  quizzes: [],
+  ...change,
+});
+
 const snapshot = (content: Partial<Snapshot>): Snapshot => ({
-  schemaVersion: 4,
+  schemaVersion: 5,
   exportedAt: '2026-01-01T00:00:00.000Z',
   settings: {},
   subjects: [],
   progress: [],
   attempts: [],
   organizer: { entries: [], checks: [] },
+  tutor: { provider: null, threads: [] },
   ...content,
 });
 
@@ -71,6 +100,17 @@ const local = snapshot({
   organizer: {
     entries: [entry('newer', 200), entry('older', 200), entry('same', 200)],
     checks: [check('topic:physics/motion')],
+  },
+  tutor: {
+    provider: { provider: 'openai', model: 'local', baseUrl: null },
+    threads: [
+      thread(1, {
+        topic: { topicId: 'motion', pinnedAt: 200 },
+        messages: [message(100, 'local'), message(300, 'only here')],
+        quizzes: [quiz(400, ['speed', null]), quiz(600, [null])],
+      }),
+      thread(2, { topic: { topicId: 'motion', pinnedAt: 200 }, messages: [message(100, 'same')] }),
+    ],
   },
 });
 
@@ -96,6 +136,22 @@ const file = snapshot({
       entry('added', 1, 90),
     ],
     checks: [check('topic:physics/motion'), check('topic:physics/energy')],
+  },
+  tutor: {
+    provider: { provider: 'gemini', model: 'incoming', baseUrl: null },
+    threads: [
+      thread(1, {
+        topic: { topicId: 'energy', pinnedAt: 201 },
+        messages: [message(100, 'changed'), message(200, 'added')],
+        quizzes: [quiz(400, ['path', 'path', 'speed']), quiz(500, ['path'])],
+      }),
+      thread(2, { topic: { topicId: 'energy', pinnedAt: 199 }, messages: [message(100, 'other')] }),
+      thread(3, {
+        topic: { topicId: 'energy', pinnedAt: 1 },
+        messages: [message(100, 'new')],
+        quizzes: [quiz(101, [null, 'path'])],
+      }),
+    ],
   },
 });
 
@@ -130,6 +186,25 @@ describe('importSnapshot', () => {
           ],
           checks: [check('topic:physics/energy'), check('topic:physics/motion')],
         },
+        tutor: {
+          provider: local.tutor.provider,
+          threads: [
+            thread(1, {
+              topic: { topicId: 'energy', pinnedAt: 201 },
+              messages: [message(100, 'local'), message(200, 'added'), message(300, 'only here')],
+              quizzes: [
+                quiz(400, ['speed', 'path', 'speed']),
+                quiz(500, ['path']),
+                quiz(600, [null]),
+              ],
+            }),
+            thread(2, {
+              topic: { topicId: 'motion', pinnedAt: 200 },
+              messages: [message(100, 'same')],
+            }),
+            ...file.tutor.threads.slice(2),
+          ],
+        },
       }),
     );
   });
@@ -152,15 +227,18 @@ describe('importSnapshot', () => {
 
   it('finishes after an interruption at any statement', async () => {
     const complete = await databaseWith(local);
-    await importSnapshot(complete, file);
+    let statements = 0;
+    const counting: LocalDatabase = {
+      ...complete,
+      execute: (query, values) => {
+        statements += 1;
+        return complete.execute(query, values);
+      },
+    };
+    await importSnapshot(counting, file);
     const expected = await readSnapshot(complete, NOW);
-    const statements =
-      file.subjects.length +
-      file.progress.length +
-      file.attempts.length +
-      file.organizer.entries.length +
-      file.organizer.checks.length +
-      Object.keys(file.settings).length;
+    // 17 rows of study data and settings, 3 threads, 4 messages, 6 quiz questions, 1 provider.
+    expect(statements).toBe(31);
     for (let allowed = 0; allowed < statements; allowed += 1) {
       const database = await databaseWith(local);
       let left = allowed;
@@ -199,9 +277,11 @@ describe('importSnapshot', () => {
       attempts: { added: after.attempts.length - before.attempts.length, kept: 1 },
       entries: { added: 1, updated: 1, kept: 2 },
       checks: { added: 1, kept: 1 },
+      threads: { added: 1, updated: 1, kept: 1 },
       settings: {
         added: Object.keys(after.settings).length - Object.keys(before.settings).length,
-        kept: 1,
+        // The language and the provider of the Tutor.
+        kept: 2,
       },
     });
     expect(preview.progress).toEqual({ added: 2, updated: 1, kept: 2 });
@@ -213,12 +293,28 @@ describe('importSnapshot', () => {
       ['same', 50],
     ]);
     expect(after.organizer.checks).toHaveLength(2);
+    expect(after.tutor.threads).toHaveLength(before.tutor.threads.length + 1);
+    const threadsAfter = new Set(after.tutor.threads.map((item) => JSON.stringify(item)));
+    const changedThreads = before.tutor.threads.filter(
+      (item) => !threadsAfter.has(JSON.stringify(item)),
+    );
+    expect(changedThreads).toHaveLength(1);
+    expect(after.tutor.provider).toEqual(before.tutor.provider);
     expect(previewImport(after, file)).toMatchObject({
       progress: { added: 0, updated: 0, kept: 5 },
       attempts: { added: 0, kept: 2 },
       entries: { added: 0, updated: 0, kept: 4 },
       checks: { added: 0, kept: 2 },
+      threads: { added: 0, updated: 0, kept: 3 },
+      settings: { added: 0, kept: 3 },
     });
+  });
+
+  it('takes over the provider settings of the Tutor when none are here', async () => {
+    const database = await databaseWith(snapshot({}));
+    expect(previewImport(await readSnapshot(database, NOW), file).settings.added).toBe(3);
+    await importSnapshot(database, file);
+    expect((await readSnapshot(database, NOW)).tutor).toEqual(file.tutor);
   });
 });
 
@@ -232,6 +328,14 @@ describe('readSnapshot', () => {
       organizer: {
         entries: [...file.organizer.entries].reverse(),
         checks: [...file.organizer.checks].reverse(),
+      },
+      tutor: {
+        ...file.tutor,
+        threads: [...file.tutor.threads].reverse().map((item) => ({
+          ...item,
+          messages: [...item.messages].reverse(),
+          quizzes: [...item.quizzes].reverse(),
+        })),
       },
     });
     const exportOf = async (content: Snapshot) =>
