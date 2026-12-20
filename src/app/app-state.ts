@@ -8,6 +8,7 @@ import {
 import type { ExerciseAttempt, GradedAnswer } from '../domain/exercises/attempt';
 import { outlineOf } from '../domain/knowledge/outline';
 import type { LocalizedText, Subject, Topic } from '../domain/knowledge/subject';
+import { applyChange, type OrganizerChange, type StudyCheck } from '../domain/organizer/entry';
 import { type CardProgress, progressOf } from '../domain/progress/card-progress';
 import type { ExportState, ImportState } from './data-transfer';
 import {
@@ -28,6 +29,14 @@ import {
   visibleOutline,
   withCoverStep,
 } from './map-state';
+import {
+  type OrganizerAction,
+  type OrganizerState,
+  startOrganizer,
+  updateOrganizer,
+  withChange,
+  withFailedChange,
+} from './organizer-state';
 import type { Section } from './sections';
 import type { Preference, SavedData, Session } from './session';
 import type { Shortcut } from './shortcuts';
@@ -36,10 +45,21 @@ import type { Shortcut } from './shortcuts';
 export type StudyStep = 'recall' | 'open' | 'saving' | 'failed';
 export type ReviewStep = 'front' | 'back' | 'saving' | 'failed';
 
+export interface PlannedStudy {
+  readonly check: StudyCheck;
+  readonly organizer: OrganizerState;
+}
+
 export type Screen =
   | { readonly name: 'subjects' }
   | { readonly name: 'map' }
-  | { readonly name: 'study'; readonly topic: Topic; readonly step: StudyStep }
+  | {
+      readonly name: 'study';
+      readonly topic: Topic;
+      readonly step: StudyStep;
+      /** Null when the topic was opened from the map. */
+      readonly planned: PlannedStudy | null;
+    }
   | {
       readonly name: 'review';
       readonly queue: readonly Card[];
@@ -48,12 +68,15 @@ export type Screen =
     }
   /** Null when the subject has no exercises. */
   | { readonly name: 'exercise'; readonly exercise: ExerciseState | null }
+  | { readonly name: 'organizer'; readonly organizer: OrganizerState }
   | { readonly name: 'glossary'; readonly termId: string | null }
   | { readonly name: 'data'; readonly exporting: ExportState; readonly importing: ImportState };
 
 export type Notice =
   | { readonly type: 'reviewed'; readonly name: LocalizedText; readonly progress: CardProgress }
-  | { readonly type: 'setting-not-saved' };
+  | { readonly type: 'setting-not-saved' }
+  /** A change in the Organizer failed after the user had left it. */
+  | { readonly type: 'change-not-saved' };
 
 export interface Learning {
   readonly subject: Subject;
@@ -74,6 +97,12 @@ type NavigationAction =
   | { readonly type: 'go'; readonly section: Section; readonly now: number }
   | { readonly type: 'open-subject'; readonly subject: Subject }
   | { readonly type: 'read-topic'; readonly topic: Topic }
+  | {
+      readonly type: 'open-task';
+      readonly subject: Subject;
+      readonly topic: Topic;
+      readonly check: StudyCheck;
+    }
   | { readonly type: 'show-term'; readonly termId: string }
   | { readonly type: 'open-exercises' }
   | { readonly type: 'back' };
@@ -91,6 +120,9 @@ export type AppAction =
   | { readonly type: 'reviewed'; readonly progress: CardProgress }
   | { readonly type: 'exercise'; readonly action: ExerciseAction }
   | { readonly type: 'answered'; readonly graded: GradedAnswer }
+  | { readonly type: 'organizer'; readonly action: OrganizerAction }
+  | { readonly type: 'organizer-changed'; readonly change: OrganizerChange }
+  | { readonly type: 'organizer-not-changed'; readonly change: OrganizerChange }
   | { readonly type: 'export'; readonly state: ExportState }
   | { readonly type: 'import'; readonly state: ImportState }
   | { readonly type: 'reload'; readonly saved: SavedData };
@@ -162,6 +194,19 @@ export function updateApp(state: AppState, action: AppAction): AppState {
         (exercise) => withAttempt(exercise, attempt),
       );
     }
+    case 'organizer':
+      return updateOrganizerOf(state, (organizer) => updateOrganizer(organizer, action.action));
+    case 'organizer-changed': {
+      const { saved } = session;
+      const organizer = applyChange(saved.organizer, action.change);
+      return updateOrganizerOf(withSaved(state, { ...saved, organizer }), (shown) =>
+        withChange(shown, action.change, saved.organizer),
+      );
+    }
+    case 'organizer-not-changed': {
+      const next = updateOrganizerOf(state, (shown) => withFailedChange(shown, action.change));
+      return screen.name === 'organizer' ? next : { ...next, notice: { type: 'change-not-saved' } };
+    }
     case 'export':
       return screen.name === 'data'
         ? { ...state, screen: { ...screen, exporting: action.state } }
@@ -184,18 +229,25 @@ function endsImport(next: ImportState): boolean {
 function navigate(state: ReadyState, action: NavigationAction): ReadyState {
   const { screen, learning, session } = state;
   const show = (next: Screen): ReadyState => ({ ...state, screen: next, notice: null });
+  const learn = (subject: Subject): Learning | null =>
+    learning?.subject.id === subject.id ? learning : startLearning(subject);
+  const study = (subject: Subject, topic: Topic, planned: PlannedStudy | null): Screen => {
+    const isKnown = progressOf(session.saved.progress, subject.id).has(topicCardId(topic.id));
+    return { name: 'study', topic, step: isKnown ? 'recall' : 'open', planned };
+  };
   switch (action.type) {
     case 'open-subject':
       return {
         ...show({ name: 'map' }),
-        learning:
-          learning?.subject.id === action.subject.id ? learning : startLearning(action.subject),
+        learning: learn(action.subject),
       };
-    case 'read-topic': {
-      if (learning === null) return state;
-      const progress = progressOf(session.saved.progress, learning.subject.id);
-      const isKnown = progress.has(topicCardId(action.topic.id));
-      return show({ name: 'study', topic: action.topic, step: isKnown ? 'recall' : 'open' });
+    case 'read-topic':
+      return learning === null ? state : show(study(learning.subject, action.topic, null));
+    case 'open-task': {
+      if (screen.name !== 'organizer') return state;
+      const { subject, topic, check } = action;
+      const organizer = { ...screen.organizer, message: null };
+      return { ...show(study(subject, topic, { check, organizer })), learning: learn(subject) };
     }
     case 'show-term':
       return show({ name: 'glossary', termId: action.termId });
@@ -206,7 +258,7 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
         exercise: startExercises(learning.subject, attemptsOf(state, learning.subject)),
       });
     case 'back':
-      return parentOf(screen) === null ? state : show({ name: 'map' });
+      return screen.name === 'study' ? show(behind(screen)) : state;
     case 'go': {
       const { section, now } = action;
       if (!isAvailable(state, section)) return state;
@@ -216,6 +268,10 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
         case 'subjects':
         case 'map':
           return show({ name: section });
+        case 'organizer': {
+          const planned = screen.name === 'study' ? screen.planned : null;
+          return show({ name: section, organizer: planned?.organizer ?? startOrganizer() });
+        }
         case 'glossary':
           return show({ name: 'glossary', termId: null });
         case 'data':
@@ -228,16 +284,23 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
 }
 
 export function isAvailable(state: ReadyState, section: Section): boolean {
-  return section === 'subjects' || section === 'data' || state.learning !== null;
+  const needsSubject = section === 'map' || section === 'review' || section === 'glossary';
+  return !needsSubject || state.learning !== null;
 }
 
 export function sectionOf(screen: Screen): Section {
-  if (screen.name === 'study') return 'map';
+  if (screen.name === 'study') return behind(screen).name;
   return screen.name === 'exercise' ? 'review' : screen.name;
 }
 
 export function parentOf(screen: Screen): Section | null {
-  return screen.name === 'study' ? 'map' : null;
+  return screen.name === 'study' ? behind(screen).name : null;
+}
+
+function behind({
+  planned,
+}: Extract<Screen, { name: 'study' }>): Extract<Screen, { name: 'map' | 'organizer' }> {
+  return planned === null ? { name: 'map' } : { name: 'organizer', organizer: planned.organizer };
 }
 
 export function dueCards({ learning, session }: ReadyState, now: number): readonly Card[] {
@@ -279,6 +342,7 @@ export function isWriting({ screen, learning }: ReadyState): boolean {
   return (
     ((screen.name === 'study' || screen.name === 'review') && screen.step === 'saving') ||
     (screen.name === 'exercise' && screen.exercise?.input === 'saving') ||
+    (screen.name === 'organizer' && screen.organizer.input.name === 'saving') ||
     (screen.name === 'data' && screen.importing.status === 'importing') ||
     learning?.map.cover?.step === 'saving'
   );
@@ -338,7 +402,7 @@ function afterReview(state: ReadyState, progress: CardProgress): ReadyState {
   };
   switch (screen.name) {
     case 'study':
-      return { ...reviewed, screen: { name: 'map' } };
+      return { ...reviewed, screen: behind(screen) };
     case 'review':
       return {
         ...reviewed,
@@ -379,12 +443,30 @@ function updateExerciseOf(
   return exercise === screen.exercise ? state : { ...state, screen: { ...screen, exercise } };
 }
 
+function updateOrganizerOf(
+  state: ReadyState,
+  change: (organizer: OrganizerState) => OrganizerState,
+): ReadyState {
+  const { screen } = state;
+  if (screen.name === 'study' && screen.planned !== null) {
+    const planned = { ...screen.planned, organizer: change(screen.planned.organizer) };
+    return { ...state, screen: { ...screen, planned } };
+  }
+  if (screen.name !== 'organizer') return state;
+  const organizer = change(screen.organizer);
+  if (organizer === screen.organizer) return state;
+  return withoutReviewNotice({ ...state, screen: { ...screen, organizer } });
+}
+
 type ChangeMap = (map: MapState, subject: Subject) => MapState;
 
 function updateMapOf(state: ReadyState, change: ChangeMap): ReadyState {
   const next = withMap(state, change);
-  if (next === state || state.notice?.type !== 'reviewed') return next;
-  return { ...next, notice: null };
+  return next === state ? state : withoutReviewNotice(next);
+}
+
+function withoutReviewNotice(state: ReadyState): ReadyState {
+  return state.notice?.type === 'reviewed' ? { ...state, notice: null } : state;
 }
 
 function withMap(state: ReadyState, change: ChangeMap): ReadyState {

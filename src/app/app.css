@@ -174,6 +174,12 @@ main[data-screen="subjects"] .page {
   max-width: 68rem;
 }
 
+main[data-screen="organizer"] .page {
+  gap: var(--osa-space-5);
+  max-width: 84rem;
+  padding: var(--osa-space-4) var(--osa-space-6) var(--osa-space-12);
+}
+
 /* Controls */
 
 button,
@@ -206,7 +212,8 @@ button:where(:not(.map-node)):hover,
 
 button.primary,
 button[aria-pressed="true"],
-.tab[aria-current="page"] {
+.tab[aria-current="page"],
+.day[aria-current="date"] {
   color: var(--osa-accent-on);
   background-color: var(--osa-accent-primary);
   border-color: var(--osa-accent-primary);
@@ -218,7 +225,8 @@ button.primary {
 
 button.primary:hover,
 button[aria-pressed="true"]:hover,
-.tab[aria-current="page"]:hover {
+.tab[aria-current="page"]:hover,
+.day[aria-current="date"]:hover {
   color: var(--osa-bg-canvas);
   background-color: var(--osa-text-primary);
   border-color: var(--osa-text-primary);
@@ -1234,5 +1242,443 @@ tr > :last-child {
 }
 
 .solution p {
+  color: var(--osa-text-secondary);
+}
+
+.quick-add {
+  display: grid;
+  gap: var(--osa-space-2);
+  width: 100%;
+}
+
+.quick-add-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--osa-space-3);
+}
+
+.quick-add-field {
+  display: flex;
+  align-items: center;
+  padding-inline-end: var(--osa-space-3);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-border-default);
+  border-radius: var(--osa-radius-md);
+  cursor: text;
+}
+
+.quick-add-field:hover {
+  border-color: var(--osa-text-primary);
+}
+
+.quick-add-field:has([aria-invalid="true"]) {
+  border-color: var(--osa-risk-high);
+}
+
+.quick-add-field input {
+  flex: 1;
+  min-width: 0;
+  height: var(--osa-target-size);
+  padding-inline: var(--osa-space-4);
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-family: var(--osa-font-mono);
+  appearance: none;
+}
+
+.quick-add-field input::placeholder {
+  color: var(--osa-text-secondary);
+  opacity: 1;
+}
+
+.quick-add-field .badge {
+  color: var(--osa-accent-primary);
+  background-color: var(--osa-bg-subtle);
+  white-space: nowrap;
+}
+
+.quick-add-reading {
+  font-weight: var(--osa-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.organizer {
+  display: grid;
+  gap: var(--osa-space-6);
+  width: 100%;
+}
+
+@media (min-width: 1100px) {
+  .organizer {
+    grid-template-columns: minmax(0, 3fr) minmax(24.5rem, 2fr);
+    align-items: start;
+  }
+}
+
+.organizer-column {
+  display: grid;
+  gap: var(--osa-space-5);
+  min-width: 0;
+}
+
+.organizer-card {
+  display: grid;
+  gap: var(--osa-space-3);
+  min-width: 0;
+  padding: var(--osa-space-5);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-border-subtle);
+  border-radius: var(--osa-radius-lg);
+}
+
+.organizer-card > * {
+  min-width: 0;
+}
+
+.organizer-card h2 {
+  font-size: var(--osa-text-lg);
+}
+
+.organizer-card .hint {
+  font-size: var(--osa-text-sm);
+}
+
+.rows {
+  display: grid;
+  gap: var(--osa-space-2);
+}
+
+.row {
+  display: grid;
+  align-items: center;
+  gap: 0 var(--osa-space-1);
+  min-width: 0;
+  padding: var(--osa-space-1) var(--osa-space-3) var(--osa-space-1) 0;
+  background-color: var(--osa-bg-canvas);
+  border: 1px solid var(--osa-border-subtle);
+  border-radius: var(--osa-radius-sm);
+}
+
+.task {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.entry {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  padding-block-end: var(--osa-space-3);
+  padding-inline-end: var(--osa-space-1);
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  width: var(--osa-target-size);
+  height: var(--osa-target-size);
+  border-radius: var(--osa-radius-sm);
+  cursor: pointer;
+}
+
+.check input {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  background-color: var(--osa-bg-surface);
+  border: 2px solid var(--osa-border-default);
+  border-radius: var(--osa-radius-sm);
+  font: inherit;
+  font-size: var(--osa-text-xs);
+  font-weight: var(--osa-weight-bold);
+  line-height: 1;
+  appearance: none;
+  cursor: pointer;
+}
+
+.check:hover input {
+  border-color: var(--osa-text-primary);
+}
+
+.check input:checked {
+  color: var(--osa-accent-on);
+  background-color: var(--osa-accent-primary);
+  border-color: var(--osa-accent-primary);
+}
+
+.check input:checked::before {
+  content: "✓" / "";
+}
+
+.quick-add-field:has(input:focus-visible),
+.check:has(input:focus-visible) {
+  outline: 2px solid var(--osa-focus-ring);
+  outline-offset: 2px;
+}
+
+.quick-add-field input:focus-visible,
+.check input:focus-visible {
+  outline: none;
+}
+
+.task-name,
+.entry-name {
+  display: grid;
+  min-width: 0;
+  padding: var(--osa-space-2);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+button.task-name {
+  background-color: transparent;
+  border-color: transparent;
+  border-radius: var(--osa-radius-sm);
+  text-align: start;
+}
+
+button.task-name:hover {
+  background-color: var(--osa-bg-subtle);
+  border-color: var(--osa-border-default);
+}
+
+.row-title {
+  font-weight: var(--osa-weight-semibold);
+}
+
+.row-meta {
+  color: var(--osa-text-secondary);
+  font-size: var(--osa-text-xs);
+  font-weight: var(--osa-weight-regular);
+}
+
+.row[data-done="true"] .row-title {
+  color: var(--osa-text-secondary);
+  text-decoration: line-through;
+}
+
+[data-reason] {
+  color: var(--osa-state-weak-fg);
+  background-color: var(--osa-state-weak-bg);
+}
+
+[data-reason="planned"] {
+  color: var(--osa-state-untouched-fg);
+  background-color: var(--osa-state-untouched-bg);
+}
+
+.glyph {
+  font-size: 1.35em;
+  line-height: 0.75;
+}
+
+.entry-status {
+  font-size: var(--osa-text-sm);
+  font-weight: var(--osa-weight-semibold);
+  text-align: end;
+}
+
+.risk-bar {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  padding-inline: var(--osa-space-3) var(--osa-space-2);
+}
+
+[data-segment] {
+  height: 10px;
+  border: 1px solid var(--osa-border-default);
+  border-radius: var(--osa-radius-pill);
+}
+
+[data-segment="filled"] {
+  background-color: currentColor;
+  border-color: currentColor;
+}
+
+[data-risk="low"] .entry-status,
+[data-risk="low"] .risk-bar,
+.agenda-risk[data-risk="low"],
+[data-mark="low"] .day-risk {
+  color: var(--osa-risk-low);
+}
+
+[data-risk="medium"] .entry-status,
+[data-risk="medium"] .risk-bar,
+.agenda-risk[data-risk="medium"],
+[data-mark="medium"] .day-risk {
+  color: var(--osa-risk-med);
+}
+
+[data-risk="high"] .entry-status,
+[data-risk="high"] .risk-bar,
+.agenda-risk[data-risk="high"],
+[data-mark="high"] .day-risk {
+  color: var(--osa-risk-high);
+}
+
+.entry > .icon-button,
+.calendar-steps .icon-button {
+  padding-inline: 0;
+}
+
+.entry > .icon-button {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.entry > .icon-button:hover {
+  background-color: var(--osa-bg-subtle);
+  border-color: var(--osa-border-default);
+}
+
+.undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--osa-space-2) var(--osa-space-4);
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.undo > :first-child {
+  flex: 1;
+}
+
+.completed summary {
+  min-height: var(--osa-target-size);
+  padding-block: var(--osa-space-3);
+  border-radius: var(--osa-radius-sm);
+  font-size: var(--osa-text-sm);
+  font-weight: var(--osa-weight-semibold);
+  cursor: pointer;
+}
+
+.calendar-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--osa-space-2);
+}
+
+.calendar-steps {
+  display: flex;
+  margin-inline-start: auto;
+  gap: var(--osa-space-1);
+  font-size: var(--osa-text-sm);
+}
+
+/* The spacing around the outer cells would make every day narrower. */
+.calendar {
+  width: calc(100% + 2 * var(--osa-space-1));
+  margin-inline: calc(-1 * var(--osa-space-1));
+  border-spacing: var(--osa-space-1);
+  border-collapse: separate;
+  table-layout: fixed;
+}
+
+.calendar :is(th, td) {
+  padding: 0;
+  border: 0;
+  text-align: center;
+}
+
+.calendar th {
+  color: var(--osa-text-secondary);
+  font-family: var(--osa-font-mono);
+  font-size: var(--osa-text-xs);
+  font-weight: var(--osa-weight-regular);
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 48px;
+  padding: 0;
+  background-color: var(--osa-bg-canvas);
+  border-radius: var(--osa-radius-sm);
+  font-family: var(--osa-font-mono);
+  font-size: var(--osa-text-sm);
+  font-weight: var(--osa-weight-regular);
+  line-height: 1.2;
+}
+
+.day[data-mark] {
+  background-color: var(--osa-bg-subtle);
+  font-weight: var(--osa-weight-semibold);
+}
+
+.day[data-outside] {
+  color: var(--osa-text-secondary);
+  border-style: dashed;
+}
+
+[aria-selected="true"] > .day {
+  border-color: var(--osa-accent-primary);
+  box-shadow: 0 0 0 1px var(--osa-accent-primary);
+}
+
+[aria-selected="true"] > .day[aria-current="date"] {
+  box-shadow: inset 0 0 0 2px var(--osa-bg-surface);
+}
+
+.day-marks {
+  display: flex;
+  justify-content: center;
+  gap: var(--osa-space-1);
+  font-family: var(--osa-font-ui);
+  font-size: var(--osa-text-xs);
+  line-height: 1.1;
+}
+
+.day[aria-current="date"] .day-risk {
+  color: inherit;
+}
+
+.agenda {
+  display: grid;
+  gap: var(--osa-space-3);
+  padding-top: var(--osa-space-3);
+  border-top: 1px solid var(--osa-border-subtle);
+  font-size: var(--osa-text-sm);
+}
+
+.agenda section {
+  display: grid;
+  gap: var(--osa-space-1);
+}
+
+.agenda h3 {
+  font-family: var(--osa-font-ui);
+  font-size: var(--osa-text-sm);
+}
+
+.agenda-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--osa-space-2);
+  overflow-wrap: anywhere;
+}
+
+.agenda-time {
+  font-family: var(--osa-font-mono);
+}
+
+.agenda-risk {
+  font-weight: var(--osa-weight-semibold);
+}
+
+.pace {
+  background-color: var(--osa-bg-subtle);
+}
+
+.pace p {
   color: var(--osa-text-secondary);
 }

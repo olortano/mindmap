@@ -75,11 +75,13 @@ function matchBare(press: KeyPress, singleKeys: boolean): Shortcut | null {
   return CHARACTER_KEYS.get(key) ?? null;
 }
 
+const TEXT_FIELDS = 'input:not([type="file"]):not([type="checkbox"]), textarea, select';
+
 /** Typing always wins, and so does the click that Space makes on a focused control. */
 function isAllowedOn(target: KeyTarget | null, shortcut: Shortcut): boolean {
   if (target === null) return true;
   if (target.isContentEditable) return false;
-  if (target.closest('input:not([type="file"]), textarea, select') !== null) return false;
+  if (target.closest(TEXT_FIELDS) !== null) return false;
   return shortcut.type !== 'reveal' || target.closest('button, a, summary, input') === null;
 }
 

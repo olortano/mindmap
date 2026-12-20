@@ -3,6 +3,7 @@ import { recordAnswer } from '../domain/exercises/attempt';
 import { drawTask } from '../domain/exercises/task';
 import type { Rating } from '../domain/fsrs/fsrs-state';
 import type { Subject, Topic } from '../domain/knowledge/subject';
+import { createEntry, EMPTY_ORGANIZER, type StudyCheck } from '../domain/organizer/entry';
 import { progressOf, recordReview } from '../domain/progress/card-progress';
 import type { ImportPreview, Snapshot } from '../domain/snapshot/snapshot';
 import { inMemoryDatabase } from '../testing/in-memory-database';
@@ -18,6 +19,7 @@ import {
   updateApp,
 } from './app-state';
 import type { Section } from './sections';
+import { localDate } from './when';
 
 const NOW = Date.UTC(2026, 0, 5, 12);
 
@@ -37,6 +39,7 @@ const session = {
     subjects: [subject, other],
     progress: [],
     attempts: [],
+    organizer: EMPTY_ORGANIZER,
     locale: null,
     theme: null,
     singleKeys: null,
@@ -67,7 +70,7 @@ function rate(state: ReadyState, rating: Rating = 'good', now = NOW): ReadyState
 
 describe('sections', () => {
   it('starts with the first subject, so that every section opens at once', () => {
-    for (const section of ['map', 'review', 'glossary', 'data'] as const) {
+    for (const section of ['map', 'review', 'organizer', 'glossary', 'data'] as const) {
       expect(run([go(section)]).screen.name).toBe(section);
     }
   });
@@ -80,7 +83,9 @@ describe('sections', () => {
     for (const section of ['map', 'review', 'glossary'] as const) {
       expect(run([go(section)], empty)).toBe(empty);
     }
-    expect(run([go('data')], empty).screen.name).toBe('data');
+    for (const section of ['organizer', 'data'] as const) {
+      expect(run([go(section)], empty).screen.name).toBe(section);
+    }
   });
 
   it('keeps the map as it was, and starts it anew for another subject', () => {
@@ -116,6 +121,120 @@ describe('study', () => {
     expect(isWriting(busy)).toBe(true);
     expect(run([{ type: 'back' }, go('data')], busy)).toBe(busy);
     expect(run([failed], busy).screen).toMatchObject({ name: 'study', topic, step: 'failed' });
+  });
+});
+
+describe('organizer', () => {
+  const exam = createEntry(
+    {
+      subjectId: 'astronomy',
+      kind: 'exam',
+      note: '',
+      date: localDate(NOW + 5 * 86_400_000),
+      time: null,
+      weight: 60,
+    },
+    'exam-1',
+    NOW,
+  );
+  const check: StudyCheck = { day: localDate(NOW), taskId: 'topic:astronomy/motion' };
+  const openTask: AppAction = {
+    type: 'open-task',
+    subject: other,
+    topic: other.topics[0] as Topic,
+    check,
+  };
+  const type = (text: string): AppAction => ({
+    type: 'organizer',
+    action: { type: 'type', text, isUnderstood: false },
+  });
+  const addExam: AppAction[] = [
+    { type: 'organizer', action: { type: 'add', entryId: exam.id } },
+    { type: 'organizer-changed', change: { type: 'save-entry', entry: exam } },
+  ];
+
+  it('shows a saved change at once, and keeps it when the user has left', () => {
+    const added = run([go('organizer'), ...addExam]);
+    expect(added.session.saved.organizer.entries).toEqual([exam]);
+    expect(added.screen).toMatchObject({ organizer: { message: { type: 'added' } } });
+    const left = run([go('map'), { type: 'organizer-changed', change: { type: 'check', check } }]);
+    expect(left.screen).toEqual({ name: 'map' });
+    expect(left.session.saved.organizer.checks).toEqual([check]);
+  });
+
+  it('says that a change failed, also when the user has left', () => {
+    const fails: AppAction = { type: 'organizer-not-changed', change: { type: 'check', check } };
+    const here = run([go('organizer'), fails]);
+    expect(here.screen).toMatchObject({ organizer: { message: { type: 'not-saved' } } });
+    expect(here.notice).toBeNull();
+    expect(run([go('organizer'), go('map'), fails]).notice).toEqual({ type: 'change-not-saved' });
+  });
+
+  it('offers to tick a rated task again when only the tick failed', () => {
+    const fails: AppAction = { type: 'organizer-not-changed', change: { type: 'check', check } };
+    const rated = rate(run([go('organizer'), openTask, fails]));
+    expect(rated.notice).toMatchObject({ type: 'reviewed' });
+    expect(rated.screen).toMatchObject({
+      name: 'organizer',
+      organizer: { message: { type: 'not-saved', change: { type: 'check', check } } },
+    });
+  });
+
+  it('lets nobody leave while an entry is being added', () => {
+    const busy = run([go('organizer'), ...addExam.slice(0, 1)]);
+    expect(isWriting(busy)).toBe(true);
+    expect(run([go('data')], busy)).toBe(busy);
+  });
+
+  it('opens a task in its subject and comes back to what was typed', () => {
+    const start = run([go('organizer'), type('stats ex')]);
+    const study = run([openTask], start);
+    expect(study.screen).toMatchObject({ name: 'study', step: 'open' });
+    expect(study.learning).toMatchObject({ subject: other, map: { selectedId: 'root' } });
+    const back: AppAction[] = [{ type: 'back' }, go('organizer')];
+    for (const action of back) {
+      expect(run([action], study).screen).toMatchObject({
+        name: 'organizer',
+        organizer: { text: 'stats ex' },
+      });
+    }
+  });
+
+  it('keeps the map when the task belongs to the open subject', () => {
+    const before = run([
+      { type: 'open-subject', subject: other },
+      onMap({ type: 'select', nodeId: 'motion' }),
+      go('organizer'),
+    ]);
+    expect(run([openTask], before).learning).toBe(before.learning);
+  });
+
+  it('returns with a message once the task is rated', () => {
+    const rated = rate(run([go('organizer'), openTask]));
+    expect(rated.screen.name).toBe('organizer');
+    expect(rated.notice).toMatchObject({ type: 'reviewed' });
+    expect(run([type('s')], rated).notice).toBeNull();
+  });
+
+  it('reads out what was typed, then what happened to it', () => {
+    const says = (state: ReadyState) => announcementOf(state, 'en', NOW);
+    expect(says(run([go('organizer'), type('astronomy')]))).toBe('');
+    expect(says(run([go('organizer'), type('exam tomorrow')]))).toMatch(
+      /^Exam · .+ · 60% of grade$/,
+    );
+    const added = run([go('organizer'), ...addExam]);
+    expect(says(added)).toBe('Added: Physics: Exam');
+    const ticked = run([{ type: 'organizer-changed', change: { type: 'check', check } }], added);
+    expect(says(ticked)).toBe('Done: Learn: Motion');
+  });
+
+  it('has no use for the keys that rate, cover or reveal', () => {
+    const state = run([go('organizer')]);
+    expect(openCard(state)).toBeNull();
+    for (const type of ['cover', 'focus', 'reveal', 'hint', 'back'] as const) {
+      const action = actionFor(state, { type }, NOW);
+      expect(action === null ? state : run([action], state)).toBe(state);
+    }
   });
 });
 
