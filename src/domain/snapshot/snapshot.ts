@@ -1,6 +1,8 @@
+import { daysInMonth, parseCivilDate, parseClockTime } from '../calendar/civil-date';
 import { topicCardId } from '../cards/cards';
 import {
   type Decoded,
+  type Decoder,
   decode,
   integer,
   isRecord,
@@ -24,19 +26,27 @@ import {
 } from '../fsrs/fsrs-state';
 import { SLUG, slug, subject } from '../knowledge/decode-subject';
 import type { Subject } from '../knowledge/subject';
+import {
+  EMPTY_ORGANIZER,
+  ENTRY_KINDS,
+  type Organizer,
+  type OrganizerEntry,
+  type StudyCheck,
+} from '../organizer/entry';
 import type { CardProgress } from '../progress/card-progress';
 
 export type { Problem, ProblemCode } from '../decoding/decoder';
 
 /** Everything the app keeps in SQLite. API keys live in the OS keychain and are never part of it. */
 export interface Snapshot {
-  readonly schemaVersion: 3;
+  readonly schemaVersion: 4;
   /** ISO 8601, UTC. */
   readonly exportedAt: string;
   readonly settings: Readonly<Record<string, string>>;
   readonly subjects: readonly Subject[];
   readonly progress: readonly CardProgress[];
   readonly attempts: readonly ExerciseAttempt[];
+  readonly organizer: Organizer;
 }
 
 export type ParsedSnapshot =
@@ -81,25 +91,59 @@ const attempt = refine(
     outcome !== 'correct' && cardId === null ? [{ path: 'cardId', code: 'missing' }] : [],
 );
 
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+const SUBJECT_SLUG = '(?=[^/]{1,64}/)[a-z0-9]+(?:-[a-z0-9]+)*';
+const civilDay = parsed(parseCivilDate);
+const boolean: Decoder<boolean> = (value, path, problems) => {
+  if (typeof value === 'boolean') return value;
+  problems.push({ path, code: 'wrong-type' });
+  return undefined;
+};
+
+const organizerEntry = object<OrganizerEntry>({
+  id: string(new RegExp(`^${UUID}`)),
+  subjectId: nullable(slug),
+  kind: oneOf(ENTRY_KINDS),
+  note: string(),
+  date: civilDay,
+  time: nullable(parsed(parseClockTime)),
+  weight: integer((value) => value >= 1 && value <= 100),
+  isCompleted: boolean,
+  updatedAt: timestamp,
+});
+
+const studyCheck = object<StudyCheck>({
+  day: civilDay,
+  taskId: string(new RegExp(`^(?:topic:${SUBJECT_SLUG}/${SLUG}|entry:${UUID})`)),
+});
+
 const contentFields = {
   exportedAt: string({ test: isUtcTimestamp }),
   settings: record(string()),
   subjects: list(subject, { uniqueBy: ['id'] }),
 };
 const progressField = list(cardProgress, { uniqueBy: ['subjectId', 'cardId'] });
+const attemptsField = list(attempt, { uniqueBy: ['subjectId', 'exerciseId', 'answeredAt'] });
 
 const snapshot = refine(
   object<Snapshot>({
-    schemaVersion: oneOf([3]),
+    schemaVersion: oneOf([4]),
     ...contentFields,
     progress: progressField,
-    attempts: list(attempt, { uniqueBy: ['subjectId', 'exerciseId', 'answeredAt'] }),
+    attempts: attemptsField,
+    organizer: object<Organizer>({
+      entries: list(organizerEntry, { uniqueBy: ['id'] }),
+      checks: list(studyCheck, { uniqueBy: ['day', 'taskId'] }),
+    }),
   }),
   checkAttemptCards,
 );
 
 /** SQLite links an attempt to its flashcard, so the file has to bring the flashcard along. */
-function checkAttemptCards({ progress, attempts }: Snapshot): Problem[] {
+function checkAttemptCards({
+  progress,
+  attempts,
+}: Pick<Snapshot, 'progress' | 'attempts'>): Problem[] {
   const cards = new Set(progress.map(progressKey));
   return attempts.flatMap(({ subjectId, cardId }, index): Problem[] =>
     cardId === null || cards.has(progressKey({ subjectId, cardId }))
@@ -108,7 +152,21 @@ function checkAttemptCards({ progress, attempts }: Snapshot): Problem[] {
   );
 }
 
-interface SnapshotVersion2 extends Omit<Snapshot, 'schemaVersion' | 'attempts'> {
+interface SnapshotVersion3 extends Omit<Snapshot, 'schemaVersion' | 'organizer'> {
+  readonly schemaVersion: 3;
+}
+
+const snapshotVersion3 = refine(
+  object<SnapshotVersion3>({
+    schemaVersion: oneOf([3]),
+    ...contentFields,
+    progress: progressField,
+    attempts: attemptsField,
+  }),
+  checkAttemptCards,
+);
+
+interface SnapshotVersion2 extends Omit<SnapshotVersion3, 'schemaVersion' | 'attempts'> {
   readonly schemaVersion: 2;
 }
 
@@ -146,10 +204,14 @@ export function parseSnapshot(json: string): ParsedSnapshot {
   if (!isRecord(data)) return reject({ path: '', code: 'wrong-type' });
   switch (data.schemaVersion) {
     case 1:
-      return toParsed(decode(snapshotVersion1, data), (old) => fromVersion2(fromVersion1(old)));
+      return toParsed(decode(snapshotVersion1, data), (old) =>
+        fromVersion3(fromVersion2(fromVersion1(old))),
+      );
     case 2:
-      return toParsed(decode(snapshotVersion2, data), fromVersion2);
+      return toParsed(decode(snapshotVersion2, data), (old) => fromVersion3(fromVersion2(old)));
     case 3:
+      return toParsed(decode(snapshotVersion3, data), fromVersion3);
+    case 4:
       return toParsed(decode(snapshot, data), (current) => current);
     default: {
       const code = Object.hasOwn(data, 'schemaVersion') ? 'unsupported-version' : 'missing';
@@ -174,8 +236,12 @@ function fromVersion1(old: SnapshotVersion1): SnapshotVersion2 {
   };
 }
 
-function fromVersion2(old: SnapshotVersion2): Snapshot {
+function fromVersion2(old: SnapshotVersion2): SnapshotVersion3 {
   return { ...old, schemaVersion: 3, attempts: [] };
+}
+
+function fromVersion3(old: SnapshotVersion3): Snapshot {
+  return { ...old, schemaVersion: 4, organizer: EMPTY_ORGANIZER };
 }
 
 function reject(problem: Problem): ParsedSnapshot {
@@ -191,6 +257,8 @@ export interface ImportPreview {
   readonly subjects: { readonly added: number; readonly kept: number };
   readonly progress: { readonly added: number; readonly updated: number; readonly kept: number };
   readonly attempts: { readonly added: number; readonly kept: number };
+  readonly entries: { readonly added: number; readonly updated: number; readonly kept: number };
+  readonly checks: { readonly added: number; readonly kept: number };
   readonly settings: { readonly added: number; readonly kept: number };
 }
 
@@ -198,17 +266,22 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
   const subjectIds = new Set(current.subjects.map(({ id }) => id));
   const attemptKeys = new Set(current.attempts.map(attemptKey));
   const progressOfCard = new Map(current.progress.map((item) => [progressKey(item), item]));
-  const progress = { added: 0, updated: 0, kept: 0 };
-  for (const item of incoming.progress) {
-    const local = progressOfCard.get(progressKey(item));
-    if (local === undefined) progress.added += 1;
-    else if (isLater(item, local)) progress.updated += 1;
-    else progress.kept += 1;
-  }
+  const entryOfId = new Map(current.organizer.entries.map((entry) => [entry.id, entry]));
+  const checkKeys = new Set(current.organizer.checks.map(checkKey));
   return {
     subjects: countAdded(incoming.subjects, ({ id }) => !subjectIds.has(id)),
-    progress,
+    progress: countChanged(
+      incoming.progress,
+      (item) => progressOfCard.get(progressKey(item)),
+      isLaterReview,
+    ),
     attempts: countAdded(incoming.attempts, (item) => !attemptKeys.has(attemptKey(item))),
+    entries: countChanged(
+      incoming.organizer.entries,
+      ({ id }) => entryOfId.get(id),
+      (entry, local) => entry.updatedAt > local.updatedAt,
+    ),
+    checks: countAdded(incoming.organizer.checks, (check) => !checkKeys.has(checkKey(check))),
     settings: countAdded(
       Object.keys(incoming.settings),
       (key) => !Object.hasOwn(current.settings, key),
@@ -217,9 +290,24 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
 }
 
 /** After the clock was set back, reviews share the latest date and only their count grows. */
-function isLater(item: CardProgress, local: CardProgress): boolean {
+function isLaterReview(item: CardProgress, local: CardProgress): boolean {
   const difference = item.fsrs.reviewedAt - local.fsrs.reviewedAt;
   return difference > 0 || (difference === 0 && item.reviewCount > local.reviewCount);
+}
+
+function countChanged<T>(
+  items: readonly T[],
+  localOf: (item: T) => T | undefined,
+  isLater: (item: T, local: T) => boolean,
+) {
+  const counts = { added: 0, updated: 0, kept: 0 };
+  for (const item of items) {
+    const local = localOf(item);
+    if (local === undefined) counts.added += 1;
+    else if (isLater(item, local)) counts.updated += 1;
+    else counts.kept += 1;
+  }
+  return counts;
 }
 
 function countAdded<T>(items: readonly T[], isNew: (item: T) => boolean) {
@@ -235,6 +323,18 @@ function attemptKey({ subjectId, exerciseId, answeredAt }: ExerciseAttempt): str
   return `${subjectId}/${exerciseId}/${answeredAt}`;
 }
 
+function checkKey({ day, taskId }: StudyCheck): string {
+  return `${day}/${taskId}`;
+}
+
+function parsed<T extends string>(parse: (text: string) => T | null): Decoder<T> {
+  const text = string({ test: (value) => parse(value) !== null });
+  return (value, path, problems) => {
+    const valid = text(value, path, problems);
+    return valid === undefined ? undefined : (parse(valid) ?? undefined);
+  };
+}
+
 /** `Date` is off limits in src/domain/, and it would also accept 30 February as 2 March. */
 function isUtcTimestamp(text: string): boolean {
   const match =
@@ -242,9 +342,4 @@ function isUtcTimestamp(text: string): boolean {
   if (match === null) return false;
   const [year, month, day] = match.slice(1).map(Number);
   return day !== undefined && day >= 1 && day <= daysInMonth(Number(year), Number(month));
-}
-
-function daysInMonth(year: number, month: number): number {
-  if (month === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
-  return [4, 6, 9, 11].includes(month) ? 30 : 31;
 }

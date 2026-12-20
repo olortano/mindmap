@@ -144,6 +144,20 @@ const VIOLATIONS: readonly Violation[] = [
     expected: ['kb-imports', 'Fix: user data and API keys must not reach KB exports'],
   },
   {
+    name: 'deadlines imported in src/kb/',
+    tool: 'imports',
+    file: 'src/kb/violation.ts',
+    content: "export type { OrganizerEntry } from '../domain/organizer/entry';\n",
+    expected: ['organizer-in-kb', 'Fix: keep them in src/storage/organizer.ts'],
+  },
+  {
+    name: 'deadlines reached from src/kb/ through the export format',
+    tool: 'imports',
+    file: 'src/kb/violation.ts',
+    content: "export type { Snapshot } from '../domain/snapshot/snapshot';\n",
+    expected: ['organizer-in-kb', 'Fix: keep them in src/storage/organizer.ts'],
+  },
+  {
     name: 'node:fs imported in src/domain/',
     tool: 'imports',
     file: 'src/domain/mastery/violation.ts',
