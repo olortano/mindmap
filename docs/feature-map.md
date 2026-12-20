@@ -22,6 +22,8 @@ Where each feature lives and what proves it works. Allowed imports between layer
 | API keys in the OS keychain                   | `src/secrets/`, `src-tauri/src/keychain.rs`                                               | No UI yet                                   | `src/secrets/api-key-secret.test.ts`, `cargo test`                                     |
 | Subject files in `$APPDATA/kb/`               | `src/kb/`                                                                                 | No UI yet                                   | `src/kb/`                                                                              |
 | AI requests                                   | `src/ai/`                                                                                 | No UI yet; the CSP blocks every remote host | `src/ai/send-request.test.ts`                                                          |
+| Numeric exercises                             | `src/domain/exercises/`, `src/app/ExerciseScreen.tsx`, `src/app/exercise-state.ts`        | In the UI                                   | `src/domain/exercises/`, `src/kb/starter-exercises.test.ts`, `pnpm verify:offline`     |
+| Exercise answers and their flashcards         | `src/storage/attempts.ts`, `src-tauri/migrations/0004_exercise_attempts.sql`              | In the UI                                   | `src/storage/attempts.test.ts`, `pnpm verify:offline`                                  |
 | Multiple-choice exercises                     | `src/domain/exercises/`                                                                   | No UI yet                                   | `multiple-choice.test.ts`                                                              |
 
 ## Guardrails

@@ -1,6 +1,6 @@
 /**
  * Drives the real desktop app with the network cut off and checks what a user would see: the first
- * start, recalling a covered map, a review session, a restart, moving all data to an empty install,
+ * start, recalling a covered map, a review session, numeric exercises, a restart, moving all data to an empty install,
  * and the layout of every screen. Writes screenshots, the steps of the study loop (walkthrough-*),
  * the exported files and report.json to artifacts/offline-boot/.
  * macOS only.
@@ -36,7 +36,7 @@ const LOCALES = ['pl', 'en'] as const;
 type Locale = (typeof LOCALES)[number];
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
-type Screen = 'subjects' | 'map' | 'study' | 'review' | 'glossary' | 'data';
+type Screen = 'subjects' | 'map' | 'study' | 'review' | 'exercise' | 'glossary' | 'data';
 
 interface Layout {
   readonly width: number;
@@ -261,10 +261,23 @@ interface ProgressRow {
   readonly fsrs_reviewed_at: number;
 }
 
+interface AttemptRow {
+  readonly subject_id: string;
+  readonly exercise_id: string;
+  readonly answered_at: number;
+  readonly variant: number;
+  readonly answer: number;
+  readonly unit: string;
+  readonly outcome: string;
+  readonly hints_used: number;
+  readonly card_id: string | null;
+}
+
 const TABLES = {
   settings: 'SELECT * FROM settings ORDER BY key',
   subjects: 'SELECT * FROM subjects ORDER BY id',
   progress: 'SELECT * FROM card_progress ORDER BY subject_id, card_id',
+  attempts: 'SELECT * FROM exercise_attempts ORDER BY subject_id, exercise_id, answered_at',
 };
 const REVIEW_COUNT = 'SELECT sum(review_count) AS total FROM card_progress';
 type Database = { [table in keyof typeof TABLES]: Record<string, unknown>[] };
@@ -283,11 +296,12 @@ function readDatabase(): Database {
     settings: query(TABLES.settings),
     subjects: query(TABLES.subjects),
     progress: query(TABLES.progress),
+    attempts: query(TABLES.attempts),
   };
 }
 
-const countRows = ({ settings, subjects, progress }: Database) =>
-  `${subjects.length} subjects, ${progress.length} reviewed cards, ${settings.length} settings`;
+const countRows = ({ settings, subjects, progress, attempts }: Database) =>
+  `${subjects.length} subjects, ${progress.length} reviewed cards, ${attempts.length} exercise answers, ${settings.length} settings`;
 
 function readSavedSetting(key: string): unknown {
   return query(TABLES.settings).find((row) => row.key === key)?.value;
@@ -494,6 +508,10 @@ async function checkCover(app: App): Promise<ShownNode[]> {
         await app.send(KEYS.space);
         await app.waitForValue(RATINGS_SHOWN, true);
         await photographStep(app, 'uncovered');
+        const hint = await app.evaluate<string>(
+          "document.querySelector('[data-leave-hint]').innerText.trim()",
+        );
+        check('Cover shows the way out', hint.endsWith('Esc'), hint);
         await app.send(KEYS.escape);
         await app.waitForValue(COVERED_COUNT, 0);
         await app.send(KEYS.z);
@@ -589,12 +607,251 @@ function isReviewed(
   );
 }
 
+const EXERCISE = {
+  subjectId: 'microeconomics',
+  id: 'equilibrium-price',
+  topicId: 'supply-and-demand',
+};
+const TOPIC_CARD = `topic:${EXERCISE.topicId}`;
+const FLASHCARD = `exercise:${EXERCISE.id}`;
+
+const VARIANT = "document.querySelector('[data-variant]')?.dataset.variant";
+const HINT_COUNT = "document.querySelector('[data-hints]')?.dataset.hints";
+const VERDICT = "document.querySelector('[data-verdict]')?.dataset.verdict";
+const BADGE = "document.querySelector('[data-queued]')?.dataset.queued";
+const ANSWER_FIELD = `document.querySelector('[data-action="answer"]')`;
+const SOLUTION_LINES = `[...document.querySelectorAll('[data-solution] li')].map((line) => line.innerText)`;
+
+async function openExercises(app: App): Promise<void> {
+  await goTo(app, 'subjects');
+  await app.click(`button[data-subject-id="${EXERCISE.subjectId}"]`);
+  await goTo(app, 'review');
+  await app.click('[data-tab="exercise"]');
+  await app.waitForScreen('exercise');
+}
+
+/** Goes back from wherever practice started to the first exercise. */
+async function openFirstExercise(app: App): Promise<void> {
+  await openExercises(app);
+  const isFirst = `(() => {
+    const button = document.querySelector('[data-action="previous-exercise"]');
+    button.click();
+    return button.ariaDisabled === 'true';
+  })()`;
+  await waitFor('the first exercise', () => app.evaluate<boolean>(isFirst), Boolean);
+}
+
+/** The prompt is the only place to read the numbers from, so the result is checked against it. */
+async function equilibriumPrice(app: App): Promise<number> {
+  const prompt = await app.evaluate<string>("document.querySelector('[data-prompt]').innerText");
+  const [, a, b, d, c] =
+    /Qd = (\d+) − (\d+) · P\D+Qs = (\d+) · P − (\d+)/.exec(prompt)?.map(Number) ?? [];
+  if (a === undefined || b === undefined || c === undefined || d === undefined) {
+    throw new Error(`No numbers in the prompt: ${prompt}`);
+  }
+  // Qd = Qs at the price P where a − bP = dP − c.
+  return (a + c) / (b + d);
+}
+
+async function sendAnswer(app: App, text: string, outcome: string): Promise<void> {
+  await app.evaluate(`(() => {
+    const field = ${ANSWER_FIELD};
+    field.value = ${JSON.stringify(text)};
+    field.form.requestSubmit();
+  })()`);
+  await app.waitForValue(VERDICT, outcome);
+}
+
+const savedProgress = (cardId: string) =>
+  query(TABLES.progress).find(
+    ({ subject_id, card_id }) => subject_id === EXERCISE.subjectId && card_id === cardId,
+  ) as ProgressRow | undefined;
+const savedAttempts = () =>
+  (query(TABLES.attempts) as unknown as AttemptRow[]).filter(
+    ({ subject_id, exercise_id }) =>
+      subject_id === EXERCISE.subjectId && exercise_id === EXERCISE.id,
+  );
+
+/** Bayesian Knowledge Tracing by hand: 10% slips, 20% lucky guesses, 15% learned per answer. */
+function masteryAfter(before: number, isRight: boolean): number {
+  const known = before * (isRight ? 0.9 : 0.1);
+  const unknown = (1 - before) * (isRight ? 0.2 : 0.8);
+  const posterior = known / (known + unknown);
+  return posterior + (1 - posterior) * 0.15;
+}
+
+const isNear = (value: number | undefined, expected: number) =>
+  value !== undefined && Math.abs(value - expected) < 1e-12;
+
+async function checkExercise(app: App): Promise<void> {
+  const startedAt = Date.now();
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openExercises(app);
+  const shown = await app.evaluate<string>(
+    "document.querySelector('[data-exercise-id]').dataset.exerciseId",
+  );
+  check('practice starts with the first exercise', shown === EXERCISE.id, shown);
+  const result = await equilibriumPrice(app);
+  await photographStep(app, 'exercise');
+
+  await app.send(KEYS.h);
+  await app.waitForValue(HINT_COUNT, '1');
+  await photographStep(app, 'exercise-hint');
+  await app.evaluate(`${ANSWER_FIELD}.focus()`);
+  await app.send(KEYS.h);
+  await app.waitForValue(`${ANSWER_FIELD}.value`, 'h');
+  const hints = await app.evaluate<string>(HINT_COUNT);
+  check('H shows a hint, and is only text in the answer field', hints === '1', `${hints} hint`);
+  await app.evaluate(`${ANSWER_FIELD}.form.requestSubmit()`);
+  await app.waitForValue("document.querySelector('[data-input]').dataset.input", 'invalid');
+  check(
+    'text that is not a number is no attempt',
+    savedAttempts().length === 0,
+    `${savedAttempts().length} attempts`,
+  );
+
+  const before = savedProgress(TOPIC_CARD);
+  await sendAnswer(app, (result * 2).toFixed(2).replace('.', ','), 'wrong-value');
+  const [wrong] = savedAttempts();
+  const flashcard = savedProgress(FLASHCARD);
+  const lowered = savedProgress(TOPIC_CARD);
+  check(
+    'a wrong answer is saved with its flashcard',
+    wrong?.outcome === 'wrong-value' &&
+      wrong.hints_used === 1 &&
+      wrong.card_id === FLASHCARD &&
+      wrong.answer === Number((result * 2).toFixed(2)) &&
+      isReviewed(flashcard, 1, startedAt),
+    `${JSON.stringify(wrong)} ${JSON.stringify(flashcard)}`,
+  );
+  check(
+    'a wrong answer lowers the topic by the expected amount',
+    isNear(lowered?.mastery, masteryAfter(before?.mastery ?? 0.2, false)) &&
+      (lowered?.mastery ?? 1) < (before?.mastery ?? 0.2),
+    `${before?.mastery} to ${lowered?.mastery}`,
+  );
+  const badge = await app.evaluate<string>(BADGE);
+  const focus = await app.evaluate<boolean>("document.activeElement.matches('[data-verdict]')");
+  check('the verdict has the focus and shows the flashcard', badge === FLASHCARD && focus, badge);
+  await photographStep(app, 'exercise-wrong');
+
+  for (const count of ['2', '3']) {
+    await app.send(KEYS.h);
+    await app.waitForValue(HINT_COUNT, count);
+  }
+  await app.waitForValue(`document.querySelector('[data-action="show-hint"]') === null`, true);
+  check('H shows the hints one by one until none is left', true, '3 of 3');
+  await photographStep(app, 'exercise-all-hints');
+
+  await app.click('[data-action="show-solution"]');
+  await app.waitForValue("document.querySelector('[data-solution]') !== null", true);
+  const lines = await app.evaluate<string[]>(SOLUTION_LINES);
+  const font = await app.evaluate<string>(
+    "getComputedStyle(document.querySelector('[data-solution] li')).fontFamily",
+  );
+  const last = Number(/([\d,]+) PLN$/.exec(lines.at(-1) ?? '')?.[1]?.replace(',', '.'));
+  check(
+    'the solution ends with the result and is set in IBM Plex Mono',
+    lines.length === 3 && last === Number(result.toPrecision(6)) && /^"?IBM Plex Mono\b/.test(font),
+    `${lines.join(' | ')} in ${font}`,
+  );
+  await photographStep(app, 'exercise-solution');
+
+  const variant = await app.evaluate<string>(VARIANT);
+  await app.click('[data-action="new-numbers"]');
+  await app.waitForValue(VARIANT, String(Number(variant) + 1));
+  const next = await equilibriumPrice(app);
+  // 0.6% off, where the exercise allows 1%.
+  await sendAnswer(app, `P = ${(next * 1.006).toFixed(4).replace('.', ',')} zł`, 'correct');
+  const right = savedAttempts().at(-1);
+  const raised = savedProgress(TOPIC_CARD);
+  check(
+    'an answer within the tolerance is correct',
+    right?.outcome === 'correct' && right.hints_used === 0 && right.answer !== next,
+    `${right?.answer} for ${next}`,
+  );
+  check(
+    'a correct answer raises the topic by the expected amount',
+    isNear(raised?.mastery, masteryAfter(lowered?.mastery ?? 0, true)) &&
+      raised?.review_count === (before?.review_count ?? 0) + 2,
+    `${lowered?.mastery} to ${raised?.mastery}`,
+  );
+  check(
+    'a correct answer reviews the flashcard that already exists',
+    right?.card_id === FLASHCARD && isReviewed(savedProgress(FLASHCARD), 2, startedAt),
+    JSON.stringify(savedProgress(FLASHCARD)),
+  );
+  const percent = await app.evaluate<string>("document.querySelector('[data-mastery]').innerText");
+  check(
+    'the page shows the saved mastery',
+    percent.includes(`${Math.round((raised?.mastery ?? 0) * 100)}%`),
+    percent,
+  );
+  await photographStep(app, 'exercise-correct');
+}
+
+/** After a restart the page shows nothing of the attempt itself, only that a flashcard waits. */
+async function checkExerciseAfterRestart(app: App): Promise<void> {
+  await openFirstExercise(app);
+  await app.waitForValue(BADGE, FLASHCARD);
+  const outcomes = savedAttempts().map(({ outcome }) => outcome);
+  check(
+    'attempts and the flashcard survive a restart',
+    isDeepStrictEqual(outcomes, ['wrong-value', 'correct']) &&
+      savedProgress(FLASHCARD)?.review_count === 2,
+    `${outcomes.join(', ')}, badge for ${FLASHCARD}`,
+  );
+  await photographStep(app, 'exercise-after-restart');
+}
+
+/** Stands in for waiting a month. Only while the app is closed. */
+function makeFlashcardDue(): void {
+  const sqlite = new DatabaseSync(join(APP_DATA, 'mindmap.db'));
+  try {
+    const { changes } = sqlite
+      .prepare('UPDATE card_progress SET fsrs_reviewed_at = fsrs_reviewed_at - ? WHERE card_id = ?')
+      .run(30 * 86_400_000, FLASHCARD);
+    if (changes !== 1) throw new Error(`Expected one ${FLASHCARD}, changed ${changes}`);
+  } finally {
+    sqlite.close();
+  }
+}
+
+async function checkFlashcard(app: App): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await goTo(app, 'subjects');
+  await app.click(`button[data-subject-id="${EXERCISE.subjectId}"]`);
+  await goTo(app, 'review');
+  const card = await app.evaluate<string>(
+    "document.querySelector('[data-card-id]').dataset.cardId",
+  );
+  const result = await equilibriumPrice(app);
+  await app.click('[data-action="reveal"]');
+  await app.waitForValue(RATINGS_SHOWN, true);
+  const line = (await app.evaluate<string[]>(SOLUTION_LINES)).at(-1) ?? '';
+  const shown = result.toPrecision(6).replace('.', ',').replace(/,?0+$/, '');
+  check(
+    'a due exercise comes back in the flashcards with its solution',
+    card === FLASHCARD && line.includes(shown),
+    `${card}: ${line}`,
+  );
+  await photographStep(app, 'exercise-flashcard');
+  await app.click('[data-rating="good"]');
+  await waitFor(
+    'the rating to be saved',
+    () => savedProgress(FLASHCARD)?.review_count,
+    (count) => count === 3,
+  );
+  check('the flashcard of an exercise is rated like any other', true, 'review 3 is in SQLite');
+}
+
 interface ExportFile {
   readonly schemaVersion: number;
   readonly exportedAt: string;
   readonly settings: Record<string, string>;
   readonly subjects: { readonly id: string }[];
   readonly progress: { fsrs: { stability: number } }[];
+  readonly attempts: object[];
 }
 
 /** With the macOS virtual key codes of the US layout. */
@@ -604,6 +861,7 @@ const KEYS = {
   space: { command: 'key', text: ' ', code: 49 },
   z: { command: 'key', text: 'z', code: 6 },
   f: { command: 'key', text: 'f', code: 3 },
+  h: { command: 'key', text: 'h', code: 4 },
   down: { command: 'key', text: '\uf701', code: 125 },
   up: { command: 'key', text: '\uf700', code: 126 },
   again: { command: 'key', text: '1', code: 18 },
@@ -631,7 +889,7 @@ async function exportTo(app: App, path: string): Promise<ExportFile> {
 
 function checkExport(file: ExportFile, database: Database): void {
   const expected = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     exportedAt: file.exportedAt,
     settings: Object.fromEntries(database.settings.map(({ key, value }) => [key, value])),
     subjects: database.subjects.map(({ content }) => JSON.parse(String(content))),
@@ -645,6 +903,17 @@ function checkExport(file: ExportFile, database: Database): void {
         difficulty: row.fsrs_difficulty,
         reviewedAt: row.fsrs_reviewed_at,
       },
+    })),
+    attempts: database.attempts.map((row) => ({
+      subjectId: row.subject_id,
+      exerciseId: row.exercise_id,
+      answeredAt: row.answered_at,
+      variant: row.variant,
+      answer: row.answer,
+      unit: row.unit,
+      outcome: row.outcome,
+      hintsUsed: row.hints_used,
+      cardId: row.card_id,
     })),
   };
   check('export holds every row', isDeepStrictEqual(file, expected), countRows(database));
@@ -665,7 +934,7 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
   const empty = readDatabase();
   check(
     'a new install starts without progress',
-    empty.progress.length === 0 && empty.settings.length === 0,
+    [empty.progress, empty.attempts, empty.settings].every(({ length }) => length === 0),
     countRows(empty),
   );
   await goTo(app, 'data');
@@ -701,6 +970,7 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
   const expected = [
     ...[0, 0, original.subjects.length],
     ...[original.progress.length, 0, 0],
+    ...[original.attempts.length, 0, 0],
     ...[original.settings.length, 0, 0],
   ].map(String);
   check(
@@ -780,7 +1050,7 @@ const INSTALL_AUDIT = `(() => {
     probe.remove();
     return color;
   };
-  const toTarget = (element) => element.labels?.[0] ?? element;
+  const toTarget = (element) => element.closest('label') ?? element;
   const controls = () =>
     [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [role="treeitem"]')]
       .map(toTarget)
@@ -884,6 +1154,12 @@ interface PageProblems {
   readonly dimmed: string[];
 }
 
+/** Away and back, so that nothing of the previous view is left. */
+async function openFreshExercise(app: App): Promise<void> {
+  await openFirstExercise(app);
+  await app.waitForValue(VERDICT, null);
+}
+
 const VIEWS: readonly { name: string; open: (app: App, file: ExportFile) => Promise<void> }[] = [
   { name: 'subjects', open: (app) => goTo(app, 'subjects') },
   { name: 'map', open: openMap },
@@ -921,6 +1197,38 @@ const VIEWS: readonly { name: string; open: (app: App, file: ExportFile) => Prom
       await goTo(app, 'review');
       await app.click('[data-action="reveal"]');
       await app.waitForValue(RATINGS_SHOWN, true);
+    },
+  },
+  { name: 'exercise', open: openFreshExercise },
+  {
+    name: 'exercise-hint',
+    open: async (app) => {
+      await openFreshExercise(app);
+      await app.click('[data-action="show-hint"]');
+      await app.waitForValue(HINT_COUNT, '1');
+    },
+  },
+  {
+    name: 'exercise-wrong',
+    open: async (app) => {
+      await openFreshExercise(app);
+      await sendAnswer(app, '1', 'wrong-value');
+    },
+  },
+  {
+    name: 'exercise-solution',
+    open: async (app) => {
+      await openFreshExercise(app);
+      await sendAnswer(app, '1', 'wrong-value');
+      await app.click('[data-action="show-solution"]');
+      await app.waitForValue("document.querySelector('[data-solution]') !== null", true);
+    },
+  },
+  {
+    name: 'exercise-correct',
+    open: async (app) => {
+      await openFreshExercise(app);
+      await sendAnswer(app, (await equilibriumPrice(app)).toFixed(2), 'correct');
     },
   },
   { name: 'glossary', open: (app) => goTo(app, 'glossary') },
@@ -1199,6 +1507,19 @@ async function checkSingleKeysOff(app: App): Promise<void> {
     isWholeMap && covered === 0 && revealed === 0 && reviews() === before && hints === 0,
     `${covered} covered, ${revealed} uncovered, ${reviews() - before} new reviews, ${hints} hints`,
   );
+  await openFirstExercise(app);
+  await app.send(KEYS.h);
+  // The button comes second: had H worked, two hints would be open.
+  await app.click('[data-action="show-hint"]');
+  await app.waitForValue(HINT_COUNT, '1');
+  const mentions = await app.evaluate<number>(
+    "document.querySelectorAll('[data-hints] kbd, [data-hints] [aria-keyshortcuts]').length",
+  );
+  check(
+    'H does nothing and is not mentioned with single-key shortcuts off, but the button works',
+    mentions === 0,
+    `1 hint from the button, ${mentions} mentions`,
+  );
   await app.send({ command: 'key', text: '5', code: 23, mod: true });
   await app.waitForScreen('data');
   check('arrows, Escape and Command+5 work with single-key shortcuts off', true, 'all acted');
@@ -1306,6 +1627,8 @@ async function main(): Promise<void> {
       const chosen = query(TABLES.settings);
       await checkCover(app);
       await checkReview(app);
+      await checkExercise(app);
+      await openMap(app);
       const nodes = await readNodes(app);
       for (const { setting } of CHOICES) {
         await choose(app, setting, String(chosen.find(({ key }) => key === setting)?.value));
@@ -1320,6 +1643,7 @@ async function main(): Promise<void> {
       await app.send({ command: 'resize', ...WALKTHROUGH_LAYOUT });
       await checkRestart(app, original, nodes);
       await photographStep(app, 'after-restart');
+      await checkExerciseAfterRestart(app);
     });
     check(
       'a restart changes nothing in SQLite',
@@ -1339,7 +1663,9 @@ async function main(): Promise<void> {
       'equal except exportedAt',
     );
 
+    makeFlashcardDue();
     await runApp('restart after import', null, async (app) => {
+      await checkFlashcard(app);
       await checkRestart(app, original, nodes);
       await chooseSingleKeys(app, true);
       await checkCancelledExport(app);
