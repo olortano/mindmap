@@ -35,6 +35,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0005_organizer.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 6,
+            description: "keep tutor conversations",
+            sql: include_str!("../migrations/0006_tutor.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
