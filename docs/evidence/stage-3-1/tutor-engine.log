@@ -1,0 +1,327 @@
+Clean checkout of ce5e851297aa538cc3e3842cb8bd8e6ea399934a
+
+$ pnpm exec vitest run --reporter=verbose src/domain/tutor
+
+ RUN  v5.1.2 <scratch>/clean
+
+ ✓ src/domain/tutor/redact-api-keys.test.ts > replaces sk-sentinel0123456789abcdef wherever it stands 2ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > replaces sk-proj-sentinel_0123456789-abcdef wherever it stands 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > replaces sk-ant-api03-sentinel-0123456789 wherever it stands 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > replaces sk-or-v1-sentinel0123456789abcdef wherever it stands 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > replaces xai-sentinel0123456789abcdef wherever it stands 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > replaces AIzaSentinel0123456789_abcdefghijklmnop wherever it stands 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > replaces pplx-sentinel0123456789abcdef wherever it stands 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > replaces gsk_sentinel0123456789abcdef wherever it stands 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > replaces hf_sentinel0123456789abcdef wherever it stands 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > replaces a key behind a name 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > keeps "sk-learn-linear-regression" 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > keeps "What is risk-neutral-probability-2?" 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > keeps "zysk-krancowy-w-roku-2026-i-potem" 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > keeps "sk-123" 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > keeps "Co to jest popyt?" 0ms
+ ✓ src/domain/tutor/redact-api-keys.test.ts > reads a long hostile text at once 1ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > accepts openai at null 2ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > accepts openrouter at null 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > accepts ollama at http://localhost:11434/v1 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > accepts lm-studio at http://127.0.0.1:1234/v1 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > accepts custom at https://llm.example.com/v1 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > accepts custom at http://localhost:8080/v1 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects openai with model "m" at https://example.com/v1 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects ollama with model "m" at null 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects ollama with model "m" at https://example.com/v1 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects custom with model "m" at http://example.com/v1 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects custom with model "m" at http://localhost.example.com/v1 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects custom with model "m" at https://user:password@example.com/v1 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects custom with model "m" at https://example.com/v1?key=1 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects custom with model "m" at https://example.com/v1/ 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects custom with model "m" at https://example.com/sk-sentinel01234567… 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects openai with model "sk-sentinel0123456789abcdef" at null 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects openai with model "" at null 0ms
+ ✓ src/domain/tutor/provider.test.ts > providerSettings > rejects unknown with model "m" at null 0ms
+ ✓ src/domain/tutor/provider.test.ts > keyAccountOf > names one key per cloud provider and none for local apps 0ms
+ ✓ src/domain/tutor/provider.test.ts > keyAccountOf > keeps the keys of different custom origins apart 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "topic: costs-and-profit\n\nZysk rośnie." 2ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "topic: costs-and-profit\nZysk rośnie." 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "\n\n  Topic: costs-and-profit  \r\n\r\nZysk rośnie.\r\n" 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "**Topic:** `costs-and-profit`\n\nZysk rośnie." 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "**topic: costs-and-profit**\n\nZysk rośnie." 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "### TOPIC: <costs-and-profit>\nZysk rośnie." 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "> - `topic: costs-and-profit`.\nZysk rośnie." 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "Temat: \"costs-and-profit\"\nZysk rośnie." 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "topic: costs-and-profit – Koszty i zysk\nZysk rośnie." 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "topic: costs-and-profit (Koszty i zysk)\nZysk rośnie." 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "topic: `costs-and-profit`, supply-and-demand\nZysk rośnie." 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "<think>\ntopic: demand\nHm.\n</think>\n\ntopic: costs-and-profit\n\nZysk rośnie." 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads the topic from "Hm.</think>topic: costs-and-profit\nZysk rośnie." 0ms
+ ✓ src/domain/tutor/reply.test.ts > drops the line without a topic from "topic: none\n\nHi" 0ms
+ ✓ src/domain/tutor/reply.test.ts > drops the line without a topic from "**Topic:** None.\nHi" 0ms
+ ✓ src/domain/tutor/reply.test.ts > drops the line without a topic from "topic:\nHi" 0ms
+ ✓ src/domain/tutor/reply.test.ts > keeps all of "Topic sentences open a paragraph." 0ms
+ ✓ src/domain/tutor/reply.test.ts > keeps all of "Topic: demand is the first thing to learn." 0ms
+ ✓ src/domain/tutor/reply.test.ts > keeps all of "Topic: demand is the first thing to learn.\nThen comes supply." 0ms
+ ✓ src/domain/tutor/reply.test.ts > keeps all of "Topic: supply-side economics\nIt is a theory." 0ms
+ ✓ src/domain/tutor/reply.test.ts > keeps all of "Topic: demand, the first thing to learn." 0ms
+ ✓ src/domain/tutor/reply.test.ts > keeps all of "Topical: demand" 0ms
+ ✓ src/domain/tutor/reply.test.ts > keeps all of "Demand falls.\ntopic: price-elasticity" 0ms
+ ✓ src/domain/tutor/reply.test.ts > keeps all of "Two\n\nparagraphs" 0ms
+ ✓ src/domain/tutor/reply.test.ts > finds no text in "" 0ms
+ ✓ src/domain/tutor/reply.test.ts > finds no text in " \r\n " 0ms
+ ✓ src/domain/tutor/reply.test.ts > finds no text in "topic: costs-and-profit" 0ms
+ ✓ src/domain/tutor/reply.test.ts > finds no text in "topic: costs-and-profit\n\n" 0ms
+ ✓ src/domain/tutor/reply.test.ts > keeps the lines and the indentation of the answer 0ms
+ ✓ src/domain/tutor/reply.test.ts > reads a long hostile line at once after "topic:" 1ms
+ ✓ src/domain/tutor/reply.test.ts > reads a long hostile line at once after "topic: a" 1ms
+ ✓ src/domain/tutor/reply.test.ts > reads a long hostile line at once after "_" 0ms
+ ✓ src/domain/tutor/topics.test.ts > rankTopics > counts a title above a term, a summary and a body 5ms
+ ✓ src/domain/tutor/topics.test.ts > rankTopics > counts a title above all the other fields together 0ms
+ ✓ src/domain/tutor/topics.test.ts > rankTopics > prefers the topic that has more words of the question 0ms
+ ✓ src/domain/tutor/topics.test.ts > rankTopics > ignores filler words and keeps the order of the subject for ties 0ms
+ ✓ src/domain/tutor/topics.test.ts > resolveTopic > accepts an id of the subject in any case and with spaces around it 0ms
+ ✓ src/domain/tutor/topics.test.ts > resolveTopic > offers the three best topics for null 0ms
+ ✓ src/domain/tutor/topics.test.ts > resolveTopic > offers the three best topics for "costs" 0ms
+ ✓ src/domain/tutor/topics.test.ts > resolveTopic > offers the three best topics for "" 0ms
+ ✓ src/domain/tutor/topics.test.ts > resolveTopic > offers the first topics when nothing matches 0ms
+ ✓ src/domain/tutor/topics.test.ts > resolveTopic > offers both topics of a subject with two 0ms
+ ✓ src/domain/tutor/topics.test.ts > resolveTopic > pins the only topic and offers nothing without topics 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > cena and cenie are one word 3ms
+ ✓ src/domain/tutor/words.test.ts > Polish > cena and cen are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > cena and cenach are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > popyt and popytu are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > popyt and popycie are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > koszt and koszcie are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > krańcowy and krańcowego are one word 1ms
+ ✓ src/domain/tutor/words.test.ts > Polish > zmienna and zmiennych are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > elastyczność and elastyczności are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > linia and linii are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > wzór and wzorze are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > próg and progiem are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > rozkład and rozkładzie are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > równowaga and równowadze are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > rynek and rynku are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > matematyka and matematyce are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > stopa and stóp are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > błąd and błędu are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > błąd and błędzie are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > przeciętny and przecietnego are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > mediana and MEDIANĘ are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > mediana and medianę are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > cena and cenzura are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > cena and cenny are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > cena and cennik are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > koszt and koszyk are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > popyt and podaż are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > normalny and norma are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > hipoteza and hipoteka are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > wariancja and wariant are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > wartość and wart are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > mediana and media are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > p and po are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > oko and oku are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > Polish > 100 and 1000 are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > English > curve and curves are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > English > loss and losses are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > English > elasticity and elasticities are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > English > hypothesis and hypotheses are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > English > demand and Demand's are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > English > demand and demand’s are one word 0ms
+ ✓ src/domain/tutor/words.test.ts > English > variance and variant are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > English > variance and variable are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > English > the and they are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > English > risk and risky are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > English > cost and costly are two words 0ms
+ ✓ src/domain/tutor/words.test.ts > English > p and ps are two words 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish microeconomics term in "O elastyczności cenowej popytu." 6ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish microeconomics term in "Wzrost kosztu krańcowego" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish microeconomics term in "Mowa o popycie" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish microeconomics term in "poniżej cen równowagi" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish microeconomics term in "PRZECIĘTNYM KOSZTEM ZMIENNYM" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish microeconomics term in "na linii budżetu" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish microeconomics term in "przecietny koszt zmienny" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish statistics term in "Bez błędu standardowego." 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish statistics term in "w rozkładzie dwumianowym" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish statistics term in "odrzucamy hipotezę zerową" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish statistics term in "przy wartości p równej 0,03" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the Polish statistics term in "Dwie wariancje" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the English term in "Draw two indifference curves" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the English term in "the break even points" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the English term in "Compare null hypotheses" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links the English term in "Small p‑values" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links nothing in "Cenzura i cenny towar" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links nothing in "koszt, a krańcowy zysk" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links nothing in "koszt. Krańcowy punkt" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links nothing in "wartość popytu" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links nothing in "Wariant i media" 1ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links nothing in "poziom wody" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links nothing in "A variant of the p test" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links nothing in "price / elasticity of supply" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > links nothing in "" 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > positions > count characters of the original text, which folding makes shorter or longer 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > positions > span a line break and several spaces inside a term 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > positions > come in the order of the text, with every mention 0ms
+ ✓ src/domain/tutor/glossary-terms.test.ts > prefers the longest term wherever terms overlap 0ms
+ ✓ src/domain/tutor/quiz.test.ts > quizQuestions > asks about the terms in the question first and then about those of the topic 5ms
+ ✓ src/domain/tutor/quiz.test.ts > quizQuestions > offers the right term among distinct ones and prefers those of the same topic 0ms
+ ✓ src/domain/tutor/quiz.test.ts > quizQuestions > puts the right answer in different places 0ms
+ ✓ src/domain/tutor/quiz.test.ts > quizQuestions > has no questions without a fitting term 0ms
+ ✓ src/domain/tutor/quiz.test.ts > quizQuestions > needs two terms with different names 0ms
+ ✓ src/domain/tutor/quiz.test.ts > quizExercise > shows the definition and the names in the language of the app 0ms
+ ✓ src/domain/tutor/quiz.test.ts > quizExercise > is null when the knowledge base has dropped any of the terms 0ms
+ ✓ src/domain/tutor/build-prompt.test.ts > system text > names the answer language and the subject in that language 6ms
+ ✓ src/domain/tutor/build-prompt.test.ts > system text > holds the pinned topic with its definitions and no other topic for "Co to jest zysk?" 0ms
+ ✓ src/domain/tutor/build-prompt.test.ts > system text > holds the pinned topic with its definitions and no other topic for "pogoda" 0ms
+ ✓ src/domain/tutor/build-prompt.test.ts > system text > adds the topic of a question that leaves the pinned topic 1ms
+ ✓ src/domain/tutor/build-prompt.test.ts > system text > holds the best topics when null is pinned 0ms
+ ✓ src/domain/tutor/build-prompt.test.ts > system text > holds the best topics when "dropped-topic" is pinned 0ms
+ ✓ src/domain/tutor/build-prompt.test.ts > system text > lists every topic id with its title and asks for the topic line 0ms
+ ✓ src/domain/tutor/build-prompt.test.ts > system text > asks to say when the knowledge base does not cover the question 1ms
+ ✓ src/domain/tutor/build-prompt.test.ts > messages > sends a typed question as it is 1ms
+ ✓ src/domain/tutor/build-prompt.test.ts > messages > turns the button simpler into its instructions 0ms
+ ✓ src/domain/tutor/build-prompt.test.ts > messages > turns the button example into its instructions 0ms
+ ✓ src/domain/tutor/build-prompt.test.ts > messages > turns the button analogy into its instructions 0ms
+ ✓ src/domain/tutor/build-prompt.test.ts > messages > names the question with content when the last one only asked to repeat 0ms
+ ✓ src/domain/tutor/build-prompt.test.ts > messages > names the question also when it is older than the messages that are sent 1ms
+ ✓ src/domain/tutor/build-prompt.test.ts > messages > joins neighbours of one role, so that the roles take turns 0ms
+ ✓ src/domain/tutor/build-prompt.test.ts > messages > sends the last 12 messages and starts with the student 1ms
+ ✓ src/domain/tutor/build-prompt.test.ts > messages > never sends an API key 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > reads every field 3ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts provider as {"provider":"anthropic","model":"claude-opus-5-5","baseUrl":null} 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.subjectId as "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.startedAt as 0 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.startedAt as 253402300799999 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.topic.pinnedAt as 0 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.messages.0.sentAt as 253402300799999 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.messages.0.sentAt as 13 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.messages.2.request as "example" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.messages.2.request as "analogy" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.messages.0.text as " " 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.quizzes.0.askedAt as 15 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.quizzes.0.questions.0.chosenId as null 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.quizzes.0.questions.0.chosenId as "path" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.quizzes.0.questions.0.optionIds as ["path","speed","time"] 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.0.quizzes.0.questions.0.termId as "speed" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > accepts threads.1.messages as [{"role":"student","request":"question","text":"Czym jest prędkość? 🚗","sentAt":10},{"role":"tutor","request":null,"text":"To…","sentAt":11},{"role":"student","request":"simpler","text":"","sentAt":12}] 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when provider is undefined 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when provider.apiKey is "secret" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when provider.baseUrl is null 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when provider.baseUrl is "http://example.com/v1" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when provider.provider is "skynet" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads is undefined 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when apiKey is "secret" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.apiKey is "secret" 1ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.1.id is "0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b6" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.id is "0B9F3C52-6D1E-4C8A-9F07-2A5D8E41C3B6" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.id is "0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b60" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.id is "thread-1" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.subjectId is "Physics" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.subjectId is "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.subjectId is null 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.startedAt is -1 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.startedAt is 253402300800000 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.startedAt is 0.5 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.topic is undefined 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.topic.topicId is "a b" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.topic.topicId is null 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.topic.pinnedAt is null 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.topic.pinnedAt is -1 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.0.role is "system" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.0.request is null 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.0.request is "poem" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.0.request is "simpler" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.0.text is "" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.0.text is "\ud800" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.1.request is "question" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.1.text is "" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.2.text is "Prościej" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.1.sentAt is 10 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.1.sentAt is -1 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.messages.1.sentAt is 10000000000000000 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.quizzes.1.askedAt is 13 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.quizzes.1.askedAt is -1 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.quizzes.0.questions is [] 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.quizzes.0.questions.0.termId is "time" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.quizzes.0.questions.0.termId is "Path" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.quizzes.0.questions.0.chosenId is "time" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.quizzes.0.questions.0.chosenId is undefined 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.quizzes.0.questions.0.optionIds is ["speed","path","speed"] 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.quizzes.0.questions.0.optionIds is ["speed","path","a","b","c"] 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > names the path when threads.0.quizzes.0.questions.0.optionIds.0 is "Speed!" 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > refuses a quiz question with one option 0ms
+ ✓ src/domain/tutor/decode-tutor.test.ts > tutorData > takes API keys out of messages of both roles 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a typed question > is saved and sent to the model 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a typed question > comes after the start of the thread also when the clock was set back 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a typed question > changes nothing when it has only spaces 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a typed question > is sent again without a second copy after a failed request 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a typed question > is saved next to a different one that got no answer 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a reply > is saved without its topic line and pins the topic 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a reply > moves the pin to another topic and leaves the same one alone 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a reply > offers topics and keeps the old pin after "Bez tematu." 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a reply > offers topics and keeps the old pin after "topic: none\nBez tematu." 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a reply > offers topics and keeps the old pin after "topic: weather\nBez tematu." 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a reply > changes nothing when it is empty: "" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a reply > changes nothing when it is empty: "  \n" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a reply > changes nothing when it is empty: "topic: costs\n" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a reply > changes nothing when no question waits for it 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a reply > offers nothing in a subject without topics 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > choosing a topic > pins it 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > choosing a topic > changes nothing for an unknown topic 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > starts a quiz and is saved before it 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Co to jest koszt krańcowy?" is repeated by "wyjaśnij mi proszę jeszcze raz KOSZTY KRAŃCOWE!" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Co to jest koszt krańcowy?" is repeated by "krańcowy koszt" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Co to jest koszt krańcowy?" is repeated by "Nadal nie rozumiem kosztu krancowego" 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Co to jest koszt krańcowy?" is repeated by "wyjaśnij jeszcze raz" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Co to jest koszt krańcowy?" is repeated by "nie rozumiem" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in en "What is marginal cost?" is repeated by "Please explain marginal costs again" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in en "What is marginal cost?" is repeated by "I still don't understand the marginal cost" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in en "What is marginal cost?" is repeated by "explain again" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Policz zysk 5 - 3" is repeated by "policz zysk 5 - 3 jeszcze raz" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Co to jest koszt krańcowy?" is not repeated by "Co to jest koszt krańcowy produkcji?" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Co to jest koszt krańcowy?" is not repeated by "Co to jest koszt?" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Co to jest koszt krańcowy?" is not repeated by "Dlaczego koszt krańcowy?" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Czy koszt krańcowy rośnie?" is not repeated by "Czy koszt krańcowy nie rośnie?" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Policz zysk 5 - 3" is not repeated by "Policz zysk 3 - 5" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Ile to 6 : 3?" is not repeated by "Ile to 6 - 3?" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Ile to 2 · 3?" is not repeated by "Ile to 2 : 3?" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in pl "Czy zysk > 0?" is not repeated by "Czy zysk < 0?" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in en "What is marginal cost?" is not repeated by "Why is marginal cost rising?" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > in en "What is marginal cost?" is not repeated by "What is marginal cost not?" 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > is not "pl" "Dziękuję!", not even said twice 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > is not "pl" "Ok, rozumiem, dzięki", not even said twice 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > is not "pl" "Hej", not even said twice 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > is not "en" "Thank you", not even said twice 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > is not "en" "Ok, I understand, thanks!", not even said twice 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > starts the quiz also when the app closed right after the question was saved 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > asks about the topic of that question when a later one has moved the pin 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > is found behind other questions 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > does not count before it was answered 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > asks about the failed question after "nie rozumiem", not about an older one 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > "dlaczego?" belongs to the question before it 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > uses the best topic when none is pinned 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a repeated question > goes to the model when the glossary cannot make a quiz 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > during a quiz > "Co to jest koszt krańcowy?" shows the same quiz 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > during a quiz > "koszty krańcowe" shows the same quiz 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > during a quiz > "nie rozumiem" shows the same quiz 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > during a quiz > another question or a button leaves it and gets an answer 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > during a quiz > choosing a topic keeps the quiz open 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > during a quiz > the same question gets a lecture when the knowledge base has dropped a term 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > after a quiz > a finished one is followed by a lecture, and only then by the next quiz 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > after a quiz > a left one is followed by a lecture, and only then by the next quiz 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > after a quiz > saves the question again, because the quiz answered the first copy 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > answering a quiz > goes through the questions and then waits 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > answering a quiz > turns a wrong answer into a card to review again 1ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > answering a quiz > gives no card for a right answer 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > answering a quiz > a double click does not answer the next question 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > answering a quiz > changes nothing for an option that is not offered or without a quiz 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > answering a quiz > keeps the first answer 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a style button > does nothing before the first answer 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a style button > saves an empty message and never starts a quiz 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > a style button > is sent again without a second copy after a failed request 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > keeps API keys of the student and of the model out of every change 0ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > any conversation > is the same again for the same input 83ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > any conversation > can be rebuilt from its saved changes 26ms
+ ✓ src/domain/tutor/tutor-machine.test.ts > any conversation > has times that only grow, and quizzes 48ms
+
+ Test Files  10 passed (10)
+      Tests  315 passed (315)
+   Start at  14:55:24
+   Duration  379ms (tests 43%, transform 26%, import 26%, worker 5%)
+

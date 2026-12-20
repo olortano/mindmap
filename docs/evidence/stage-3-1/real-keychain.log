@@ -1,0 +1,13 @@
+The app at af59896 with a test page, the real macOS Keychain and a key made up for this test.
+src-tauri/src/keychain.rs and src/secrets/keychain.ts have not changed since.
+
+PASS  the keychain starts without the entry
+PASS  a missing key reads as null
+PASS  the key is saved
+PASS  macOS Keychain has the entry
+PASS  plain HTTP to another host is refused: {"error":"invalid-account"}
+PASS  Rust wrote nothing to stderr: ""
+PASS  the key survives a restart
+PASS  the key is deleted
+PASS  macOS Keychain has no entry left
+PASS  Rust wrote nothing to stderr: ""
