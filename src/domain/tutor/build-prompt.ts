@@ -3,11 +3,10 @@ import type { PromptMessage, TutorPrompt } from './prompt';
 import { questionsOf } from './questions';
 import { redactApiKeys } from './redact-api-keys';
 import type { TutorMessage, TutorRequest, TutorThread } from './thread';
-import { pinnedTopic, rankTopics } from './topics';
+import { bestTopic, pinnedTopic, rankTopics } from './topics';
 import type { Locale } from './words';
 
 interface Style {
-  /** Stands before the question in the message that a button sends. */
   readonly task: string;
   readonly rules: readonly string[];
 }
@@ -49,9 +48,9 @@ const LANGUAGES: Readonly<Record<Locale, string>> = { pl: 'Polish', en: 'English
 
 const MAX_MESSAGES = 12;
 /** A model on the student's computer may read only about 4000 tokens. */
-const MAX_UNPINNED_TOPICS = 2;
+const MAX_TOPICS = 2;
 
-/** For a thread whose last message is from the student. That message decides the style. */
+/** For a thread whose last message is from the student. */
 export function buildPrompt(subject: Subject, thread: TutorThread, locale: Locale): TutorPrompt {
   const sections: readonly (readonly [string, string])[] = [
     [
@@ -92,11 +91,10 @@ function howToExplain(last: TutorMessage | undefined): string {
 function knowledgeBase(subject: Subject, thread: TutorThread, locale: Locale): string {
   const pinned = pinnedTopic(subject, thread);
   const question = questionsOf(thread.messages, locale).at(-1)?.text ?? '';
-  const topics = pinned
-    ? [pinned]
-    : rankTopics(subject, question, locale)
-        .slice(0, MAX_UNPINNED_TOPICS)
-        .flatMap((id) => subject.topics.find((topic) => topic.id === id) ?? []);
+  const ids = pinned
+    ? [pinned.id, bestTopic(subject, question, locale)?.id]
+    : rankTopics(subject, question, locale).slice(0, MAX_TOPICS);
+  const topics = subject.topics.filter(({ id }) => ids.includes(id));
   return topics.map((topic) => describeTopic(topic, subject, locale)).join('\n\n') || 'Empty.';
 }
 

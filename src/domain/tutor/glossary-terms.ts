@@ -10,7 +10,7 @@ export interface TermMatch {
 
 const GAP_IN_TERM = /^[\s\-\u2010\u2011]*$/;
 
-/** Finds every mention of a term in any inflected form. Where two overlap, the longer one wins. */
+/** Matches inflected forms too. Where two terms overlap, the one with more words wins. */
 export function findTerms(
   text: string,
   glossary: readonly GlossaryTerm[],

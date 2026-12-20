@@ -1,5 +1,5 @@
 import { termCardId } from '../cards/cards';
-import type { Subject } from '../knowledge/subject';
+import type { Subject, Topic } from '../knowledge/subject';
 import { type AskedQuestion, isSameContent, questionsOf } from './questions';
 import { quizExercise, quizQuestions } from './quiz';
 import { redactApiKeys } from './redact-api-keys';
@@ -103,26 +103,49 @@ export function activeQuiz(thread: TutorThread): Quiz | null {
 
 function askQuestion(thread: TutorThread, text: string, context: TutorContext): TutorStep {
   if (text === '') return unchanged(thread);
-  if (isPending(thread, 'question', text)) return askModel(unchanged(thread));
   const { subject, locale, now, random } = context;
-  const sentAt = timeAfter(thread, now);
-  const asked = addMessage(thread, { role: 'student', request: 'question', text, sentAt });
-  const question = questionsOf(asked.thread.messages, locale).at(-1);
-  if (question === undefined) return askModel(asked);
+  const isSaved = isPending(thread, 'question', text);
+  const asked = isSaved
+    ? unchanged(thread)
+    : addMessage(thread, {
+        role: 'student',
+        request: 'question',
+        text,
+        sentAt: timeAfter(thread, now),
+      });
+  const { messages } = asked.thread;
+  const question = questionsOf(messages, locale).at(-1);
+  if (question === undefined || question.sentAt !== messages.at(-1)?.sentAt) return askModel(asked);
 
-  const earlier = questionsOf(thread.messages, locale);
+  const earlier = questionsOf(messages.slice(0, -1), locale);
   const isRepeated = ({ content }: AskedQuestion) =>
     isSameContent(content, question.content, locale);
   if (canShowQuiz(thread, context) && earlier.slice(-1).some(isRepeated)) return unchanged(thread);
   const quizzedAt = thread.quizzes.at(-1)?.askedAt ?? 0;
   const answered = earlier.filter(({ isAnswered, sentAt }) => isAnswered && sentAt > quizzedAt);
-  if (!answered.some(isRepeated)) return askModel(asked);
+  const repeated = answered.findLast(isRepeated);
+  if (repeated === undefined) return askModel(asked);
 
-  const topic = pinnedTopic(subject, thread) ?? bestTopic(subject, question.text, locale);
+  const topic = topicOf(repeated, thread, context);
   const questions = quizQuestions(subject, question.text, topic, locale, random);
   if (questions.length === 0) return askModel(asked);
   const quiz = { askedAt: timeAfter(asked.thread, now), questions };
   return record(asked, { type: 'start-quiz', threadId: thread.id, quiz });
+}
+
+/** The pinned topic, unless a later question has moved the pin. */
+function topicOf(
+  { text, sentAt }: AskedQuestion,
+  thread: TutorThread,
+  { subject, locale }: TutorContext,
+): Topic | null {
+  const next = thread.messages.find(
+    (message) => message.request === 'question' && message.sentAt > sentAt,
+  );
+  const isMoved = next !== undefined && (thread.topic?.pinnedAt ?? 0) > next.sentAt;
+  const pinned = pinnedTopic(subject, thread);
+  const best = bestTopic(subject, text, locale);
+  return isMoved ? (best ?? pinned) : (pinned ?? best);
 }
 
 function pressButton(
@@ -219,7 +242,7 @@ function canShowQuiz(thread: TutorThread, { subject, locale }: TutorContext): bo
   return question !== undefined && quizExercise(question, subject.glossary, locale) !== null;
 }
 
-/** Where the first question without an answer is, or -1. */
+/** The first question without an answer, or -1. */
 function positionIn(quiz: Quiz): number {
   return quiz.questions.findIndex(({ chosenId }) => chosenId === null);
 }

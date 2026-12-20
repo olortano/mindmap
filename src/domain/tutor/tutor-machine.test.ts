@@ -116,6 +116,12 @@ describe('a typed question', () => {
     expect(step.next).toEqual({ type: 'ask-model' });
   });
 
+  it('comes after the start of the thread also when the clock was set back', () => {
+    const late = startThread('t', 'micro', NOW);
+    const { thread } = advanceTutor(late, ask(COST), context({ now: NOW - 500 }));
+    expect(thread.messages[0]?.sentAt).toBe(NOW + 1);
+  });
+
   it('changes nothing when it has only spaces', () => {
     const step = play([ask(' \n\t')]);
     expectNothing(step, empty);
@@ -253,6 +259,8 @@ describe('a repeated question', () => {
     ['pl', 'Co to jest koszt krańcowy?', 'Dlaczego koszt krańcowy?'],
     ['pl', 'Czy koszt krańcowy rośnie?', 'Czy koszt krańcowy nie rośnie?'],
     ['pl', 'Policz zysk 5 - 3', 'Policz zysk 3 - 5'],
+    ['pl', 'Ile to 6 : 3?', 'Ile to 6 - 3?'],
+    ['pl', 'Ile to 2 · 3?', 'Ile to 2 : 3?'],
     ['pl', 'Czy zysk > 0?', 'Czy zysk < 0?'],
     ['en', 'What is marginal cost?', 'Why is marginal cost rising?'],
     ['en', 'What is marginal cost?', 'What is marginal cost not?'],
@@ -260,6 +268,43 @@ describe('a repeated question', () => {
     const step = play([ask(first), LECTURE, ask(second)], { locale });
     expect(typesOf(step)).toEqual(['add-message']);
     expect(step.next).toEqual({ type: 'ask-model' });
+  });
+
+  it.each([
+    ['pl', 'Dziękuję!'],
+    ['pl', 'Ok, rozumiem, dzięki'],
+    ['pl', 'Hej'],
+    ['en', 'Thank you'],
+    ['en', 'Ok, I understand, thanks!'],
+  ] as const)('is not "%s" "%s", not even said twice', (locale, text) => {
+    const start = [ask(locale === 'pl' ? COST : 'What is marginal cost?'), LECTURE, ask(text)];
+    expect(play(start, { locale }).next.type).toBe('ask-model');
+    expect(play([...start, reply('x'), ask(text)], { locale }).next.type).toBe('ask-model');
+    const after = [...start, reply('x'), ask(locale === 'pl' ? 'nie rozumiem' : 'explain again')];
+    expect(play(after, { locale }).next.type).toBe('show-quiz');
+  });
+
+  it('starts the quiz also when the app closed right after the question was saved', () => {
+    const before = play([ask(COST), LECTURE]).thread;
+    const [saved] = advanceTutor(before, ask(COST), context()).changes;
+    if (saved === undefined) throw new Error('expected a saved question');
+    const step = advanceTutor(applyTutorChange(before, saved), ask(COST), context());
+    expect(typesOf(step)).toEqual(['start-quiz']);
+    expect(step.next).toEqual({ type: 'show-quiz', position: 0 });
+  });
+
+  it('asks about the topic of that question when a later one has moved the pin', () => {
+    const profit = ask('Kiedy firma ma zysk?');
+    const other = [ask('Co to jest popyt?'), reply('topic: market\nx')];
+    const termsOf = (events: readonly TutorEvent[]) =>
+      activeQuiz(play(events).thread)?.questions.map(({ termId }) => termId);
+    const costs = ['marginal-cost', 'profit', 'break-even'];
+    expect(termsOf([profit, LECTURE, profit])).toEqual(costs);
+    expect(termsOf([profit, reply('topic: market\nx'), profit])).toEqual(['demand', 'shortage']);
+    expect(termsOf([profit, LECTURE, ...other, profit])).toEqual(costs);
+    const unknown = ask('pogoda');
+    expect(termsOf([unknown, LECTURE, unknown])).toEqual(costs);
+    expect(termsOf([unknown, LECTURE, ...other, unknown])).toEqual(['demand', 'shortage']);
   });
 
   it('is found behind other questions', () => {

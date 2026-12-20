@@ -1,6 +1,6 @@
 import type { ProviderSettings } from './provider';
 
-/** A typed question, or one of the buttons "Prościej", "Na przykładzie" and "Analogia". */
+/** `question` is typed, the others are buttons. */
 export const TUTOR_REQUESTS = ['question', 'simpler', 'example', 'analogy'] as const;
 export type TutorRequest = (typeof TUTOR_REQUESTS)[number];
 
@@ -10,7 +10,7 @@ export type TutorMessage =
       readonly role: 'student';
       readonly request: TutorRequest;
       readonly text: string;
-      /** Epoch milliseconds, later than everything before it in the thread. */
+      /** Epoch milliseconds. */
       readonly sentAt: number;
     }
   | {
@@ -30,7 +30,7 @@ export interface QuizQuestion {
 }
 
 export interface Quiz {
-  /** Epoch milliseconds, later than everything before it in the thread. */
+  /** Epoch milliseconds. */
   readonly askedAt: number;
   readonly questions: readonly QuizQuestion[];
 }
@@ -40,7 +40,7 @@ export interface PinnedTopic {
   readonly pinnedAt: number;
 }
 
-/** Messages and quizzes are only ever added, each in order of time. The rest is worked out from them. */
+/** Messages and quizzes are each in order of time. */
 export interface TutorThread {
   readonly id: string;
   readonly subjectId: string;
@@ -51,7 +51,6 @@ export interface TutorThread {
   readonly quizzes: readonly Quiz[];
 }
 
-/** One change of a thread. Each is saved with one SQL statement. */
 export type TutorChange =
   | { readonly type: 'start-thread'; readonly thread: TutorThread }
   | { readonly type: 'add-message'; readonly threadId: string; readonly message: TutorMessage }
@@ -61,7 +60,6 @@ export type TutorChange =
       readonly type: 'answer-quiz';
       readonly threadId: string;
       readonly askedAt: number;
-      /** Position of the question in the quiz. */
       readonly position: number;
       readonly chosenId: string;
     };

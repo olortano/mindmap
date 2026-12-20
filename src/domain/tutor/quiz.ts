@@ -8,10 +8,7 @@ import type { Locale } from './words';
 const MAX_QUESTIONS = 3;
 const MAX_OPTIONS = 4;
 
-/**
- * Asks about the terms that the student's question names, then about those of the topic. Empty when
- * no term fits or the glossary has nothing to choose between.
- */
+/** Empty when no term fits or the glossary has nothing to choose between. */
 export function quizQuestions(
   subject: Subject,
   question: string,
@@ -50,7 +47,6 @@ export function quizExercise(
   };
 }
 
-/** Terms with different names, those that share a topic with the right one first. */
 function distractorsOf(
   right: GlossaryTerm,
   { glossary, topics }: Subject,

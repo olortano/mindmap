@@ -10,7 +10,8 @@ export interface Word {
   readonly spellings: readonly [string, ...string[]];
 }
 
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’]\p{L}+)*|[\p{Sm}*/%^]|(?<!\p{L})-(?=\d)/gu;
+const WORD =
+  /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’]\p{L}+)*|[\p{Sm}*/%^]|[:·-](?<=\d\s*[:·-])(?=\s*\d)|(?<!\p{L})-(?=\d)/gu;
 
 /**
  * Noun and adjective endings after folding, so `a` also stands for `ą`. Two forms of one word take
@@ -47,12 +48,11 @@ export function wordsOf(text: string, locale: Locale): readonly Word[] {
   }));
 }
 
-/** True for two forms of one word. Words shorter than 3 letters have to be equal. */
+/** True for two forms of one word. */
 export function isSameWord(a: Word, b: Word, locale: Locale): boolean {
   return a.spellings.some((one) => b.spellings.some((other) => isInflected(one, other, locale)));
 }
 
-/** True when both are the same words in the same order. */
 export function areSameWords(a: readonly Word[], b: readonly Word[], locale: Locale): boolean {
   return (
     a.length === b.length &&

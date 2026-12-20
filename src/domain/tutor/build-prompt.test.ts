@@ -62,11 +62,25 @@ describe('system text', () => {
     expect(systemFor(thread, 'en')).toContain('Microeconomics');
   });
 
-  it('holds the pinned topic with its definitions and no other topic', () => {
-    const system = systemFor(threadOf(['Co to jest popyt?'], 'costs-and-profit'));
-    expect(system).toContain('Treść costs-and-profit.');
-    expect(system).toContain('koszt krańcowy: Koszt kolejnej sztuki.');
-    expect(system).not.toContain('Treść supply-and-demand.');
+  it.each(['Co to jest zysk?', 'pogoda'])(
+    'holds the pinned topic with its definitions and no other topic for "%s"',
+    (question) => {
+      const system = systemFor(threadOf([question], 'costs-and-profit'));
+      expect(system).toContain('Treść costs-and-profit.');
+      expect(system).toContain('koszt krańcowy: Koszt kolejnej sztuki.');
+      expect(system).not.toContain('Treść supply-and-demand.');
+      expect(system).not.toContain('Treść consumer-choice.');
+    },
+  );
+
+  it('adds the topic of a question that leaves the pinned topic', () => {
+    const thread = threadOf(
+      ['Co to jest popyt?', 'T: a', 'A koszt krańcowy?'],
+      'supply-and-demand',
+    );
+    expect(systemFor(thread)).toContain('Treść supply-and-demand.');
+    expect(systemFor(thread)).toContain('koszt krańcowy: Koszt kolejnej sztuki.');
+    expect(systemFor(thread)).not.toContain('Treść consumer-choice.');
   });
 
   it.each([null, 'dropped-topic'])('holds the best topics when %j is pinned', (topicId) => {
@@ -110,6 +124,13 @@ describe('messages', () => {
   it('names the question with content when the last one only asked to repeat', () => {
     const last = messagesFor('Co to jest zysk?', 'T: a', 'wyjaśnij jeszcze raz', 'T: b', 'simpler');
     expect(last.at(-1)?.text).toContain('"Co to jest zysk?"');
+  });
+
+  it('names the question also when it is older than the messages that are sent', () => {
+    const rounds = Array.from({ length: 7 }, () => ['T: a', 'simpler'] as const).flat();
+    const messages = messagesFor('Co to jest zysk?', ...rounds);
+    expect(messages.map(({ text }) => text)).not.toContain('Co to jest zysk?');
+    expect(messages.at(-1)?.text).toContain('"Co to jest zysk?"');
   });
 
   it('joins neighbours of one role, so that the roles take turns', () => {

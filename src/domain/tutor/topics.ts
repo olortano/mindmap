@@ -10,7 +10,7 @@ export type TopicResolution =
 
 const MAX_CHIPS = 3;
 
-/** Each weight is above the sum of the smaller ones, so a title beats all the rest together. */
+/** For one word of the question, the title beats all the other fields together. */
 const WEIGHTS = { title: 8, terms: 4, summary: 2, body: 1 } as const;
 
 /** All topic ids, the best match first and ties in the order of the subject. */
@@ -18,7 +18,6 @@ export function rankTopics(subject: Subject, question: string, locale: Locale): 
   return scoredTopics(subject, question, locale).map(({ topic }) => topic.id);
 }
 
-/** Null when no topic has a word of the question. */
 export function bestTopic(subject: Subject, question: string, locale: Locale): Topic | null {
   const [best] = scoredTopics(subject, question, locale);
   return best !== undefined && best.score > 0 ? best.topic : null;

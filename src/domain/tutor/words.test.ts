@@ -26,6 +26,7 @@ describe('Polish', () => {
     ['rozkład', 'rozkładzie'],
     ['równowaga', 'równowadze'],
     ['rynek', 'rynku'],
+    ['matematyka', 'matematyce'],
     ['stopa', 'stóp'],
     ['błąd', 'błędu'],
     ['błąd', 'błędzie'],
@@ -48,6 +49,7 @@ describe('Polish', () => {
     ['wartość', 'wart'],
     ['mediana', 'media'],
     ['p', 'po'],
+    ['oko', 'oku'],
     ['100', '1000'],
   ])('%s and %s are two words', (a, b) => {
     expect([areForms(a, b, 'pl'), areForms(b, a, 'pl')]).toEqual([false, false]);

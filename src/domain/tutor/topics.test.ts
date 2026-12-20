@@ -43,6 +43,18 @@ describe('rankTopics', () => {
     expect(rankTopics(subject, 'What is a cost?', 'en')).toEqual(order);
   });
 
+  it('counts a title above all the other fields together', () => {
+    const subject = subjectWith(
+      topic('rest', {
+        summary: same('koszt'),
+        body: same('koszt'),
+        glossaryIds: ['marginal-cost'],
+      }),
+      topic('title', { title: same('koszt') }),
+    );
+    expect(rankTopics(subject, 'koszt', 'pl')).toEqual(['title', 'rest']);
+  });
+
   it('prefers the topic that has more words of the question', () => {
     const subject = subjectWith(
       topic('demand', { title: same('popyt') }),
