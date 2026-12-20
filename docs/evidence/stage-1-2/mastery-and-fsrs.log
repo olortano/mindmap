@@ -1,0 +1,157 @@
+
+ RUN  v5.1.2 .
+
+ ✓ src/domain/mastery/knowledge-tracing.test.ts > updateMastery > matches a hand-computed Bayesian update 2ms
+ ✓ src/domain/mastery/knowledge-tracing.test.ts > updateMastery > approaches certainty over a streak of correct answers without passing it 1ms
+ ✓ src/domain/mastery/knowledge-tracing.test.ts > updateMastery > rejects values that are not probabilities 0ms
+ ✓ src/domain/knowledge/outline.test.ts > reads the map depth-first with children in file order 2ms
+ ✓ src/domain/knowledge/outline.test.ts > cuts out a branch as an outline of its own 0ms
+ ✓ src/domain/knowledge/outline.test.ts > focuses the branch of a2 on a2 0ms
+ ✓ src/domain/knowledge/outline.test.ts > focuses the branch of a1 on a 0ms
+ ✓ src/domain/knowledge/outline.test.ts > focuses the branch of b1 on b 0ms
+ ✓ src/domain/knowledge/outline.test.ts > focuses the branch of root on null 0ms
+ ✓ src/domain/knowledge/outline.test.ts > focuses the branch of c on null 0ms
+ ✓ src/domain/knowledge/outline.test.ts > focuses the branch of unknown on null 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > from a2x, next leads to b 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > from b, previous leads to a2x 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > from a2x, parent leads to a2 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > from a, child leads to a1 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > from a2, first leads to root 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > from a2, last leads to c 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > from root, previous leads to root 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > from root, parent leads to root 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > from c, next leads to c 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > from a1, child leads to a1 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > from unknown, next leads to unknown 0ms
+ ✓ src/domain/knowledge/outline.test.ts > stepFrom > does not leave a focused branch 0ms
+ ✓ src/domain/knowledge/search.test.ts > puts names that start with the query first, then word starts, then the rest 3ms
+ ✓ src/domain/knowledge/search.test.ts > finds "lodz" 0ms
+ ✓ src/domain/knowledge/search.test.ts > finds "ŁÓDŹ" 0ms
+ ✓ src/domain/knowledge/search.test.ts > finds "h0" 0ms
+ ✓ src/domain/knowledge/search.test.ts > finds "  rownowagi   cena " 0ms
+ ✓ src/domain/knowledge/search.test.ts > finds "cena starczylo" 0ms
+ ✓ src/domain/knowledge/search.test.ts > finds "cena łódź" 0ms
+ ✓ src/domain/knowledge/search.test.ts > finds "   " 0ms
+ ✓ src/domain/knowledge/search.test.ts > finds "(.*" 0ms
+ ✓ src/domain/knowledge/search.test.ts > searches in the language of the interface only 0ms
+ ✓ src/domain/exercises/multiple-choice.test.ts > shuffleOptions > replays the same order for the same seed 2ms
+ ✓ src/domain/exercises/multiple-choice.test.ts > shuffleOptions > keeps every option and tracks the correct one 4ms
+ ✓ src/domain/exercises/multiple-choice.test.ts > shuffleOptions > puts the correct option in every position about equally often 4ms
+ ✓ src/domain/exercises/multiple-choice.test.ts > isCorrect > accepts only the correct option 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > accepts a subject that uses every field 4ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects id set to "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" 1ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects id set to "two--dashes" 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects title set to {"pl":"Fizyka"} 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects mindMap.nodes set to [] 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects mindMap.nodes.1.parentId set to undefined 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects mindMap.nodes.1.topicId set to null 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects mindMap.nodes.1.topicId set to "rest" 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects mindMap.nodes.1.id set to "root" 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects mindMap.nodes.0.parentId set to "motion" 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects mindMap.nodes.1.parentId set to null 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects mindMap.nodes.1.parentId set to "nowhere" 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects mindMap.nodes.1.parentId set to "motion" 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects topics.0.glossaryIds.0 set to 7 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects topics.0.sourceRef.type set to "slides" 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects topics.0.sourceRef.url set to "javascript:alert(1)" 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects glossary.0.definition.en set to "\n" 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects glossary.1 set to {"id":"speed","term":{"pl":"speed (pl)","en":"speed"},"definition":{"pl":"Distance over time. (pl)","en":"Distance over time."},"sourceRef":{"type":"own-words","note":"Written for tests."}} 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects exercises.0.parameters set to [] 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects exercises.0.parameters.0.name set to "2x" 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects exercises.0.parameters.0.min set to 10.5 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects exercises.0.parameters.0.max set to 10 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects exercises.0.parameters.0.step set to 7 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects exercises.0.parameters.1.step set to 0 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects exercises.0.answer.formula set to "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" 1ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects exercises.0.answer.tolerance.value set to 1 0ms
+ ✓ src/domain/knowledge/decode-subject.test.ts > rejects nodes that only lead to each other 0ms
+ ✓ src/domain/fsrs/fsrs-state.test.ts > reviewCard > starts a card rated again like the reference implementation 1ms
+ ✓ src/domain/fsrs/fsrs-state.test.ts > reviewCard > starts a card rated hard like the reference implementation 0ms
+ ✓ src/domain/fsrs/fsrs-state.test.ts > reviewCard > starts a card rated good like the reference implementation 0ms
+ ✓ src/domain/fsrs/fsrs-state.test.ts > reviewCard > starts a card rated easy like the reference implementation 0ms
+ ✓ src/domain/fsrs/fsrs-state.test.ts > reviewCard > follows the reference implementation through a history of reviews 1ms
+ ✓ src/domain/fsrs/fsrs-state.test.ts > reviewCard > counts a review within 24 hours as a same-day review 0ms
+ ✓ src/domain/fsrs/fsrs-state.test.ts > reviewCard > uses fractions of a day 0ms
+ ✓ src/domain/fsrs/fsrs-state.test.ts > reviewCard > does not move the review date back when the clock does 0ms
+ ✓ src/domain/fsrs/fsrs-state.test.ts > reviewCard > keeps a card always rated again within the limits of the model 0ms
+ ✓ src/domain/fsrs/fsrs-state.test.ts > reviewCard > keeps a card always rated easy within the limits of the model 0ms
+ ✓ src/domain/progress/card-progress.test.ts > recordReview > starts from a mastery of 0.2 1ms
+ ✓ src/domain/progress/card-progress.test.ts > recordReview > counts only `again` as a wrong answer 0ms
+ ✓ src/domain/progress/card-progress.test.ts > recordReview > continues from the previous progress 1ms
+ ✓ src/domain/progress/card-progress.test.ts > knowledgeState > is untouched 0ms
+ ✓ src/domain/progress/card-progress.test.ts > knowledgeState > is weak 0ms
+ ✓ src/domain/progress/card-progress.test.ts > knowledgeState > is weak 0ms
+ ✓ src/domain/progress/card-progress.test.ts > knowledgeState > is mastered 0ms
+ ✓ src/domain/progress/card-progress.test.ts > moves a card from untouched to weak, to mastered and back, with its review dates 0ms
+ ✓ src/domain/progress/card-progress.test.ts > finds the progress of one subject by card 0ms
+ ✓ src/domain/cards/cards.test.ts > cardsOf > gives one card per topic, then nodes and terms, in reading order 1ms
+ ✓ src/domain/cards/cards.test.ts > cardsOf > gives a node card its parent and all the siblings 0ms
+ ✓ src/domain/cards/cards.test.ts > cardsOf > gives a root a card only when it has a topic 0ms
+ ✓ src/domain/cards/cards.test.ts > nodeStates > shares the state of a topic between its nodes and sums up in the root 1ms
+ ✓ src/domain/cards/cards.test.ts > nodeStates > shows the own state of the node a branch starts with 0ms
+ ✓ src/domain/cards/cards.test.ts > reviewQueue > puts the most overdue card first and cards never reviewed last 0ms
+ ✓ src/domain/cards/cards.test.ts > reviewQueue > takes a card in from the moment it is due 1ms
+ ✓ src/domain/cards/cards.test.ts > reviewQueue > limits the cards that were never reviewed 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > round-trips every field, including progress on a card the file does not have 3ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > writes readable JSON that ends with a newline 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > accepts an export of an empty database 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > keeps a setting named __proto__ as plain data 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": 1" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "[]" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "null" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": 3, \"cards\": []}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": \"2\"}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"__proto__\": {\"schemaVersion\": 1}}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is 1767225600000 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31T12:00:00+01:00" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-02-29T12:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-04-31T12:00:00.000Z" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-00T12:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31T24:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.theme is true 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.font size is 12 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.theme is "\ud800" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when notes is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress is {} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.0 is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.subjectId is "Physics" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is 1.01 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is "0.5" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.reviewCount is 0 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.reviewCount is 1.5 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.stability is 0 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.stability is 1e+300 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.difficulty is 0.9 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.difficulty is 10.1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is 0.5 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is -1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is 10000000000000000 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "topic:motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "exercise:motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "node:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.topicId is "motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.1 is {"id":"physics","title":{"pl":"Physics (pl)","en":"Physics"},"description":{"pl":"How things move. (pl)","en":"How things move."},"mindMap":{"nodes":[{"id":"root","label":{"pl":"Physics (pl)","en":"Physics"},"parentId":null},{"id":"motion","label":{"pl":"Motion (pl)","en":"Motion"},"parentId":"root","topicId":"motion"}]},"topics":[{"id":"motion","title":{"pl":"Motion (pl)","en":"Motion"},"summary":{"pl":"Change of position. (pl)","en":"Change of position."},"body":{"pl":"First paragraph.\n\nSecond paragraph. (pl)","en":"First paragraph.\n\nSecond paragraph."},"glossaryIds":["speed"],"sourceRef":{"type":"own-words","note":"Written for tests.","url":"https://example.com/motion?page=1"}}],"glossary":[{"id":"speed","term":{"pl":"speed (pl)","en":"speed"},"definition":{"pl":"Distance over time. (pl)","en":"Distance over time."},"sourceRef":{"type":"own-words","note":"Written for tests."}}],"exercises":[{"id":"average-speed","topicId":"motion","title":{"pl":"Average speed (pl)","en":"Average speed"},"prompt":{"pl":"You walk {{s}} m in {{t}} s. (pl)","en":"You walk {{s}} m in {{t}} s."},"parameters":[{"name":"s","type":"int","min":10,"max":100,"step":10,"unit":"m"},{"name":"t","type":"float","min":0.5,"max":2,"step":0.1,"unit":"s"}],"answer":{"formula":"s / t","unit":"m/s","tolerance":{"type":"relative","value":0.01}},"sourceRef":{"type":"own-words","note":"Written for tests."}}]} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.mindMap.nodes.1.parentId is "motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.schemaVersion is 1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.topics.1 is {"id":"motion","title":{"pl":"Motion (pl)","en":"Motion"},"summary":{"pl":"Change of position. (pl)","en":"Change of position."},"body":{"pl":"First paragraph.\n\nSecond paragraph. (pl)","en":"First paragraph.\n\nSecond paragraph."},"glossaryIds":["speed"],"sourceRef":{"type":"own-words","note":"Written for tests.","url":"https://example.com/motion?page=1"}} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.exercises.0.constructor is 1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > accepts 29 February in a leap year 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports an unknown __proto__ field and a number too large for JSON 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > collects every problem, including a duplicate of a broken item 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > a file of version 1 > is read as progress on the cards of its topics 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > a file of version 1 > is checked by its own rules 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts what is new, what is later and what stays 0ms
+
+ Test Files  9 passed (9)
+      Tests  148 passed (148)
+   Start at  10:49:52
+   Duration  219ms (import 43%, transform 34%, tests 15%, worker 7%)
+
