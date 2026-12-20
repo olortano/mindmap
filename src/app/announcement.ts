@@ -39,7 +39,6 @@ export function reviewedText(
   });
 }
 
-/** What changed last: a new hint, else the verdict, else the exercise that is open. */
 function exerciseTexts(
   state: ExerciseState,
   subject: Subject,

@@ -630,7 +630,6 @@ async function openExercises(app: App): Promise<void> {
   await app.waitForScreen('exercise');
 }
 
-/** Goes back from wherever practice started to the first exercise. */
 async function openFirstExercise(app: App): Promise<void> {
   await openExercises(app);
   const isFirst = `(() => {
@@ -641,7 +640,6 @@ async function openFirstExercise(app: App): Promise<void> {
   await waitFor('the first exercise', () => app.evaluate<boolean>(isFirst), Boolean);
 }
 
-/** The prompt is the only place to read the numbers from, so the result is checked against it. */
 async function equilibriumPrice(app: App): Promise<number> {
   const prompt = await app.evaluate<string>("document.querySelector('[data-prompt]').innerText");
   const [, a, b, d, c] =
@@ -1154,7 +1152,6 @@ interface PageProblems {
   readonly dimmed: string[];
 }
 
-/** Away and back, so that nothing of the previous view is left. */
 async function openFreshExercise(app: App): Promise<void> {
   await openFirstExercise(app);
   await app.waitForValue(VERDICT, null);

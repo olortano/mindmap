@@ -21,7 +21,6 @@ it('ships these exercises', () => {
   ]);
 });
 
-/** Every combination of the smallest, the middle and the largest value of each parameter. */
 function extremes(parameters: readonly ExerciseParameter[]): ReadonlyMap<string, number>[] {
   return parameters.reduce<ReadonlyMap<string, number>[]>(
     (combinations, { name, min, max, step }) => {

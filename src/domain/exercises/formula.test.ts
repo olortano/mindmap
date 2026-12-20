@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seededRandom } from '../../testing/seeded-random';
 import { type Formula, FormulaError, formatFormula, parseFormula, solve } from './formula';
 
-const plain = { number: String, separator: ',' };
+const plain = { number: String, argumentSeparator: ',' };
 const valuesOf = (values: Record<string, number>) => new Map(Object.entries(values));
 
 function linesOf(source: string, values: Record<string, number> = {}): string[] {
@@ -196,7 +196,10 @@ describe('formatFormula', () => {
   });
 
   it('uses the number format and the separator of the language', () => {
-    const polish = { number: (value: number) => String(value).replace('.', ','), separator: ';' };
+    const polish = {
+      number: (value: number) => String(value).replace('.', ','),
+      argumentSeparator: ';',
+    };
     expect(formatFormula(parseFormula('min(1.5, 2)'), polish)).toBe('min(1,5; 2)');
   });
 

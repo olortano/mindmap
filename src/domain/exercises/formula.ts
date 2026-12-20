@@ -143,7 +143,6 @@ export function parseFormula(source: string): Formula {
   let position = 0;
 
   const peek = (): Token => tokens[position] ?? END;
-  /** Moves past the next token when it is one of these symbols. */
   const take = <S extends string>(...symbols: readonly S[]): S | null => {
     const { type, text } = peek();
     const symbol = type === 'symbol' ? symbols.find((candidate) => candidate === text) : undefined;
@@ -230,7 +229,6 @@ function substitute(formula: Formula, values: ReadonlyMap<string, number>): Form
   return number(value, formula.name);
 }
 
-/** Calculates every operation whose operands are already numbers. */
 function calculateRound(formula: Formula): Formula {
   if (formula.type === 'binary') {
     const { operator, left, right } = formula;
@@ -262,7 +260,7 @@ function calculate(operator: Operator, left: number, right: number): NumberFormu
   }
 }
 
-/** Every value passes through here, so `1 / (1 / 0)` cannot end as 0. */
+/** Every value passes through here, so `1 / exp(1000)` cannot end as 0. */
 function number(value: number, origin: string): NumberFormula {
   if (!Number.isFinite(value)) throw new FormulaError('not-finite', `${origin} gives ${value}`);
   return { type: 'number', value };
@@ -291,8 +289,7 @@ function isNumber(formula: Formula): formula is NumberFormula {
 
 export interface FormulaFormat {
   number(value: number): string;
-  /** Between the arguments of a function. */
-  readonly separator: string;
+  readonly argumentSeparator: string;
 }
 
 const MINUS = '−';
@@ -340,7 +337,7 @@ function write(formula: Formula, format: FormulaFormat): Written {
     case 'call': {
       const args = formula.args.map((arg) => write(arg, format).text);
       return {
-        text: `${formula.name}(${args.join(`${format.separator} `)})`,
+        text: `${formula.name}(${args.join(`${format.argumentSeparator} `)})`,
         binding: VALUE_BINDING,
       };
     }

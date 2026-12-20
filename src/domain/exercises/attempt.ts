@@ -5,7 +5,6 @@ import { type CardProgress, type ProgressByCard, recordReview } from '../progres
 import { type Answer, gradeAnswer, type Outcome } from './answer';
 import type { Task } from './task';
 
-/** One graded answer. */
 export interface ExerciseAttempt {
   readonly subjectId: string;
   readonly exerciseId: string;
@@ -75,13 +74,11 @@ function ratingOf(outcome: Outcome, hadHelp: boolean): Rating {
   return hadHelp ? 'hard' : 'good';
 }
 
-/** The first numbers the student has not answered yet. */
 export function startingVariant(attempts: readonly ExerciseAttempt[], exerciseId: string): number {
   const used = attempts.filter((attempt) => attempt.exerciseId === exerciseId);
   return used.reduce((highest, { variant }) => Math.max(highest, variant), 0) + 1;
 }
 
-/** The first exercise without a correct answer, or the first one when all are solved. */
 export function startingExercise(
   exercises: readonly Exercise[],
   attempts: readonly ExerciseAttempt[],

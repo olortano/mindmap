@@ -8,7 +8,6 @@ export interface Answer {
 
 export type Outcome = 'correct' | 'wrong-value' | 'wrong-unit';
 
-/** Either plain digits or groups of three with spaces between them. */
 const WHOLE = String.raw`\d{1,3}(?:\s\d{3})+|\d+`;
 /** Starts with a letter, a sign such as `%`, or `1/`. A number after a space is not a unit. */
 const UNIT = String.raw`(?:1\s*\/\s*)?[\p{L}%‰°€$£](?:(?!\s\d)[^=])*`;

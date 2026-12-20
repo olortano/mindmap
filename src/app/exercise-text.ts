@@ -4,7 +4,7 @@ import {
   acceptedRange,
   fillIn,
   type Hint,
-  SIGNIFICANT_DIGITS,
+  SHOWN_DIGITS,
   solutionLines,
   type Task,
 } from '../domain/exercises/task';
@@ -26,7 +26,7 @@ export function verdictText(outcome: Outcome, isSolutionShown: boolean, locale: 
 
 export function formatNumber(locale: Locale, value: number): string {
   const format = new Intl.NumberFormat(locale, {
-    maximumSignificantDigits: SIGNIFICANT_DIGITS,
+    maximumSignificantDigits: SHOWN_DIGITS,
     useGrouping: false,
   });
   return format.format(value).replace('-', '−');
@@ -49,7 +49,7 @@ function formulaText(formula: Formula, locale: Locale): string {
   return formatFormula(formula, {
     number: (value) => formatNumber(locale, value),
     // A comma would look like the decimal comma of Polish numbers.
-    separator: locale === 'pl' ? ';' : ',',
+    argumentSeparator: locale === 'pl' ? ';' : ',',
   });
 }
 

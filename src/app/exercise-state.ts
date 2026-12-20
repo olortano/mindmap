@@ -73,12 +73,10 @@ export function withAttempt(state: ExerciseState, attempt: ExerciseAttempt): Exe
   return { ...state, attempt, input: 'ready' };
 }
 
-/** These numbers take no more answers, because the student solved them or saw the solution. */
 export function isClosed({ attempt, isSolutionShown }: ExerciseState): boolean {
   return isSolutionShown || attempt?.outcome === 'correct';
 }
 
-/** Empty when these numbers have no solution to hint at. */
 export function exerciseHints(
   { exercise, variant }: ExerciseState,
   subject: Subject,

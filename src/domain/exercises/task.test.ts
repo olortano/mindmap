@@ -77,7 +77,10 @@ it('hints at the idea, then the formula, then the numbers in it', () => {
 describe('solutionLines', () => {
   const linesOf = (exercise: Exercise) =>
     solutionLines(draw(exercise)).map(({ formula, isRounded }) => [
-      formatFormula(formula, { number: (value) => String(+value.toPrecision(6)), separator: ',' }),
+      formatFormula(formula, {
+        number: (value) => String(+value.toPrecision(6)),
+        argumentSeparator: ',',
+      }),
       isRounded,
     ]);
 

@@ -55,7 +55,6 @@ function decimalPlaces(value: number): number {
   return Math.max(0, fraction.length - Number(exponent));
 }
 
-/** Puts the numbers into a text that names them as `{{name}}`. */
 export function fillIn(
   prompt: string,
   values: ReadonlyMap<string, number>,
@@ -67,7 +66,6 @@ export function fillIn(
   });
 }
 
-/** From the general idea to the last thing before calculating. */
 export type Hint =
   | { readonly kind: 'idea'; readonly summary: LocalizedText }
   | { readonly kind: 'formula' }
@@ -78,12 +76,10 @@ export function hintsOf(topic: Topic | null): readonly Hint[] {
   return [...idea, { kind: 'formula' }, { kind: 'substitution' }];
 }
 
-/** How many digits the app shows of a number. */
-export const SIGNIFICANT_DIGITS = 6;
+export const SHOWN_DIGITS = 6;
 
 export interface SolutionLine {
   readonly formula: Formula;
-  /** Whether a shown number differs from the one that is calculated with. */
   readonly isRounded: boolean;
 }
 
@@ -110,11 +106,10 @@ function numbersIn(formula: Formula): readonly number[] {
 export const FLOAT_NOISE = 1e-9;
 
 function isRounded(value: number): boolean {
-  const shown = Number(value.toPrecision(SIGNIFICANT_DIGITS));
+  const shown = Number(value.toPrecision(SHOWN_DIGITS));
   return Math.abs(shown - value) > FLOAT_NOISE * Math.abs(value);
 }
 
-/** Both ends count as correct. */
 export function acceptedRange({ exercise, result }: Task): {
   readonly from: number;
   readonly to: number;
