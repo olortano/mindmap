@@ -18,7 +18,7 @@ export type AiFailureCode =
 
 interface FailureRule {
   readonly statuses: readonly number[];
-  /** Matched against the JSON of the reply. A reply that is not JSON matches no pattern. */
+  /** Repetitions need a limit: a hostile server could freeze the app with a long text. */
   readonly says?: RegExp;
   readonly code: AiFailureCode;
 }
@@ -28,7 +28,7 @@ const FLAGGED =
   /"flagged_input"|"content_filter"|"content_policy_violation"|"invalid_prompt"|usage guidelines/i;
 // Gemini mentions "billing details" in its ordinary rate limit, so that phrase does not count.
 const OUT_OF_CREDIT =
-  /"insufficient_quota"|"credit_balance_exhausted"|_(?:spend|usage)_limit_(?:exceeded|reached)"|"limit_source"|credit balance is too low|prepay\w* credits|all available credits|have any credits|reached your [\w ]*usage limits/i;
+  /"insufficient_quota"|"credit_balance_exhausted"|_(?:spend|usage)_limit_(?:exceeded|reached)"|"limit_source"|credit balance is too low|prepay\w{0,12} credits|all available credits|have any credits|reached your [\w ]{0,40}usage limits/i;
 const NO_SUCH_MODEL =
   /model_not_found|model not found|invalid model|not a valid model|no models loaded/i;
 const BLOCKED_PLACE = /unsupported_country|country, region/i;
@@ -53,8 +53,8 @@ const FAILURE_RULES: readonly FailureRule[] = [
   { statuses: [429], code: 'rate-limited' },
 ];
 
-export function failureOf(status: number, reply: unknown): AiFailureCode {
-  const details = reply === undefined ? '' : JSON.stringify(reply);
+/** `details` is the JSON of the reply, or empty when the reply is something else. */
+export function failureOf(status: number, details: string): AiFailureCode {
   const rule = FAILURE_RULES.find(
     ({ statuses, says }) => statuses.includes(status) && (says?.test(details) ?? true),
   );
@@ -64,9 +64,11 @@ export function failureOf(status: number, reply: unknown): AiFailureCode {
 }
 
 /** OpenRouter and some local servers report a failure inside a reply with status 200. */
-export function failureInside(reply: unknown): AiFailureCode | null {
+export function failureInside(reply: unknown, details: string): AiFailureCode | null {
   const error = at(reply, 'error') ?? at(reply, 'choices', 0, 'error') ?? null;
   if (error === null) return null;
   const status = at(error, 'code');
-  return typeof status === 'number' && status >= 400 ? failureOf(status, error) : 'provider-error';
+  return typeof status === 'number' && status >= 400
+    ? failureOf(status, details)
+    : 'provider-error';
 }

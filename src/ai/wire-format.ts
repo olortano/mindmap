@@ -2,7 +2,7 @@ import type { TutorPrompt } from '../domain/tutor/prompt';
 import { at } from './json';
 
 export interface ModelAnswer {
-  /** Empty when the reply has no answer in the place where this format keeps it. */
+  /** Empty when the reply holds no answer. */
   readonly text: string;
   readonly ending: 'complete' | 'truncated' | 'refused';
 }

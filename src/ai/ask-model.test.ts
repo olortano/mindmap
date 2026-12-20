@@ -673,6 +673,17 @@ describe('waiting', () => {
     expect(server.requests).toEqual([]);
   });
 
+  it('stops when the student cancels while the keychain waits for an answer', async () => {
+    const student = new AbortController();
+    const readKey = () => {
+      queueMicrotask(() => student.abort());
+      return new Promise<never>(() => undefined);
+    };
+    expect(await ask({ settings: cloud('openai'), signal: student.signal }, { readKey })).toEqual(
+      cancelled,
+    );
+  });
+
   it('stops when the student cancels before an answer starts', async () => {
     const student = new AbortController();
     const server = await serve(() => {
@@ -693,6 +704,47 @@ describe('waiting', () => {
     });
     expect(await ask({ settings: custom(server), signal: student.signal })).toEqual(cancelled);
   });
+});
+
+describe('a hostile server', () => {
+  it('cannot fill the memory with an endless reply', async () => {
+    const limit = 2 * 1024 * 1024;
+    const bodyOf = (content: string) => JSON.stringify({ choices: [{ message: { content } }] });
+    const longest = 'a'.repeat(limit - bodyOf('').length);
+    const server = await serve(() => ({
+      body: bodyOf(server.requests.length === 1 ? longest : `${longest}a`),
+    }));
+    const settings = custom(server);
+    expect(await ask({ settings })).toMatchObject({ ok: true, text: longest });
+    expect(await ask({ settings })).toEqual({ ok: false, code: 'bad-response', status: 200 });
+  });
+
+  it('cannot break a letter that arrives in two parts', async () => {
+    const server = await serve(chatReply('€'.repeat(300_001)));
+    expect(await ask({ settings: custom(server) })).toMatchObject({ text: '€'.repeat(300_001) });
+  });
+
+  it.each([200, 400, 429])('cannot break the app with deep JSON and status %i', async (status) => {
+    const deep = `${'['.repeat(100_000)}${']'.repeat(100_000)}`;
+    const server = await serve({ status, body: `{"error": {"code": 429, "details": ${deep}}}` });
+    expect(await ask({ settings: custom(server) })).toMatchObject({ ok: false, status });
+  });
+
+  it.each(['reached your ', 'prepay', 'reached your prepay '])(
+    'cannot freeze the app with "%s" over and over',
+    async (text) => {
+      const server = await serve(json({ error: { message: text.repeat(60_000) } }, 429));
+      expect(await ask({ settings: custom(server) })).toMatchObject({ code: 'rate-limited' });
+    },
+    2000,
+  );
+});
+
+it.each(['none', 'x', 'lm-studio'])('leaves the word %s alone when it is the key', async (key) => {
+  const text = 'x: none of it runs in lm-studio';
+  const server = await serve(chatReply(text));
+  const readKey = async () => new ApiKeySecret(key);
+  expect(await ask({ settings: custom(server) }, { readKey })).toMatchObject({ text });
 });
 
 it('removes the key from an answer that repeats it', async () => {

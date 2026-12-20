@@ -10,7 +10,6 @@ export type { AiFailureCode } from './failure';
 export interface AiRequest {
   readonly settings: ProviderSettings;
   readonly prompt: TutorPrompt;
-  /** Lets the student stop waiting. */
   readonly signal?: AbortSignal;
   /** Covers the request and the whole reply, but not a keychain dialog that waits for the student. */
   readonly timeoutMs?: number;
@@ -56,11 +55,17 @@ const CLOUD_SERVICES: Readonly<Record<CloudProvider, Service>> = {
   openrouter: cloudService('https://openrouter.ai/api/v1', openAiFormat),
 };
 
+/** Far above any real answer. Without it a broken server could fill the memory. */
+const MAX_REPLY_BYTES = 2 * 1024 * 1024;
+
+/** Shorter ones are dummies such as `none`, which local servers ask for. They are ordinary words. */
+const MIN_SECRET_LENGTH = 12;
+
 const LOOPBACK = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?:[:/]|$)/;
 
 /**
- * Asks the chosen provider one question. Never rejects. A failure holds a code and a status only,
- * because error texts from providers and from fetch can repeat the API key.
+ * Never rejects. A failure holds a code and a status only, because error texts from providers and
+ * from fetch can repeat the API key.
  */
 export async function askModel(request: AiRequest, environment: AiEnvironment): Promise<AiReply> {
   const { settings, prompt, signal } = request;
@@ -73,9 +78,9 @@ export async function askModel(request: AiRequest, environment: AiEnvironment): 
 
   let apiKey: string | null;
   try {
-    apiKey = await readApiKey(settings, environment);
+    apiKey = await Promise.race([readApiKey(settings, environment), rejectOnAbort(signal)]);
   } catch {
-    return failed('keychain');
+    return failed(signal?.aborted ? 'cancelled' : 'keychain');
   }
   if (apiKey === null && needsKey) return failed('missing-key');
   if (signal?.aborted) return failed('cancelled');
@@ -104,8 +109,10 @@ export async function askModel(request: AiRequest, environment: AiEnvironment): 
   }
 
   const { status, body } = exchange;
+  if (body === null) return failed('bad-response', status);
   const reply = parseJson(body);
-  const failure = status < 300 ? failureInside(reply) : failureOf(status, reply);
+  const details = reply === undefined ? '' : body;
+  const failure = status < 300 ? failureInside(reply, details) : failureOf(status, details);
   if (failure === 'rejected-key' && apiKey === null) return failed('missing-key', status);
   if (failure !== null) return failed(failure, status);
 
@@ -115,9 +122,13 @@ export async function askModel(request: AiRequest, environment: AiEnvironment): 
   return {
     ok: true,
     // A custom server can send the key back, and the answer is stored in SQLite.
-    text: apiKey === null ? text : text.replaceAll(apiKey, '[REDACTED]'),
+    text: isSecret(apiKey) ? text.replaceAll(apiKey, '[REDACTED]') : text,
     isTruncated: ending === 'truncated',
   };
+}
+
+function isSecret(apiKey: string | null): apiKey is string {
+  return apiKey !== null && apiKey.length >= MIN_SECRET_LENGTH;
 }
 
 function serviceOf(settings: ProviderSettings): Service {
@@ -139,13 +150,20 @@ async function readApiKey(
   return secret?.revealApiKey().trim() || null;
 }
 
+/** The keychain may wait for the student in a dialog that this app cannot close. */
+function rejectOnAbort(signal: AbortSignal | undefined): Promise<never> {
+  return new Promise((_, reject) => {
+    signal?.addEventListener('abort', () => reject(new Error('cancelled')), { once: true });
+  });
+}
+
 async function post(
   url: string,
   headers: Headers,
   body: string,
   timeoutMs: number,
   signal: AbortSignal | undefined,
-): Promise<{ status: number; body: string } | 'timeout' | 'cancelled' | 'unreachable'> {
+): Promise<{ status: number; body: string | null } | 'timeout' | 'cancelled' | 'unreachable'> {
   const controller = new AbortController();
   const stop = () => controller.abort();
   const timer = setTimeout(stop, timeoutMs);
@@ -162,13 +180,31 @@ async function post(
       referrerPolicy: 'no-referrer',
       cache: 'no-store',
     });
-    return { status: response.status, body: await response.text() };
+    return { status: response.status, body: await readBody(response) };
   } catch {
     if (signal?.aborted) return 'cancelled';
     return controller.signal.aborted ? 'timeout' : 'unreachable';
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', stop);
+  }
+}
+
+/** Null when the reply is too long. */
+async function readBody({ body }: Response): Promise<string | null> {
+  if (body === null) return '';
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  for (let size = 0; ; ) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > MAX_REPLY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
   }
 }
 

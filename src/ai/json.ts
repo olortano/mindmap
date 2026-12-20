@@ -1,4 +1,3 @@
-/** The JSON in a reply body, or undefined when the body is something else, such as an HTML page. */
 export function parseJson(body: string): unknown {
   try {
     return JSON.parse(body);
