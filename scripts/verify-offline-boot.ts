@@ -1,7 +1,7 @@
 /**
  * Drives the real desktop app with the network cut off and checks what a user would see: the first
- * start, recalling a covered map, a review session, numeric exercises, a restart, moving all data
- * to an empty install, and the layout of every screen. Writes screenshots, the steps of the study
+ * start, recalling a covered map, a review session, numeric exercises, the organizer, a restart,
+ * moving all data to an empty install, and the layout of every screen. Writes screenshots, the steps of the study
  * loop (walkthrough-*), the exported files and report.json to artifacts/offline-boot/.
  * macOS only.
  *
@@ -36,7 +36,8 @@ const LOCALES = ['pl', 'en'] as const;
 type Locale = (typeof LOCALES)[number];
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
-type Screen = 'subjects' | 'map' | 'study' | 'review' | 'exercise' | 'glossary' | 'data';
+type Screen =
+  'subjects' | 'map' | 'study' | 'review' | 'exercise' | 'organizer' | 'glossary' | 'data';
 
 interface Layout {
   readonly width: number;
@@ -278,6 +279,8 @@ const TABLES = {
   subjects: 'SELECT * FROM subjects ORDER BY id',
   progress: 'SELECT * FROM card_progress ORDER BY subject_id, card_id',
   attempts: 'SELECT * FROM exercise_attempts ORDER BY subject_id, exercise_id, answered_at',
+  entries: 'SELECT * FROM organizer_entries ORDER BY due_date, due_time, id',
+  checks: 'SELECT * FROM study_checks ORDER BY day, task_id',
 };
 const REVIEW_COUNT = 'SELECT sum(review_count) AS total FROM card_progress';
 type Database = { [table in keyof typeof TABLES]: Record<string, unknown>[] };
@@ -297,11 +300,13 @@ function readDatabase(): Database {
     subjects: query(TABLES.subjects),
     progress: query(TABLES.progress),
     attempts: query(TABLES.attempts),
+    entries: query(TABLES.entries),
+    checks: query(TABLES.checks),
   };
 }
 
-const countRows = ({ settings, subjects, progress, attempts }: Database) =>
-  `${subjects.length} subjects, ${progress.length} reviewed cards, ${attempts.length} exercise answers, ${settings.length} settings`;
+const countRows = ({ settings, subjects, progress, attempts, entries, checks }: Database) =>
+  `${subjects.length} subjects, ${progress.length} reviewed cards, ${attempts.length} exercise answers, ${entries.length} deadlines, ${checks.length} ticked tasks, ${settings.length} settings`;
 
 function readSavedSetting(key: string): unknown {
   return query(TABLES.settings).find((row) => row.key === key)?.value;
@@ -378,7 +383,7 @@ async function choose(app: App, setting: 'locale' | 'theme', option: string): Pr
   );
 }
 
-type Section = 'subjects' | 'map' | 'review' | 'glossary' | 'data';
+type Section = 'subjects' | 'map' | 'review' | 'organizer' | 'glossary' | 'data';
 
 async function goTo(app: App, section: Section): Promise<void> {
   await app.click(`[data-action="go-${section}"]`);
@@ -401,15 +406,17 @@ async function openMap(app: App): Promise<void> {
   await app.click('[role="treeitem"]');
 }
 
-/** Fills in the search field the way typing does, so that React notices. */
-async function search(app: App, query: string): Promise<void> {
+const search = (app: App, query: string) => typeInto(app, 'search', query);
+
+/** Fills in a text field the way typing does, so that React notices. */
+async function typeInto(app: App, action: string, text: string): Promise<void> {
   await waitFor(
-    'the search field',
+    `the field ${action}`,
     () =>
       app.evaluate<boolean>(`(() => {
-        const input = document.querySelector('[data-action="search"]');
+        const input = document.querySelector('[data-action="${action}"]');
         if (input === null) return false;
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(query)});
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(text)});
         input.dispatchEvent(new Event('input', { bubbles: true }));
         return true;
       })()`),
@@ -843,6 +850,524 @@ async function checkFlashcard(app: App): Promise<void> {
   check('the flashcard of an exercise is rated like any other', true, 'review 3 is in SQLite');
 }
 
+interface EntryRow {
+  readonly id: string;
+  readonly subject_id: string | null;
+  readonly kind: string;
+  readonly note: string;
+  readonly due_date: string;
+  readonly due_time: string | null;
+  readonly weight: number;
+  readonly is_completed: number;
+  readonly updated_at: number;
+}
+
+const savedEntries = () => query(TABLES.entries) as unknown as EntryRow[];
+
+const twoDigits = (value: number) => String(value).padStart(2, '0');
+const isoDay = (date: Date) =>
+  `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
+const clockNow = () => new Date().toTimeString().slice(0, 5);
+
+function inDays(days: number, from = new Date()): Date {
+  return new Date(from.getFullYear(), from.getMonth(), from.getDate() + days, 12);
+}
+
+function nextFriday(clock: string): Date {
+  const days = (5 - new Date().getDay() + 7) % 7;
+  return inDays(days === 0 && clock < clockNow() ? 7 : days);
+}
+
+const MONTHS = {
+  pl: ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+} satisfies Record<Locale, string[]>;
+const fridayPill = (date: Date, clock: string, locale: Locale) =>
+  `${locale === 'pl' ? 'Pt' : 'Fri'} ${date.getDate()} ${MONTHS[locale][date.getMonth()]} · ${clock}`;
+
+const PREVIEW = "(document.querySelector('[data-preview]')?.dataset.preview ?? null)";
+const QUICK_ADD = "document.querySelector('[data-quick-add]')?.dataset.quickAdd";
+const QUICK_ADD_FIELD = `document.querySelector('[data-action="quick-add"]')`;
+const PLAN_IDS = `[...document.querySelectorAll('[data-plan] [data-task-id]')].map((row) => row.dataset.taskId)`;
+const OPEN_ENTRY_IDS = `[...document.querySelectorAll('[data-entry-id]')]
+  .filter((row) => row.closest('[data-completed]') === null).map((row) => row.dataset.entryId)`;
+const FOCUSED_DAY = 'document.activeElement?.dataset.day ?? null';
+
+async function openOrganizer(app: App): Promise<void> {
+  await goTo(app, 'subjects');
+  await goTo(app, 'organizer');
+}
+
+async function addEntry(app: App, text: string, preview: string): Promise<EntryRow> {
+  const known = new Set(savedEntries().map(({ id }) => id));
+  await typeInto(app, 'quick-add', text);
+  await app.waitForValue(PREVIEW, preview);
+  await app.evaluate(`${QUICK_ADD_FIELD}.focus()`);
+  await app.send(KEYS.enter);
+  const added = await waitFor(
+    `"${text}" to be saved`,
+    () => savedEntries().find(({ id }) => !known.has(id)),
+    (row) => row !== undefined,
+  );
+  if (added === undefined) throw new Error(`"${text}" was not saved`);
+  await app.waitForValue(`${QUICK_ADD_FIELD}.value`, '');
+  return added;
+}
+
+const describeEntry = ({ id: _, updated_at: __, ...rest }: EntryRow) =>
+  Object.values(rest).join(', ');
+
+async function checkQuickAdd(app: App): Promise<void> {
+  const friday = nextFriday('10:00');
+  const text = 'mikro kolokwium pt 10:00';
+  await typeInto(app, 'quick-add', text);
+  await app.waitForValue(PREVIEW, `${isoDay(friday)}T10:00`);
+  const pill = await app.evaluate<string>("document.querySelector('[data-preview]').innerText");
+  const reading = await app.evaluate<string>("document.querySelector('[data-reading]').innerText");
+  check(
+    'the typed line is read while it is typed',
+    pill === fridayPill(friday, '10:00', 'pl') && reading.startsWith('Mikroekonomia: Kolokwium'),
+    `"${text}" shows "${pill}" and "${reading}"`,
+  );
+  check('the preview writes nothing', savedEntries().length === 0, 'no row in SQLite');
+  await photographStep(app, 'organizer-preview');
+
+  const wrong = 'mikro kolokwium 31.02 10:00';
+  await typeInto(app, 'quick-add', wrong);
+  await app.waitForValue(PREVIEW, null);
+  await app.evaluate(`${QUICK_ADD_FIELD}.focus()`);
+  await app.send(KEYS.enter);
+  await app.waitForValue(QUICK_ADD, 'rejected');
+  const alert = await app.evaluate<{ text: string; problem: string; invalid: string }>(`(() => {
+    const alert = document.querySelector('[data-quick-add] [role="alert"]');
+    return {
+      text: alert.innerText.replace(/\\s+/g, ' '),
+      problem: alert.closest('[data-problem]').dataset.problem,
+      invalid: ${QUICK_ADD_FIELD}.getAttribute('aria-invalid'),
+    };
+  })()`);
+  check(
+    'a line that cannot be read gets an alert with Polish and English examples',
+    alert.problem === 'bad-date' &&
+      alert.invalid === 'true' &&
+      alert.text.includes('mikro kolokwium pt 10:00') &&
+      alert.text.includes('stats exam Fri 14:30') &&
+      savedEntries().length === 0,
+    `"${wrong}": ${alert.text}`,
+  );
+  await photographStep(app, 'organizer-error');
+
+  const before = Number(query(REVIEW_COUNT)[0]?.total);
+  await typeInto(app, 'quick-add', '');
+  await app.evaluate(`${QUICK_ADD_FIELD}.focus()`);
+  for (const key of [KEYS.z, KEYS.f, KEYS.h, KEYS.space, KEYS.good]) await app.send(key);
+  await app.waitForValue(`${QUICK_ADD_FIELD}.value`, 'zfh 3');
+  check(
+    'keys typed into the quick add are only text',
+    Number(query(REVIEW_COUNT)[0]?.total) === before,
+    '"zfh 3", 0 new reviews',
+  );
+
+  const test = await addEntry(app, text, `${isoDay(friday)}T10:00`);
+  check(
+    `"${text}" is saved in SQLite`,
+    describeEntry(test) === `microeconomics, test, , ${isoDay(friday)}, 10:00, 40, 0`,
+    JSON.stringify(test),
+  );
+  const isFocused = await app.evaluate<boolean>(`document.activeElement === ${QUICK_ADD_FIELD}`);
+  check('the field is ready for the next line', isFocused, 'empty and focused');
+
+  await choose(app, 'locale', 'en');
+  await typeInto(app, 'quick-add', 'stats exam 31 Feb 14:30');
+  await app.click('[data-action="add-entry"]');
+  await app.waitForValue(QUICK_ADD, 'rejected');
+  const englishAlert = await app.evaluate<string>(
+    `document.querySelector('[data-quick-add] [role="alert"]').innerText.replace(/\\s+/g, ' ')`,
+  );
+  check(
+    'the alert speaks English too',
+    englishAlert.includes('There is no such day') &&
+      englishAlert.includes('mikro kolokwium pt 10:00') &&
+      englishAlert.includes('stats exam Fri 14:30'),
+    englishAlert,
+  );
+
+  const examFriday = nextFriday('14:30');
+  await typeInto(app, 'quick-add', 'stats exam Fri 14:30');
+  await app.waitForValue(PREVIEW, `${isoDay(examFriday)}T14:30`);
+  const englishPill = await app.evaluate<string>(
+    "document.querySelector('[data-preview]').innerText",
+  );
+  const exam = await addEntry(app, 'stats exam Fri 14:30', `${isoDay(examFriday)}T14:30`);
+  check(
+    '"stats exam Fri 14:30" is saved in SQLite',
+    englishPill === fridayPill(examFriday, '14:30', 'en') &&
+      describeEntry(exam) === `statistics, exam, , ${isoDay(examFriday)}, 14:30, 60, 0`,
+    `"${englishPill}" ${JSON.stringify(exam)}`,
+  );
+  await choose(app, 'locale', 'pl');
+
+  const others = [
+    {
+      text: 'stats credit in 9 days 12:15',
+      preview: `${isoDay(inDays(9))}T12:15`,
+      row: `statistics, credit, , ${isoDay(inDays(9))}, 12:15, 50, 0`,
+    },
+    {
+      text: 'zarządzanie egzamin za 22 dni 9:00 70%',
+      preview: `${isoDay(inDays(22))}T09:00`,
+      row: `, exam, zarządzanie, ${isoDay(inDays(22))}, 09:00, 70, 0`,
+    },
+    {
+      text: 'oddać esej za 120 dni 15%',
+      preview: isoDay(inDays(120)),
+      row: `, deadline, oddać esej, ${isoDay(inDays(120))}, , 15, 0`,
+    },
+  ];
+  for (const other of others) {
+    const row = await addEntry(app, other.text, other.preview);
+    check(`"${other.text}" is saved in SQLite`, describeEntry(row) === other.row, other.row);
+  }
+}
+
+const noon = (day: string) => new Date(`${day}T12:00:00`).getTime();
+const daysUntil = (day: string) => Math.round((noon(day) - noon(isoDay(new Date()))) / 86_400_000);
+const urgencyOf = ({ due_date }: EntryRow) => 7 / (7 + daysUntil(due_date));
+const momentOf = ({ due_date, due_time }: EntryRow) => `${due_date} ${due_time ?? '24:00'}`;
+const isOpen = (entry: EntryRow) =>
+  entry.is_completed === 0 && momentOf(entry) >= `${isoDay(new Date())} ${clockNow()}`;
+
+function topicMastery(subjectId: string | null): Map<string, number> | null {
+  const subject = query(TABLES.subjects).find(({ id }) => id === subjectId);
+  if (subject === undefined) return null;
+  const rows = query(TABLES.progress).filter(({ subject_id }) => subject_id === subjectId);
+  const topics: { id: string }[] = JSON.parse(String(subject.content)).topics;
+  return new Map(
+    topics.map(({ id }) => [
+      id,
+      Number(rows.find(({ card_id }) => card_id === `topic:${id}`)?.mastery ?? 0),
+    ]),
+  );
+}
+
+function expectedPlan(): { ids: string[]; described: string } {
+  const tasks = new Map<string, { id: string; priority: number; moment: string }>();
+  for (const entry of savedEntries().filter(isOpen)) {
+    const mastery = topicMastery(entry.subject_id);
+    const needs: [string, number][] =
+      mastery === null
+        ? [[`entry:${entry.id}`, 0.5]]
+        : [...mastery].map(([topicId, known]) => [
+            `topic:${entry.subject_id}/${topicId}`,
+            1 - known,
+          ]);
+    for (const [id, need] of needs) {
+      const priority = urgencyOf(entry) * (entry.weight / 100) * need;
+      if (priority > (tasks.get(id)?.priority ?? -1)) {
+        tasks.set(id, { id, priority, moment: momentOf(entry) });
+      }
+    }
+  }
+  const ranked = [...tasks.values()].sort(
+    (a, b) => b.priority - a.priority || a.moment.localeCompare(b.moment),
+  );
+  const ticked = new Set(
+    query(TABLES.checks)
+      .filter(({ day }) => day === isoDay(new Date()))
+      .map(({ task_id }) => task_id),
+  );
+  const done = ranked.filter(({ id }) => ticked.has(id)).slice(0, 3);
+  const open = ranked.filter(({ id }) => !ticked.has(id)).slice(0, 3 - done.length);
+  const plan = [...open, ...done];
+  return {
+    ids: plan.map(({ id }) => id),
+    described: plan.map(({ id, priority }) => `${id} ${priority.toFixed(3)}`).join(', '),
+  };
+}
+
+const RISK_LABELS = { high: '◆ Krytyczne', medium: '▲ Średnie', low: '✓ Niskie' } as const;
+
+async function checkRisks(app: App): Promise<void> {
+  const shown = await app.evaluate<
+    { id: string; risk: string; filled: number; all: number; label: string }[]
+  >(`[...document.querySelectorAll('[data-entry-id]')]
+    .filter((row) => row.closest('[data-completed]') === null)
+    .map((row) => ({
+      id: row.dataset.entryId,
+      risk: row.dataset.risk,
+      filled: row.querySelectorAll('[data-segment="filled"]').length,
+      all: row.querySelectorAll('[data-segment]').length,
+      label: row.querySelector('[data-risk-label]').innerText,
+    }))`);
+  const entries = savedEntries()
+    .filter(isOpen)
+    .sort((a, b) => momentOf(a).localeCompare(momentOf(b)));
+  const expected = entries.map((entry) => {
+    const mastery = topicMastery(entry.subject_id);
+    const mean =
+      mastery && [...mastery.values()].reduce((sum, value) => sum + value, 0) / mastery.size;
+    const filled = Math.max(1, Math.ceil(8 * Math.sqrt(urgencyOf(entry) * (1 - (mean ?? 0.5)))));
+    const risk = filled > 4 ? 'high' : filled > 2 ? 'medium' : 'low';
+    return { id: entry.id, risk, filled, label: RISK_LABELS[risk], mean } as const;
+  });
+  const problems = expected.flatMap(({ id, risk, filled, label, mean }, index) => {
+    const row = shown[index];
+    const isRight =
+      row?.id === id &&
+      row.risk === risk &&
+      row.filled === filled &&
+      row.all === 8 &&
+      row.label.startsWith(label) &&
+      (mean === null || row.label.includes(`${Math.round(mean * 100)}%`));
+    return isRight ? [] : [`expected ${risk} ${filled}/8, got ${JSON.stringify(row)}`];
+  });
+  checkAll(
+    'every deadline shows its risk in 8 segments with a glyph, words and the mastery',
+    shown.map(({ filled, label }) => `${label} (${filled} of 8)`).join(', '),
+    shown.length === expected.length ? problems : [`${shown.length} rows, not ${expected.length}`],
+  );
+}
+
+async function rateTopic(app: App, subjectId: string, topicId: string): Promise<void> {
+  const subject = query(TABLES.subjects).find(({ id }) => id === subjectId);
+  const nodes: { id: string; topicId?: string }[] = JSON.parse(String(subject?.content)).mindMap
+    .nodes;
+  const node = nodes.find((candidate) => candidate.topicId === topicId);
+  await goTo(app, 'subjects');
+  await app.click(`button[data-subject-id="${subjectId}"]`);
+  await app.waitForScreen('map');
+  await app.click(`[role="treeitem"][data-node-id="${node?.id}"]`);
+  await app.click('[data-action="read-topic"]');
+  await app.waitForScreen('study');
+  await app.evaluate(`document.querySelector('[data-action="reveal"]')?.click()`);
+  await app.waitForValue(RATINGS_SHOWN, true);
+  await app.click('[data-rating="good"]');
+  await app.waitForScreen('map');
+}
+
+async function checkPlan(app: App): Promise<void> {
+  const first = expectedPlan();
+  await app.waitForValue(PLAN_IDS, first.ids);
+  check('Today ranks urgency times weight times need', true, first.described);
+  await checkRisks(app);
+  await photographStep(app, 'organizer-plan');
+
+  const [, subjectId = '', topicId = ''] = /^topic:(.+)\/(.+)$/.exec(first.ids[0] ?? '') ?? [];
+  const needBefore = 1 - (topicMastery(subjectId)?.get(topicId) ?? 0);
+  await rateTopic(app, subjectId, topicId);
+  const needAfter = 1 - (topicMastery(subjectId)?.get(topicId) ?? 0);
+  await goTo(app, 'organizer');
+  const second = expectedPlan();
+  await app.waitForValue(PLAN_IDS, second.ids);
+  check(
+    'Today reorders when the mastery of a topic changes',
+    needAfter < needBefore && !isDeepStrictEqual(second.ids, first.ids),
+    `need of ${topicId} ${needBefore.toFixed(3)} to ${needAfter.toFixed(3)}: ${second.described}`,
+  );
+  await checkRisks(app);
+  await photographStep(app, 'organizer-reordered');
+
+  const ticked = second.ids[0] ?? '';
+  const box = `[data-task-id="${ticked}"] [data-action="check-task"]`;
+  const isTicked = () => query(TABLES.checks).some(({ task_id }) => task_id === ticked);
+  await app.evaluate(`document.querySelector('${box}').focus()`);
+  for (const expected of [true, false, true]) {
+    await app.send(KEYS.space);
+    await waitFor('the tick to be saved', isTicked, (saved) => saved === expected);
+    await app.waitForValue(PLAN_IDS, expectedPlan().ids);
+    await app.waitForValue(`document.activeElement === document.querySelector('${box}')`, true);
+  }
+  check(
+    'a ticked task is saved, can be taken back, moves to the end and keeps the focus',
+    true,
+    `${ticked}, with Space`,
+  );
+
+  await app.send({ command: 'key', text: '1', code: 18, mod: true });
+  await app.waitForScreen('subjects');
+  await goTo(app, 'organizer');
+  check('Command+1 works while a checkbox has the focus', true, 'data-screen="subjects"');
+
+  const opened = expectedPlan().ids[0] ?? '';
+  await app.click(`[data-task-id="${opened}"] [data-action="open-task"]`);
+  await app.waitForScreen('study');
+  await photographStep(app, 'organizer-task');
+  await app.evaluate(`document.querySelector('[data-action="reveal"]')?.click()`);
+  await app.waitForValue(RATINGS_SHOWN, true);
+  await app.click('[data-rating="good"]');
+  await app.waitForScreen('organizer');
+  const third = expectedPlan();
+  await app.waitForValue(PLAN_IDS, third.ids);
+  const tickedIds = query(TABLES.checks).map(({ task_id }) => task_id);
+  check(
+    'rating a topic opened from the plan returns to the plan and ticks it',
+    tickedIds.length === 2 && tickedIds.includes(opened),
+    `${opened}, then ${third.described}`,
+  );
+  await photographStep(app, 'organizer-ticked');
+}
+
+async function checkEntryActions(app: App): Promise<void> {
+  const credit = savedEntries().find(({ kind }) => kind === 'credit');
+  const exam = savedEntries().find(
+    ({ subject_id, kind }) => subject_id === null && kind === 'exam',
+  );
+  if (credit === undefined || exam === undefined) throw new Error('A deadline is missing');
+  const isCompleted = () => savedEntries().find(({ id }) => id === credit.id)?.is_completed;
+  await app.evaluate(
+    `document.querySelector('[data-entry-id="${credit.id}"] [data-action="complete-entry"]').focus()`,
+  );
+  await app.send(KEYS.space);
+  await waitFor('the credit to be completed', isCompleted, (value) => value === 1);
+  await app.waitForValue(`${OPEN_ENTRY_IDS}.includes('${credit.id}')`, false);
+  await app.waitForValue('document.activeElement.tagName', 'H2');
+  await app.waitForValue(PLAN_IDS, expectedPlan().ids);
+  check('a completed deadline is saved and leaves the list and the plan', true, credit.id);
+
+  const count = savedEntries().length;
+  await app.evaluate(
+    `document.querySelector('[data-entry-id="${exam.id}"] [data-action="remove-entry"]').focus()`,
+  );
+  await app.send(KEYS.enter);
+  await waitFor(
+    'the exam to be deleted',
+    () => savedEntries().length,
+    (value) => value === count - 1,
+  );
+  await app.waitForValue('document.activeElement.dataset.action', 'undo-remove');
+  await app.send(KEYS.enter);
+  const restored = await waitFor(
+    'the exam to come back',
+    () => savedEntries().find(({ id }) => id === exam.id),
+    (row) => row !== undefined,
+  );
+  await app.waitForValue('document.activeElement.tagName', 'H2');
+  check(
+    'a deleted deadline can be brought back with the keyboard alone',
+    isDeepStrictEqual(restored, exam),
+    JSON.stringify(restored),
+  );
+}
+
+function plusMonth(date: Date, months: number): Date {
+  const last = new Date(date.getFullYear(), date.getMonth() + months + 1, 0, 12);
+  return new Date(
+    last.getFullYear(),
+    last.getMonth(),
+    Math.min(date.getDate(), last.getDate()),
+    12,
+  );
+}
+
+async function checkCalendar(app: App): Promise<void> {
+  const today = inDays(0);
+  const weekday = (date: Date) => (date.getDay() + 6) % 7;
+  await openOrganizer(app);
+  await app.evaluate(`document.querySelector('[data-day="${isoDay(today)}"]').focus()`);
+  let expected = today;
+  const visited: string[] = [];
+  const steps: readonly [keyof typeof KEYS, (date: Date) => Date][] = [
+    ['right', (date) => inDays(1, date)],
+    ['down', (date) => inDays(7, date)],
+    ['left', (date) => inDays(-1, date)],
+    ['end', (date) => inDays(6 - weekday(date), date)],
+    ['home', (date) => inDays(-weekday(date), date)],
+    ['pageDown', (date) => plusMonth(date, 1)],
+    ['pageUp', (date) => plusMonth(date, -1)],
+    ['up', (date) => inDays(-7, date)],
+  ];
+  for (const [key, move] of steps) {
+    expected = move(expected);
+    await app.send(KEYS[key]);
+    await app.waitForValue(FOCUSED_DAY, isoDay(expected));
+    visited.push(`${key} ${isoDay(expected)}`);
+  }
+  check('the calendar follows the arrow keys, Home, End and Page keys', true, visited.join(', '));
+
+  await app.click('[data-action="calendar-today"]');
+  const friday = isoDay(nextFriday('14:30'));
+  expected = today;
+  await app.evaluate(`document.querySelector('[data-day="${isoDay(today)}"]').focus()`);
+  while (isoDay(expected) !== friday) {
+    await app.send(KEYS.right);
+    expected = inDays(1, expected);
+    await app.waitForValue(FOCUSED_DAY, isoDay(expected));
+  }
+  const marks = await app.evaluate<{ day: string; mark: string; glyph: string }[]>(
+    `[...document.querySelectorAll('[data-day][data-mark]')].map((day) => ({
+      day: day.dataset.day, mark: day.dataset.mark, glyph: day.innerText.replace(/[\\d\\s]/g, ''),
+    }))`,
+  );
+  const shownDays = await app.evaluate<string[]>(
+    "[...document.querySelectorAll('[data-day]')].map((day) => day.dataset.day)",
+  );
+  const due = savedEntries()
+    .filter(isOpen)
+    .map(({ due_date }) => due_date);
+  const expectedDays = [...new Set(due)].filter((day) => shownDays.includes(day)).sort();
+  const agenda = await app.evaluate<string>("document.querySelector('[data-agenda]').innerText");
+  check(
+    'days with deadlines carry a risk glyph, and the agenda names them',
+    isDeepStrictEqual(marks.map(({ day }) => day).sort(), expectedDays) &&
+      marks.every(({ mark, glyph }) =>
+        glyph.startsWith({ high: '◆', medium: '▲', low: '✓' }[mark] ?? '?'),
+      ) &&
+      agenda.includes('Statystyka: Egzamin'),
+    `${JSON.stringify(marks)} ${agenda.replace(/\s+/g, ' ')}`,
+  );
+  await photographStep(app, 'organizer-calendar');
+
+  await app.click('[data-calendar-view="week"]');
+  await app.waitForValue("document.querySelectorAll('[data-day]').length", 7);
+  const week = await app.evaluate<string[]>(
+    "[...document.querySelectorAll('[data-day]')].map((day) => day.dataset.day)",
+  );
+  check('the week view shows the chosen week', week.includes(friday), week.join(', '));
+  await photographStep(app, 'organizer-week');
+}
+
+async function checkOrganizer(app: App): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await app.send({ command: 'key', text: '4', code: 21, mod: true });
+  await app.waitForScreen('organizer');
+  check('Command+4 opens the Organizer', true, 'data-screen="organizer"');
+  await photographStep(app, 'organizer-empty');
+  await checkQuickAdd(app);
+  await checkPlan(app);
+  await checkEntryActions(app);
+  await checkCalendar(app);
+}
+
+async function checkOrganizerAfterRestart(app: App, original: Database): Promise<void> {
+  await openOrganizer(app);
+  await app.waitForValue(PLAN_IDS, expectedPlan().ids);
+  const open = await app.evaluate<string[]>(OPEN_ENTRY_IDS);
+  const saved = savedEntries().filter(isOpen);
+  await checkRisks(app);
+  check(
+    'deadlines, completion and ticks survive a restart',
+    saved.length === 4 &&
+      isDeepStrictEqual([...open].sort(), saved.map(({ id }) => id).sort()) &&
+      isDeepStrictEqual(query(TABLES.entries), original.entries) &&
+      isDeepStrictEqual(query(TABLES.checks), original.checks),
+    `${saved.length} open and ${original.entries.length - saved.length} completed, plan ${expectedPlan().described}`,
+  );
+  await photographStep(app, 'organizer-after-restart');
+}
+
+async function checkDueCards(app: App): Promise<void> {
+  await openOrganizer(app);
+  const reviews = await app.evaluate<string>(
+    `document.querySelector('[data-day="${isoDay(new Date())}"]').dataset.reviews`,
+  );
+  const agenda = await app.evaluate<string>("document.querySelector('[data-agenda]').innerText");
+  check(
+    'the calendar counts the cards that are due today',
+    Number(reviews) >= 1 && agenda.includes(`Powtórki: ${reviews}`),
+    `data-reviews="${reviews}", ${agenda.replace(/\s+/g, ' ')}`,
+  );
+}
+
 interface ExportFile {
   readonly schemaVersion: number;
   readonly exportedAt: string;
@@ -850,6 +1375,7 @@ interface ExportFile {
   readonly subjects: { readonly id: string }[];
   readonly progress: { fsrs: { stability: number } }[];
   readonly attempts: object[];
+  readonly organizer: { readonly entries: object[]; readonly checks: object[] };
 }
 
 /** With the macOS virtual key codes of the US layout. */
@@ -862,6 +1388,13 @@ const KEYS = {
   h: { command: 'key', text: 'h', code: 4 },
   down: { command: 'key', text: '\uf701', code: 125 },
   up: { command: 'key', text: '\uf700', code: 126 },
+  left: { command: 'key', text: '\uf702', code: 123 },
+  right: { command: 'key', text: '\uf703', code: 124 },
+  home: { command: 'key', text: '\uf729', code: 115 },
+  end: { command: 'key', text: '\uf72b', code: 119 },
+  pageUp: { command: 'key', text: '\uf72c', code: 116 },
+  pageDown: { command: 'key', text: '\uf72d', code: 121 },
+  enter: { command: 'key', text: '\r', code: 36 },
   again: { command: 'key', text: '1', code: 18 },
   hard: { command: 'key', text: '2', code: 19 },
   good: { command: 'key', text: '3', code: 20 },
@@ -870,8 +1403,9 @@ const KEYS = {
 const SECTION_KEYS: readonly { section: Section; text: string; code: number }[] = [
   { section: 'map', text: '2', code: 19 },
   { section: 'review', text: '3', code: 20 },
-  { section: 'glossary', text: '4', code: 21 },
-  { section: 'data', text: '5', code: 23 },
+  { section: 'organizer', text: '4', code: 21 },
+  { section: 'glossary', text: '5', code: 23 },
+  { section: 'data', text: '6', code: 22 },
   { section: 'subjects', text: '1', code: 18 },
 ];
 
@@ -887,7 +1421,7 @@ async function exportTo(app: App, path: string): Promise<ExportFile> {
 
 function checkExport(file: ExportFile, database: Database): void {
   const expected = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     exportedAt: file.exportedAt,
     settings: Object.fromEntries(database.settings.map(({ key, value }) => [key, value])),
     subjects: database.subjects.map(({ content }) => JSON.parse(String(content))),
@@ -913,6 +1447,20 @@ function checkExport(file: ExportFile, database: Database): void {
       hintsUsed: row.hints_used,
       cardId: row.card_id,
     })),
+    organizer: {
+      entries: database.entries.map((row) => ({
+        id: row.id,
+        subjectId: row.subject_id,
+        kind: row.kind,
+        note: row.note,
+        date: row.due_date,
+        time: row.due_time,
+        weight: row.weight,
+        isCompleted: row.is_completed === 1,
+        updatedAt: row.updated_at,
+      })),
+      checks: database.checks.map((row) => ({ day: row.day, taskId: row.task_id })),
+    },
   };
   check('export holds every row', isDeepStrictEqual(file, expected), countRows(database));
 }
@@ -932,7 +1480,9 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
   const empty = readDatabase();
   check(
     'a new install starts without progress',
-    [empty.progress, empty.attempts, empty.settings].every(({ length }) => length === 0),
+    [empty.progress, empty.attempts, empty.entries, empty.checks, empty.settings].every(
+      ({ length }) => length === 0,
+    ),
     countRows(empty),
   );
   await goTo(app, 'data');
@@ -969,6 +1519,8 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
     ...[0, 0, original.subjects.length],
     ...[original.progress.length, 0, 0],
     ...[original.attempts.length, 0, 0],
+    ...[original.entries.length, 0, 0],
+    ...[original.checks.length, 0, 0],
     ...[original.settings.length, 0, 0],
   ].map(String);
   check(
@@ -1076,6 +1628,27 @@ const INSTALL_AUDIT = `(() => {
     const gaps = boxes.slice(1).map((box, index) => box.left - boxes[index].right).filter((gap) => gap < 7.99);
     return [...wrong, ...gaps.map((gap) => \`gap \${gap}\`)];
   };
+  const riskProblems = () =>
+    [...document.querySelectorAll('[data-segments]')].flatMap((row) => {
+      const { risk, segments } = row.dataset;
+      const tokens = { low: '--osa-risk-low', medium: '--osa-risk-med', high: '--osa-risk-high' };
+      const fill = resolveColor(tokens[risk]);
+      const line = \`1px solid \${resolveColor('--osa-border-default')}\`;
+      const parts = [...row.querySelectorAll('[data-segment]')];
+      const filled = parts.filter((part) => part.dataset.segment === 'filled');
+      const isOutlined = (part) => {
+        const style = getComputedStyle(part);
+        return ['top', 'right', 'bottom', 'left'].every((side) =>
+          ['width', 'style', 'color'].map((name) => style.getPropertyValue(\`border-\${side}-\${name}\`)).join(' ') === line);
+      };
+      const label = row.querySelector('[data-risk-label]')?.innerText ?? '';
+      return [
+        parts.length === 8 && filled.length === Number(segments) ? '' : \`\${filled.length} of \${parts.length} filled\`,
+        filled.every((part) => getComputedStyle(part).backgroundColor === fill) ? '' : 'wrong fill',
+        parts.every((part) => filled.includes(part) || isOutlined(part)) ? '' : 'an empty segment has no outline',
+        label.startsWith({ low: '✓ ', medium: '▲ ', high: '◆ ' }[risk]) ? '' : \`label "\${label}"\`,
+      ].filter(Boolean).map((problem) => \`\${risk} bar: \${problem}\`);
+    });
   // Screen-reader-only text is clipped to one pixel and overflows on purpose.
   const overflows = (element) => {
     const { left, right, width, height } = element.getBoundingClientRect();
@@ -1121,6 +1694,7 @@ const INSTALL_AUDIT = `(() => {
           .map(() => 'a line is not 2px in border-default'),
       ],
       ratings: ratingProblems(),
+      risks: riskProblems(),
       dimmed: [...document.querySelectorAll('button[aria-disabled="true"]')]
         .filter((button) => getComputedStyle(button).opacity !== '0.48')
         .map(describe),
@@ -1149,6 +1723,7 @@ interface PageProblems {
   readonly faint: string[];
   readonly map: string[];
   readonly ratings: string[];
+  readonly risks: string[];
   readonly dimmed: string[];
 }
 
@@ -1157,7 +1732,20 @@ async function openFreshExercise(app: App): Promise<void> {
   await app.waitForValue(VERDICT, null);
 }
 
-const VIEWS: readonly { name: string; open: (app: App, file: ExportFile) => Promise<void> }[] = [
+interface View {
+  readonly name: string;
+  readonly open: (app: App, file: ExportFile) => Promise<void>;
+}
+
+async function typeLine(app: App, lines: Record<Locale, string>): Promise<void> {
+  await openOrganizer(app);
+  const locale = await app.evaluate<Locale>('document.documentElement.lang');
+  await typeInto(app, 'quick-add', lines[locale]);
+}
+
+const EMPTY_VIEWS: readonly View[] = [{ name: 'organizer-empty', open: openOrganizer }];
+
+const VIEWS: readonly View[] = [
   { name: 'subjects', open: (app) => goTo(app, 'subjects') },
   { name: 'map', open: openMap },
   {
@@ -1228,6 +1816,44 @@ const VIEWS: readonly { name: string; open: (app: App, file: ExportFile) => Prom
       await sendAnswer(app, (await equilibriumPrice(app)).toFixed(2), 'correct');
     },
   },
+  { name: 'organizer', open: openOrganizer },
+  {
+    name: 'organizer-preview',
+    open: async (app) => {
+      await typeLine(app, { pl: 'mikro kolokwium pt 10:00', en: 'stats exam Fri 14:30' });
+      await app.waitForValue(`${PREVIEW} !== null`, true);
+    },
+  },
+  {
+    name: 'organizer-error',
+    open: async (app) => {
+      await typeLine(app, { pl: 'mikro kolokwium 31.02 10:00', en: 'stats exam 31 Feb 14:30' });
+      await app.click('[data-action="add-entry"]');
+      await app.waitForValue(QUICK_ADD, 'rejected');
+    },
+  },
+  {
+    name: 'organizer-risk',
+    open: async (app) => {
+      await openOrganizer(app);
+      await app.evaluate(`[...document.querySelectorAll('[data-segments]')].at(-1)
+        .scrollIntoView({ block: 'center' })`);
+    },
+  },
+  {
+    name: 'organizer-week',
+    open: async (app) => {
+      await openOrganizer(app);
+      await app.click('[data-calendar-view="week"]');
+      await app.waitForValue("document.querySelectorAll('[data-day]').length", 7);
+      const friday = `document.querySelector('[data-day="${isoDay(nextFriday('14:30'))}"]') !== null`;
+      if (!(await app.evaluate<boolean>(friday))) await app.click('[data-action="calendar-next"]');
+      await app.waitForValue(friday, true);
+      await app.evaluate(
+        `document.querySelector('[data-agenda]').scrollIntoView({ block: 'nearest' })`,
+      );
+    },
+  },
   { name: 'glossary', open: (app) => goTo(app, 'glossary') },
   {
     name: 'data',
@@ -1246,16 +1872,16 @@ const VIEWS: readonly { name: string; open: (app: App, file: ExportFile) => Prom
   },
 ];
 
-async function checkLayouts(app: App, file: ExportFile): Promise<void> {
+async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''): Promise<void> {
   const problems = {
     overflow: [] as string[],
     small: [] as string[],
     faint: [] as string[],
     map: [] as string[],
     ratings: [] as string[],
+    risks: [] as string[],
     dimmed: [] as string[],
     ring: [] as string[],
-    mouse: [] as string[],
     screenshots: [] as string[],
   };
   let screenshots = 0;
@@ -1265,12 +1891,20 @@ async function checkLayouts(app: App, file: ExportFile): Promise<void> {
   for (const layout of LAYOUTS) {
     const { width, height, theme, locale } = layout;
     await applyLayout(app, layout);
-    for (const { name: view, open } of VIEWS) {
+    for (const { name: view, open } of shown) {
       await open(app, file);
       await settle(app);
       const name = `${view}-${width}x${height}-${theme}-${locale}`;
       const found = await app.evaluate<PageProblems>('window.__audit.findProblems()');
-      for (const kind of ['overflow', 'small', 'faint', 'map', 'ratings', 'dimmed'] as const) {
+      for (const kind of [
+        'overflow',
+        'small',
+        'faint',
+        'map',
+        'ratings',
+        'risks',
+        'dimmed',
+      ] as const) {
         problems[kind].push(...found[kind].map((problem) => `${name}: ${problem}`));
       }
       if (width === MIN_WIDTH) continue;
@@ -1285,26 +1919,35 @@ async function checkLayouts(app: App, file: ExportFile): Promise<void> {
       }
     }
   }
-  // Last, because the pointer stays where it clicked and would show hover colors in the images.
-  for (const layout of LAYOUTS.filter(({ width }) => width === 1280)) {
-    await applyLayout(app, layout);
-    problems.mouse.push(...(await clickWithMouse(app, layout)));
-  }
 
-  const views = `${LAYOUTS.length * VIEWS.length} views from ${MIN_WIDTH}x640 to 1440x900`;
-  checkAll('nothing overflows sideways', views, problems.overflow);
-  checkAll('every control is at least 44x44', views, problems.small);
-  checkAll('no control is outlined in border-subtle', views, problems.faint);
-  checkAll('points on the map keep 8px apart and show their whole text', views, problems.map);
-  checkAll('rating buttons are 56px high and 8px apart', views, problems.ratings);
-  checkAll('controls that cannot be used are dimmed', views, problems.dimmed);
+  const views = `${LAYOUTS.length * shown.length} views from ${MIN_WIDTH}x640 to 1440x900`;
+  checkAll(`nothing overflows sideways${of}`, views, problems.overflow);
+  checkAll(`every control is at least 44x44${of}`, views, problems.small);
+  checkAll(`no control is outlined in border-subtle${of}`, views, problems.faint);
+  checkAll(`points on the map keep 8px apart and show their whole text${of}`, views, problems.map);
+  checkAll(`rating buttons are 56px high and 8px apart${of}`, views, problems.ratings);
+  checkAll(`risk bars show 8 countable segments, a glyph and words${of}`, views, problems.risks);
+  checkAll(`controls that cannot be used are dimmed${of}`, views, problems.dimmed);
   checkAll(
-    'Tab reaches every control and shows the focus ring',
+    `Tab reaches every control and shows the focus ring${of}`,
     `${focusStops} stops in both themes`,
     problems.ring,
   );
-  checkAll('a mouse click shows no focus ring', 'both themes', problems.mouse);
-  checkAll('screenshots have 1 pixel per CSS pixel', `${screenshots} files`, problems.screenshots);
+  checkAll(
+    `screenshots have 1 pixel per CSS pixel${of}`,
+    `${screenshots} files`,
+    problems.screenshots,
+  );
+}
+
+/** Runs after the layouts, because the pointer stays where it clicked and would show hover colors. */
+async function checkMouse(app: App): Promise<void> {
+  const problems: string[] = [];
+  for (const layout of LAYOUTS.filter(({ width }) => width === 1280)) {
+    await applyLayout(app, layout);
+    problems.push(...(await clickWithMouse(app, layout)));
+  }
+  checkAll('a mouse click shows no focus ring', 'both themes', problems);
 }
 
 async function applyLayout(app: App, { width, height, theme, locale }: Layout): Promise<void> {
@@ -1401,7 +2044,7 @@ async function checkShortcuts(app: App): Promise<void> {
     await app.waitForScreen(section);
   }
   check(
-    'Command+1 to Command+5 open the five sections',
+    'Command+1 to Command+6 open the six sections',
     true,
     SECTION_KEYS.map(({ section }) => section).join(', '),
   );
@@ -1517,9 +2160,9 @@ async function checkSingleKeysOff(app: App): Promise<void> {
     mentions === 0,
     `1 hint from the button, ${mentions} mentions`,
   );
-  await app.send({ command: 'key', text: '5', code: 23, mod: true });
+  await app.send({ command: 'key', text: '6', code: 22, mod: true });
   await app.waitForScreen('data');
-  check('arrows, Escape and Command+5 work with single-key shortcuts off', true, 'all acted');
+  check('arrows, Escape and Command+6 work with single-key shortcuts off', true, 'all acted');
 }
 
 /** Wheel events are scripted, because AppKit offers no way to make a pinch. */
@@ -1625,6 +2268,7 @@ async function main(): Promise<void> {
       await checkCover(app);
       await checkReview(app);
       await checkExercise(app);
+      await checkOrganizer(app);
       await openMap(app);
       const nodes = await readNodes(app);
       for (const { setting } of CHOICES) {
@@ -1641,11 +2285,17 @@ async function main(): Promise<void> {
       await checkRestart(app, original, nodes);
       await photographStep(app, 'after-restart');
       await checkExerciseAfterRestart(app);
+      await checkOrganizerAfterRestart(app, original);
     });
     check(
       'a restart changes nothing in SQLite',
       isDeepStrictEqual(readDatabase(), original),
       countRows(original),
+    );
+
+    rmSync(APP_DATA, { recursive: true });
+    await runApp('empty organizer', null, (app) =>
+      checkLayouts(app, exported, EMPTY_VIEWS, ' without deadlines'),
     );
 
     rmSync(APP_DATA, { recursive: true });
@@ -1662,11 +2312,13 @@ async function main(): Promise<void> {
 
     makeFlashcardDue();
     await runApp('restart after import', null, async (app) => {
+      await checkDueCards(app);
       await checkFlashcard(app);
       await checkRestart(app, original, nodes);
       await chooseSingleKeys(app, true);
       await checkCancelledExport(app);
       await checkLayouts(app, exported);
+      await checkMouse(app);
       await checkShortcuts(app);
       await checkZoom(app);
       await checkFonts(app);
