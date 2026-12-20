@@ -7,26 +7,31 @@ description: Drive the real mindmap desktop app with the network cut off and con
 
 Needs macOS 14 or newer with a logged-in desktop session, and `cargo` on PATH
 (`export PATH="$HOME/.cargo/bin:$PATH"`). It does not change the machine's network connection, ask
-for permissions or touch the real app's data. The app window opens three times and takes focus, so
+for permissions or touch the real app's data. The app window opens four times and takes focus, so
 do not type or click until the script ends.
 
 1. Run `pnpm check`. Fix failures first.
 2. Run `pnpm verify:offline`. Do not run it at the same time as `pnpm check`; both write `dist/`.
 3. Exit code 0 and only `PASS` lines mean the app is good.
 4. Open a few images in `artifacts/offline-boot/` and look at them. The script measures layout, but
-   it cannot tell whether a screen looks right. Names are `<screen>-<size>-<theme>-<locale>.png`.
+   it cannot tell whether a screen looks right. Names are `<view>-<size>-<theme>-<locale>.png`, and
+   `walkthrough-<step>-<name>.png` for the study loop.
 5. Report the `PASS`/`FAIL` lines and attach a screenshot.
 
 ## What it checks
 
 1. **First start** with no data: the starter subjects are listed and stored, each language and theme
-   choice changes the page and is saved, and ratings reach `topic_progress`.
-2. **Import** into an empty install: the exported file holds every row, a broken file is rejected,
+   choice changes the page and is saved. Cover hides every label, Space uncovers, the digits rate, and
+   the ratings reach `card_progress` and change the glyph, words and color of the points on the map. One
+   card is rated in a review session.
+2. **Restart**: choices and the state of every point are still there, and SQLite is unchanged.
+3. **Import** into an empty install: the exported file holds every row, a broken file is rejected,
    the preview writes nothing, and after confirming SQLite and a second export equal the originals.
-3. **Restart**: choices and progress are still there, cancelling the save dialog is harmless, and the
-   shortcuts work with Command and do nothing without it.
-4. **Layout** of every screen at 960x640, 1280x800 and 1440x900, in both themes and languages:
-   overflow, 44x44 targets, control borders, focus ring, bundled fonts.
+4. **Restart after import**: the same states again, cancelling the save dialog is harmless, the
+   shortcuts work and stay out of the search field, and the wheel pans and zooms the map.
+5. **Layout** of every view at 960x640, 1280x800 and 1440x900, in both themes and languages:
+   overflow, 44x44 targets, gaps and cut text on the map, 56px rating buttons, control borders, focus
+   ring, bundled fonts.
 
 Every start also checks for console errors, Rust errors and a clean exit. The whole run must send
 no network request.
@@ -38,11 +43,13 @@ no network request.
 | `Timed out waiting for ... dataset.screen to be "subjects"`                                            | The app did not open its data: `src/app/session.ts`, `src-tauri/src/database.rs`, the newest migration, the `sql:` permissions |
 | `starter subjects ...`                                                                                 | `src/kb/starter-subjects.ts`, `src/storage/subjects.ts`                                                                        |
 | `choosing ... changes the page`, `... is saved in SQLite`                                              | `src/app/TopBar.tsx`, `src/i18n/`, `src/app/tokens.css`, `src/storage/settings.ts`                                             |
-| `... on one topic is saved`, `untouched, weak and mastered ...`                                        | `src/domain/progress/`, `src/domain/fsrs/`, `src/storage/progress.ts`                                                          |
+| `Cover keeps ...`, `the ratings of ...`, `rated points ...`, `every point pairs ...`                   | `src/app/map-state.ts`, `src/domain/cards/`, `src/domain/progress/`, `src/storage/progress.ts`                                 |
+| `a card rated in a review session ...`, `the state of every point ...`                                 | `src/app/app-state.ts`, `src/domain/cards/`, `src/storage/progress.ts`                                                         |
 | `export holds every row`, or a timeout on `dataset.export`                                             | `src/storage/snapshot.ts`, `src-tauri/src/files.rs`, the `files:` permission                                                   |
 | `a broken file ...`, `the preview ...`, `the import ...`, `exporting again ...`                        | `src/domain/snapshot/`, `src/storage/snapshot.ts`, `src/app/data-transfer.ts`                                                  |
 | `nothing overflows ...`, `every control ...`, `no control ...`, `Tab reaches ...`, `a mouse click ...` | `src/app/app.css`. The output names the view and the element                                                                   |
-| `Command+D ...`, `a digit alone ...`, `Command+3 ...`                                                  | `src/app/shortcuts.ts`, and the app menu, which sees Command keys first                                                        |
+| `points on the map keep 8px ...`                                                                       | `src/layout/`, and the `.map-node` rules in `src/app/app.css`, which repeat its sizes                                          |
+| `Command+1 ...`, `the arrow keys ...`, `F shows ...`, `keys typed ...`                                 | `src/app/shortcuts.ts`, and the app menu, which sees Command keys first                                                        |
 | `bundled fonts cover Polish letters`                                                                   | The `@fontsource` imports in `src/app/app.css`                                                                                 |
 | `Timed out waiting for [innerWidth, innerHeight] ...`                                                  | `Resize` in `src-tauri/src/verify.rs`                                                                                          |
 | `no console errors`                                                                                    | The message in the output. `CSP blocked` means the page tried to load something remote or inline                               |
@@ -57,7 +64,7 @@ the attribute to the UI first, then:
 
 - **A feature**: write a `check...` function and call it inside the `runApp` block in `main` that has
   the data it needs. Use `app.click`, `app.waitForValue` and `readDatabase`.
-- **A screen**: add it to `SCREENS`. It is then measured and photographed in every layout.
+- **A screen or a state of one**: add it to `VIEWS`. It is then measured and photographed in every layout.
 - **A layout rule**: add it to `INSTALL_AUDIT`. Break the rule once to see it fail.
 
 The script sends JSON commands to `src-tauri/src/verify.rs`, which exists only in debug builds made
