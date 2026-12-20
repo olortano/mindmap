@@ -7,7 +7,7 @@ import { type ProgressByCard, progressOf } from '../domain/progress/card-progres
 import { type Locale, translate } from '../i18n/translate';
 import type { Learning, Notice, ReadyState } from './app-state';
 import { type ExerciseState, exerciseHints, exercisePosition } from './exercise-state';
-import { hintText, masteryText, queuedText, VERDICTS } from './exercise-text';
+import { hintText, masteryText, queuedText, verdictText } from './exercise-text';
 import { coverPosition, isCovered, itemOf, visibleOutline } from './map-state';
 import { formatWhen } from './when';
 
@@ -66,7 +66,7 @@ function exerciseTexts(
   const topic = progress.get(topicCardId(exercise.topicId));
   const card = attempt.outcome === 'correct' ? undefined : progress.get(attempt.cardId ?? '');
   return [
-    translate(locale, VERDICTS[attempt.outcome].text),
+    verdictText(attempt.outcome, state.isSolutionShown, locale),
     topic === undefined ? '' : masteryText(topic, locale),
     card === undefined ? '' : queuedText(card, locale, now),
   ];

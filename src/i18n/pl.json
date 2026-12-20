@@ -55,6 +55,7 @@
   "exercise.answer": "Twój wynik",
   "exercise.answerIn": "Twój wynik ({{unit}})",
   "exercise.check": "Sprawdź wynik",
+  "exercise.compare": "Jeszcze nie. Porównaj swoje obliczenia z rozwiązaniem.",
   "exercise.correct": "Zgadza się!",
   "exercise.firstHint": "Pokaż podpowiedź",
   "exercise.hint": "Podpowiedź {{shown}}/{{total}}",

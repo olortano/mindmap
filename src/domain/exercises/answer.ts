@@ -57,11 +57,11 @@ function isAccepted(task: Task, value: number): boolean {
   return value >= from - slack && value <= to + slack;
 }
 
-/** One spelling for `zł/kg²`, `PLN / kg^2` and `PLN/kg2.`. Upper and lower case stay different. */
+/** One spelling for `zł/kg²`, `pln / kg^2` and `PLN/kg2.`. Elsewhere case matters: `g` is not `G`. */
 function normalizeUnit(unit: string): string {
   return unit
     .normalize('NFKC')
     .replace(/[\s^]/g, '')
     .replace(/\.$/, '')
-    .replace(/zł(?!\p{L})/gu, 'PLN');
+    .replace(/(?<!\p{L})(?:zł|pln)(?!\p{L})/giu, 'PLN');
 }

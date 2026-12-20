@@ -10,9 +10,18 @@ import {
   type ExerciseState,
   exerciseHints,
   exercisePosition,
+  hasMoreHints,
   isClosed,
 } from './exercise-state';
-import { hintText, masteryText, promptText, queuedText, unitText, VERDICTS } from './exercise-text';
+import {
+  hintText,
+  masteryText,
+  promptText,
+  queuedText,
+  unitText,
+  VERDICTS,
+  verdictText,
+} from './exercise-text';
 import { SingleKeyHint, useSingleKeyShortcut } from './KeyHint';
 import { Solution } from './Solution';
 
@@ -98,7 +107,7 @@ export function ExerciseScreen(props: ExerciseScreenProps) {
           >
             <p className="verdict-text">
               <span aria-hidden="true">{VERDICTS[attempt.outcome].glyph}</span>
-              {translate(locale, VERDICTS[attempt.outcome].text)}
+              {verdictText(attempt.outcome, isSolutionShown, locale)}
             </p>
             {topic !== null && <p data-mastery={topic.mastery}>{masteryText(topic, locale)}</p>}
             {attempt.outcome !== 'correct' && card !== null && (
@@ -234,7 +243,7 @@ function Hints({ locale, subject, state, task, onShow }: HintsProps) {
   const singleKey = useSingleKeyShortcut();
   const hints = exerciseHints(state, subject);
   const shown = state.hintsShown;
-  const hasMore = shown < hints.length;
+  const hasMore = hasMoreHints(state, subject);
   const box: RefObject<HTMLElement | null> = useRef(null);
 
   // The button that showed the last hint is gone.
@@ -242,6 +251,7 @@ function Hints({ locale, subject, state, task, onShow }: HintsProps) {
     if (!hasMore && document.activeElement === document.body) box.current?.focus();
   }, [hasMore]);
 
+  if (shown === 0 && !hasMore) return null;
   const keyHint = hasMore && <SingleKeyHint>{translate(locale, 'exercise.hintKey')}</SingleKeyHint>;
   return (
     <section

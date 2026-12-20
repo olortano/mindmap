@@ -307,6 +307,14 @@ describe('exercises', () => {
     expect(pressH(map)).toBe(map);
   });
 
+  it('has no more hints once the numbers are solved or the solution is open', () => {
+    const solved = answer(practice, true);
+    const shown = run([onExercise({ type: 'solution' })], answer(practice, false));
+    for (const closed of [solved, shown]) {
+      expect(run([onExercise({ type: 'hint' })], closed)).toBe(closed);
+    }
+  });
+
   it('lets nobody leave while an answer is being saved, and can send it again', () => {
     const busy = run([savingAnswer], practice);
     expect(isWriting(busy)).toBe(true);
@@ -335,6 +343,9 @@ describe('exercises', () => {
       'Not yet. Check your calculation or use a hint. Topic mastery: 18% In FSRS cards, review tomorrow',
     );
     expect(says(run([onExercise({ type: 'hint' })], wrong))).toBe('Hint 1/3 Change of position.');
+    expect(says(run([onExercise({ type: 'solution' })], wrong))).toMatch(
+      /^Not yet\. Compare your calculation with the solution\. /,
+    );
     expect(says(answer(practice, true))).toBe('That is right! Topic mastery: 60%');
   });
 });

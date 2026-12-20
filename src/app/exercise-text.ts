@@ -19,6 +19,11 @@ export const VERDICTS = {
   'wrong-unit': { glyph: '⚠', text: 'exercise.wrongUnit' },
 } satisfies Record<Outcome, { glyph: string; text: MessageKey }>;
 
+export function verdictText(outcome: Outcome, isSolutionShown: boolean, locale: Locale): string {
+  const isCompared = isSolutionShown && outcome === 'wrong-value';
+  return translate(locale, isCompared ? 'exercise.compare' : VERDICTS[outcome].text);
+}
+
 export function formatNumber(locale: Locale, value: number): string {
   const format = new Intl.NumberFormat(locale, {
     maximumSignificantDigits: SIGNIFICANT_DIGITS,

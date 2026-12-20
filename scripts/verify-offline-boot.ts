@@ -1,8 +1,8 @@
 /**
  * Drives the real desktop app with the network cut off and checks what a user would see: the first
- * start, recalling a covered map, a review session, numeric exercises, a restart, moving all data to an empty install,
- * and the layout of every screen. Writes screenshots, the steps of the study loop (walkthrough-*),
- * the exported files and report.json to artifacts/offline-boot/.
+ * start, recalling a covered map, a review session, numeric exercises, a restart, moving all data
+ * to an empty install, and the layout of every screen. Writes screenshots, the steps of the study
+ * loop (walkthrough-*), the exported files and report.json to artifacts/offline-boot/.
  * macOS only.
  *
  * How the network is off without touching the machine's connection:

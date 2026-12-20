@@ -56,9 +56,7 @@ export function updateExercise(
   if (state.input === 'saving') return state;
   switch (action.type) {
     case 'hint':
-      return state.hintsShown < exerciseHints(state, subject).length
-        ? { ...state, hintsShown: state.hintsShown + 1 }
-        : state;
+      return hasMoreHints(state, subject) ? { ...state, hintsShown: state.hintsShown + 1 } : state;
     case 'solution':
       return state.attempt === null ? state : { ...state, isSolutionShown: true };
     case 'new-numbers':
@@ -86,6 +84,10 @@ export function exerciseHints(
   subject: Subject,
 ): readonly Hint[] {
   return drawTask(exercise, variant) === null ? [] : hintsOf(topicOf(exercise, subject));
+}
+
+export function hasMoreHints(state: ExerciseState, subject: Subject): boolean {
+  return !isClosed(state) && state.hintsShown < exerciseHints(state, subject).length;
 }
 
 function topicOf({ topicId }: Exercise, { topics }: Subject): Topic | null {
