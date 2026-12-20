@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ExerciseAttempt } from '../domain/exercises/attempt';
 import type { CardProgress } from '../domain/progress/card-progress';
 import { previewImport, type Snapshot, serializeSnapshot } from '../domain/snapshot/snapshot';
 import { inMemoryDatabase } from '../testing/in-memory-database';
@@ -16,12 +17,26 @@ const progress = (name: string, reviewedAt: number, mastery = 0.5): CardProgress
   fsrs: { stability: 3.5, difficulty: 5.25, reviewedAt },
 });
 
+const attempt = (answeredAt: number, change: Partial<ExerciseAttempt> = {}): ExerciseAttempt => ({
+  subjectId: 'physics',
+  exerciseId: 'average-speed',
+  answeredAt,
+  variant: 1,
+  answer: 2.5,
+  unit: '',
+  outcome: 'correct',
+  hintsUsed: 0,
+  cardId: null,
+  ...change,
+});
+
 const snapshot = (content: Partial<Snapshot>): Snapshot => ({
-  schemaVersion: 2,
+  schemaVersion: 3,
   exportedAt: '2026-01-01T00:00:00.000Z',
   settings: {},
   subjects: [],
   progress: [],
+  attempts: [],
   ...content,
 });
 
@@ -29,7 +44,11 @@ const local = snapshot({
   settings: { locale: 'pl' },
   subjects: [{ ...sampleSubject('physics'), title: { pl: 'Moja fizyka', en: 'My physics' } }],
   progress: [progress('older', 200), progress('same', 200), progress('newer', 200)],
+  attempts: [attempt(50)],
 });
+
+const flashcard = { ...progress('', 150), cardId: 'exercise:average-speed' };
+const wrongAttempt = attempt(60, { outcome: 'wrong-value', cardId: flashcard.cardId });
 
 const file = snapshot({
   settings: { locale: 'en', theme: 'dark' },
@@ -39,7 +58,9 @@ const file = snapshot({
     progress('same', 200, 0.9),
     progress('newer', 201, 0.9),
     progress('added', 1, 0.9),
+    flashcard,
   ],
+  attempts: [attempt(50, { answer: 99 }), wrongAttempt],
 });
 
 async function databaseWith(content: Snapshot): Promise<LocalDatabase> {
@@ -57,11 +78,13 @@ describe('importSnapshot', () => {
         settings: { locale: 'pl', theme: 'dark' },
         subjects: [sampleSubject('chemistry'), ...local.subjects],
         progress: [
+          flashcard,
           progress('added', 1, 0.9),
           progress('newer', 201, 0.9),
           progress('older', 200),
           progress('same', 200),
         ],
+        attempts: [attempt(50), wrongAttempt],
       }),
     );
   });
@@ -86,7 +109,7 @@ describe('importSnapshot', () => {
     const complete = await databaseWith(local);
     await importSnapshot(complete, file);
     const expected = await readSnapshot(complete, NOW);
-    const statements = file.subjects.length + file.progress.length + 2;
+    const statements = file.subjects.length + file.progress.length + file.attempts.length + 2;
     for (let allowed = 0; allowed < statements; allowed += 1) {
       const database = await databaseWith(local);
       let left = allowed;
@@ -122,13 +145,18 @@ describe('importSnapshot', () => {
         updated: changed.length,
         kept: 2,
       },
+      attempts: { added: after.attempts.length - before.attempts.length, kept: 1 },
       settings: {
         added: Object.keys(after.settings).length - Object.keys(before.settings).length,
         kept: 1,
       },
     });
-    expect(preview.progress).toEqual({ added: 1, updated: 1, kept: 2 });
-    expect(previewImport(after, file).progress).toEqual({ added: 0, updated: 0, kept: 4 });
+    expect(preview.progress).toEqual({ added: 2, updated: 1, kept: 2 });
+    expect(preview.attempts).toEqual({ added: 1, kept: 1 });
+    expect(previewImport(after, file)).toMatchObject({
+      progress: { added: 0, updated: 0, kept: 5 },
+      attempts: { added: 0, kept: 2 },
+    });
   });
 });
 
@@ -138,6 +166,7 @@ describe('readSnapshot', () => {
       settings: Object.fromEntries(Object.entries(file.settings).reverse()),
       subjects: [...file.subjects].reverse(),
       progress: [...file.progress].reverse(),
+      attempts: [...file.attempts].reverse(),
     });
     const exportOf = async (content: Snapshot) =>
       serializeSnapshot(await readSnapshot(await databaseWith(content), NOW));

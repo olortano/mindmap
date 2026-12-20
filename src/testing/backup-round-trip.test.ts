@@ -1,10 +1,13 @@
 import { expect, it } from 'vitest';
 import { cardsOf } from '../domain/cards/cards';
+import { recordAnswer } from '../domain/exercises/attempt';
+import { drawTask } from '../domain/exercises/task';
 import type { Rating } from '../domain/fsrs/fsrs-state';
-import { type CardProgress, recordReview } from '../domain/progress/card-progress';
+import { type CardProgress, progressOf, recordReview } from '../domain/progress/card-progress';
 import { parseSnapshot, serializeSnapshot } from '../domain/snapshot/snapshot';
 import { starterSubjects } from '../kb/starter-subjects';
-import { saveProgress } from '../storage/progress';
+import { saveGradedAnswer } from '../storage/attempts';
+import { readProgress, saveProgress } from '../storage/progress';
 import { saveSetting } from '../storage/settings';
 import { importSnapshot, readSnapshot } from '../storage/snapshot';
 import { saveStarterSubjects } from '../storage/subjects';
@@ -45,9 +48,25 @@ it('restores a full database from its own export', async () => {
     fsrs: { stability: 1.8138734630502207, difficulty: 10 / 3, reviewedAt: clock.now() },
   });
 
+  const exercises = starterSubjects().flatMap((subject) =>
+    subject.exercises.map((exercise) => ({ subjectId: subject.id, exercise })),
+  );
+  for (const { subjectId, exercise } of exercises) {
+    for (let variant = 1; variant <= 4; variant += 1) {
+      const task = drawTask(exercise, variant);
+      if (task === null) throw new Error('expected a task');
+      const progress = progressOf(await readProgress(original), subjectId);
+      const answer = { value: task.result + (variant % 2 === 0 ? 0 : 100 / 3), unit: '' };
+      const input = { subjectId, task, answer, hintsUsed: variant - 1, isRetry: false };
+      await saveGradedAnswer(original, recordAnswer(input, progress, clock.now()));
+      clock.advanceDays(Math.floor(random() * 1000) / 100);
+    }
+  }
+
   const snapshot = await readSnapshot(original, clock.now());
   expect(snapshot.subjects).toHaveLength(2);
-  expect(snapshot.progress).toHaveLength(cards.length + 3);
+  expect(snapshot.progress).toHaveLength(cards.length + 3 + exercises.length);
+  expect(snapshot.attempts).toHaveLength(4 * exercises.length);
 
   const parsed = parseSnapshot(serializeSnapshot(snapshot));
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));

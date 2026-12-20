@@ -141,7 +141,7 @@ export function record<T>(decodeValue: Decoder<T>): Decoder<Readonly<Record<stri
 interface ListRules<T> {
   readonly min?: number;
   readonly max?: number;
-  /** Text fields that together identify an item; the second item with the same values is reported. */
+  /** Fields that together identify an item; the second item with the same values is reported. */
   readonly uniqueBy?: readonly (keyof T & string)[];
 }
 
@@ -160,7 +160,7 @@ export function list<T>(
       if (decoded !== undefined) items.push(decoded);
       // Read from the raw item, so that another mistake in it does not hide the duplicate.
       const id = isRecord(item) ? uniqueBy.map((field) => item[field]) : [];
-      if (id.length === 0 || !id.every((part) => typeof part === 'string')) return;
+      if (id.length === 0 || !id.every(isKeyPart)) return;
       const key = JSON.stringify(id);
       if (seen.has(key)) {
         const [field] = uniqueBy;
@@ -191,6 +191,10 @@ export function refine<T>(
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isKeyPart(value: unknown): boolean {
+  return typeof value === 'string' || typeof value === 'number';
 }
 
 function reject(problems: Problem[], path: string, code: ProblemCode): undefined {
