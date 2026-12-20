@@ -25,7 +25,6 @@ export interface MockAiServer {
   close(): Promise<void>;
 }
 
-/** A real HTTP server on a free port of this computer. It answers every request with `answer`. */
 export async function mockAiServer(
   answer: MockAnswer | ((request: ReceivedRequest) => MockAnswer),
 ): Promise<MockAiServer> {

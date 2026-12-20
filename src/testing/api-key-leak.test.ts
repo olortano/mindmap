@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askModel } from '../ai/ask-model';
@@ -38,6 +39,13 @@ const KEYS = {
 } as const;
 type Keyed = keyof typeof KEYS;
 const KEYED = Object.keys(KEYS) as Keyed[];
+const HOSTS: Readonly<Record<Exclude<Keyed, 'custom'>, string>> = {
+  openai: 'api.openai.com',
+  xai: 'api.x.ai',
+  anthropic: 'api.anthropic.com',
+  gemini: 'generativelanguage.googleapis.com',
+  openrouter: 'openrouter.ai',
+};
 /** The only key that nobody can recognize in a text. */
 const isRecognizable = (provider: Keyed) => provider !== 'custom';
 
@@ -95,14 +103,14 @@ function hostileServer(): Promise<MockAiServer> {
 }
 
 const servers: MockAiServer[] = [];
-let printed: unknown[];
+let printed: string[];
 let keychain: Map<string, string>;
 
 beforeEach(() => {
   printed = [];
   for (const method of ['log', 'info', 'warn', 'error', 'debug', 'trace'] as const) {
     vi.spyOn(console, method).mockImplementation((...values) => {
-      printed.push(...values.map(String));
+      printed.push(inspect(values, { depth: null, maxStringLength: null, maxArrayLength: null }));
     });
   }
   keychain = new Map();
@@ -134,7 +142,12 @@ function settingsOf(provider: Keyed, server: MockAiServer): ProviderSettings {
 async function useTheApp(provider: Keyed, database: LocalDatabase) {
   const server = await hostileServer();
   servers.push(server);
-  vi.stubGlobal('fetch', divertTo(server));
+  const hosts: string[] = [];
+  const send = divertTo(server);
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    hosts.push(new URL(url).host);
+    return send(url, init);
+  });
   const key = KEYS[provider];
   const pasted = isRecognizable(provider) ? key : '';
   const settings = settingsOf(provider, server);
@@ -193,8 +206,16 @@ async function useTheApp(provider: Keyed, database: LocalDatabase) {
     (await advance({ type: 'answer-quiz', position: 0, chosenId: wrong })).candidate,
   ).not.toBeNull();
 
-  return { server, seen: JSON.stringify(seen) };
+  return { server, hosts, seen: JSON.stringify(seen) };
 }
+
+it('sees a key inside an object or the cause of an error on the console', () => {
+  const key = KEYS.custom;
+  console.error({ deep: [{ headers: { key } }] });
+  console.error(new Error('x', { cause: key }));
+  for (const line of printed) expect(leaksIn(line)).toHaveLength(key.length - 7);
+  expect(printed).toHaveLength(2);
+});
 
 it('finds any piece of a key', () => {
   expect(leaksIn('An ordinary sentence about sk-learn and the median.')).toEqual([]);
@@ -207,7 +228,9 @@ it('finds any piece of a key', () => {
 describe.each(KEYED)('a conversation with %s', (provider) => {
   it('leaves no piece of the key in SQLite, logs, results or the export', async () => {
     const database = inMemoryDatabase();
-    const { server, seen } = await useTheApp(provider, database);
+    const { server, hosts, seen } = await useTheApp(provider, database);
+    const host = provider === 'custom' ? new URL(server.url).host : HOSTS[provider];
+    expect(hosts).toEqual([host, host]);
 
     expect(server.requests.map(sentKey)).toEqual([KEYS[provider], KEYS[provider]]);
     const bodies = server.requests.map(({ url, body }) => url + body).join();

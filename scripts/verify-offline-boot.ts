@@ -819,7 +819,7 @@ async function checkExerciseAfterRestart(app: App): Promise<void> {
   await photographStep(app, 'exercise-after-restart');
 }
 
-/** The Tutor has no screen yet, so this stands in for one. The app then exports and imports it. */
+/** The Tutor has no screen yet, so this stands in for one. */
 function saveConversation(): void {
   const sqlite = new DatabaseSync(join(APP_DATA, 'mindmap.db'), { timeout: 5000 });
   try {
