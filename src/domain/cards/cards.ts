@@ -63,6 +63,10 @@ export function termCardId(termId: string): string {
   return `term:${termId}`;
 }
 
+export function exerciseCardId(exerciseId: string): string {
+  return `exercise:${exerciseId}`;
+}
+
 /** State of every node. A root without a card sums up the others. */
 export function nodeStates(
   outline: Outline,
