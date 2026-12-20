@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TopicProgress } from '../domain/progress/topic-progress';
+import type { CardProgress } from '../domain/progress/card-progress';
 import { previewImport, type Snapshot, serializeSnapshot } from '../domain/snapshot/snapshot';
 import { inMemoryDatabase } from '../testing/in-memory-database';
 import { sampleSubject } from '../testing/sample-subject';
@@ -8,16 +8,16 @@ import { importSnapshot, readSnapshot } from './snapshot';
 
 const NOW = 1_767_225_600_000;
 
-const progress = (topicId: string, reviewedAt: number, mastery = 0.5): TopicProgress => ({
+const progress = (name: string, reviewedAt: number, mastery = 0.5): CardProgress => ({
   subjectId: 'physics',
-  topicId,
+  cardId: `topic:${name}`,
   mastery,
   reviewCount: 2,
   fsrs: { stability: 3.5, difficulty: 5.25, reviewedAt },
 });
 
 const snapshot = (content: Partial<Snapshot>): Snapshot => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   exportedAt: '2026-01-01T00:00:00.000Z',
   settings: {},
   subjects: [],
@@ -66,6 +66,14 @@ describe('importSnapshot', () => {
     );
   });
 
+  it('takes the longer history when the clock was set back', async () => {
+    const database = await databaseWith(snapshot({ progress: [progress('a', 200)] }));
+    const longer = { ...progress('a', 200, 0.9), reviewCount: 5 };
+    await importSnapshot(database, snapshot({ progress: [longer] }));
+    await importSnapshot(database, snapshot({ progress: [progress('a', 200)] }));
+    expect((await readSnapshot(database, NOW)).progress).toEqual([longer]);
+  });
+
   it('changes nothing the second time', async () => {
     const database = await databaseWith(local);
     await importSnapshot(database, file);
@@ -103,9 +111,9 @@ describe('importSnapshot', () => {
     await importSnapshot(database, file);
     const after = await readSnapshot(database, NOW);
 
-    const old = new Map(before.progress.map((item) => [item.topicId, JSON.stringify(item)]));
+    const old = new Map(before.progress.map((item) => [item.cardId, JSON.stringify(item)]));
     const changed = after.progress.filter(
-      (item) => old.has(item.topicId) && old.get(item.topicId) !== JSON.stringify(item),
+      (item) => old.has(item.cardId) && old.get(item.cardId) !== JSON.stringify(item),
     );
     expect(preview).toEqual({
       subjects: { added: after.subjects.length - before.subjects.length, kept: 1 },

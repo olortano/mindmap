@@ -13,6 +13,7 @@ import {
   refine,
   string,
 } from '../decoding/decoder';
+import { childrenByParent } from './outline';
 import type {
   Exercise,
   ExerciseParameter,
@@ -26,7 +27,8 @@ import type {
 
 // The field rules follow schema/index.ts in olortano/mindmap-kb.
 
-export const slug = string(/^(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/);
+export const SLUG = '(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$';
+export const slug = string(new RegExp(`^${SLUG}`));
 const text = string(/\S/);
 const localized = object<LocalizedText>({ pl: text, en: text });
 const positive = number((value) => value > 0);
@@ -45,6 +47,26 @@ const mindMapNode = object<MindMapNode>({
   parentId: nullable(slug),
   topicId: optional(slug),
 });
+
+const mindMap = refine(
+  object<Subject['mindMap']>({ nodes: list(mindMapNode, { min: 1, uniqueBy: ['id'] }) }),
+  checkTree,
+);
+
+function checkTree({ nodes }: Subject['mindMap']): Problem[] {
+  const childrenOf = childrenByParent(nodes);
+  const roots = childrenOf.get(null) ?? [];
+  if (roots.length === 0) return [{ path: 'nodes', code: 'missing' }];
+  const connected = new Set(roots);
+  for (const { id } of connected) {
+    for (const child of childrenOf.get(id) ?? []) connected.add(child);
+  }
+  return nodes.flatMap((node, index): Problem[] => {
+    const path = `nodes[${index}].parentId`;
+    if (!connected.has(node)) return [{ path, code: 'out-of-range' }];
+    return node.parentId === null && node !== roots[0] ? [{ path, code: 'duplicate' }] : [];
+  });
+}
 
 const topic = object<Topic>({
   id: slug,
@@ -112,15 +134,27 @@ const exercise = object<Exercise>({
   sourceRef,
 });
 
-export const subject: Decoder<Subject> = object<Subject>({
-  id: slug,
-  title: localized,
-  description: localized,
-  mindMap: object<Subject['mindMap']>({ nodes: list(mindMapNode, { min: 1 }) }),
-  topics: list(topic, { uniqueBy: ['id'] }),
-  glossary: list(glossaryTerm),
-  exercises: list(exercise),
-});
+export const subject: Decoder<Subject> = refine(
+  object<Subject>({
+    id: slug,
+    title: localized,
+    description: localized,
+    mindMap,
+    topics: list(topic, { uniqueBy: ['id'] }),
+    glossary: list(glossaryTerm, { uniqueBy: ['id'] }),
+    exercises: list(exercise),
+  }),
+  checkNodeTopics,
+);
+
+function checkNodeTopics({ mindMap, topics }: Subject): Problem[] {
+  const ids = new Set(topics.map(({ id }) => id));
+  return mindMap.nodes.flatMap(({ topicId }, index): Problem[] =>
+    topicId === undefined || ids.has(topicId)
+      ? []
+      : [{ path: `mindMap.nodes[${index}].topicId`, code: 'out-of-range' }],
+  );
+}
 
 export function decodeSubject(data: unknown): Subject {
   const result = decode(subject, data);

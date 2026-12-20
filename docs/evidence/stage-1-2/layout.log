@@ -1,0 +1,17 @@
+
+ RUN  v5.1.2 .
+
+ ✓ src/testing/mind-map-layout.test.ts > draws microeconomics in pl and each of its branches without collisions 396ms
+ ✓ src/testing/mind-map-layout.test.ts > draws microeconomics in en and each of its branches without collisions 204ms
+ ✓ src/testing/mind-map-layout.test.ts > draws statistics in pl and each of its branches without collisions 187ms
+stdout | src/testing/mind-map-layout.test.ts > covers both subjects, both languages, the whole map and every branch
+mind map layout: 68 maps, 594 nodes, 526 lines, 0 collisions
+
+ ✓ src/testing/mind-map-layout.test.ts > draws statistics in en and each of its branches without collisions 192ms
+ ✓ src/testing/mind-map-layout.test.ts > covers both subjects, both languages, the whole map and every branch 1ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  10:49:50
+   Duration  1.21s (tests 90%, transform 7%, import 2%, worker 1%)
+

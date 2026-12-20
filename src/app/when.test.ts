@@ -18,6 +18,7 @@ it('switches to a date for distant days and adds the year when it differs', () =
   expect(formatWhen('en', new Date(2026, 8, 1).getTime(), new Date(2026, 1, 1).getTime())).toBe(
     'September 1',
   );
+  expect(formatWhen('en', new Date(2027, 2, 12).getTime(), now, 'short')).toBe('Mar 12, 2027');
 });
 
 it('names export files by the local date', () => {

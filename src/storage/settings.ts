@@ -26,6 +26,18 @@ export async function saveSetting(
   );
 }
 
+const SINGLE_KEYS_SETTING = 'singleKeys';
+
+/** Null until the user chooses. */
+export async function readSingleKeys(database: LocalDatabase): Promise<boolean | null> {
+  const value = await readSetting(database, SINGLE_KEYS_SETTING);
+  return value === 'true' || value === 'false' ? value === 'true' : null;
+}
+
+export function saveSingleKeys(database: LocalDatabase, singleKeys: boolean): Promise<void> {
+  return saveSetting(database, SINGLE_KEYS_SETTING, String(singleKeys));
+}
+
 export async function importSetting(
   database: LocalDatabase,
   key: string,

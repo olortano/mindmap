@@ -1,7 +1,8 @@
 /**
  * Drives the real desktop app with the network cut off and checks what a user would see: the first
- * start, a study session, moving all data to an empty install, a restart, and the layout of every
- * screen. Writes screenshots, the exported files and report.json to artifacts/offline-boot/.
+ * start, recalling a covered map, a review session, a restart, moving all data to an empty install,
+ * and the layout of every screen. Writes screenshots, the steps of the study loop (walkthrough-*),
+ * the exported files and report.json to artifacts/offline-boot/.
  * macOS only.
  *
  * How the network is off without touching the machine's connection:
@@ -35,7 +36,7 @@ const LOCALES = ['pl', 'en'] as const;
 type Locale = (typeof LOCALES)[number];
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
-type Screen = 'subjects' | 'topics' | 'study' | 'data';
+type Screen = 'subjects' | 'map' | 'study' | 'review' | 'glossary' | 'data';
 
 interface Layout {
   readonly width: number;
@@ -54,11 +55,16 @@ const LAYOUTS: readonly Layout[] = [
   THEMES.flatMap((theme) => LOCALES.map((locale) => ({ width, height, theme, locale }))),
 );
 
-/** Ratings for the first topics of the first subject, and the badge each topic must end with. */
-const STUDY_PLAN = [
-  { topic: 0, ratings: ['good', 'hard', 'easy'], state: 'mastered' },
-  { topic: 1, ratings: ['again'], state: 'weak' },
-] as const;
+const STATES = {
+  untouched: { glyph: '○', pl: 'Jeszcze przed Tobą', en: 'Not started' },
+  weak: { glyph: '△', pl: 'Do przećwiczenia', en: 'Needs practice' },
+  mastered: { glyph: '●', pl: 'Opanowane', en: 'Mastered' },
+} as const;
+type State = keyof typeof STATES;
+
+const COVER_ROUNDS: readonly (readonly Rating[])[] = [['good', 'again'], ['hard'], ['easy']];
+const STATES_AFTER_COVER: readonly State[] = ['mastered', 'weak', 'untouched'];
+type Rating = 'again' | 'hard' | 'good' | 'easy';
 
 const CHOICES = [
   {
@@ -79,6 +85,7 @@ type LocalizedText = Record<Locale, string>;
 interface StarterSubject {
   readonly id: string;
   readonly title: LocalizedText;
+  readonly mindMap: { readonly nodes: readonly { id: string; label: LocalizedText }[] };
   readonly topicCount: number;
 }
 
@@ -246,7 +253,7 @@ async function waitFor<T>(what: string, read: () => Promise<T> | T, done: (value
 
 interface ProgressRow {
   readonly subject_id: string;
-  readonly topic_id: string;
+  readonly card_id: string;
   readonly mastery: number;
   readonly review_count: number;
   readonly fsrs_stability: number;
@@ -257,9 +264,9 @@ interface ProgressRow {
 const TABLES = {
   settings: 'SELECT * FROM settings ORDER BY key',
   subjects: 'SELECT * FROM subjects ORDER BY id',
-  progress: 'SELECT * FROM topic_progress ORDER BY subject_id, topic_id',
+  progress: 'SELECT * FROM card_progress ORDER BY subject_id, card_id',
 };
-const REVIEW_COUNT = 'SELECT sum(review_count) AS total FROM topic_progress';
+const REVIEW_COUNT = 'SELECT sum(review_count) AS total FROM card_progress';
 type Database = { [table in keyof typeof TABLES]: Record<string, unknown>[] };
 
 function query(sql: string): Record<string, unknown>[] {
@@ -280,7 +287,7 @@ function readDatabase(): Database {
 }
 
 const countRows = ({ settings, subjects, progress }: Database) =>
-  `${subjects.length} subjects, ${progress.length} reviewed topics, ${settings.length} settings`;
+  `${subjects.length} subjects, ${progress.length} reviewed cards, ${settings.length} settings`;
 
 function readSavedSetting(key: string): unknown {
   return query(TABLES.settings).find((row) => row.key === key)?.value;
@@ -357,63 +364,213 @@ async function choose(app: App, setting: 'locale' | 'theme', option: string): Pr
   );
 }
 
-async function goToSubjects(app: App): Promise<void> {
-  const screen = "document.querySelector('main').dataset.screen";
-  while ((await app.evaluate<string>(screen)) !== 'subjects') {
-    await app.click('[data-action="back"]');
-  }
+type Section = 'subjects' | 'map' | 'review' | 'glossary' | 'data';
+
+async function goTo(app: App, section: Section): Promise<void> {
+  await app.click(`[data-action="go-${section}"]`);
+  await app.waitForScreen(section);
 }
 
-async function openTopics(app: App): Promise<void> {
-  await goToSubjects(app);
+const MAP_READY = `document.querySelector('[data-canvas]')?.dataset.layout`;
+
+async function openMap(app: App): Promise<void> {
+  await goTo(app, 'subjects');
   await app.click('button[data-subject-id]');
-  await app.waitForScreen('topics');
+  await app.waitForScreen('map');
+  for (const toggle of ['cover', 'focus']) {
+    await app.evaluate(
+      `document.querySelector('[data-action="${toggle}"][aria-pressed="true"]')?.click()`,
+    );
+  }
+  await search(app, '');
+  await app.waitForValue(MAP_READY, 'ready');
+  await app.click('[role="treeitem"]');
 }
 
-const topicButton = (index: number) => `li:nth-child(${index + 1}) button[data-topic-id]`;
+/** Fills in the search field the way typing does, so that React notices. */
+async function search(app: App, query: string): Promise<void> {
+  await waitFor(
+    'the search field',
+    () =>
+      app.evaluate<boolean>(`(() => {
+        const input = document.querySelector('[data-action="search"]');
+        if (input === null) return false;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(query)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      })()`),
+    Boolean,
+  );
+}
 
-/** Opens a topic with its explanation visible. Reviewed topics ask for recall first. */
-async function openExplanation(app: App, topic: number): Promise<void> {
-  await app.click(topicButton(topic));
+async function openCover(app: App): Promise<void> {
+  await openMap(app);
+  await app.click('[data-action="cover"]');
+  await app.waitForValue("document.querySelector('[data-covered]') !== null", true);
+}
+
+async function openTopic(app: App): Promise<void> {
+  await openMap(app);
+  await app.click('[role="treeitem"][aria-level="2"]');
+  await app.click('[data-action="read-topic"]');
   await app.waitForScreen('study');
   await app.evaluate(`document.querySelector('[data-action="reveal"]')?.click()`);
-  await app.waitForValue("document.querySelector('[data-rating]') !== null", true);
+  await app.waitForValue(RATINGS_SHOWN, true);
 }
 
-const READ_BADGES = `[...document.querySelectorAll('button[data-topic-id]')]
-  .map((button) => button.querySelector('[data-knowledge-state]')?.dataset.knowledgeState)`;
+const RATINGS_SHOWN = "document.querySelector('[data-rating]') !== null";
+const SELECTED = `document.querySelector('[data-map-node][aria-current="true"]')?.dataset.mapNode`;
+const COVERED_COUNT = "document.querySelectorAll('[data-map-node][data-covered]').length";
 
-function expectedBadges(): string[] {
-  const badges = Array<string>(STARTER_SUBJECTS[0]?.topicCount ?? 0).fill('untouched');
-  for (const { topic, state } of STUDY_PLAN) badges[topic] = state;
-  return badges;
+interface ShownNode {
+  readonly id: string;
+  readonly state: State;
+  readonly text: string;
+  readonly background: string;
 }
 
-async function checkStudy(app: App): Promise<void> {
+async function readNodes(app: App): Promise<ShownNode[]> {
+  // A color is halfway between two states while it fades.
+  await settle(app);
+  return app.evaluate<
+    ShownNode[]
+  >(`[...document.querySelectorAll('[data-map-node]')].map((node) => ({
+    id: node.dataset.mapNode,
+    state: node.dataset.knowledgeState,
+    text: node.innerText.replace(/\\s+/g, ' ').trim(),
+    background: getComputedStyle(node).backgroundColor,
+  }))`);
+}
+
+function findWrongStates(nodes: readonly ShownNode[], locale: Locale): string[] {
+  const colors = new Map<State, string>();
+  return nodes.flatMap(({ id, state, text, background }) => {
+    const expected = `${STATES[state].glyph} ${STATES[state][locale]}`;
+    const color = colors.get(state) ?? background;
+    colors.set(state, color);
+    const isShared = [...colors].some(([other, used]) => other !== state && used === background);
+    return text.endsWith(expected) && color === background && !isShared
+      ? []
+      : [`${id} is ${state} but shows "${text}" on ${background}`];
+  });
+}
+
+const stateList = (nodes: readonly ShownNode[]) => nodes.map(({ id, state }) => `${id}: ${state}`);
+
+async function recallPoint(app: App, rating: Rating): Promise<string> {
+  const id = await app.evaluate<string>(SELECTED);
+  const before = await app.evaluate<number>(COVERED_COUNT);
+  await app.send(KEYS.space);
+  await app.waitForValue(RATINGS_SHOWN, true);
+  await app.waitForValue(COVERED_COUNT, before - 1);
+  await app.send(KEYS[rating]);
+  await app.waitForValue(RATINGS_SHOWN, false);
+  return id;
+}
+
+let walkthroughSteps = 0;
+async function photographStep(app: App, name: string): Promise<void> {
+  walkthroughSteps += 1;
+  await settle(app);
+  await saveScreenshot(app, `walkthrough-${walkthroughSteps}-${name}`, WALKTHROUGH_LAYOUT);
+}
+const WALKTHROUGH_LAYOUT: Layout = { width: 1440, height: 900, theme: 'light', locale: 'pl' };
+
+async function checkCover(app: App): Promise<ShownNode[]> {
   const startedAt = Date.now();
-  await openTopics(app);
-  for (const { topic, ratings } of STUDY_PLAN) {
-    const id = await app.evaluate<string>(
-      `document.querySelector('${topicButton(topic)}').dataset.topicId`,
-    );
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openMap(app);
+  await photographStep(app, 'map-before');
+  const points: string[] = [];
+  const given = new Map<string, number>();
+
+  for (const [round, ratings] of COVER_ROUNDS.entries()) {
+    await app.send(KEYS.z);
+    await app.waitForValue(`${COVERED_COUNT} > 0`, true);
+    if (round === 0) await checkNothingLeaks(app);
     for (const rating of ratings) {
-      await openExplanation(app, topic);
-      await app.click(`button[data-rating="${rating}"]`);
-      await app.waitForScreen('topics');
+      if (points.length === 0) {
+        await photographStep(app, 'covered');
+        await app.send(KEYS.space);
+        await app.waitForValue(RATINGS_SHOWN, true);
+        await photographStep(app, 'uncovered');
+        await app.send(KEYS.escape);
+        await app.waitForValue(COVERED_COUNT, 0);
+        await app.send(KEYS.z);
+        await app.waitForValue(`${COVERED_COUNT} > 0`, true);
+      }
+      const id = await recallPoint(app, rating);
+      if (!points.includes(id)) points.push(id);
+      given.set(id, (given.get(id) ?? 0) + 1);
     }
-    const row = query(TABLES.progress).find(({ topic_id }) => topic_id === id);
+    if (round === 0) await photographStep(app, 'rated');
+    await app.send(KEYS.escape);
+    await app.waitForValue(COVERED_COUNT, 0);
+  }
+
+  const rows = query(TABLES.progress);
+  const rowOf = (id: string | undefined) =>
+    rows.find(({ card_id }) => card_id === `topic:${id}` || card_id === `node:${id}`);
+  for (const id of points) {
+    const row = rowOf(id);
     check(
-      `${ratings.join(', ')} on one topic is saved in SQLite`,
-      isReviewed(row, ratings.length, startedAt),
+      `the ratings of "${id}" in Cover are saved in SQLite`,
+      isReviewed(row, given.get(id) ?? 0, startedAt),
       JSON.stringify(row),
     );
   }
-  const badges = await app.evaluate<string[]>(READ_BADGES);
+
+  const nodes = await readNodes(app);
+  const states = nodes.slice(1, 1 + STATES_AFTER_COVER.length).map(({ state }) => state);
   check(
-    'untouched, weak and mastered show together',
-    isDeepStrictEqual(badges, expectedBadges()),
-    badges.join(', '),
+    'rated points turn mastered and weak on the map',
+    isDeepStrictEqual(states, STATES_AFTER_COVER),
+    states.join(', '),
   );
+  checkAll(
+    'every point pairs a glyph, words and a color',
+    `${nodes.length} points`,
+    findWrongStates(nodes, WALKTHROUGH_LAYOUT.locale),
+  );
+  return nodes;
+}
+
+async function checkNothingLeaks(app: App): Promise<void> {
+  const html = await app.evaluate<string>('document.body.innerHTML');
+  const [subject] = STARTER_SUBJECTS;
+  const labels = subject?.mindMap.nodes.slice(1).map(({ label }) => label.pl) ?? [];
+  checkAll(
+    'Cover keeps every hidden label out of the page',
+    `${labels.length} labels`,
+    labels.filter((label) => html.includes(label)),
+  );
+}
+
+async function checkReview(app: App): Promise<void> {
+  const startedAt = Date.now();
+  await goTo(app, 'review');
+  const cardId = "document.querySelector('[data-card-id]')?.dataset.cardId";
+  const card = await app.evaluate<string>(cardId);
+  await app.send(KEYS.space);
+  await app.waitForValue(RATINGS_SHOWN, true);
+  await photographStep(app, 'review');
+  await app.send(KEYS.good);
+  await app.waitForValue(`${cardId} !== ${JSON.stringify(card)}`, true);
+  const row = query(TABLES.progress).find(({ card_id }) => card_id === card);
+  check(
+    'a card rated in a review session is saved in SQLite',
+    isReviewed(row, 1, startedAt),
+    JSON.stringify(row),
+  );
+  await openMap(app);
+  const nodeId = card.replace(/^\w+:/, '');
+  const node = (await readNodes(app)).find(({ id }) => id === nodeId);
+  check(
+    'the reviewed card changes its point on the map',
+    node?.state === 'weak',
+    `${card}: ${node?.text}`,
+  );
+  await photographStep(app, 'map-after');
 }
 
 function isReviewed(
@@ -444,36 +601,43 @@ interface ExportFile {
 const KEYS = {
   tab: { command: 'key', text: '\t', code: 48 },
   escape: { command: 'key', text: '\u001b', code: 53 },
-  three: { command: 'key', text: '3', code: 20 },
-  modThree: { command: 'key', text: '3', code: 20, mod: true },
-  modD: { command: 'key', text: 'd', code: 2, mod: true },
-};
+  space: { command: 'key', text: ' ', code: 49 },
+  z: { command: 'key', text: 'z', code: 6 },
+  f: { command: 'key', text: 'f', code: 3 },
+  down: { command: 'key', text: '\uf701', code: 125 },
+  up: { command: 'key', text: '\uf700', code: 126 },
+  again: { command: 'key', text: '1', code: 18 },
+  hard: { command: 'key', text: '2', code: 19 },
+  good: { command: 'key', text: '3', code: 20 },
+  easy: { command: 'key', text: '4', code: 21 },
+} as const;
+const SECTION_KEYS: readonly { section: Section; text: string; code: number }[] = [
+  { section: 'map', text: '2', code: 19 },
+  { section: 'review', text: '3', code: 20 },
+  { section: 'glossary', text: '4', code: 21 },
+  { section: 'data', text: '5', code: 23 },
+  { section: 'subjects', text: '1', code: 18 },
+];
 
 const EXPORT_STATE = "document.querySelector('[data-export]')?.dataset.export";
 const IMPORT_STATE = "document.querySelector('[data-import]')?.dataset.import";
 
 async function exportTo(app: App, path: string): Promise<ExportFile> {
-  await openData(app);
+  await goTo(app, 'data');
   await app.click('[data-action="export"]');
   await app.waitForValue(EXPORT_STATE, 'saved');
   return readJson(path);
 }
 
-async function openData(app: App): Promise<void> {
-  await goToSubjects(app);
-  await app.click('[data-action="open-data"]');
-  await app.waitForScreen('data');
-}
-
 function checkExport(file: ExportFile, database: Database): void {
   const expected = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: file.exportedAt,
     settings: Object.fromEntries(database.settings.map(({ key, value }) => [key, value])),
     subjects: database.subjects.map(({ content }) => JSON.parse(String(content))),
     progress: database.progress.map((row) => ({
       subjectId: row.subject_id,
-      topicId: row.topic_id,
+      cardId: row.card_id,
       mastery: row.mastery,
       reviewCount: row.review_count,
       fsrs: {
@@ -504,7 +668,7 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
     empty.progress.length === 0 && empty.settings.length === 0,
     countRows(empty),
   );
-  await openData(app);
+  await goTo(app, 'data');
 
   const broken = structuredClone(file);
   for (const { fsrs } of broken.progress.slice(0, 1)) fsrs.stability = -1;
@@ -515,13 +679,25 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
     isDeepStrictEqual(readDatabase(), empty),
     'data-import="rejected", SQLite unchanged',
   );
+  const alert = await app.evaluate<{ text: string; hasRiskColor: boolean }>(`(() => {
+    const alert = document.querySelector('[role="alert"]');
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = 'var(--osa-risk-high)';
+    const hasRiskColor = getComputedStyle(probe).color === getComputedStyle(alert).color;
+    probe.remove();
+    return { text: alert.innerText.replace(/\\s+/g, ' '), hasRiskColor };
+  })()`);
+  check(
+    'an error has its own glyph and color',
+    alert.text.startsWith('⚠') && alert.hasRiskColor,
+    alert.text,
+  );
 
   await chooseFile(app, 'backup.json', JSON.stringify(file));
   await app.waitForValue(IMPORT_STATE, 'ready');
   const preview = await app.evaluate<string[]>(
     `[...document.querySelectorAll('[data-import] td')].map((cell) => cell.innerText)`,
   );
-  // New, updated and unchanged: subjects, then topics, then settings.
   const expected = [
     ...[0, 0, original.subjects.length],
     ...[original.progress.length, 0, 0],
@@ -548,23 +724,32 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
   );
 }
 
-async function checkRestart(app: App, saved: Database): Promise<void> {
+async function checkRestart(
+  app: App,
+  saved: Database,
+  before: readonly ShownNode[],
+): Promise<void> {
   for (const { setting, applied } of CHOICES) {
     const value = await app.evaluate<string>(applied);
     const expected = saved.settings.find(({ key }) => key === setting)?.value;
     check(`${setting} survives a restart`, value === expected, `"${value}"`);
   }
-  await openTopics(app);
-  const badges = await app.evaluate<string[]>(READ_BADGES);
+  await goTo(app, 'data');
+  const stillOff = await app.evaluate<string>(SINGLE_KEYS_OFF);
+  check('single-key shortcuts stay off after a restart', stillOff === 'true', `"${stillOff}"`);
+  await openMap(app);
+  const after = await readNodes(app);
   check(
-    'progress survives a restart',
-    isDeepStrictEqual(badges, expectedBadges()),
-    badges.join(', '),
+    'the state of every point survives a restart',
+    isDeepStrictEqual(stateList(after), stateList(before)) &&
+      after.some(({ state }) => state === 'mastered') &&
+      after.some(({ state }) => state === 'weak'),
+    stateList(after.filter(({ state }) => state !== 'untouched')).join(', '),
   );
 }
 
 async function checkCancelledExport(app: App): Promise<void> {
-  await openData(app);
+  await goTo(app, 'data');
   await app.evaluate(`(() => {
     window.__exportStates = [];
     const section = document.querySelector('[data-export]');
@@ -597,9 +782,32 @@ const INSTALL_AUDIT = `(() => {
   };
   const toTarget = (element) => element.labels?.[0] ?? element;
   const controls = () =>
-    [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex="0"]')]
+    [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [role="treeitem"]')]
       .map(toTarget)
       .filter(isVisible);
+  const tabStops = () => controls().filter((element) => element.tabIndex >= 0 || element.localName === 'label');
+  const isOnCanvas = (element) => element.closest('[data-canvas]') !== null;
+  const points = () => [...document.querySelectorAll('[data-map-node]')];
+  const areTooClose = (a, b) => {
+    const [one, other] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+    return (
+      one.left - other.right < 7.99 && other.left - one.right < 7.99 &&
+      one.top - other.bottom < 7.99 && other.top - one.bottom < 7.99
+    );
+  };
+  const isCut = (point) =>
+    point.scrollHeight > point.clientHeight + 1 ||
+    [...point.children].some((part) => part.scrollWidth > part.clientWidth + 1);
+  const hasWrongEdge = (line) => {
+    const { stroke, strokeWidth } = getComputedStyle(line);
+    return stroke !== resolveColor('--osa-border-default') || strokeWidth !== '2px';
+  };
+  const ratingProblems = () => {
+    const boxes = [...document.querySelectorAll('[data-rating]')].map((button) => button.getBoundingClientRect());
+    const wrong = boxes.filter(({ height }) => Math.abs(height - 56) > 0.01).map(({ height }) => \`height \${height}\`);
+    const gaps = boxes.slice(1).map((box, index) => box.left - boxes[index].right).filter((gap) => gap < 7.99);
+    return [...wrong, ...gaps.map((gap) => \`gap \${gap}\`)];
+  };
   // Screen-reader-only text is clipped to one pixel and overflows on purpose.
   const overflows = (element) => {
     const { left, right, width, height } = element.getBoundingClientRect();
@@ -632,15 +840,30 @@ const INSTALL_AUDIT = `(() => {
   window.__audit = {
     findProblems: () => ({
       overflow: [document.documentElement, ...document.body.querySelectorAll('*')]
-        .filter((element) => isVisible(element) && overflows(element))
+        .filter((element) => isVisible(element) && !isOnCanvas(element) && overflows(element))
         .map(describe),
       small: controls().filter(isTooSmall).map(describe),
       faint: controls().filter(hasFaintBorder).map(describe),
+      map: [
+        ...points().flatMap((point, index) =>
+          points().slice(index + 1).filter((other) => areTooClose(point, other))
+            .map((other) => \`\${describe(point)} is too close to \${describe(other)}\`)),
+        ...points().filter(isCut).map((point) => \`text cut in \${describe(point)}\`),
+        ...[...document.querySelectorAll('[data-canvas] polyline')].filter(hasWrongEdge)
+          .map(() => 'a line is not 2px in border-default'),
+      ],
+      ratings: ratingProblems(),
+      dimmed: [...document.querySelectorAll('button[aria-disabled="true"]')]
+        .filter((button) => getComputedStyle(button).opacity !== '0.48')
+        .map(describe),
     }),
-    focusedControl: () => controls().indexOf(toTarget(document.activeElement)),
-    controlCount: () => controls().length,
-    describeControl: (index) => describe(controls()[index]),
-    controlHasRing: (index) => hasFocusRing(controls()[index]),
+    focusedControl: () => tabStops().indexOf(toTarget(document.activeElement)),
+    controlCount: () => tabStops().length,
+    describeControl: (index) => describe(tabStops()[index]),
+    focusHasRing: () =>
+      [document.activeElement, toTarget(document.activeElement)].some(
+        (element) => isVisible(element) && !isTooSmall(element) && hasFocusRing(element),
+      ),
     outlined: () =>
       [...document.querySelectorAll('*')]
         .filter((element) => isVisible(element) && getComputedStyle(element).outlineStyle !== 'none')
@@ -656,34 +879,76 @@ interface PageProblems {
   readonly overflow: string[];
   readonly small: string[];
   readonly faint: string[];
+  readonly map: string[];
+  readonly ratings: string[];
+  readonly dimmed: string[];
 }
 
-const SCREENS: readonly { screen: Screen; open: (app: App, file: ExportFile) => Promise<void> }[] =
-  [
-    { screen: 'subjects', open: goToSubjects },
-    { screen: 'topics', open: openTopics },
-    {
-      screen: 'study',
-      open: async (app) => {
-        await openTopics(app);
-        await openExplanation(app, 0);
-      },
+const VIEWS: readonly { name: string; open: (app: App, file: ExportFile) => Promise<void> }[] = [
+  { name: 'subjects', open: (app) => goTo(app, 'subjects') },
+  { name: 'map', open: openMap },
+  {
+    name: 'map-branch',
+    open: async (app) => {
+      await openMap(app);
+      await app.click('[role="treeitem"][aria-level="2"]');
+      await app.click('[data-action="focus"]');
+      await app.waitForValue(MAP_READY, 'ready');
     },
-    {
-      screen: 'data',
-      open: async (app, file) => {
-        await openData(app);
-        await chooseFile(app, 'mindmap-backup.json', JSON.stringify(file));
-        await app.waitForValue(IMPORT_STATE, 'ready');
-      },
+  },
+  {
+    name: 'search',
+    open: async (app) => {
+      await openMap(app);
+      await search(app, 'p');
+      await app.waitForValue("document.querySelector('[data-hit-node]') !== null", true);
     },
-  ];
+  },
+  { name: 'cover', open: openCover },
+  {
+    name: 'cover-rating',
+    open: async (app) => {
+      await openCover(app);
+      await app.click('[data-action="reveal"]');
+      await app.waitForValue(RATINGS_SHOWN, true);
+    },
+  },
+  { name: 'study', open: openTopic },
+  {
+    name: 'review',
+    open: async (app) => {
+      await goTo(app, 'subjects');
+      await goTo(app, 'review');
+      await app.click('[data-action="reveal"]');
+      await app.waitForValue(RATINGS_SHOWN, true);
+    },
+  },
+  { name: 'glossary', open: (app) => goTo(app, 'glossary') },
+  {
+    name: 'data',
+    open: async (app) => {
+      await goTo(app, 'subjects');
+      await goTo(app, 'data');
+    },
+  },
+  {
+    name: 'data-import',
+    open: async (app, file) => {
+      await goTo(app, 'data');
+      await chooseFile(app, 'mindmap-backup.json', JSON.stringify(file));
+      await app.waitForValue(IMPORT_STATE, 'ready');
+    },
+  },
+];
 
 async function checkLayouts(app: App, file: ExportFile): Promise<void> {
   const problems = {
     overflow: [] as string[],
     small: [] as string[],
     faint: [] as string[],
+    map: [] as string[],
+    ratings: [] as string[],
+    dimmed: [] as string[],
     ring: [] as string[],
     mouse: [] as string[],
     screenshots: [] as string[],
@@ -695,14 +960,14 @@ async function checkLayouts(app: App, file: ExportFile): Promise<void> {
   for (const layout of LAYOUTS) {
     const { width, height, theme, locale } = layout;
     await applyLayout(app, layout);
-    for (const { screen, open } of SCREENS) {
+    for (const { name: view, open } of VIEWS) {
       await open(app, file);
       await settle(app);
-      const name = `${screen}-${width}x${height}-${theme}-${locale}`;
+      const name = `${view}-${width}x${height}-${theme}-${locale}`;
       const found = await app.evaluate<PageProblems>('window.__audit.findProblems()');
-      problems.overflow.push(...found.overflow.map((problem) => `${name}: ${problem}`));
-      problems.small.push(...found.small.map((problem) => `${name}: ${problem}`));
-      problems.faint.push(...found.faint.map((problem) => `${name}: ${problem}`));
+      for (const kind of ['overflow', 'small', 'faint', 'map', 'ratings', 'dimmed'] as const) {
+        problems[kind].push(...found[kind].map((problem) => `${name}: ${problem}`));
+      }
       if (width === MIN_WIDTH) continue;
 
       const size = await saveScreenshot(app, name, layout);
@@ -721,10 +986,13 @@ async function checkLayouts(app: App, file: ExportFile): Promise<void> {
     problems.mouse.push(...(await clickWithMouse(app, layout)));
   }
 
-  const views = `${LAYOUTS.length * SCREENS.length} views from ${MIN_WIDTH}x640 to 1440x900`;
+  const views = `${LAYOUTS.length * VIEWS.length} views from ${MIN_WIDTH}x640 to 1440x900`;
   checkAll('nothing overflows sideways', views, problems.overflow);
   checkAll('every control is at least 44x44', views, problems.small);
   checkAll('no control is outlined in border-subtle', views, problems.faint);
+  checkAll('points on the map keep 8px apart and show their whole text', views, problems.map);
+  checkAll('rating buttons are 56px high and 8px apart', views, problems.ratings);
+  checkAll('controls that cannot be used are dimmed', views, problems.dimmed);
   checkAll(
     'Tab reaches every control and shows the focus ring',
     `${focusStops} stops in both themes`,
@@ -777,7 +1045,7 @@ async function tabThrough(app: App): Promise<{ stops: number; problems: string[]
     previous = index;
     if (index === -1 || reached.has(index)) continue;
     reached.add(index);
-    if (!(await app.evaluate<boolean>(`window.__audit.controlHasRing(${index})`))) {
+    if (!(await app.evaluate<boolean>('window.__audit.focusHasRing()'))) {
       problems.push(`no focus ring on ${await describe(index)}`);
     }
   }
@@ -800,12 +1068,13 @@ async function waitForFocusToMove(app: App, previous: number): Promise<number> {
 /** Studies with the real mouse. The app moves focus to what each click opened, which must not show. */
 async function clickWithMouse(app: App, { theme, locale }: Layout): Promise<string[]> {
   const problems: string[] = [];
-  await goToSubjects(app);
+  await openMap(app);
+  await goTo(app, 'subjects');
   // The click has to switch the ring off again after the keyboard switched it on.
   await app.send(KEYS.tab);
   for (const { selector, opens } of [
-    { selector: 'button[data-subject-id]', opens: 'button[data-topic-id]' },
-    { selector: topicButton(0), opens: '[data-action="reveal"]' },
+    { selector: 'button[data-subject-id]', opens: '[data-layout="ready"]' },
+    { selector: '[data-action="cover"]', opens: '[data-action="reveal"]' },
     { selector: '[data-action="reveal"]', opens: 'button[data-rating]' },
   ]) {
     const center = await app.evaluate<object>(
@@ -822,32 +1091,143 @@ async function clickWithMouse(app: App, { theme, locale }: Layout): Promise<stri
 
 /** Presses real keys, so that the app menu or WebKit swallowing a shortcut would show. */
 async function checkShortcuts(app: App): Promise<void> {
-  await goToSubjects(app);
-  await app.send(KEYS.modD);
-  await app.waitForScreen('data');
-  await app.send(KEYS.escape);
-  await app.waitForScreen('subjects');
-  check('Command+D opens the data screen and Escape returns', true, 'data, then subjects');
+  for (const { section, text, code } of SECTION_KEYS) {
+    await app.send({ command: 'key', text, code, mod: true });
+    await app.waitForScreen(section);
+  }
+  check(
+    'Command+1 to Command+5 open the five sections',
+    true,
+    SECTION_KEYS.map(({ section }) => section).join(', '),
+  );
 
   const countReviews = () => Number(query(REVIEW_COUNT)[0]?.total);
   const before = countReviews();
-  await openTopics(app);
-  await openExplanation(app, 0);
-  await app.send(KEYS.three);
-  await sleep(300);
-  const screen = await app.evaluate<string>("document.querySelector('main').dataset.screen");
-  check(
-    'a digit alone does not rate',
-    screen === 'study' && countReviews() === before,
-    `screen "${screen}", ${countReviews() - before} new reviews`,
+  await openMap(app);
+  const ids = (await readNodes(app)).map(({ id }) => id);
+  await app.send(KEYS.down);
+  await app.waitForValue(SELECTED, ids[1]);
+  await app.send(KEYS.down);
+  await app.waitForValue(SELECTED, ids[2]);
+  await app.waitForValue(
+    `document.querySelector('[role="treeitem"][aria-selected="true"]').dataset.nodeId`,
+    ids[2],
   );
-  await app.send(KEYS.modThree);
-  await app.waitForScreen('topics');
+  await app.send(KEYS.up);
+  await app.waitForValue(SELECTED, ids[1]);
+  check('the arrow keys move through outline and map together', true, ids.slice(0, 3).join(', '));
+
+  const pointCount = "document.querySelectorAll('[data-map-node]').length";
+  await app.send(KEYS.f);
+  await app.waitForValue(`${pointCount} > 0 && ${pointCount} < ${ids.length}`, true);
+  const inBranch = await app.evaluate<number>(pointCount);
+  await app.send(KEYS.escape);
+  await app.waitForValue(pointCount, ids.length);
+  check('F shows one branch and Escape the whole map', true, `${inBranch} of ${ids.length} points`);
+
+  const inOutline = "document.activeElement?.matches('[role=treeitem][aria-selected=true]')";
+  await app.evaluate(`document.querySelector('[data-map-node][aria-current]').focus()`);
+  await app.send(KEYS.f);
+  await app.waitForValue(inOutline, true);
+  await app.send(KEYS.escape);
+  await app.send(KEYS.z);
+  await app.waitForValue(`${COVERED_COUNT} > 0`, true);
+  await app.evaluate(`document.querySelector('[data-action="reveal"]').focus()`);
+  await app.send(KEYS.escape);
+  await app.waitForValue(inOutline, true);
+  check('focus moves to the outline when its control goes away', true, 'branch and Cover');
+
+  await app.evaluate(`document.querySelector('[data-action="search"]').focus()`);
+  for (const key of [KEYS.z, KEYS.f, KEYS.space, KEYS.good]) await app.send(key);
+  await app.waitForValue(`document.querySelector('[data-action="search"]').value`, 'zf 3');
+  const [covered, points] = [
+    await app.evaluate<number>(COVERED_COUNT),
+    await app.evaluate<number>(pointCount),
+  ];
   check(
-    'Command+3 rates the topic',
-    countReviews() === before + 1,
-    `${countReviews() - before} new review`,
+    'keys typed into the search field are only text',
+    covered === 0 && points === ids.length && countReviews() === before,
+    `"zf 3", ${covered} covered, ${countReviews() - before} new reviews`,
   );
+  await app.send(KEYS.escape);
+  await app.waitForValue(`document.querySelector('[data-action="search"]').value`, '');
+}
+
+const SINGLE_KEYS_OFF = `document.querySelector('[data-single-keys="false"]').ariaPressed`;
+
+async function chooseSingleKeys(app: App, on: boolean): Promise<void> {
+  await goTo(app, 'data');
+  await app.click(`[data-single-keys="${on}"]`);
+  await app.waitForValue(SINGLE_KEYS_OFF, String(!on));
+  await waitFor(
+    'singleKeys to be saved',
+    () => readSavedSetting('singleKeys'),
+    (value) => value === String(on),
+  );
+}
+
+/** Leaves the setting off, so that the next start can show that it was kept. */
+async function checkSingleKeysOff(app: App): Promise<void> {
+  const reviews = () => Number(query(REVIEW_COUNT)[0]?.total);
+  const before = reviews();
+  await chooseSingleKeys(app, false);
+  await openMap(app);
+  const ids = (await readNodes(app)).map(({ id }) => id);
+  await app.send(KEYS.down);
+  await app.waitForValue(SELECTED, ids[1]);
+  for (const key of [KEYS.f, KEYS.z]) await app.send(key);
+  // A key that still works comes last, so the ones before it have been handled.
+  await app.send(KEYS.down);
+  await app.waitForValue(SELECTED, ids[2]);
+  const isWholeMap = (await readNodes(app)).length === ids.length;
+  const covered = await app.evaluate<number>(COVERED_COUNT);
+
+  await app.click('[data-action="cover"]');
+  await app.waitForValue(`${COVERED_COUNT} > 0`, true);
+  const total = await app.evaluate<number>(COVERED_COUNT);
+  await app.send(KEYS.space);
+  await app.send(KEYS.down);
+  const revealed = total - (await app.evaluate<number>(COVERED_COUNT));
+  await app.click('[data-action="reveal"]');
+  await app.waitForValue(RATINGS_SHOWN, true);
+  await app.send(KEYS.good);
+  await app.send(KEYS.escape);
+  await app.waitForValue(COVERED_COUNT, 0);
+  const hints = await app.evaluate<number>("document.querySelectorAll('.map-toolbar kbd').length");
+  check(
+    'F, Z, Space and 3 do nothing with single-key shortcuts off',
+    isWholeMap && covered === 0 && revealed === 0 && reviews() === before && hints === 0,
+    `${covered} covered, ${revealed} uncovered, ${reviews() - before} new reviews, ${hints} hints`,
+  );
+  await app.send({ command: 'key', text: '5', code: 23, mod: true });
+  await app.waitForScreen('data');
+  check('arrows, Escape and Command+5 work with single-key shortcuts off', true, 'all acted');
+}
+
+/** Wheel events are scripted, because AppKit offers no way to make a pinch. */
+async function checkZoom(app: App): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openMap(app);
+  const wheel = (init: object) =>
+    app.evaluate(`document.querySelector('[data-canvas]').dispatchEvent(
+      new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: 800, clientY: 400, ...${JSON.stringify(init)} }))`);
+  const drawing = "document.querySelector('[data-canvas] svg').parentElement.style.transform";
+  const start = await app.evaluate<string>(drawing);
+  await wheel({ deltaX: 30, deltaY: 40 });
+  await app.waitForValue(`${drawing} !== ${JSON.stringify(start)}`, true);
+  const panned = await app.evaluate<string>(drawing);
+  await wheel({ deltaY: -60, ctrlKey: true });
+  await app.waitForValue(`${drawing} !== ${JSON.stringify(panned)}`, true);
+  const zoomed = await app.evaluate<string>(drawing);
+  const scaleOf = (transform: string) => Number(/scale\(([\d.]+)\)/.exec(transform)?.[1]);
+  check(
+    'the wheel pans the map and zooms it with Control',
+    scaleOf(panned) === scaleOf(start) && scaleOf(zoomed) > scaleOf(panned),
+    `${start}, then ${panned}, then ${zoomed}`,
+  );
+  await photographStep(app, 'zoomed-in');
+  await app.click('[data-action="zoom-fit"]');
+  await photographStep(app, 'whole-map');
 }
 
 /** Loads each letter by itself, because the families are split into files by character range. */
@@ -920,14 +1300,32 @@ async function main(): Promise<void> {
     checkSandbox();
 
     const exportPath = join(ARTIFACTS, 'export.json');
-    const exported = await runApp('first start', exportPath, async (app) => {
+    const { exported, nodes } = await runApp('first start', exportPath, async (app) => {
       await checkFirstStart(app);
       await checkChoices(app);
-      await checkStudy(app);
-      return exportTo(app, exportPath);
+      const chosen = query(TABLES.settings);
+      await checkCover(app);
+      await checkReview(app);
+      const nodes = await readNodes(app);
+      for (const { setting } of CHOICES) {
+        await choose(app, setting, String(chosen.find(({ key }) => key === setting)?.value));
+      }
+      await checkSingleKeysOff(app);
+      return { nodes, exported: await exportTo(app, exportPath) };
     });
     const original = readDatabase();
     checkExport(exported, original);
+
+    await runApp('restart', null, async (app) => {
+      await app.send({ command: 'resize', ...WALKTHROUGH_LAYOUT });
+      await checkRestart(app, original, nodes);
+      await photographStep(app, 'after-restart');
+    });
+    check(
+      'a restart changes nothing in SQLite',
+      isDeepStrictEqual(readDatabase(), original),
+      countRows(original),
+    );
 
     rmSync(APP_DATA, { recursive: true });
     const secondExportPath = join(ARTIFACTS, 'export-after-import.json');
@@ -941,11 +1339,13 @@ async function main(): Promise<void> {
       'equal except exportedAt',
     );
 
-    await runApp('restart', null, async (app) => {
-      await checkRestart(app, original);
+    await runApp('restart after import', null, async (app) => {
+      await checkRestart(app, original, nodes);
+      await chooseSingleKeys(app, true);
       await checkCancelledExport(app);
       await checkLayouts(app, exported);
       await checkShortcuts(app);
+      await checkZoom(app);
       await checkFonts(app);
       await checkCanary(app, requests);
     });

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
+import { cardsOf } from '../domain/cards/cards';
 import type { Rating } from '../domain/fsrs/fsrs-state';
-import { recordReview, type TopicProgress } from '../domain/progress/topic-progress';
+import { type CardProgress, recordReview } from '../domain/progress/card-progress';
 import { parseSnapshot, serializeSnapshot } from '../domain/snapshot/snapshot';
 import { starterSubjects } from '../kb/starter-subjects';
 import { saveProgress } from '../storage/progress';
@@ -21,23 +22,24 @@ it('restores a full database from its own export', async () => {
   await saveSetting(original, 'theme', 'dark');
   await saveSetting(original, 'locale', 'pl');
 
-  const study = async (subjectId: string, topicId: string) => {
-    let progress: TopicProgress | null = null;
+  const study = async (subjectId: string, cardId: string) => {
+    let progress: CardProgress | null = null;
     for (let review = 0; review < 6; review += 1) {
       const rating = ratings[Math.floor(random() * ratings.length)] ?? 'good';
-      progress = recordReview({ subjectId, topicId }, progress, rating, clock.now());
+      progress = recordReview({ subjectId, cardId }, progress, rating, clock.now());
       await saveProgress(original, progress);
       clock.advanceDays(Math.floor(random() * 1000) / 100);
     }
   };
-  for (const { id, topics } of starterSubjects()) {
-    for (const topic of topics) await study(id, topic.id);
-  }
-  await study('statistics', 'topic-dropped-from-the-kb');
-  await study('subject-dropped-from-the-kb', 'some-topic');
+  const cards = starterSubjects().flatMap((subject) =>
+    cardsOf(subject).map((card) => [subject.id, card.id] as const),
+  );
+  for (const [subjectId, cardId] of cards) await study(subjectId, cardId);
+  await study('statistics', 'topic:dropped-from-the-kb');
+  await study('subject-dropped-from-the-kb', 'node:some-node');
   await saveProgress(original, {
     subjectId: 'statistics',
-    topicId: 'awkward-floats',
+    cardId: 'term:awkward-floats',
     mastery: 0.1 + 0.2,
     reviewCount: 1,
     fsrs: { stability: 1.8138734630502207, difficulty: 10 / 3, reviewedAt: clock.now() },
@@ -45,7 +47,7 @@ it('restores a full database from its own export', async () => {
 
   const snapshot = await readSnapshot(original, clock.now());
   expect(snapshot.subjects).toHaveLength(2);
-  expect(snapshot.progress).toHaveLength(11);
+  expect(snapshot.progress).toHaveLength(cards.length + 3);
 
   const parsed = parseSnapshot(serializeSnapshot(snapshot));
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));

@@ -23,7 +23,7 @@ const NAMED_COLOR = new RegExp(
 );
 const INTERACTIVE_TAGS = 'button|input|select|textarea|label|summary|a';
 const INTERACTIVE_SELECTOR = new RegExp(
-  String.raw`(?<![\w.#-])(?:${INTERACTIVE_TAGS})(?![\w-])|:(?:hover|active|focus)|\[(?:role|aria-pressed|data-(?:action|rating|theme-choice|subject-id|topic-id))`,
+  String.raw`(?<![\w.#-])(?:${INTERACTIVE_TAGS})(?![\w-])|:(?:hover|active|focus)|\[(?:role|aria-pressed|data-(?:action|rating|theme-choice|subject-id|topic-id|node-id|map-node|hit-))`,
 );
 
 interface Declaration {

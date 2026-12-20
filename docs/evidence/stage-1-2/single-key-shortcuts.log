@@ -1,0 +1,43 @@
+
+ RUN  v5.1.2 .
+
+ ✓ src/storage/settings.test.ts > returns null for a setting that was never saved 6ms
+ ✓ src/storage/settings.test.ts > keeps the latest value of each setting 1ms
+ ✓ src/storage/settings.test.ts > keeps the choice about single-key shortcuts, and knows when there is none 1ms
+ ✓ src/app/shortcuts.test.ts > opens a section with Command on macOS and Control elsewhere 2ms
+ ✓ src/app/shortcuts.test.ts > numbers the sections in the order of the rail 0ms
+ ✓ src/app/shortcuts.test.ts > rates with 1 to 4 and uses bare keys for the map 0ms
+ ✓ src/app/shortcuts.test.ts > moves with the arrows, Home and End 0ms
+ ✓ src/app/shortcuts.test.ts > reads the digit row on layouts where it types symbols 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "f" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "F" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "z" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "Z" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "1" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "2" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "3" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "4" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores " " 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores the digit row on layouts where it types symbols 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > keeps Escape, the arrows, Home, End and the section keys 1ms
+ ✓ src/app/shortcuts.test.ts > repeats steps while the key is held, and nothing else 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with Shift alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with Alt alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with AltGr alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with Command alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with Control alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with text composition alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with an event something else handled alone 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps every key while typing in input:not([type="file"]) 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps every key while typing in textarea 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps every key while typing in select 1ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps every key while typing in editable text 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps Space, and only Space, on a button 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps Space, and only Space, on a a 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps Space, and only Space, on a summary 0ms
+
+ Test Files  2 passed (2)
+      Tests  34 passed (34)
+   Start at  11:16:12
+   Duration  182ms (import 45%, transform 30%, tests 15%, worker 10%)
+

@@ -173,7 +173,7 @@ export function list<T>(
   };
 }
 
-/** Adds rules that compare fields. `check` reports paths relative to the value. */
+/** Adds rules that compare fields. `check` reports paths relative to the value, like `nodes[3].id`. */
 export function refine<T>(
   decoder: Decoder<T>,
   check: (value: T) => readonly Problem[],
@@ -182,7 +182,7 @@ export function refine<T>(
     const decoded = decoder(value, path, problems);
     if (decoded !== undefined) {
       for (const problem of check(decoded)) {
-        reject(problems, fieldPath(path, problem.path), problem.code);
+        reject(problems, path === '' ? problem.path : `${path}.${problem.path}`, problem.code);
       }
     }
     return decoded;

@@ -44,3 +44,15 @@ export function sampleSubject(id = 'physics'): Subject {
     ],
   };
 }
+
+export function subjectWithTree(
+  tree: readonly (readonly [id: string, parentId: string | null, topicId?: string])[],
+): Subject {
+  const nodes = tree.map(([id, parentId, topicId]) => ({
+    id,
+    label: text(id),
+    parentId,
+    ...(topicId === undefined ? {} : { topicId }),
+  }));
+  return { ...sampleSubject(), mindMap: { nodes } };
+}

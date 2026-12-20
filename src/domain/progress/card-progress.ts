@@ -1,14 +1,16 @@
 import { type FsrsState, type Rating, reviewCard } from '../fsrs/fsrs-state';
 import { updateMastery } from '../mastery/knowledge-tracing';
 
-export interface TopicProgress {
+export interface CardProgress {
   readonly subjectId: string;
-  readonly topicId: string;
-  /** Probability that the student knows the topic. */
+  readonly cardId: string;
+  /** Probability that the student knows what is on the card. */
   readonly mastery: number;
   readonly reviewCount: number;
   readonly fsrs: FsrsState;
 }
+
+export type ProgressByCard = ReadonlyMap<string, CardProgress>;
 
 export type KnowledgeState = 'untouched' | 'weak' | 'mastered';
 
@@ -17,21 +19,27 @@ const MASTERED_FROM = 0.95;
 
 /** Returns the progress after one self-rated review. `previous` is null for the first review. */
 export function recordReview(
-  { subjectId, topicId }: { readonly subjectId: string; readonly topicId: string },
-  previous: TopicProgress | null,
+  { subjectId, cardId }: { readonly subjectId: string; readonly cardId: string },
+  previous: CardProgress | null,
   rating: Rating,
   now: number,
-): TopicProgress {
+): CardProgress {
   return {
     subjectId,
-    topicId,
+    cardId,
     mastery: updateMastery(previous?.mastery ?? INITIAL_MASTERY, rating !== 'again'),
     reviewCount: (previous?.reviewCount ?? 0) + 1,
     fsrs: reviewCard(previous?.fsrs ?? null, rating, now),
   };
 }
 
-export function knowledgeState(progress: TopicProgress | null): KnowledgeState {
+export function knowledgeState(progress: CardProgress | null): KnowledgeState {
   if (progress === null) return 'untouched';
   return progress.mastery >= MASTERED_FROM ? 'mastered' : 'weak';
+}
+
+export function progressOf(progress: readonly CardProgress[], subjectId: string): ProgressByCard {
+  return new Map(
+    progress.filter((item) => item.subjectId === subjectId).map((item) => [item.cardId, item]),
+  );
 }

@@ -8,13 +8,18 @@ const NON_TAURI_PACKAGE = '(?!@tauri-apps/|\\.pnpm/)[^/]+';
 const layers = {
   domain: {
     mayImport: [],
-    packages: [],
+    packages: ['ts-fsrs'],
     fix: 'keep src/domain/ pure: take the value (data, `now`, `random`) as a function argument and let src/app/ do the I/O.',
   },
   i18n: {
     mayImport: [],
     packages: [],
     fix: 'pass values into translate() as placeholders instead of importing them.',
+  },
+  layout: {
+    mayImport: ['domain'],
+    packages: ['elkjs'],
+    fix: 'src/layout/ only turns an Outline into coordinates: read the data and draw the result in src/app/.',
   },
   storage: {
     mayImport: ['domain'],
@@ -42,9 +47,9 @@ const layers = {
     fix: 'src/ai/ receives its input as arguments: read storage or KB content in src/app/ and pass it in.',
   },
   app: {
-    mayImport: ['domain', 'i18n', 'storage', 'secrets', 'kb', 'files', 'ai'],
+    mayImport: ['domain', 'i18n', 'layout', 'storage', 'secrets', 'kb', 'files', 'ai'],
     packages: ['react', 'react-dom'],
-    fix: 'src/app/ composes layers: put the I/O or SDK call in src/storage/, src/secrets/, src/kb/, src/files/ or src/ai/ and call that.',
+    fix: 'src/app/ composes layers: put the I/O, SDK or layout call in src/storage/, src/secrets/, src/kb/, src/files/, src/ai/ or src/layout/ and call that.',
   },
 };
 
