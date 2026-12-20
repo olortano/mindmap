@@ -4,6 +4,11 @@ fn main() {
         "save_api_key",
         "delete_api_key",
     ]);
-    tauri_build::try_build(tauri_build::Attributes::new().plugin("keychain", keychain))
-        .expect("tauri-build failed");
+    let files = tauri_build::InlinedPlugin::new().commands(&["save_text_file"]);
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .plugin("keychain", keychain)
+            .plugin("files", files),
+    )
+    .expect("tauri-build failed");
 }

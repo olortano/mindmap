@@ -1,13 +1,15 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type { LocalDatabase } from '../storage/database';
 
-const MIGRATION = new URL('../../src-tauri/migrations/0001_settings.sql', import.meta.url);
+const MIGRATIONS = new URL('../../src-tauri/migrations/', import.meta.url);
 
-/** Runs the shipped migration on a real SQLite engine, without Tauri. */
+/** Runs the shipped migrations on a real SQLite engine, without Tauri. */
 export function inMemoryDatabase(): LocalDatabase {
   const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec(readFileSync(MIGRATION, 'utf8'));
+  for (const file of readdirSync(MIGRATIONS).sort()) {
+    sqlite.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'));
+  }
   return {
     select: async <T>(query: string, values: unknown[] = []) =>
       sqlite.prepare(query).all(...(values as SQLInputValue[])) as T,

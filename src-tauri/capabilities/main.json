@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Everything the UI may ask the Rust shell to do. File access is limited to the kb/ folder, which never contains the database.",
+  "description": "Everything the UI may ask the Rust shell to do. The UI reads and writes only the kb/ folder, which never contains the database. Anywhere else it can only hand over text to save, and the user picks the path in the native save dialog.",
   "windows": ["main"],
   "permissions": [
     "sql:allow-load",
@@ -10,6 +10,7 @@
     "keychain:allow-read-api-key",
     "keychain:allow-save-api-key",
     "keychain:allow-delete-api-key",
+    "files:allow-save-text-file",
     {
       "identifier": "fs:allow-read-text-file",
       "allow": [{ "path": "$APPDATA/kb/*" }]
