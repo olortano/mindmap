@@ -1,0 +1,7 @@
+{
+  "app.tagline": "Twoja mapa nauki. Działa w pełni offline.",
+  "database.error": "Nie udało się otworzyć lokalnej bazy danych. Uruchom aplikację ponownie; Twoje dane pozostają na tym urządzeniu.",
+  "database.opening": "Otwieranie lokalnej bazy danych…",
+  "database.ready": "Lokalna baza danych gotowa (wersja schematu {{version}})",
+  "language.label": "Język"
+}
