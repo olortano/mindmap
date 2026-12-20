@@ -29,7 +29,12 @@ const layers = {
   kb: {
     mayImport: ['domain'],
     packages: ['@tauri-apps/plugin-fs'],
-    fix: 'user data and API keys must not reach KB exports: have src/app/ build a KnowledgeBase from publishable fields and pass it in.',
+    fix: 'user data and API keys must not reach KB exports: have src/app/ build a Subject from publishable fields and pass it in.',
+  },
+  files: {
+    mayImport: [],
+    packages: ['@tauri-apps/api'],
+    fix: 'src/files/ only hands finished text to the native save dialog: build the text in src/app/ and pass it in.',
   },
   ai: {
     mayImport: ['domain', 'secrets'],
@@ -37,9 +42,9 @@ const layers = {
     fix: 'src/ai/ receives its input as arguments: read storage or KB content in src/app/ and pass it in.',
   },
   app: {
-    mayImport: ['domain', 'i18n', 'storage', 'secrets', 'kb', 'ai'],
+    mayImport: ['domain', 'i18n', 'storage', 'secrets', 'kb', 'files', 'ai'],
     packages: ['react', 'react-dom'],
-    fix: 'src/app/ composes layers: put the I/O or SDK call in src/storage/, src/secrets/, src/kb/ or src/ai/ and call that.',
+    fix: 'src/app/ composes layers: put the I/O or SDK call in src/storage/, src/secrets/, src/kb/, src/files/ or src/ai/ and call that.',
   },
 };
 

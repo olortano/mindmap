@@ -2,8 +2,9 @@ import { expect, it } from 'vitest';
 import { isLocale, translate } from './translate';
 
 it('fills placeholders in both languages', () => {
-  expect(translate('en', 'database.ready', { version: 1 })).toContain('(schema version 1)');
-  expect(translate('pl', 'database.ready', { version: 1 })).toContain('(wersja schematu 1)');
+  const values = { mastered: 2, total: 4 };
+  expect(translate('en', 'subjects.mastered', values)).toBe('Mastered: 2 of 4');
+  expect(translate('pl', 'subjects.mastered', values)).toBe('Opanowane: 2 z 4');
 });
 
 it('recognizes supported locales only', () => {

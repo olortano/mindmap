@@ -1,0 +1,60 @@
+:root {
+  color-scheme: light dark;
+
+  --osa-bg-canvas: light-dark(#faf8f4, #181715);
+  --osa-bg-surface: light-dark(#ffffff, #23211e);
+  --osa-bg-subtle: light-dark(#f1ece2, #2e2b26);
+
+  --osa-border-default: light-dark(#7e776b, #948c7e);
+  /* Decorative hairlines only: too faint to mark the edge of a control. */
+  --osa-border-subtle: light-dark(#cfc7b8, #454038);
+
+  --osa-text-primary: light-dark(#1f1d1a, #f5f1ea);
+  --osa-text-secondary: light-dark(#57524a, #c4bdb1);
+
+  --osa-accent-primary: light-dark(#8c4a27, #e59866);
+  --osa-accent-on: light-dark(#ffffff, #181715);
+  --osa-focus-ring: light-dark(#0f5e8c, #6ec1f0);
+
+  --osa-state-untouched-bg: light-dark(#ebe7df, #33302b);
+  --osa-state-untouched-text: light-dark(#4b463f, #d7d1c6);
+  --osa-state-weak-bg: light-dark(#fce8d5, #4a2c16);
+  --osa-state-weak-text: light-dark(#8a3b08, #f8b982);
+  --osa-state-mastered-bg: light-dark(#dcefe6, #163b2b);
+  --osa-state-mastered-text: light-dark(#145a3c, #8ce0b8);
+
+  --osa-font-reading: "Source Serif 4", Georgia, serif;
+  --osa-font-ui: "IBM Plex Sans", system-ui, sans-serif;
+  --osa-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --osa-text-sm: 0.875rem;
+  --osa-text-md: 1rem;
+  --osa-text-lg: 1.1875rem;
+  --osa-text-xl: 1.5rem;
+  --osa-text-2xl: 1.875rem;
+
+  --osa-space-1: 4px;
+  --osa-space-2: 8px;
+  --osa-space-3: 12px;
+  --osa-space-4: 16px;
+  --osa-space-5: 20px;
+  --osa-space-6: 24px;
+  --osa-space-8: 32px;
+  --osa-space-12: 48px;
+  --osa-space-16: 64px;
+
+  --osa-radius-sm: 6px;
+  --osa-radius-md: 10px;
+  --osa-radius-lg: 14px;
+  --osa-radius-pill: 999px;
+
+  --osa-target-size: 44px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}

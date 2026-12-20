@@ -2,7 +2,7 @@
 const DECAY = 0.1542;
 /** Scales time so that recall probability is exactly 90% once `stabilityDays` have elapsed. */
 const FACTOR = 0.9 ** (-1 / DECAY) - 1;
-const MS_PER_DAY = 86_400_000;
+export const MS_PER_DAY = 86_400_000;
 
 /** Probability of recalling a card at `now`. Timestamps are epoch milliseconds. */
 export function retrievability(stabilityDays: number, reviewedAt: number, now: number): number {

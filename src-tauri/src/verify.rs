@@ -4,13 +4,16 @@
 use std::{io, path::PathBuf, sync::Once};
 
 use block2::RcBlock;
-use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
-use objc2_foundation::{NSDictionary, NSError};
+use objc2_app_kit::{
+    NSApplication, NSBitmapImageFileType, NSBitmapImageRep, NSEvent, NSEventModifierFlags,
+    NSEventType, NSImage,
+};
+use objc2_foundation::{MainThreadMarker, NSDictionary, NSError, NSPoint, NSString};
 use objc2_web_kit::WKWebView;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::{
-    AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, Wry,
+    AppHandle, LogicalSize, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry,
     plugin::{Builder, TauriPlugin},
     webview::PageLoadEvent,
 };
@@ -46,10 +49,27 @@ addEventListener('securitypolicyviolation', (event) => {
 enum Command {
     /// Replies with the JSON value of a JavaScript expression in the main window.
     Eval { script: String },
+    /// Makes the main window's page exactly this large, in logical pixels.
+    Resize { width: f64, height: f64 },
+    /// Presses and releases the mouse button at a point of the page, through AppKit.
+    Click { x: f64, y: f64 },
+    /// Presses a key, alone or with Command, through AppKit. `code` is the macOS virtual key code.
+    Key {
+        text: String,
+        code: u16,
+        #[serde(default, rename = "mod")]
+        with_command: bool,
+    },
     /// Saves the main window's page as a PNG.
     Snapshot { path: PathBuf },
     /// Opens a hidden window on `url` with the main window's network settings.
     Open { url: Url },
+}
+
+/// Nobody can click the native save dialog during a check, so the script decides up front what the
+/// user "chooses". Without the variable the user cancels.
+pub fn chosen_save_path() -> Option<PathBuf> {
+    std::env::var_os("MINDMAP_VERIFY_SAVE_PATH").map(PathBuf::from)
 }
 
 pub fn plugin() -> TauriPlugin<Wry> {
@@ -90,6 +110,23 @@ fn run(app: &AppHandle, line: &str) -> Result<(), Box<dyn std::error::Error>> {
         Command::Eval { script } => window.eval_with_callback(script, |result| {
             reply(json!({ "ok": serde_json::from_str::<Value>(&result).unwrap_or(Value::Null) }));
         })?,
+        Command::Resize { width, height } => {
+            // macOS keeps a window with a title bar between the menu bar and the Dock, which can be
+            // less than the page needs.
+            window.set_decorations(false)?;
+            window.set_size(LogicalSize::new(width, height))?;
+            reply(json!({ "ok": null }));
+        }
+        Command::Click { x, y } => {
+            send_input(&window, move |webview| click(webview, NSPoint::new(x, y)))?;
+        }
+        Command::Key {
+            text,
+            code,
+            with_command,
+        } => send_input(&window, move |webview| {
+            press_key(webview, &text, code, with_command)
+        })?,
         Command::Snapshot { path } => window.with_webview(move |webview| {
             // SAFETY: on macOS `inner` is the live WKWebView, and this closure runs on the main thread.
             let webview: &WKWebView = unsafe { &*webview.inner().cast() };
@@ -128,4 +165,55 @@ fn png(image: &NSImage) -> Option<Vec<u8>> {
         bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
     }?;
     Some(data.to_vec())
+}
+
+/// Runs `input` on the main thread with the window focused, because the page ignores focus otherwise.
+fn send_input(
+    window: &WebviewWindow,
+    input: impl FnOnce(&WKWebView) -> Option<()> + Send + 'static,
+) -> tauri::Result<()> {
+    window.set_focus()?;
+    window.with_webview(move |webview| {
+        // SAFETY: on macOS `inner` is the live WKWebView, and this closure runs on the main thread.
+        let webview: &WKWebView = unsafe { &*webview.inner().cast() };
+        reply(match input(webview) {
+            Some(()) => json!({ "ok": null }),
+            None => json!({ "error": "AppKit did not create the input event" }),
+        });
+    })
+}
+
+fn click(webview: &WKWebView, point: NSPoint) -> Option<()> {
+    let window = webview.window()?;
+    let location = webview.convertPoint_toView(point, None);
+    for (kind, pressure) in [
+        (NSEventType::LeftMouseDown, 1.0),
+        (NSEventType::LeftMouseUp, 0.0),
+    ] {
+        let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+            kind, location, NSEventModifierFlags::empty(), 0.0, window.windowNumber(), None, 0, 1, pressure,
+        )?;
+        window.sendEvent(&event);
+    }
+    Some(())
+}
+
+fn press_key(webview: &WKWebView, text: &str, code: u16, with_command: bool) -> Option<()> {
+    let window = webview.window()?;
+    window.makeFirstResponder(Some(webview));
+    let text = NSString::from_str(text);
+    let modifiers = if with_command {
+        NSEventModifierFlags::Command
+    } else {
+        NSEventModifierFlags::empty()
+    };
+    let app = NSApplication::sharedApplication(MainThreadMarker::new()?);
+    for kind in [NSEventType::KeyDown, NSEventType::KeyUp] {
+        let event = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
+            kind, NSPoint::ZERO, modifiers, 0.0, window.windowNumber(), None, &text, &text, false, code,
+        )?;
+        // Through the application, so that the menu gets its turn at a Command key first.
+        app.sendEvent(&event);
+    }
+    Some(())
 }
