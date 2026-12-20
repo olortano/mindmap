@@ -8,7 +8,7 @@ transforming...
 ✓ 108 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                                                     0.39 kB │ gzip:   0.25 kB
+dist/index.html                                                     0.39 kB │ gzip:   0.26 kB
 dist/assets/ibm-plex-mono-latin-ext-400-normal-C-AVHoYA.woff       11.75 kB
 dist/assets/ibm-plex-mono-latin-400-normal-VQZwGNOI.woff           13.11 kB
 dist/assets/ibm-plex-mono-latin-ext-400-normal-BAy4Vx0-.woff2      13.35 kB
@@ -38,17 +38,46 @@ dist/assets/ibm-plex-sans-latin-600-normal-CuJfVYMP.woff2          24.25 kB
 dist/assets/source-serif-4-latin-600-normal-DeJomR3S.woff          25.71 kB
 dist/assets/source-serif-4-latin-700-normal-C30JPKlG.woff          25.80 kB
 dist/assets/index-de3vrGak.css                                     21.96 kB │ gzip:   4.40 kB
-dist/assets/index-Vfn1Eedh.js                                     364.29 kB │ gzip: 114.70 kB
-dist/assets/elk.bundled-C6mCFq05.js                             1,452.65 kB │ gzip: 450.66 kB
+dist/assets/index-C2z7V3QV.js                                     366.13 kB │ gzip: 115.38 kB
+dist/assets/elk.bundled-BW81IOME.js                             1,452.65 kB │ gzip: 450.66 kB
 
-[plugin builtin:vite-reporter] 
-(!) Some chunks are larger than 500 kB after minification. Consider:
-- Using dynamic import() to code-split the application
-- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
-- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 476ms
+✓ built in 478ms
+   Compiling objc2-exception-helper v0.1.1
+   Compiling objc2 v0.6.5
+   Compiling libsqlite3-sys v0.40.0
+   Compiling objc2-foundation v0.3.2
+   Compiling objc2-core-foundation v0.3.2
+   Compiling block2 v0.6.2
+   Compiling objc2-javascript-core v0.3.2
+   Compiling wry v0.58.2
+   Compiling dispatch2 v0.3.1
+   Compiling objc2-core-text v0.3.2
+   Compiling objc2-core-graphics v0.3.2
+   Compiling objc2-core-video v0.3.2
+   Compiling objc2-security v0.3.2
+   Compiling sqlx-sqlite v0.9.1
+   Compiling sqlx-macros-core v0.9.1
+   Compiling sqlx-macros v0.9.1
+   Compiling sqlx v0.9.1
+   Compiling objc2-core-data v0.3.2
+   Compiling objc2-cloud-kit v0.3.2
+   Compiling objc2-uniform-type-identifiers v0.3.2
+   Compiling objc2-core-image v0.3.2
+   Compiling objc2-quartz-core v0.3.2
+   Compiling objc2-app-kit v0.3.2
+   Compiling objc2-web-kit v0.3.2
+   Compiling tao v0.38.0
+   Compiling window-vibrancy v0.8.1
+   Compiling muda v0.22.3
+   Compiling rfd v0.18.0
+   Compiling tauri-runtime v2.13.1
+   Compiling tauri-runtime-wry v2.14.0
+   Compiling tauri v2.13.1
+   Compiling tauri-plugin-fs v2.8.0
+   Compiling tauri-plugin-sql v2.7.0
+   Compiling tauri-plugin-dialog v2.9.0
    Compiling mindmap v0.1.0 (./src-tauri)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.90s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 33.29s
        Built application at: ./src-tauri/target/debug/mindmap
 PASS  sandbox denies sockets: connect exits 0 outside the sandbox and 1 inside
 PASS  starter subjects are listed: microeconomics, statistics
@@ -62,35 +91,39 @@ PASS  light is saved in SQLite: settings.theme = "light"
 PASS  choosing dark changes the page: document.documentElement.dataset.theme = "dark"
 PASS  dark is saved in SQLite: settings.theme = "dark"
 PASS  Cover keeps every hidden label out of the page: 51 labels
-PASS  the ratings of "supply-and-demand" in Cover are saved in SQLite: {"subject_id":"microeconomics","card_id":"topic:supply-and-demand","mastery":0.9773510971786833,"review_count":3,"fsrs_stability":3.94605407,"fsrs_difficulty":2.98473668,"fsrs_reviewed_at":1797760287193}
-PASS  the ratings of "demand-curve" in Cover are saved in SQLite: {"subject_id":"microeconomics","card_id":"node:demand-curve","mastery":0.17575757575757575,"review_count":1,"fsrs_stability":0.212,"fsrs_difficulty":6.4133,"fsrs_reviewed_at":1797760286665}
+PASS  the ratings of "supply-and-demand" in Cover are saved in SQLite: {"subject_id":"microeconomics","card_id":"topic:supply-and-demand","mastery":0.9773510971786833,"review_count":3,"fsrs_stability":3.94605407,"fsrs_difficulty":2.98473668,"fsrs_reviewed_at":1797761726840}
+PASS  the ratings of "demand-curve" in Cover are saved in SQLite: {"subject_id":"microeconomics","card_id":"node:demand-curve","mastery":0.17575757575757575,"review_count":1,"fsrs_stability":0.212,"fsrs_difficulty":6.4133,"fsrs_reviewed_at":1797761726324}
 PASS  rated points turn mastered and weak on the map: mastered, weak, untouched
 PASS  every point pairs a glyph, words and a color: 52 points
-PASS  a card rated in a review session is saved in SQLite: {"subject_id":"microeconomics","card_id":"node:price-moves-along-demand","mastery":0.5999999999999999,"review_count":1,"fsrs_stability":2.3065,"fsrs_difficulty":2.11810397,"fsrs_reviewed_at":1797760287761}
+PASS  a card rated in a review session is saved in SQLite: {"subject_id":"microeconomics","card_id":"node:price-moves-along-demand","mastery":0.5999999999999999,"review_count":1,"fsrs_stability":2.3065,"fsrs_difficulty":2.11810397,"fsrs_reviewed_at":1797761727352}
 PASS  the reviewed card changes its point on the map: node:price-moves-along-demand: Cena zmienia wielkość popytu △ Do przećwiczenia
+PASS  F, Z, Space and 3 do nothing with single-key shortcuts off: 0 covered, 0 uncovered, 0 new reviews, 0 hints
+PASS  arrows, Escape and Command+5 work with single-key shortcuts off: all acted
 PASS  first start: no console errors: []
 PASS  first start: app quits cleanly: exit 0
 PASS  first start: no Rust errors: ""
-PASS  export holds every row: 2 subjects, 3 reviewed cards, 2 settings
+PASS  export holds every row: 2 subjects, 3 reviewed cards, 3 settings
 PASS  locale survives a restart: "pl"
 PASS  theme survives a restart: "light"
+PASS  single-key shortcuts stay off after a restart: "true"
 PASS  the state of every point survives a restart: microeconomics-root: weak, supply-and-demand: mastered, demand-curve: weak, price-moves-along-demand: weak
 PASS  restart: no console errors: []
 PASS  restart: app quits cleanly: exit 0
 PASS  restart: no Rust errors: ""
-PASS  a restart changes nothing in SQLite: 2 subjects, 3 reviewed cards, 2 settings
+PASS  a restart changes nothing in SQLite: 2 subjects, 3 reviewed cards, 3 settings
 PASS  a new install starts without progress: 2 subjects, 0 reviewed cards, 0 settings
 PASS  a broken file is rejected and writes nothing: data-import="rejected", SQLite unchanged
 PASS  an error has its own glyph and color: ⚠ This file cannot be added
-PASS  the preview counts what will change: 0 0 2 3 0 0 2 0 0
+PASS  the preview counts what will change: 0 0 2 3 0 0 3 0 0
 PASS  nothing is written before confirming: SQLite unchanged
-PASS  the import restores every row: 2 subjects, 3 reviewed cards, 2 settings
+PASS  the import restores every row: 2 subjects, 3 reviewed cards, 3 settings
 PASS  import: no console errors: []
 PASS  import: app quits cleanly: exit 0
 PASS  import: no Rust errors: ""
 PASS  exporting again gives the same file: equal except exportedAt
 PASS  locale survives a restart: "pl"
 PASS  theme survives a restart: "light"
+PASS  single-key shortcuts stay off after a restart: "true"
 PASS  the state of every point survives a restart: microeconomics-root: weak, supply-and-demand: mastered, demand-curve: weak, price-moves-along-demand: weak
 PASS  cancelling the save dialog is not an error: saving, then idle
 PASS  nothing overflows sideways: 132 views from 960x640 to 1440x900
@@ -99,12 +132,12 @@ PASS  no control is outlined in border-subtle: 132 views from 960x640 to 1440x90
 PASS  points on the map keep 8px apart and show their whole text: 132 views from 960x640 to 1440x900
 PASS  rating buttons are 56px high and 8px apart: 132 views from 960x640 to 1440x900
 PASS  controls that cannot be used are dimmed: 132 views from 960x640 to 1440x900
-PASS  Tab reaches every control and shows the focus ring: 396 stops in both themes
+PASS  Tab reaches every control and shows the focus ring: 404 stops in both themes
 PASS  a mouse click shows no focus ring: both themes
 PASS  screenshots have 1 pixel per CSS pixel: 88 files
 PASS  Command+1 to Command+5 open the five sections: map, review, glossary, data, subjects
 PASS  the arrow keys move through outline and map together: microeconomics-root, supply-and-demand, demand-curve
-PASS  F shows one branch and Escape the whole map: 0 of 52 points
+PASS  F shows one branch and Escape the whole map: 13 of 52 points
 PASS  focus moves to the outline when its control goes away: branch and Cover
 PASS  keys typed into the search field are only text: "zf 3", 0 covered, 0 new reviews
 PASS  the wheel pans the map and zooms it with Control: translate(-648px, -396px) scale(1), then translate(-678px, -436px) scale(1), then translate(-1518.205414px, -1006.550447px) scale(1.822119)
