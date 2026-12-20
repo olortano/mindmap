@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!pnpm-lock.yaml", "!src-tauri/icons"]
+    "includes": ["**", "!pnpm-lock.yaml", "!src-tauri/icons", "!src/kb/starter"]
   },
   "formatter": {
     "indentStyle": "space",
@@ -15,6 +15,11 @@
   "javascript": {
     "formatter": {
       "quoteStyle": "single"
+    }
+  },
+  "markdown": {
+    "parser": {
+      "frontmatter": true
     }
   },
   "linter": {
