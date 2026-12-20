@@ -17,6 +17,7 @@ const TOOLS = {
     'err-long',
   ],
   i18n: ['scripts/check-i18n.ts'],
+  theme: ['scripts/check-theme.ts'],
 } as const;
 
 interface Violation {
@@ -129,6 +130,20 @@ const VIOLATIONS: readonly Violation[] = [
     expected: ['kb-imports', 'Fix: user data and API keys must not reach KB exports'],
   },
   {
+    name: 'src/storage/ imported in src/files/',
+    tool: 'imports',
+    file: 'src/files/violation.ts',
+    content: "export { readSetting } from '../storage/settings';\n",
+    expected: ['files-imports', 'Fix: src/files/ only hands finished text'],
+  },
+  {
+    name: 'src/files/ imported in src/kb/',
+    tool: 'imports',
+    file: 'src/kb/violation.ts',
+    content: "export { saveTextFile } from '../files/save-text-file';\n",
+    expected: ['kb-imports', 'Fix: user data and API keys must not reach KB exports'],
+  },
+  {
     name: 'node:fs imported in src/domain/',
     tool: 'imports',
     file: 'src/domain/mastery/violation.ts',
@@ -193,9 +208,40 @@ const VIOLATIONS: readonly Violation[] = [
     tool: 'i18n',
     file: 'src/i18n/pl.json',
     content: withCatalog((catalog) => {
-      catalog['database.ready'] = 'Gotowa ({{wersja}})';
+      catalog['subjects.mastered'] = 'Opanowane: {{ile}}';
     }),
-    expected: ['Placeholder mismatch for "database.ready"', 'Fix: use the same {{placeholders}}'],
+    expected: [
+      'Placeholder mismatch for "subjects.mastered"',
+      'Fix: use the same {{placeholders}}',
+    ],
+  },
+  {
+    name: 'hex color in src/app/app.css',
+    tool: 'theme',
+    file: 'src/app/app.css',
+    content: (original) => `${original}\nmain { color: #1f1d1a; }\n`,
+    expected: ['Color literal "#1f1d1a"', 'Fix: use var(--osa-…)'],
+  },
+  {
+    name: 'custom property without the --osa- prefix',
+    tool: 'theme',
+    file: 'src/app/tokens.css',
+    content: (original) => `${original}\n:root { --accent: 1px; }\n`,
+    expected: ['Custom property --accent', 'Fix: rename it to --osa-accent'],
+  },
+  {
+    name: 'secondary text too faint in the dark theme',
+    tool: 'theme',
+    file: 'src/app/tokens.css',
+    content: (original) => original.replace(/#C4BDB1/i, '#57524A'),
+    expected: ['Contrast of --osa-text-secondary', 'in the dark theme, below 4.5', 'Fix: change'],
+  },
+  {
+    name: 'decorative hairline around a button',
+    tool: 'theme',
+    file: 'src/app/app.css',
+    content: (original) => `${original}\nbutton { border: 1px solid var(--osa-border-subtle); }\n`,
+    expected: ['--osa-border-subtle styles a control', 'Fix: use var(--osa-border-default)'],
   },
 ];
 
