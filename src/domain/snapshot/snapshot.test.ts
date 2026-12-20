@@ -482,7 +482,7 @@ describe('previewImport', () => {
       entries: { added: 2, updated: 1, kept: 2 },
       checks: { added: 2, kept: 1 },
       threads: { added: 2, updated: 1, kept: 1 },
-      settings: { added: 3, kept: 1 },
+      settings: { added: 2, kept: 2 },
     });
   });
 
@@ -490,6 +490,16 @@ describe('previewImport', () => {
     const none = { ...sample(), tutor: { provider: null, threads: [] } };
     expect(previewImport(sample(), sample()).settings).toEqual({ added: 0, kept: 2 });
     expect(previewImport(sample(), none).settings).toEqual({ added: 0, kept: 1 });
+  });
+
+  it('does not count provider settings that the import leaves out', () => {
+    const remote = { provider: 'custom', model: 'm', baseUrl: 'https://example.com/v1' } as const;
+    const local = { ...remote, baseUrl: 'http://localhost:8080/v1' };
+    const none = { ...sample(), tutor: { provider: null, threads: [] } };
+    const settingsWith = (provider: TutorData['provider']) =>
+      previewImport(none, { ...sample(), tutor: { provider, threads: [] } }).settings;
+    expect(settingsWith(remote)).toEqual({ added: 0, kept: 2 });
+    expect(settingsWith(local)).toEqual({ added: 1, kept: 1 });
   });
 
   const [path, speed] = thread().quizzes[0]?.questions ?? [];
@@ -520,6 +530,18 @@ describe('previewImport', () => {
       'an answer to a different question',
       'kept',
       { quizzes: [{ askedAt: 120, questions: [path, { ...path, chosenId: 'path' }] }] },
+    ],
+    [
+      'an answer to a question with other options',
+      'kept',
+      {
+        quizzes: [
+          {
+            askedAt: 120,
+            questions: [path, { ...speed, optionIds: ['path', 'speed'], chosenId: 'path' }],
+          },
+        ],
+      },
     ],
   ])('counts a thread with %s as %s', (_name, expected, change) => {
     const incoming = { ...sample(), tutor: { provider: null, threads: [thread(change)] } };

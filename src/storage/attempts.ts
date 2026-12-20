@@ -26,7 +26,7 @@ export async function readAttempts(database: LocalDatabase): Promise<ExerciseAtt
     answeredAt: row.answered_at,
     variant: row.variant,
     answer: row.answer,
-    unit: row.unit,
+    unit: redactApiKeys(row.unit),
     outcome: row.outcome,
     hintsUsed: row.hints_used,
     cardId: row.card_id,

@@ -105,7 +105,7 @@ function toEntry(row: EntryRow): OrganizerEntry {
     id: row.id,
     subjectId: row.subject_id,
     kind: row.kind,
-    note: row.note,
+    note: redactApiKeys(row.note),
     date: toCivilDate(row.due_date),
     time: row.due_time === null ? null : toClockTime(row.due_time),
     weight: row.weight,

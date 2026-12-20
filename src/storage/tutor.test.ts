@@ -370,9 +370,31 @@ describe('an import', () => {
     await importProvider(database, CLOUD);
     expect((await readTutor(database)).provider).toEqual(LOCAL);
   });
+
+  it('leaves out a custom address on the internet, but not one on this computer', async () => {
+    const custom = { provider: 'custom', model: 'm' } as const;
+    await importProvider(database, { ...custom, baseUrl: 'https://llm.example.com/v1' });
+    expect((await readTutor(database)).provider).toBeNull();
+    await importProvider(database, { ...custom, baseUrl: 'http://127.0.0.1:8080/v1' });
+    expect((await readTutor(database)).provider).toMatchObject(custom);
+  });
+});
+
+it('refuses a message after the year 9999 and stays readable', async () => {
+  const startedAt = 253_402_300_799_999;
+  await importThread(database, thread({ startedAt, topic: null, messages: [], quizzes: [] }));
+  await expect(
+    saveTutorChange(database, {
+      type: 'add-message',
+      threadId: THREAD_ID,
+      message: { role: 'student', request: 'question', text: 'x', sentAt: startedAt + 1 },
+    }),
+  ).rejects.toThrow('CHECK constraint failed');
+  expect((await threads())[0]).toMatchObject({ startedAt, messages: [] });
 });
 
 describe('the schema', () => {
+  const LAST_TIME = 253_402_300_799_999;
   type Values = Record<string, string | number | null>;
   const GOOD: Record<string, Values> = {
     tutor_provider: {
@@ -443,11 +465,14 @@ describe('the schema', () => {
     ['tutor_threads', { id: THREAD_ID }, { id: OTHER_ID }],
     ['tutor_threads', { started_at: -1 }, { started_at: 0 }],
     ['tutor_threads', { started_at: 0.5 }, { started_at: 1 }],
+    ['tutor_threads', { started_at: LAST_TIME + 1 }, { started_at: LAST_TIME }],
+    ['tutor_threads', { pinned_at: LAST_TIME + 1 }, { pinned_at: LAST_TIME }],
     ['tutor_threads', { pinned_at: -1 }, { pinned_at: 0 }],
     ['tutor_threads', { pinned_at: null }, { pinned_at: null, topic_id: null }],
     ['tutor_threads', { topic_id: null }, {}],
     ['tutor_messages', { thread_id: OTHER_ID }, {}],
     ['tutor_messages', { sent_at: -1 }, { sent_at: 0 }],
+    ['tutor_messages', { sent_at: LAST_TIME + 1 }, { sent_at: LAST_TIME }],
     ['tutor_messages', { role: 'system', request: null }, { role: 'tutor', request: null }],
     ['tutor_messages', { request: 'poem', text: '' }, { request: 'analogy', text: '' }],
     ['tutor_messages', { request: null }, { role: 'tutor', request: null }],
@@ -459,6 +484,7 @@ describe('the schema', () => {
     ['tutor_messages', { text: null }, {}],
     ['tutor_quiz_questions', { thread_id: OTHER_ID }, {}],
     ['tutor_quiz_questions', { asked_at: -1 }, { asked_at: 0 }],
+    ['tutor_quiz_questions', { asked_at: LAST_TIME + 1 }, { asked_at: LAST_TIME }],
     ['tutor_quiz_questions', { position: -1 }, { position: 0 }],
     ['tutor_quiz_questions', { option_ids: 'a, b' }, {}],
     ['tutor_quiz_questions', { option_ids: '{"a":1,"b":2}' }, {}],

@@ -35,6 +35,7 @@ import {
 } from '../organizer/entry';
 import type { CardProgress } from '../progress/card-progress';
 import { tutorData } from '../tutor/decode-tutor';
+import { isImportable } from '../tutor/provider';
 import { EMPTY_TUTOR, type QuizQuestion, type TutorData, type TutorThread } from '../tutor/thread';
 import { timestamp, UUID } from './fields';
 
@@ -303,7 +304,7 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
   );
   const provider = countAdded(
     incoming.tutor.provider === null ? [] : [incoming.tutor.provider],
-    () => current.tutor.provider === null,
+    (settings) => current.tutor.provider === null && isImportable(settings),
   );
   return {
     subjects: countAdded(incoming.subjects, ({ id }) => !subjectIds.has(id)),

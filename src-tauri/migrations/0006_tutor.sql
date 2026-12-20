@@ -22,18 +22,19 @@ CREATE TABLE tutor_provider (
 
 -- No foreign key on subject_id, topic_id and the terms: a later knowledge base may drop them, and the
 -- conversation must survive.
+-- Times end with the year 9999, as in the export format. A later one would make every read fail.
 CREATE TABLE tutor_threads (
   id TEXT PRIMARY KEY NOT NULL,
   subject_id TEXT NOT NULL,
-  started_at INTEGER NOT NULL CHECK (started_at >= 0),
+  started_at INTEGER NOT NULL CHECK (started_at BETWEEN 0 AND 253402300799999),
   topic_id TEXT,
-  pinned_at INTEGER CHECK (pinned_at >= 0),
+  pinned_at INTEGER CHECK (pinned_at BETWEEN 0 AND 253402300799999),
   CHECK ((topic_id IS NULL) = (pinned_at IS NULL))
 ) STRICT;
 
 CREATE TABLE tutor_messages (
   thread_id TEXT NOT NULL REFERENCES tutor_threads (id) ON DELETE CASCADE,
-  sent_at INTEGER NOT NULL CHECK (sent_at >= 0),
+  sent_at INTEGER NOT NULL CHECK (sent_at BETWEEN 0 AND 253402300799999),
   role TEXT NOT NULL CHECK (role IN ('student', 'tutor')),
   request TEXT CHECK (request IN ('question', 'simpler', 'example', 'analogy')),
   text TEXT NOT NULL,
@@ -44,7 +45,7 @@ CREATE TABLE tutor_messages (
 
 CREATE TABLE tutor_quiz_questions (
   thread_id TEXT NOT NULL REFERENCES tutor_threads (id) ON DELETE CASCADE,
-  asked_at INTEGER NOT NULL CHECK (asked_at >= 0),
+  asked_at INTEGER NOT NULL CHECK (asked_at BETWEEN 0 AND 253402300799999),
   position INTEGER NOT NULL CHECK (position >= 0),
   term_id TEXT NOT NULL,
   option_ids TEXT NOT NULL CHECK (

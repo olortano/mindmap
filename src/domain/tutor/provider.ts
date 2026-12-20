@@ -50,7 +50,10 @@ const providerFields = refine(
 /** `providerFields` has already checked that the base URL belongs to the provider. */
 export const providerSettings = providerFields as Decoder<ProviderSettings>;
 
-/** Plain HTTP stays on this computer, and no part of the address can carry a key or a password. */
+/**
+ * Plain HTTP stays on this computer. No address can carry a password, a query or a key that
+ * `redactApiKeys` recognizes.
+ */
 function acceptsBaseUrl(provider: ProviderSettings['provider'], baseUrl: string | null): boolean {
   if (isCloud(provider)) return baseUrl === null;
   if (baseUrl === null) return false;
@@ -66,6 +69,14 @@ export function keyAccountOf(settings: ProviderSettings): string | null {
   if (settings.baseUrl === null) return settings.provider;
   if (settings.provider !== 'custom') return null;
   return `custom:${settings.baseUrl.split('/').slice(0, 3).join('/')}`;
+}
+
+/**
+ * False for an address on the internet. A backup from somebody else could send every question there,
+ * and the student has to enter the key for it again anyway.
+ */
+export function isImportable({ provider, baseUrl }: ProviderSettings): boolean {
+  return provider !== 'custom' || LOOPBACK_URL.test(baseUrl);
 }
 
 function isCloud(provider: string): provider is CloudProvider {

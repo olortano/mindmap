@@ -13,7 +13,9 @@ export async function readSettings(database: LocalDatabase): Promise<Record<stri
   const rows = await database.select<{ key: string; value: string }[]>(
     'SELECT key, value FROM settings ORDER BY key',
   );
-  return Object.fromEntries(rows.map(({ key, value }) => [key, value]));
+  return Object.fromEntries(
+    rows.map(({ key, value }) => [redactApiKeys(key), redactApiKeys(value)]),
+  );
 }
 
 export async function saveSetting(
@@ -46,6 +48,6 @@ export async function importSetting(
 ): Promise<void> {
   await database.execute(
     'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING',
-    [key, redactApiKeys(value)],
+    [redactApiKeys(key), redactApiKeys(value)],
   );
 }

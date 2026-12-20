@@ -319,6 +319,29 @@ describe('importSnapshot', () => {
 });
 
 describe('readSnapshot', () => {
+  it('hides an API key that an earlier version of the app has saved', async () => {
+    const key = 'sk-proj-a1b2c3d4e5f6g7h8i9';
+    const database = await databaseWith(file);
+    await database.execute('UPDATE organizer_entries SET note = ?', [`sala ${key}`]);
+    await database.execute('UPDATE exercise_attempts SET unit = ?', [key]);
+    await database.execute("INSERT INTO settings (key, value) VALUES (? || '-name', ?)", [
+      key,
+      key,
+    ]);
+    const read = JSON.stringify(await readSnapshot(database, NOW));
+    expect(read).toContain('sala [REDACTED]');
+    expect(read).not.toContain(key);
+  });
+
+  it('hides an API key in the name of an imported setting', async () => {
+    const database = await databaseWith(snapshot({}));
+    const settings = { 'sk-proj-a1b2c3d4e5f6g7h8i9': 'x' };
+    await importSnapshot(database, snapshot({ settings }));
+    expect(await database.select('SELECT * FROM settings')).toEqual([
+      { key: '[REDACTED]', value: 'x' },
+    ]);
+  });
+
   it('gives the same file whatever order the records were saved in', async () => {
     const reversed = snapshot({
       settings: Object.fromEntries(Object.entries(file.settings).reverse()),

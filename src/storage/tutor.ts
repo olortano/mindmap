@@ -1,6 +1,6 @@
 import { copyKnownFields, decode, describeProblems } from '../domain/decoding/decoder';
 import { tutorData } from '../domain/tutor/decode-tutor';
-import { type ProviderSettings, providerSettings } from '../domain/tutor/provider';
+import { isImportable, type ProviderSettings, providerSettings } from '../domain/tutor/provider';
 import { redactApiKeys } from '../domain/tutor/redact-api-keys';
 import type {
   QuizQuestion,
@@ -49,7 +49,6 @@ const INSERT_THREAD = `
   VALUES (?, ?, ?, ?, ?) ON CONFLICT (id)`;
 const QUESTION_COLUMNS = 'thread_id, asked_at, position, term_id, option_ids, chosen_id';
 
-/** Threads come by start and id, their messages and quizzes by time. */
 export async function readTutor(database: LocalDatabase): Promise<TutorData> {
   const providers = await database.select<ProviderRow[]>('SELECT * FROM tutor_provider');
   const threads = await database.select<ThreadRow[]>(
@@ -151,10 +150,14 @@ export async function importProvider(
   database: LocalDatabase,
   settings: ProviderSettings,
 ): Promise<void> {
+  if (!isImportable(settings)) return;
   await database.execute(`${INSERT_PROVIDER} DO NOTHING`, toProviderValues(settings));
 }
 
-/** Adds what the thread here lacks. Only a later pin replaces something. */
+/**
+ * Adds what the thread here lacks. Only a later pin replaces something. Two messages with the same
+ * time cannot both stay, so when a conversation went on in two copies, one of them is left out.
+ */
 export async function importThread(database: LocalDatabase, thread: TutorThread): Promise<void> {
   await database.execute(
     `${INSERT_THREAD} DO UPDATE SET topic_id = excluded.topic_id, pinned_at = excluded.pinned_at
@@ -196,7 +199,7 @@ async function addMessage(
   );
 }
 
-/** A stray field, such as an API key, never gets as far as SQL. */
+/** Throws on settings that the decoder refuses, such as a model name that holds an API key. */
 function toProviderValues(settings: ProviderSettings) {
   const { provider, model, baseUrl } = copyKnownFields(providerSettings, settings);
   return [provider, model, baseUrl];
