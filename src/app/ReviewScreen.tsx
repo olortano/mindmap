@@ -5,7 +5,7 @@ import type { CardProgress } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
 import { Alert } from './Alert';
 import type { ReviewStep } from './app-state';
-import { KeyHint } from './KeyHint';
+import { SingleKeyHint, useSingleKeyShortcut } from './KeyHint';
 import { RatingButtons } from './RatingButtons';
 
 interface ReviewCardProps {
@@ -23,6 +23,7 @@ interface ReviewCardProps {
 
 export function ReviewCard(props: ReviewCardProps) {
   const { locale, card, position, total, step, progress, now, message, onReveal, onRate } = props;
+  const singleKey = useSingleKeyShortcut();
   const isOpen = step !== 'front';
   const front = useRef<HTMLHeadingElement>(null);
   const back = useRef<HTMLElement>(null);
@@ -78,10 +79,11 @@ export function ReviewCard(props: ReviewCardProps) {
             type="button"
             className="primary"
             data-action="reveal"
-            aria-keyshortcuts="Space"
+            aria-keyshortcuts={singleKey('Space')}
             onClick={onReveal}
           >
-            {translate(locale, 'review.reveal')} <KeyHint>{translate(locale, 'key.space')}</KeyHint>
+            {translate(locale, 'review.reveal')}{' '}
+            <SingleKeyHint>{translate(locale, 'key.space')}</SingleKeyHint>
           </button>
           {message !== null && <p className="hint">{message}</p>}
         </div>

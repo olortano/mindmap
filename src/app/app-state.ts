@@ -15,7 +15,7 @@ import {
   withCoverStep,
 } from './map-state';
 import type { Section } from './sections';
-import type { SavedData, Session } from './session';
+import type { Preference, SavedData, Session } from './session';
 import type { Shortcut } from './shortcuts';
 
 /** `recall` hides the explanation; in every later step it is open. */
@@ -65,7 +65,7 @@ export type AppAction =
   | { readonly type: 'open' }
   | { readonly type: 'opened'; readonly session: Session }
   | { readonly type: 'open-failed' }
-  | { readonly type: 'choose'; readonly preference: Partial<Pick<SavedData, 'locale' | 'theme'>> }
+  | { readonly type: 'choose'; readonly preference: Preference }
   | { readonly type: 'setting-not-saved' }
   | NavigationAction
   | { readonly type: 'map'; readonly action: MapAction }
@@ -105,6 +105,7 @@ export function updateApp(state: AppState, action: AppAction): AppState {
           ...action.saved,
           locale: session.saved.locale ?? action.saved.locale,
           theme: session.saved.theme ?? action.saved.theme,
+          singleKeys: session.saved.singleKeys ?? action.saved.singleKeys,
         }),
         learning: refresh(learning, action.saved.subjects),
       };

@@ -5,6 +5,7 @@ import { type ProgressByCard, progressOf, recordReview } from '../domain/progres
 import { type Locale, translate } from '../i18n/translate';
 import type { LocalDatabase } from '../storage/database';
 import { saveProgress } from '../storage/progress';
+import { saveSingleKeys } from '../storage/settings';
 import { importSnapshot } from '../storage/snapshot';
 import { Alert } from './Alert';
 import { announcementOf, reviewedText } from './announcement';
@@ -25,12 +26,13 @@ import {
 import { DataScreen } from './DataScreen';
 import { checkImport, exportData, type ImportState } from './data-transfer';
 import { GlossaryScreen } from './GlossaryScreen';
+import { SingleKeys } from './KeyHint';
 import { MapScreen } from './MapScreen';
 import { NavRail } from './NavRail';
 import { ReviewCard, ReviewDone } from './ReviewScreen';
 import { StudyScreen } from './StudyScreen';
 import { SubjectsScreen } from './SubjectsScreen';
-import { openSession, readSavedData, type SavedData, saveLocale, saveTheme } from './session';
+import { openSession, type Preference, readSavedData, saveLocale, saveTheme } from './session';
 import { type Shortcut, useShortcuts } from './shortcuts';
 import { TopBar } from './TopBar';
 import { useSystemTheme } from './theme';
@@ -46,6 +48,7 @@ export function App() {
   const saved = state.status === 'ready' ? state.session.saved : null;
   const locale = saved?.locale ?? SYSTEM_LOCALE;
   const theme = saved?.theme ?? systemTheme;
+  const singleKeys = saved?.singleKeys ?? true;
   const screenName = state.status === 'ready' ? state.screen.name : state.status;
 
   useEffect(() => {
@@ -82,7 +85,7 @@ export function App() {
     main.current?.scrollTo(0, 0);
   }, [screenName]);
 
-  useShortcuts((shortcut) => state.status === 'ready' && runShortcut(state, shortcut));
+  useShortcuts(singleKeys, (shortcut) => state.status === 'ready' && runShortcut(state, shortcut));
 
   function runShortcut(ready: ReadyState, shortcut: Shortcut): boolean {
     if (shortcut.type === 'rate') return rate(shortcut.rating);
@@ -92,13 +95,14 @@ export function App() {
     return updateApp(ready, action) !== ready;
   }
 
-  function choose(preference: Partial<Pick<SavedData, 'locale' | 'theme'>>) {
+  function choose(preference: Preference) {
     if (state.status !== 'ready') return;
     const { database } = state.session;
     dispatch({ type: 'choose', preference });
     Promise.all([
       preference.locale && saveLocale(database, preference.locale),
       preference.theme && saveTheme(database, preference.theme),
+      preference.singleKeys != null && saveSingleKeys(database, preference.singleKeys),
     ]).catch((error: unknown) => {
       console.error('Saving a setting failed', error);
       dispatch({ type: 'setting-not-saved' });
@@ -124,7 +128,7 @@ export function App() {
   }
 
   return (
-    <>
+    <SingleKeys value={singleKeys}>
       <NavRail
         locale={locale}
         current={state.status === 'ready' ? sectionOf(state.screen) : null}
@@ -157,7 +161,7 @@ export function App() {
       <p role="status" aria-live="polite" className="visually-hidden">
         {state.status === 'ready' && announcementOf(state, locale, now)}
       </p>
-    </>
+    </SingleKeys>
   );
 
   function renderScreen(): ReactNode {
@@ -190,6 +194,8 @@ export function App() {
             locale={locale}
             exporting={screen.exporting}
             importing={screen.importing}
+            singleKeys={singleKeys}
+            onChoose={choose}
             onExport={() => exportFile(session.database, screen)}
             onChooseFile={(file) => checkFile(session.database, file)}
             onConfirm={() => importFile(session.database, screen)}

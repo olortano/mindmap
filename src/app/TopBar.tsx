@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { LOCALES, type Locale, translate } from '../i18n/translate';
 import { KeyHint } from './KeyHint';
-import type { SavedData } from './session';
+import type { Preference } from './session';
 import { THEMES, type Theme } from './theme';
 
 const LANGUAGE_NAMES = { pl: 'Polski', en: 'English' } satisfies Record<Locale, string>;
@@ -9,7 +9,7 @@ const LANGUAGE_NAMES = { pl: 'Polski', en: 'English' } satisfies Record<Locale, 
 interface Controls {
   readonly theme: Theme;
   readonly onBack: (() => void) | null;
-  readonly onChoose: (preference: Partial<Pick<SavedData, 'locale' | 'theme'>>) => void;
+  readonly onChoose: (preference: Preference) => void;
 }
 
 interface TopBarProps {

@@ -5,7 +5,7 @@ import type { CardProgress } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
 import { Alert } from './Alert';
 import type { StudyStep } from './app-state';
-import { KeyHint } from './KeyHint';
+import { SingleKeyHint, useSingleKeyShortcut } from './KeyHint';
 import { RatingButtons } from './RatingButtons';
 
 interface StudyScreenProps {
@@ -21,6 +21,7 @@ interface StudyScreenProps {
 
 export function StudyScreen(props: StudyScreenProps) {
   const { locale, subject, topic, step, progress, now, onReveal, onRate } = props;
+  const singleKey = useSingleKeyShortcut();
   const isOpen = step !== 'recall';
   const explanation = useRef<HTMLHeadingElement>(null);
   const wasOpen = useRef(isOpen);
@@ -40,10 +41,11 @@ export function StudyScreen(props: StudyScreenProps) {
           type="button"
           className="primary"
           data-action="reveal"
-          aria-keyshortcuts="Space"
+          aria-keyshortcuts={singleKey('Space')}
           onClick={onReveal}
         >
-          {translate(locale, 'study.reveal')} <KeyHint>{translate(locale, 'key.space')}</KeyHint>
+          {translate(locale, 'study.reveal')}{' '}
+          <SingleKeyHint>{translate(locale, 'key.space')}</SingleKeyHint>
         </button>
       </section>
     );

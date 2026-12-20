@@ -734,6 +734,9 @@ async function checkRestart(
     const expected = saved.settings.find(({ key }) => key === setting)?.value;
     check(`${setting} survives a restart`, value === expected, `"${value}"`);
   }
+  await goTo(app, 'data');
+  const stillOff = await app.evaluate<string>(SINGLE_KEYS_OFF);
+  check('single-key shortcuts stay off after a restart', stillOff === 'true', `"${stillOff}"`);
   await openMap(app);
   const after = await readNodes(app);
   check(
@@ -1116,7 +1119,7 @@ async function checkShortcuts(app: App): Promise<void> {
 
   const pointCount = "document.querySelectorAll('[data-map-node]').length";
   await app.send(KEYS.f);
-  await app.waitForValue(`${pointCount} < ${ids.length}`, true);
+  await app.waitForValue(`${pointCount} > 0 && ${pointCount} < ${ids.length}`, true);
   const inBranch = await app.evaluate<number>(pointCount);
   await app.send(KEYS.escape);
   await app.waitForValue(pointCount, ids.length);
@@ -1148,6 +1151,57 @@ async function checkShortcuts(app: App): Promise<void> {
   );
   await app.send(KEYS.escape);
   await app.waitForValue(`document.querySelector('[data-action="search"]').value`, '');
+}
+
+const SINGLE_KEYS_OFF = `document.querySelector('[data-single-keys="false"]').ariaPressed`;
+
+async function chooseSingleKeys(app: App, on: boolean): Promise<void> {
+  await goTo(app, 'data');
+  await app.click(`[data-single-keys="${on}"]`);
+  await app.waitForValue(SINGLE_KEYS_OFF, String(!on));
+  await waitFor(
+    'singleKeys to be saved',
+    () => readSavedSetting('singleKeys'),
+    (value) => value === String(on),
+  );
+}
+
+/** Leaves the setting off, so that the next start can show that it was kept. */
+async function checkSingleKeysOff(app: App): Promise<void> {
+  const reviews = () => Number(query(REVIEW_COUNT)[0]?.total);
+  const before = reviews();
+  await chooseSingleKeys(app, false);
+  await openMap(app);
+  const ids = (await readNodes(app)).map(({ id }) => id);
+  await app.send(KEYS.down);
+  await app.waitForValue(SELECTED, ids[1]);
+  for (const key of [KEYS.f, KEYS.z]) await app.send(key);
+  // A key that still works comes last, so the ones before it have been handled.
+  await app.send(KEYS.down);
+  await app.waitForValue(SELECTED, ids[2]);
+  const isWholeMap = (await readNodes(app)).length === ids.length;
+  const covered = await app.evaluate<number>(COVERED_COUNT);
+
+  await app.click('[data-action="cover"]');
+  await app.waitForValue(`${COVERED_COUNT} > 0`, true);
+  const total = await app.evaluate<number>(COVERED_COUNT);
+  await app.send(KEYS.space);
+  await app.send(KEYS.down);
+  const revealed = total - (await app.evaluate<number>(COVERED_COUNT));
+  await app.click('[data-action="reveal"]');
+  await app.waitForValue(RATINGS_SHOWN, true);
+  await app.send(KEYS.good);
+  await app.send(KEYS.escape);
+  await app.waitForValue(COVERED_COUNT, 0);
+  const hints = await app.evaluate<number>("document.querySelectorAll('.map-toolbar kbd').length");
+  check(
+    'F, Z, Space and 3 do nothing with single-key shortcuts off',
+    isWholeMap && covered === 0 && revealed === 0 && reviews() === before && hints === 0,
+    `${covered} covered, ${revealed} uncovered, ${reviews() - before} new reviews, ${hints} hints`,
+  );
+  await app.send({ command: 'key', text: '5', code: 23, mod: true });
+  await app.waitForScreen('data');
+  check('arrows, Escape and Command+5 work with single-key shortcuts off', true, 'all acted');
 }
 
 /** Wheel events are scripted, because AppKit offers no way to make a pinch. */
@@ -1256,6 +1310,7 @@ async function main(): Promise<void> {
       for (const { setting } of CHOICES) {
         await choose(app, setting, String(chosen.find(({ key }) => key === setting)?.value));
       }
+      await checkSingleKeysOff(app);
       return { nodes, exported: await exportTo(app, exportPath) };
     });
     const original = readDatabase();
@@ -1286,6 +1341,7 @@ async function main(): Promise<void> {
 
     await runApp('restart after import', null, async (app) => {
       await checkRestart(app, original, nodes);
+      await chooseSingleKeys(app, true);
       await checkCancelledExport(app);
       await checkLayouts(app, exported);
       await checkShortcuts(app);

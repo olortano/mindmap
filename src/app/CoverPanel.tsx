@@ -5,7 +5,7 @@ import type { MindMapNode, Topic } from '../domain/knowledge/subject';
 import type { CardProgress } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
 import { Alert } from './Alert';
-import { KeyHint } from './KeyHint';
+import { KeyHint, SingleKeyHint, useSingleKeyShortcut } from './KeyHint';
 import { type CoverStep, coverPosition, isCovered, type MapState } from './map-state';
 import { NodePath } from './NodePath';
 import { RatingButtons } from './RatingButtons';
@@ -28,6 +28,7 @@ interface CoverPanelProps {
 export function CoverPanel(props: CoverPanelProps) {
   const { locale, outline, map, step, node, topic, progress, now } = props;
   const { message, onReveal, onRate, onLeave } = props;
+  const singleKey = useSingleKeyShortcut();
   const covered = isCovered(map, outline, node.id);
   const isRated = map.cover?.rated.has(node.id) ?? false;
   const position = coverPosition(outline, node.id);
@@ -90,11 +91,11 @@ export function CoverPanel(props: CoverPanelProps) {
               type="button"
               className="primary"
               data-action="reveal"
-              aria-keyshortcuts="Space"
+              aria-keyshortcuts={singleKey('Space')}
               onClick={onReveal}
             >
               {translate(locale, 'cover.reveal')}{' '}
-              <KeyHint>{translate(locale, 'key.space')}</KeyHint>
+              <SingleKeyHint>{translate(locale, 'key.space')}</SingleKeyHint>
             </button>
             {message !== null && <span className="due">{message}</span>}
           </div>

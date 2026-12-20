@@ -26,11 +26,15 @@ export interface KeyPress {
 
 export type KeyTarget = Pick<HTMLElement, 'closest' | 'isContentEditable'>;
 
-const BARE_KEYS: ReadonlyMap<string, Shortcut> = new Map([
-  ['escape', { type: 'back' }],
+/** Keys that type a character, so speech input can press them by accident (WCAG 2.1.4). */
+const CHARACTER_KEYS: ReadonlyMap<string, Shortcut> = new Map([
   ['f', { type: 'focus' }],
   ['z', { type: 'cover' }],
   [' ', { type: 'reveal' }],
+]);
+
+const OTHER_KEYS: ReadonlyMap<string, Shortcut> = new Map([
+  ['escape', { type: 'back' }],
   ['arrowup', { type: 'step', step: 'previous' }],
   ['arrowdown', { type: 'step', step: 'next' }],
   ['arrowleft', { type: 'step', step: 'parent' }],
@@ -43,11 +47,13 @@ export function matchShortcut(
   press: KeyPress,
   target: KeyTarget | null,
   mac: boolean,
+  singleKeys: boolean,
 ): Shortcut | null {
   if (press.defaultPrevented || press.isComposing) return null;
   // AltGr reports Control plus Alt, so Polish letters typed with it end here too.
   if (press.altKey || press.shiftKey) return null;
-  const shortcut = press.metaKey || press.ctrlKey ? matchWithMod(press, mac) : matchBare(press);
+  const shortcut =
+    press.metaKey || press.ctrlKey ? matchWithMod(press, mac) : matchBare(press, singleKeys);
   if (shortcut === null || !isAllowedOn(target, shortcut)) return null;
   return press.repeat && shortcut.type !== 'step' ? null : shortcut;
 }
@@ -58,10 +64,13 @@ function matchWithMod(press: KeyPress, mac: boolean): Shortcut | null {
   return section === undefined ? null : { type: 'go', section };
 }
 
-function matchBare(press: KeyPress): Shortcut | null {
+function matchBare(press: KeyPress, singleKeys: boolean): Shortcut | null {
+  const key = press.key.toLowerCase();
+  const other = OTHER_KEYS.get(key);
+  if (other !== undefined || !singleKeys) return other ?? null;
   const rating = RATINGS[digitOf(press) - 1];
   if (rating !== undefined) return { type: 'rate', rating };
-  return BARE_KEYS.get(press.key.toLowerCase()) ?? null;
+  return CHARACTER_KEYS.get(key) ?? null;
 }
 
 /** Typing always wins, and so does the click that Space makes on a focused control. */
@@ -92,10 +101,13 @@ export function modHint(key: string, mac: boolean): string {
 export const IS_MAC = /mac/i.test(navigator.userAgent);
 
 /** `onShortcut` returns whether it acted; only then is the browser's own reaction stopped. */
-export function useShortcuts(onShortcut: (shortcut: Shortcut) => boolean): void {
+export function useShortcuts(
+  singleKeys: boolean,
+  onShortcut: (shortcut: Shortcut) => boolean,
+): void {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const target = event.target instanceof HTMLElement ? event.target : null;
-    const shortcut = matchShortcut(event, target, IS_MAC);
+    const shortcut = matchShortcut(event, target, IS_MAC, singleKeys);
     if (shortcut !== null && onShortcut(shortcut)) event.preventDefault();
   });
   useEffect(() => {

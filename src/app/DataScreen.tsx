@@ -3,6 +3,7 @@ import type { ImportPreview, Problem } from '../domain/snapshot/snapshot';
 import { type Locale, type MessageKey, translate } from '../i18n/translate';
 import { Alert } from './Alert';
 import type { ExportState, ImportState } from './data-transfer';
+import type { Preference } from './session';
 
 const PROBLEMS_SHOWN = 20;
 
@@ -17,6 +18,8 @@ interface DataScreenProps {
   readonly locale: Locale;
   readonly exporting: ExportState;
   readonly importing: ImportState;
+  readonly singleKeys: boolean;
+  readonly onChoose: (preference: Preference) => void;
   readonly onExport: () => void;
   readonly onChooseFile: (file: File) => void;
   readonly onConfirm: () => void;
@@ -25,6 +28,7 @@ interface DataScreenProps {
 
 export function DataScreen(props: DataScreenProps) {
   const { locale, exporting, importing, onExport, onChooseFile, onConfirm, onCancel } = props;
+  const { singleKeys, onChoose } = props;
   const exportMessage = EXPORT_MESSAGES[exporting];
   const fileInput = useRef<HTMLInputElement>(null);
   const result = useRef<HTMLElement>(null);
@@ -87,6 +91,24 @@ export function DataScreen(props: DataScreenProps) {
           onConfirm={onConfirm}
           onCancel={onCancel}
         />
+      </section>
+      <section className="panel">
+        <h2>{translate(locale, 'singleKeys.title')}</h2>
+        <p id="single-keys-text">{translate(locale, 'singleKeys.text')}</p>
+        <fieldset className="toggle" aria-describedby="single-keys-text">
+          <legend className="visually-hidden">{translate(locale, 'singleKeys.title')}</legend>
+          {[true, false].map((option) => (
+            <button
+              key={String(option)}
+              type="button"
+              data-single-keys={option}
+              aria-pressed={option === singleKeys}
+              onClick={() => onChoose({ singleKeys: option })}
+            >
+              {translate(locale, option ? 'singleKeys.on' : 'singleKeys.off')}
+            </button>
+          ))}
+        </fieldset>
       </section>
       <p className="attribution">{translate(locale, 'data.attribution')}</p>
     </>

@@ -8,7 +8,7 @@ import type { ProgressByCard } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
 import type { Learning } from './app-state';
 import { CoverPanel } from './CoverPanel';
-import { KeyHint } from './KeyHint';
+import { SingleKeyHint, useSingleKeyShortcut } from './KeyHint';
 import { MindMap } from './MindMap';
 import { itemOf, type MapAction, pathTo, visibleOutline } from './map-state';
 import { NodeDetails } from './NodeDetails';
@@ -30,6 +30,7 @@ interface MapScreenProps {
 export function MapScreen(props: MapScreenProps) {
   const { locale, learning, progress, now, message, onMap, onRate, onReadTopic, onShowTerm } =
     props;
+  const singleKey = useSingleKeyShortcut();
   const { subject, map } = learning;
   const { focusId, cover, query } = map;
   const outline = useMemo(() => outlineOf(subject), [subject]);
@@ -91,20 +92,20 @@ export function MapScreen(props: MapScreenProps) {
             data-action="focus"
             aria-pressed={focusId !== null}
             aria-disabled={!canFocus}
-            aria-keyshortcuts="F"
+            aria-keyshortcuts={singleKey('F')}
             onClick={() => onMap({ type: 'toggle-focus' })}
           >
             {translate(locale, focusId === null ? 'focus.branch' : 'focus.all')}{' '}
-            <KeyHint>F</KeyHint>
+            <SingleKeyHint>F</SingleKeyHint>
           </button>
           <button
             type="button"
             data-action="cover"
             aria-pressed={cover !== null}
-            aria-keyshortcuts="Z"
+            aria-keyshortcuts={singleKey('Z')}
             onClick={() => onMap({ type: 'toggle-cover' })}
           >
-            {translate(locale, 'cover.toggle')} <KeyHint>Z</KeyHint>
+            {translate(locale, 'cover.toggle')} <SingleKeyHint>Z</SingleKeyHint>
           </button>
         </MindMap>
         {cover === null ? (

@@ -21,12 +21,12 @@ const inside = (...tags: string[]): KeyTarget => ({
 });
 
 const onPage = (key: string, extra?: Partial<KeyPress>) =>
-  matchShortcut(press(key, extra), inside('div', 'body'), true);
+  matchShortcut(press(key, extra), inside('div', 'body'), true, true);
 
 it('opens a section with Command on macOS and Control elsewhere', () => {
   const map = { type: 'go', section: 'map' };
   const onNothing = (extra: Partial<KeyPress>, mac: boolean) =>
-    matchShortcut(press('2', extra), null, mac);
+    matchShortcut(press('2', extra), null, mac, true);
   expect(onNothing({ metaKey: true }, true)).toEqual(map);
   expect(onNothing({ ctrlKey: true }, false)).toEqual(map);
   expect(onNothing({ ctrlKey: true }, true)).toBeNull();
@@ -78,6 +78,30 @@ it('reads the digit row on layouts where it types symbols', () => {
   expect(onPage('End', { code: 'Numpad1' })).toEqual({ type: 'step', step: 'last' });
 });
 
+describe('with single-key shortcuts turned off', () => {
+  const off = (key: string, extra?: Partial<KeyPress>) =>
+    matchShortcut(press(key, extra), inside('div', 'body'), true, false);
+
+  it.each(['f', 'F', 'z', 'Z', '1', '2', '3', '4', ' '])('ignores "%s"', (key) => {
+    expect(off(key)).toBeNull();
+  });
+
+  it('ignores the digit row on layouts where it types symbols', () => {
+    expect(off('&', { code: 'Digit1' })).toBeNull();
+  });
+
+  it('keeps Escape, the arrows, Home, End and the section keys', () => {
+    const keys = ['Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    for (const key of keys) {
+      expect(off(key)).not.toBeNull();
+      expect(off(key)).toEqual(onPage(key));
+    }
+    for (const key of ['1', '2', '3', '4', '5']) {
+      expect(off(key, { metaKey: true })).toMatchObject({ type: 'go' });
+    }
+  });
+});
+
 it('repeats steps while the key is held, and nothing else', () => {
   expect(onPage('ArrowDown', { repeat: true })).toEqual({ type: 'step', step: 'next' });
   for (const key of ['1', 'z', ' ', 'Escape']) expect(onPage(key, { repeat: true })).toBeNull();
@@ -101,20 +125,20 @@ describe('the element that has the focus', () => {
     'keeps every key while typing in %s',
     (tag) => {
       for (const key of ['1', 'z', ' ', 'Escape', 'ArrowDown']) {
-        expect(matchShortcut(press(key), inside(tag), true)).toBeNull();
+        expect(matchShortcut(press(key), inside(tag), true, true)).toBeNull();
       }
-      expect(matchShortcut(press('2', { metaKey: true }), inside(tag), true)).toBeNull();
+      expect(matchShortcut(press('2', { metaKey: true }), inside(tag), true, true)).toBeNull();
     },
   );
 
   it('keeps every key while typing in editable text', () => {
     const editable = { ...inside('div'), isContentEditable: true };
-    expect(matchShortcut(press('z'), editable, true)).toBeNull();
+    expect(matchShortcut(press('z'), editable, true, true)).toBeNull();
   });
 
   it.each([['button'], ['a'], ['summary']])('keeps Space, and only Space, on a %s', (tag) => {
-    expect(matchShortcut(press(' '), inside('span', tag), true)).toBeNull();
-    expect(matchShortcut(press('3'), inside('span', tag), true)).toEqual({
+    expect(matchShortcut(press(' '), inside('span', tag), true, true)).toBeNull();
+    expect(matchShortcut(press('3'), inside('span', tag), true, true)).toEqual({
       type: 'rate',
       rating: 'good',
     });

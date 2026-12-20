@@ -31,7 +31,7 @@ const topic = subject.topics[0] as Topic;
 
 const session = {
   database: inMemoryDatabase(),
-  saved: { subjects: [subject, other], progress: [], locale: null, theme: null },
+  saved: { subjects: [subject, other], progress: [], locale: null, theme: null, singleKeys: null },
 };
 const opened = updateApp({ status: 'opening' }, { type: 'opened', session });
 
@@ -247,10 +247,13 @@ describe('data', () => {
 
   it('takes imported preferences only where the user has not chosen', () => {
     const state = run([
-      { type: 'choose', preference: { theme: 'dark' } },
-      { type: 'reload', saved: { ...session.saved, locale: 'pl', theme: 'light' } },
+      { type: 'choose', preference: { theme: 'dark', singleKeys: false } },
+      {
+        type: 'reload',
+        saved: { ...session.saved, locale: 'pl', theme: 'light', singleKeys: true },
+      },
     ]);
-    expect(state.session.saved).toMatchObject({ locale: 'pl', theme: 'dark' });
+    expect(state.session.saved).toMatchObject({ locale: 'pl', theme: 'dark', singleKeys: false });
   });
 
   it('continues with the fresh copy of the subject, and anew when a selected point is gone', () => {
