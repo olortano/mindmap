@@ -758,9 +758,9 @@ main[data-screen="map"] {
   flex-direction: column;
   flex-shrink: 0;
   gap: var(--osa-space-2);
-  height: 208px;
+  height: 216px;
   margin: var(--osa-space-4);
-  padding: var(--osa-space-3) var(--osa-space-4);
+  padding: var(--osa-space-4);
   background-color: var(--osa-bg-surface);
   border: 1px solid var(--osa-border-subtle);
   border-radius: var(--osa-radius-lg);
@@ -777,6 +777,17 @@ main[data-screen="map"] {
   padding: var(--osa-space-1);
   overflow-y: auto;
   font-size: var(--osa-text-sm);
+}
+
+.details-place {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--osa-space-4);
+}
+
+.leave-hint {
+  flex-shrink: 0;
+  margin-inline-start: auto;
 }
 
 .details h2 {
