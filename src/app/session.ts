@@ -1,5 +1,5 @@
 import type { Subject } from '../domain/knowledge/subject';
-import type { TopicProgress } from '../domain/progress/topic-progress';
+import type { CardProgress } from '../domain/progress/card-progress';
 import { isLocale, type Locale } from '../i18n/translate';
 import { starterSubjects } from '../kb/starter-subjects';
 import { type LocalDatabase, openDatabase } from '../storage/database';
@@ -14,7 +14,7 @@ const THEME_SETTING = 'theme';
 /** A null preference means the app follows the system. */
 export interface SavedData {
   readonly subjects: readonly Subject[];
-  readonly progress: readonly TopicProgress[];
+  readonly progress: readonly CardProgress[];
   readonly locale: Locale | null;
   readonly theme: Theme | null;
 }

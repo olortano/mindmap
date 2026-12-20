@@ -1,6 +1,7 @@
 import { type ChangeEvent, type ReactNode, useEffect, useRef } from 'react';
 import type { ImportPreview, Problem } from '../domain/snapshot/snapshot';
 import { type Locale, type MessageKey, translate } from '../i18n/translate';
+import { Alert } from './Alert';
 import type { ExportState, ImportState } from './data-transfer';
 
 const PROBLEMS_SHOWN = 20;
@@ -9,7 +10,7 @@ const EXPORT_MESSAGES = {
   idle: null,
   saving: 'data.exportSaving',
   saved: 'data.exportSaved',
-  failed: 'data.exportFailed',
+  failed: null,
 } satisfies Record<ExportState, MessageKey | null>;
 
 interface DataScreenProps {
@@ -64,6 +65,7 @@ export function DataScreen(props: DataScreenProps) {
           {translate(locale, 'data.export')}
         </button>
         <p role="status">{exportMessage && translate(locale, exportMessage)}</p>
+        {exporting === 'failed' && <Alert>{translate(locale, 'data.exportFailed')}</Alert>}
       </section>
       <section className="panel" data-import={importing.status}>
         <h2>{translate(locale, 'data.importTitle')}</h2>
@@ -109,13 +111,13 @@ function ImportResult({ locale, importing, resultRef, onConfirm, onCancel }: Imp
       return region('data.importDone', <p>{translate(locale, 'data.importDone')}</p>);
     case 'failed': {
       const message = importing.during === 'check' ? 'data.importCheckFailed' : 'data.importFailed';
-      return region(message, <p>{translate(locale, message)}</p>);
+      return region(message, <Alert>{translate(locale, message)}</Alert>);
     }
     case 'rejected':
       return region(
         'data.importRejected',
         <>
-          <h3>{translate(locale, 'data.importRejected')}</h3>
+          <Alert>{translate(locale, 'data.importRejected')}</Alert>
           <FileName name={importing.fileName} />
           <p>{translate(locale, 'data.importRejectedText')}</p>
           <ProblemList locale={locale} problems={importing.problems} />

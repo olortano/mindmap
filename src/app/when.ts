@@ -3,7 +3,12 @@ import type { Locale } from '../i18n/translate';
 const RELATIVE_UP_TO_DAYS = 30;
 
 /** Names a moment the way a person would: "today, 14:30", "in 8 days", "12 March". */
-export function formatWhen(locale: Locale, at: number, now: number): string {
+export function formatWhen(
+  locale: Locale,
+  at: number,
+  now: number,
+  month: 'long' | 'short' = 'long',
+): string {
   const days = calendarDaysBetween(now, at);
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   if (days === 0) {
@@ -14,7 +19,7 @@ export function formatWhen(locale: Locale, at: number, now: number): string {
   const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
   return new Intl.DateTimeFormat(locale, {
     day: 'numeric',
-    month: 'long',
+    month,
     ...(sameYear ? {} : { year: 'numeric' }),
   }).format(at);
 }

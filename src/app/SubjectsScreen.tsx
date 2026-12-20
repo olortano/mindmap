@@ -1,7 +1,7 @@
+import { cardsOf } from '../domain/cards/cards';
 import type { Subject } from '../domain/knowledge/subject';
-import { knowledgeState } from '../domain/progress/topic-progress';
+import { knowledgeState, progressOf } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
-import { findProgress } from './app-state';
 import type { SavedData } from './session';
 
 interface SubjectsScreenProps {
@@ -25,7 +25,9 @@ export function SubjectsScreen({ locale, saved, onOpen }: SubjectsScreenProps) {
             >
               <span className="card-title">{subject.title[locale]}</span>
               <span className="card-text">{subject.description[locale]}</span>
-              <span className="card-meta">{masteredLabel(locale, saved, subject)}</span>
+              <span className="card-meta">
+                {translate(locale, 'subjects.mastered', countMastered(saved, subject))}
+              </span>
             </button>
           </li>
         ))}
@@ -34,12 +36,8 @@ export function SubjectsScreen({ locale, saved, onOpen }: SubjectsScreenProps) {
   );
 }
 
-export function masteredLabel(locale: Locale, saved: SavedData, subject: Subject): string {
-  const mastered = subject.topics.filter(
-    (topic) => knowledgeState(findProgress(saved.progress, subject, topic)) === 'mastered',
-  );
-  return translate(locale, 'subjects.mastered', {
-    mastered: mastered.length,
-    total: subject.topics.length,
-  });
+function countMastered({ progress }: SavedData, subject: Subject) {
+  const byCard = progressOf(progress, subject.id);
+  const states = cardsOf(subject).map(({ id }) => knowledgeState(byCard.get(id) ?? null));
+  return { mastered: states.filter((state) => state === 'mastered').length, total: states.length };
 }
