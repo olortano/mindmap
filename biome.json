@@ -1,0 +1,153 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!pnpm-lock.yaml", "!src-tauri/icons"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        "noNonNullAssertion": "error"
+      },
+      "suspicious": {
+        "noExplicitAny": "error"
+      }
+    }
+  },
+  "plugins": [
+    {
+      "path": "./biome-plugins/private-data-sinks.grit",
+      "includes": ["src/**"]
+    },
+    {
+      "path": "./biome-plugins/api-key-access.grit",
+      "includes": ["src/**", "!src/ai/**", "!src/secrets/**"]
+    },
+    {
+      "path": "./biome-plugins/domain-randomness.grit",
+      "includes": ["src/domain/**"]
+    }
+  ],
+  "overrides": [
+    {
+      "includes": ["**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "eval": "eval runs text as code, which would let imported content execute. Fix: parse the input as data, for example with JSON.parse, and handle each case with a typed function.",
+                  "Function": "The Function constructor runs text as code, which would let imported content execute. Fix: parse the input as data, for example with JSON.parse, and handle each case with a typed function."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "eval": "eval runs text as code, which would let imported content execute. Fix: parse the input as data, for example with JSON.parse, and handle each case with a typed function.",
+                  "Function": "The Function constructor runs text as code, which would let imported content execute. Fix: parse the input as data, for example with JSON.parse, and handle each case with a typed function.",
+                  "localStorage": "localStorage stores values in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).",
+                  "sessionStorage": "sessionStorage stores values in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).",
+                  "indexedDB": "indexedDB stores values in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).",
+                  "window": "window hides which browser API is used from the boundary checks. Fix: use the API by its own name, or pass the value in as an argument.",
+                  "globalThis": "globalThis hides which browser API is used from the boundary checks. Fix: use the API by its own name, or pass the value in as an argument.",
+                  "self": "self hides which browser API is used from the boundary checks. Fix: use the API by its own name, or pass the value in as an argument.",
+                  "fetch": "fetch sends data off the device. Fix: move the network call to src/ai/ and call that function from src/app/.",
+                  "XMLHttpRequest": "XMLHttpRequest sends data off the device. Fix: move the network call to src/ai/ and call that function from src/app/.",
+                  "WebSocket": "WebSocket sends data off the device. Fix: move the network call to src/ai/ and call that function from src/app/.",
+                  "EventSource": "EventSource sends data off the device. Fix: move the network call to src/ai/ and call that function from src/app/."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/ai/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "eval": "eval runs text as code, which would let imported content execute. Fix: parse the input as data, for example with JSON.parse, and handle each case with a typed function.",
+                  "Function": "The Function constructor runs text as code, which would let imported content execute. Fix: parse the input as data, for example with JSON.parse, and handle each case with a typed function.",
+                  "localStorage": "localStorage stores values in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).",
+                  "sessionStorage": "sessionStorage stores values in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).",
+                  "indexedDB": "indexedDB stores values in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).",
+                  "window": "window hides which browser API is used from the boundary checks. Fix: use the API by its own name, or pass the value in as an argument.",
+                  "globalThis": "globalThis hides which browser API is used from the boundary checks. Fix: use the API by its own name, or pass the value in as an argument.",
+                  "self": "self hides which browser API is used from the boundary checks. Fix: use the API by its own name, or pass the value in as an argument."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/domain/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "eval": "eval runs text as code, which would let imported content execute. Fix: parse the input as data, for example with JSON.parse, and handle each case with a typed function.",
+                  "Function": "The Function constructor runs text as code, which would let imported content execute. Fix: parse the input as data, for example with JSON.parse, and handle each case with a typed function.",
+                  "localStorage": "localStorage stores values in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).",
+                  "sessionStorage": "sessionStorage stores values in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).",
+                  "indexedDB": "indexedDB stores values in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).",
+                  "window": "window hides which browser API is used from the boundary checks. Fix: use the API by its own name, or pass the value in as an argument.",
+                  "globalThis": "globalThis hides which browser API is used from the boundary checks. Fix: use the API by its own name, or pass the value in as an argument.",
+                  "self": "self hides which browser API is used from the boundary checks. Fix: use the API by its own name, or pass the value in as an argument.",
+                  "fetch": "fetch sends data off the device. Fix: move the network call to src/ai/ and call that function from src/app/.",
+                  "XMLHttpRequest": "XMLHttpRequest sends data off the device. Fix: move the network call to src/ai/ and call that function from src/app/.",
+                  "WebSocket": "WebSocket sends data off the device. Fix: move the network call to src/ai/ and call that function from src/app/.",
+                  "EventSource": "EventSource sends data off the device. Fix: move the network call to src/ai/ and call that function from src/app/.",
+                  "Date": "Date makes study math depend on when it runs. Fix: add a `now: number` parameter (epoch milliseconds) and pass Date.now() from src/app/.",
+                  "performance": "performance makes study math depend on when it runs. Fix: add a `now: number` parameter (epoch milliseconds) and pass Date.now() from src/app/.",
+                  "crypto": "crypto makes study math unrepeatable. Fix: take the random value or id as a function argument.",
+                  "setTimeout": "setTimeout is I/O, and src/domain/ is pure. Fix: take the value as a function argument and do the I/O in src/app/.",
+                  "setInterval": "setInterval is I/O, and src/domain/ is pure. Fix: take the value as a function argument and do the I/O in src/app/.",
+                  "document": "document is I/O, and src/domain/ is pure. Fix: take the value as a function argument and do the I/O in src/app/.",
+                  "navigator": "navigator is I/O, and src/domain/ is pure. Fix: take the value as a function argument and do the I/O in src/app/.",
+                  "process": "process is I/O, and src/domain/ is pure. Fix: take the value as a function argument and do the I/O in src/app/.",
+                  "require": "require is I/O, and src/domain/ is pure. Fix: take the value as a function argument and do the I/O in src/app/."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

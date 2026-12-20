@@ -1,0 +1,7 @@
+{
+  "app.tagline": "Your study map. Works fully offline.",
+  "database.error": "The local database could not be opened. Restart the app; your data stays on this device.",
+  "database.opening": "Opening the local database…",
+  "database.ready": "Local database ready (schema version {{version}})",
+  "language.label": "Language"
+}

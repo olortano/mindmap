@@ -1,0 +1,5 @@
+language js
+
+`Math.random` as $call where {
+  register_diagnostic(span=$call, message="Math.random makes study math unrepeatable. Fix: add a `random: () => number` parameter and pass Math.random from src/app/ (seededRandom in tests).", severity="error")
+}

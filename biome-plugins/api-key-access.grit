@@ -1,0 +1,5 @@
+language js
+
+`$secret.revealApiKey` as $access where {
+  register_diagnostic(span=$access, message="Only src/ai/ and src/secrets/ may unwrap an API key. Fix: pass the ApiKeySecret itself to the src/ai/ function that sends the request.", severity="error")
+}

@@ -1,0 +1,10 @@
+language js
+
+or {
+  `document.cookie` as $sink where {
+    register_diagnostic(span=$sink, message="Cookies are stored in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).", severity="error")
+  },
+  `navigator.sendBeacon` as $sink where {
+    register_diagnostic(span=$sink, message="sendBeacon sends data off the device. Fix: move the network call to src/ai/ and call that function from src/app/.", severity="error")
+  }
+}

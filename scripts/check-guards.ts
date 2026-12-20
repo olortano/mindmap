@@ -1,0 +1,266 @@
+/**
+ * Proves the guardrails still bite: plants one violation at a time in a copy of the project and
+ * requires the matching tool to fail with an error that names the fix. Pass `--verbose` to print
+ * each tool's output.
+ */
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const TOOLS = {
+  biome: ['node_modules/@biomejs/biome/bin/biome', 'lint', '--colors=off', 'src'],
+  imports: [
+    'node_modules/dependency-cruiser/bin/dependency-cruiser.mjs',
+    'src',
+    '--output-type',
+    'err-long',
+  ],
+  i18n: ['scripts/check-i18n.ts'],
+} as const;
+
+interface Violation {
+  readonly name: string;
+  readonly tool: keyof typeof TOOLS;
+  readonly file: string;
+  /** New file content, or an edit of the existing content. */
+  readonly content: string | ((original: string) => string);
+  /** Text the error must contain: which rule fired and how to fix the cause. */
+  readonly expected: readonly string[];
+}
+
+const withCatalog = (edit: (catalog: Record<string, string>) => void) => (original: string) => {
+  const catalog = JSON.parse(original);
+  edit(catalog);
+  return JSON.stringify(catalog, null, 2);
+};
+
+const VIOLATIONS: readonly Violation[] = [
+  {
+    name: 'fetch in src/domain/',
+    tool: 'biome',
+    file: 'src/domain/mastery/violation.ts',
+    content: "export const load = () => fetch('https://example.com');\n",
+    expected: ['noRestrictedGlobals', 'Fix: move the network call to src/ai/'],
+  },
+  {
+    name: 'eval in src/domain/',
+    tool: 'biome',
+    file: 'src/domain/exercises/violation.ts',
+    content: 'export const run = (code: string): unknown => eval(code);\n',
+    expected: ['noRestrictedGlobals', 'Fix: parse the input as data'],
+  },
+  {
+    name: 'new Function in src/domain/',
+    tool: 'biome',
+    file: 'src/domain/exercises/violation.ts',
+    content: 'export const run = (code: string): unknown => new Function(code);\n',
+    expected: ['noRestrictedGlobals', 'Fix: parse the input as data'],
+  },
+  {
+    name: 'globalThis.fetch in src/kb/',
+    tool: 'biome',
+    file: 'src/kb/violation.ts',
+    content: "export const load = () => globalThis.fetch('https://example.com');\n",
+    expected: ['noRestrictedGlobals', 'Fix: use the API by its own name'],
+  },
+  {
+    name: 'current time in src/domain/',
+    tool: 'biome',
+    file: 'src/domain/fsrs/violation.ts',
+    content: 'export const now = () => Date.now();\n',
+    expected: ['noRestrictedGlobals', 'Fix: add a `now: number` parameter'],
+  },
+  {
+    name: 'Math.random in src/domain/',
+    tool: 'biome',
+    file: 'src/domain/exercises/violation.ts',
+    content: 'export const pick = () => Math.random();\n',
+    expected: ['plugin', 'Fix: add a `random: () => number` parameter'],
+  },
+  {
+    name: 'localStorage in src/secrets/',
+    tool: 'biome',
+    file: 'src/secrets/violation.ts',
+    content: "export const save = (key: string) => localStorage.setItem('key', key);\n",
+    expected: ['noRestrictedGlobals', 'Fix: keep API keys in src/secrets/keychain.ts'],
+  },
+  {
+    name: 'sessionStorage in src/secrets/',
+    tool: 'biome',
+    file: 'src/secrets/violation.ts',
+    content: "export const save = (key: string) => sessionStorage.setItem('key', key);\n",
+    expected: ['noRestrictedGlobals', 'Fix: keep API keys in src/secrets/keychain.ts'],
+  },
+  {
+    name: 'document.cookie in src/secrets/',
+    tool: 'biome',
+    file: 'src/secrets/violation.ts',
+    content: 'export const read = () => document.cookie;\n',
+    expected: ['plugin', 'Fix: keep API keys in src/secrets/keychain.ts'],
+  },
+  {
+    name: 'API key unwrapped in src/app/',
+    tool: 'biome',
+    file: 'src/app/violation.ts',
+    content:
+      "import type { ApiKeySecret } from '../secrets/api-key-secret';\nexport const show = (secret: ApiKeySecret) => secret.revealApiKey();\n",
+    expected: ['plugin', 'Fix: pass the ApiKeySecret itself'],
+  },
+  {
+    name: 'src/storage/ imported in src/kb/',
+    tool: 'imports',
+    file: 'src/kb/violation.ts',
+    content: "export { readSetting } from '../storage/settings';\n",
+    expected: ['kb-imports', 'Fix: user data and API keys must not reach KB exports'],
+  },
+  {
+    name: 'src/secrets/ type imported in src/kb/',
+    tool: 'imports',
+    file: 'src/kb/violation.ts',
+    content: "export type { ApiKeySecret } from '../secrets/api-key-secret';\n",
+    expected: ['kb-imports', 'Fix: user data and API keys must not reach KB exports'],
+  },
+  {
+    name: 'SQL plugin imported in src/kb/',
+    tool: 'imports',
+    file: 'src/kb/violation.ts',
+    content: "export { default } from '@tauri-apps/plugin-sql';\n",
+    expected: ['kb-imports', 'Fix: user data and API keys must not reach KB exports'],
+  },
+  {
+    name: 'node:fs imported in src/domain/',
+    tool: 'imports',
+    file: 'src/domain/mastery/violation.ts',
+    content: "export { readFileSync } from 'node:fs';\n",
+    expected: ['domain-imports', 'Fix: keep src/domain/ pure'],
+  },
+  {
+    name: '@tauri-apps/api imported in src/domain/',
+    tool: 'imports',
+    file: 'src/domain/mastery/violation.ts',
+    content: "export { invoke } from '@tauri-apps/api/core';\n",
+    expected: ['domain-imports', 'Fix: keep src/domain/ pure'],
+  },
+  {
+    name: '@tauri-apps/api imported in src/ai/',
+    tool: 'imports',
+    file: 'src/ai/violation.ts',
+    content: "export { invoke } from '@tauri-apps/api/core';\n",
+    expected: ['ai-imports', 'Fix: src/ai/ receives its input as arguments'],
+  },
+  {
+    name: '@tauri-apps/api imported in src/main.tsx',
+    tool: 'imports',
+    file: 'src/main.tsx',
+    content: (original) => `import '@tauri-apps/api/core';\n${original}`,
+    expected: ['app-imports', 'Fix: src/app/ composes layers'],
+  },
+  {
+    name: 'AI SDK imported in src/app/',
+    tool: 'imports',
+    file: 'src/app/violation.ts',
+    content: "export { default } from 'openai';\n",
+    expected: ['ai-sdk-outside-ai', 'Fix: add a function to src/ai/'],
+  },
+  {
+    name: 'missing pl key',
+    tool: 'i18n',
+    file: 'src/i18n/pl.json',
+    content: withCatalog((catalog) => delete catalog['app.tagline']),
+    expected: ['Missing key "app.tagline" in pl.json', 'Fix: add its Polish text'],
+  },
+  {
+    name: 'extra pl key',
+    tool: 'i18n',
+    file: 'src/i18n/pl.json',
+    content: withCatalog((catalog) => {
+      catalog['app.extra'] = 'Nadmiar';
+    }),
+    expected: ['Extra key "app.extra" in pl.json', 'Fix: add its English text'],
+  },
+  {
+    name: 'empty pl message',
+    tool: 'i18n',
+    file: 'src/i18n/pl.json',
+    content: withCatalog((catalog) => {
+      catalog['app.tagline'] = ' ';
+    }),
+    expected: ['Empty or non-text value for "app.tagline" in pl.json', 'Fix: write the message'],
+  },
+  {
+    name: 'placeholder mismatch',
+    tool: 'i18n',
+    file: 'src/i18n/pl.json',
+    content: withCatalog((catalog) => {
+      catalog['database.ready'] = 'Gotowa ({{wersja}})';
+    }),
+    expected: ['Placeholder mismatch for "database.ready"', 'Fix: use the same {{placeholders}}'],
+  },
+];
+
+const PROJECT_FILES = [
+  'src',
+  'scripts',
+  'biome-plugins',
+  'biome.json',
+  'package.json',
+  'tsconfig.json',
+  '.dependency-cruiser.mjs',
+  '.gitignore',
+];
+
+const verbose = process.argv.includes('--verbose');
+const project = join(import.meta.dirname, '..');
+const copy = mkdtempSync(join(tmpdir(), 'mindmap-guards-'));
+const failures: string[] = [];
+
+function run(tool: keyof typeof TOOLS): { status: number | null; output: string } {
+  const result = spawnSync(process.execPath, TOOLS[tool], { cwd: copy, encoding: 'utf8' });
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+/** Error text without line wrapping, so expectations do not depend on the terminal width. */
+const unwrap = (output: string) => output.replace(/\s+/g, ' ');
+
+try {
+  for (const file of PROJECT_FILES) {
+    cpSync(join(project, file), join(copy, file), { recursive: true });
+  }
+  symlinkSync(join(project, 'node_modules'), join(copy, 'node_modules'), 'dir');
+
+  for (const tool of Object.keys(TOOLS) as (keyof typeof TOOLS)[]) {
+    const { status, output } = run(tool);
+    if (status !== 0) {
+      failures.push(`${tool} must pass before a violation is planted, but it failed:\n${output}`);
+    }
+  }
+
+  for (const { name, tool, file, content, expected } of VIOLATIONS) {
+    const path = join(copy, file);
+    const original = typeof content === 'string' ? null : readFileSync(path, 'utf8');
+    writeFileSync(path, typeof content === 'string' ? content : content(original ?? ''));
+    const { status, output } = run(tool);
+    if (original === null) rmSync(path);
+    else writeFileSync(path, original);
+
+    const missing = expected.filter((text) => !unwrap(output).includes(text));
+    const caught = status !== 0 && missing.length === 0;
+    console.log(`${caught ? 'caught' : 'MISSED'}  ${name} (${tool}, exit ${status})`);
+    if (verbose) console.log(`${output.trim()}\n`);
+    if (!caught) {
+      failures.push(
+        `"${name}" got exit ${status}; text not found: ${missing.join(' | ')}\n${output}`,
+      );
+    }
+  }
+} finally {
+  rmSync(copy, { recursive: true, force: true });
+}
+
+if (failures.length > 0) {
+  console.error(
+    `\nA guardrail no longer works. Fix: repair the rule itself.\n\n${failures.join('\n')}`,
+  );
+  process.exitCode = 1;
+}
