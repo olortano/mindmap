@@ -4,10 +4,13 @@ import { parseAnswer } from '../domain/exercises/answer';
 import { recordAnswer } from '../domain/exercises/attempt';
 import { drawTask } from '../domain/exercises/task';
 import { dueAt, type Rating } from '../domain/fsrs/fsrs-state';
+import { createEntry, type OrganizerChange } from '../domain/organizer/entry';
+import { parseQuickAdd } from '../domain/organizer/quick-add';
 import { type ProgressByCard, progressOf, recordReview } from '../domain/progress/card-progress';
-import { type Locale, translate } from '../i18n/translate';
+import { type Locale, type MessageKey, translate } from '../i18n/translate';
 import { saveGradedAnswer } from '../storage/attempts';
 import type { LocalDatabase } from '../storage/database';
+import { saveOrganizerChange } from '../storage/organizer';
 import { saveProgress } from '../storage/progress';
 import { saveSingleKeys } from '../storage/settings';
 import { importSnapshot } from '../storage/snapshot';
@@ -20,6 +23,7 @@ import {
   isAvailable,
   isWriting,
   type Learning,
+  type Notice,
   openCard,
   parentOf,
   type ReadyState,
@@ -35,6 +39,7 @@ import { GlossaryScreen } from './GlossaryScreen';
 import { SingleKeys } from './KeyHint';
 import { MapScreen } from './MapScreen';
 import { NavRail } from './NavRail';
+import { OrganizerScreen } from './OrganizerScreen';
 import { type PracticeTab, PracticeTabs } from './PracticeTabs';
 import { ReviewCard, ReviewDone } from './ReviewScreen';
 import { StudyScreen } from './StudyScreen';
@@ -43,7 +48,12 @@ import { openSession, type Preference, readSavedData, saveLocale, saveTheme } fr
 import { type Shortcut, useShortcuts } from './shortcuts';
 import { TopBar } from './TopBar';
 import { useSystemTheme } from './theme';
-import { formatWhen } from './when';
+import { formatWhen, localDate, momentOf } from './when';
+
+const WARNINGS = {
+  'setting-not-saved': 'notice.settingNotSaved',
+  'change-not-saved': 'notice.changeNotSaved',
+} satisfies Record<Exclude<Notice['type'], 'reviewed'>, MessageKey>;
 
 const SYSTEM_LOCALE: Locale = navigator.language.startsWith('pl') ? 'pl' : 'en';
 
@@ -122,18 +132,52 @@ export function App() {
     if (state.status !== 'ready' || isWriting(state)) return false;
     const card = openCard(state);
     if (card === null) return false;
-    const { database, saved } = state.session;
+    const { screen, session } = state;
+    const { database, saved } = session;
     const previous = progressOf(saved.progress, card.subjectId).get(card.cardId) ?? null;
     const progress = recordReview(card, previous, rating, Date.now());
     dispatch({ type: 'rating', step: 'saving' });
+    const planned = screen.name === 'study' ? screen.planned : null;
     saveProgress(database, progress).then(
-      () => dispatch({ type: 'reviewed', progress }),
+      async () => {
+        if (planned !== null) await saveChange(database, { type: 'check', check: planned.check });
+        dispatch({ type: 'reviewed', progress });
+      },
       (error: unknown) => {
         console.error('Saving a review failed', error);
         dispatch({ type: 'rating', step: 'failed' });
       },
     );
     return true;
+  }
+
+  async function saveChange(database: LocalDatabase, change: OrganizerChange): Promise<void> {
+    try {
+      await saveOrganizerChange(database, change);
+    } catch (error) {
+      console.error('Saving a change in the organizer failed', error);
+      dispatch({ type: 'organizer-not-changed', change });
+      return;
+    }
+    dispatch({ type: 'organizer-changed', change });
+  }
+
+  function changeOrganizer(change: OrganizerChange) {
+    if (state.status === 'ready') void saveChange(state.session.database, change);
+  }
+
+  function addEntry() {
+    if (state.status !== 'ready' || state.screen.name !== 'organizer' || isWriting(state)) return;
+    const { text } = state.screen.organizer;
+    // The same clock as the preview, so what is saved is what the student saw.
+    const reading = parseQuickAdd(text, state.session.saved.subjects, momentOf(now));
+    if (!reading.ok) {
+      dispatch({ type: 'organizer', action: { type: 'reject' } });
+      return;
+    }
+    const entry = createEntry(reading.draft, crypto.randomUUID(), Date.now());
+    dispatch({ type: 'organizer', action: { type: 'add', entryId: entry.id } });
+    changeOrganizer({ type: 'save-entry', entry });
   }
 
   function answer(text: string) {
@@ -188,8 +232,8 @@ export function App() {
               : null
           }
         />
-        {state.status === 'ready' && state.notice?.type === 'setting-not-saved' && (
-          <Alert>{translate(locale, 'notice.settingNotSaved')}</Alert>
+        {state.status === 'ready' && state.notice !== null && state.notice.type !== 'reviewed' && (
+          <Alert>{translate(locale, WARNINGS[state.notice.type])}</Alert>
         )}
         <main ref={main} data-screen={screenName}>
           {screenName === 'map' ? renderScreen() : <div className="page">{renderScreen()}</div>}
@@ -216,7 +260,7 @@ export function App() {
         </>
       );
     }
-    const { session, screen, learning } = state;
+    const { session, screen, learning, notice } = state;
     switch (screen.name) {
       case 'subjects':
         return (
@@ -244,6 +288,24 @@ export function App() {
             }}
           />
         );
+      case 'organizer':
+        return (
+          <OrganizerScreen
+            locale={locale}
+            saved={session.saved}
+            state={screen.organizer}
+            now={now}
+            reviewed={notice?.type === 'reviewed' ? reviewedText(notice, locale, now) : null}
+            onAction={(action) => dispatch({ type: 'organizer', action })}
+            onAdd={addEntry}
+            onChange={changeOrganizer}
+            onOpenTask={({ id, topic, assessment: { subject } }) => {
+              if (topic === null || subject === null) return;
+              const check = { day: localDate(now), taskId: id };
+              dispatch({ type: 'open-task', subject, topic, check });
+            }}
+          />
+        );
       default:
         return learning && renderLearning(state, learning, screen);
     }
@@ -252,7 +314,7 @@ export function App() {
   function renderLearning(
     ready: ReadyState,
     learning: Learning,
-    screen: Exclude<Screen, { name: 'subjects' | 'data' }>,
+    screen: Exclude<Screen, { name: 'subjects' | 'organizer' | 'data' }>,
   ): ReactNode {
     const { subject } = learning;
     const progress = progressOf(ready.session.saved.progress, subject.id);
@@ -437,6 +499,8 @@ function titleOf(state: AppState, locale: Locale): string {
       return translate(locale, 'review.title', { subject });
     case 'glossary':
       return translate(locale, 'glossary.title', { subject });
+    case 'organizer':
+      return translate(locale, 'organizer.title');
     case 'data':
       return translate(locale, 'data.title');
   }

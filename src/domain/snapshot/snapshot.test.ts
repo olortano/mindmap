@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { sampleSubject } from '../../testing/sample-subject';
+import { civilDate, clockTime } from '../calendar/civil-date';
 import type { ExerciseAttempt } from '../exercises/attempt';
+import type { OrganizerEntry, StudyCheck } from '../organizer/entry';
 import type { CardProgress } from '../progress/card-progress';
 import { parseSnapshot, previewImport, type Snapshot, serializeSnapshot } from './snapshot';
 
@@ -25,8 +27,32 @@ const attempt = (change: Partial<ExerciseAttempt> = {}): ExerciseAttempt => ({
   ...change,
 });
 
+const EXAM_ID = '0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b6';
+const DEADLINE_ID = 'c41d7e90-15ab-4f32-8b6e-97f0a2d35e18';
+
+const day = (year: number, month: number, dayOfMonth: number) => {
+  const date = civilDate(year, month, dayOfMonth);
+  if (date === null) throw new Error('expected a real day');
+  return date;
+};
+
+const entry = (change: Partial<OrganizerEntry> = {}): OrganizerEntry => ({
+  id: EXAM_ID,
+  subjectId: 'physics',
+  kind: 'exam',
+  note: 'sala 12',
+  date: day(2026, 12, 25),
+  time: clockTime(10, 0),
+  weight: 60,
+  isCompleted: false,
+  updatedAt: 1_767_225_600_000,
+  ...change,
+});
+
+const check = (taskId: string, date = day(2026, 12, 20)): StudyCheck => ({ day: date, taskId });
+
 const sample = (): Snapshot => ({
-  schemaVersion: 3,
+  schemaVersion: 4,
   exportedAt: '2026-01-31T12:00:00.000Z',
   settings: { locale: 'pl' },
   subjects: [sampleSubject()],
@@ -39,6 +65,21 @@ const sample = (): Snapshot => ({
     attempt(),
     attempt({ answeredAt: 1_767_225_600_001, unit: '', outcome: 'correct', cardId: null }),
   ],
+  organizer: {
+    entries: [
+      entry(),
+      entry({
+        id: DEADLINE_ID,
+        subjectId: null,
+        kind: 'deadline',
+        note: '',
+        time: null,
+        weight: 1,
+        isCompleted: true,
+      }),
+    ],
+    checks: [check('topic:physics/motion'), check(`entry:${DEADLINE_ID}`)],
+  },
 });
 
 /** Applies `edits` (path to new value, undefined deletes) to the JSON of a valid file. */
@@ -66,11 +107,18 @@ describe('serializeSnapshot and parseSnapshot', () => {
   });
 
   it('writes readable JSON that ends with a newline', () => {
-    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 3,\n[\s\S]*\n\}\n$/);
+    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 4,\n[\s\S]*\n\}\n$/);
   });
 
   it('accepts an export of an empty database', () => {
-    const empty = { ...sample(), settings: {}, subjects: [], progress: [], attempts: [] };
+    const empty: Snapshot = {
+      ...sample(),
+      settings: {},
+      subjects: [],
+      progress: [],
+      attempts: [],
+      organizer: { entries: [], checks: [] },
+    };
     expect(parseSnapshot(serializeSnapshot(empty))).toEqual({ ok: true, snapshot: empty });
   });
 
@@ -91,8 +139,8 @@ describe('rejecting a file', () => {
     ['[]', ' wrong-type'],
     ['null', ' wrong-type'],
     ['{}', 'schemaVersion missing'],
-    ['{"schemaVersion": 4, "cards": []}', 'schemaVersion unsupported-version'],
-    ['{"schemaVersion": "3"}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": 5, "cards": []}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": "4"}', 'schemaVersion unsupported-version'],
     ['{"__proto__": {"schemaVersion": 1}}', 'schemaVersion missing'],
   ])('reports one problem for %j', (json, expected) => {
     expect(problemsOf(json)).toEqual([expected]);
@@ -145,6 +193,51 @@ describe('rejecting a file', () => {
     ['attempts.1.hintsUsed', -1, 'attempts[1].hintsUsed out-of-range'],
     ['attempts.1.answer', null, 'attempts[1].answer wrong-type'],
     ['attempts.1.outcome', 'maybe', 'attempts[1].outcome out-of-range'],
+    ['organizer', undefined, 'organizer missing'],
+    ['organizer', [], 'organizer wrong-type'],
+    ['organizer.plans', [], 'organizer.plans unknown-field'],
+    ['organizer.entries', undefined, 'organizer.entries missing'],
+    ['organizer.checks', undefined, 'organizer.checks missing'],
+    ['organizer.entries.1.id', EXAM_ID, 'organizer.entries[1].id duplicate'],
+    ['organizer.entries.0.id', EXAM_ID.toUpperCase(), 'organizer.entries[0].id bad-format'],
+    ['organizer.entries.0.id', `${EXAM_ID}0`, 'organizer.entries[0].id bad-format'],
+    ['organizer.entries.0.id', 'exam-1', 'organizer.entries[0].id bad-format'],
+    ['organizer.entries.0.subjectId', 'Physics', 'organizer.entries[0].subjectId bad-format'],
+    ['organizer.entries.0.subjectId', undefined, 'organizer.entries[0].subjectId missing'],
+    ['organizer.entries.0.kind', 'party', 'organizer.entries[0].kind out-of-range'],
+    ['organizer.entries.0.note', null, 'organizer.entries[0].note wrong-type'],
+    ['organizer.entries.0.date', null, 'organizer.entries[0].date wrong-type'],
+    ['organizer.entries.0.date', '2026-02-30', 'organizer.entries[0].date bad-format'],
+    ['organizer.entries.0.date', '25.12.2026', 'organizer.entries[0].date bad-format'],
+    ['organizer.entries.0.time', '24:00', 'organizer.entries[0].time bad-format'],
+    ['organizer.entries.0.time', '9:00', 'organizer.entries[0].time bad-format'],
+    ['organizer.entries.0.time', undefined, 'organizer.entries[0].time missing'],
+    ['organizer.entries.0.weight', 0, 'organizer.entries[0].weight out-of-range'],
+    ['organizer.entries.0.weight', 101, 'organizer.entries[0].weight out-of-range'],
+    ['organizer.entries.0.weight', 33.3, 'organizer.entries[0].weight wrong-type'],
+    ['organizer.entries.0.isCompleted', 1, 'organizer.entries[0].isCompleted wrong-type'],
+    ['organizer.entries.0.updatedAt', -1, 'organizer.entries[0].updatedAt out-of-range'],
+    ['organizer.entries.0.updatedAt', 1e16, 'organizer.entries[0].updatedAt out-of-range'],
+    ['organizer.entries.0.risk', 'high', 'organizer.entries[0].risk unknown-field'],
+    ['organizer.checks.0.day', '2026-04-31', 'organizer.checks[0].day bad-format'],
+    ['organizer.checks.1.taskId', 'topic:physics/motion', 'organizer.checks[1] duplicate'],
+    ...[
+      'motion',
+      'topic:motion',
+      'topic:/motion',
+      'topic:physics/',
+      'topic:physics/motion/speed',
+      'topic:Physics/motion',
+      `topic:${'a'.repeat(65)}/motion`,
+      `topic:physics/${'a'.repeat(65)}`,
+      'entry:exam-1',
+      `entry:${EXAM_ID}/motion`,
+      `entry:${EXAM_ID.toUpperCase()}`,
+    ].map((taskId): [string, unknown, string] => [
+      'organizer.checks.0.taskId',
+      taskId,
+      'organizer.checks[0].taskId bad-format',
+    ]),
     ['subjects.1', sampleSubject(), 'subjects[1].id duplicate'],
     [
       'subjects.0.mindMap.nodes.1.parentId',
@@ -156,6 +249,12 @@ describe('rejecting a file', () => {
     ['subjects.0.exercises.0.constructor', 1, 'subjects[0].exercises[0].constructor unknown-field'],
   ])('names the path when %s is %j', (path, value, expected) => {
     expect(problemsAfter({ [path]: value })).toEqual([expected]);
+  });
+
+  it('accepts the longest names in a task, and the same task on two days', () => {
+    const taskId = `topic:${'a'.repeat(64)}/${'b'.repeat(64)}`;
+    const checks = [check(taskId), check(taskId, day(2026, 12, 21))];
+    expect(problemsAfter({ 'organizer.checks': checks })).toEqual([]);
   });
 
   it('accepts 29 February in a leap year', () => {
@@ -196,10 +295,10 @@ describe('files of earlier versions', () => {
     `{"schemaVersion": ${version}, "exportedAt": "2026-01-31T12:00:00.000Z", "settings": {"locale": "pl"}, "subjects": []`;
   const review =
     '"mastery": 0.6, "reviewCount": 3, "fsrs": {"stability": 2.3065, "difficulty": 2.5, "reviewedAt": 1767225600000}';
-  const upgraded = (...cardIds: string[]) => ({
+  const upgraded = (cardIds: readonly string[], attempts: readonly ExerciseAttempt[] = []) => ({
     ok: true,
     snapshot: {
-      schemaVersion: 3,
+      schemaVersion: 4,
       exportedAt: '2026-01-31T12:00:00.000Z',
       settings: { locale: 'pl' },
       subjects: [],
@@ -210,7 +309,8 @@ describe('files of earlier versions', () => {
         reviewCount: 3,
         fsrs: { stability: 2.3065, difficulty: 2.5, reviewedAt: 1_767_225_600_000 },
       })),
-      attempts: [],
+      attempts,
+      organizer: { entries: [], checks: [] },
     },
   });
 
@@ -219,7 +319,7 @@ describe('files of earlier versions', () => {
       {"subjectId": "physics", "topicId": "motion", ${review}},
       {"subjectId": "physics", "topicId": "dropped-topic", ${review}}
     ]}`;
-    expect(parseSnapshot(file)).toEqual(upgraded('topic:motion', 'topic:dropped-topic'));
+    expect(parseSnapshot(file)).toEqual(upgraded(['topic:motion', 'topic:dropped-topic']));
   });
 
   it('reads version 2 as a file without answers to exercises', () => {
@@ -227,7 +327,20 @@ describe('files of earlier versions', () => {
       {"subjectId": "physics", "cardId": "topic:motion", ${review}},
       {"subjectId": "physics", "cardId": "node:path", ${review}}
     ]}`;
-    expect(parseSnapshot(file)).toEqual(upgraded('topic:motion', 'node:path'));
+    expect(parseSnapshot(file)).toEqual(upgraded(['topic:motion', 'node:path']));
+  });
+
+  const version3 = (cardId: string) => `${head(3)}, "progress": [
+      {"subjectId": "physics", "cardId": "exercise:average-speed", ${review}}
+    ], "attempts": [
+      {"subjectId": "physics", "exerciseId": "average-speed", "answeredAt": 1767225600000, "variant": 3,
+       "answer": 2.5, "unit": "m/s", "outcome": "wrong-value", "hintsUsed": 1, "cardId": "${cardId}"}
+    ]`;
+
+  it('reads version 3 as a file with an empty organizer', () => {
+    expect(parseSnapshot(`${version3('exercise:average-speed')}}`)).toEqual(
+      upgraded(['exercise:average-speed'], [attempt({ answer: 2.5 })]),
+    );
   });
 
   it('checks each version by its own rules', () => {
@@ -241,6 +354,14 @@ describe('files of earlier versions', () => {
     expect(problemsOf(`${head(2)}, "progress": [], "attempts": []}`)).toEqual([
       'attempts unknown-field',
     ]);
+    expect(problemsOf(`${version3('exercise:other')}}`)).toEqual([
+      'attempts[0].cardId out-of-range',
+    ]);
+    expect(
+      problemsOf(
+        `${version3('exercise:average-speed')}, "organizer": {"entries": [], "checks": []}}`,
+      ),
+    ).toEqual(['organizer unknown-field']);
   });
 });
 
@@ -249,6 +370,10 @@ describe('previewImport', () => {
     const current = {
       ...sample(),
       progress: ['a', 'b', 'c', 'e'].map((cardId) => progress(cardId, 10)),
+      organizer: {
+        entries: ['a', 'b', 'c'].map((id) => entry({ id, updatedAt: 10 })),
+        checks: [check('topic:physics/motion')],
+      },
     };
     const incoming = {
       ...sample(),
@@ -262,11 +387,27 @@ describe('previewImport', () => {
         { ...progress('e', 10), reviewCount: 9 },
       ],
       attempts: [attempt(), attempt({ answeredAt: 5 }), attempt({ exerciseId: 'other' })],
+      organizer: {
+        entries: [
+          entry({ id: 'a', updatedAt: 9 }),
+          entry({ id: 'b', updatedAt: 10, weight: 5 }),
+          entry({ id: 'c', updatedAt: 11 }),
+          entry({ id: 'd', updatedAt: 0 }),
+          entry({ id: 'e', updatedAt: 0 }),
+        ],
+        checks: [
+          check('topic:physics/motion'),
+          check('topic:physics/motion', day(2026, 12, 21)),
+          check('topic:physics/energy'),
+        ],
+      },
     };
     expect(previewImport(current, incoming)).toEqual({
       subjects: { added: 1, kept: 1 },
       progress: { added: 1, updated: 2, kept: 2 },
       attempts: { added: 2, kept: 1 },
+      entries: { added: 2, updated: 1, kept: 2 },
+      checks: { added: 2, kept: 1 },
       settings: { added: 2, kept: 1 },
     });
   });

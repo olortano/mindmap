@@ -36,11 +36,12 @@ it('opens a section with Command on macOS and Control elsewhere', () => {
 });
 
 it('numbers the sections in the order of the rail', () => {
-  const sections = ['1', '2', '3', '4', '5', '6'].map((key) => onPage(key, { metaKey: true }));
+  const sections = ['1', '2', '3', '4', '5', '6', '7'].map((key) => onPage(key, { metaKey: true }));
   expect(sections).toEqual([
     { type: 'go', section: 'subjects' },
     { type: 'go', section: 'map' },
     { type: 'go', section: 'review' },
+    { type: 'go', section: 'organizer' },
     { type: 'go', section: 'glossary' },
     { type: 'go', section: 'data' },
     null,
@@ -97,7 +98,7 @@ describe('with single-key shortcuts turned off', () => {
       expect(off(key)).not.toBeNull();
       expect(off(key)).toEqual(onPage(key));
     }
-    for (const key of ['1', '2', '3', '4', '5']) {
+    for (const key of ['1', '2', '3', '4', '5', '6']) {
       expect(off(key, { metaKey: true })).toMatchObject({ type: 'go' });
     }
   });
@@ -124,7 +125,7 @@ it.each<[string, Partial<KeyPress>]>([
 });
 
 describe('the element that has the focus', () => {
-  it.each([['input:not([type="file"])'], ['textarea'], ['select']])(
+  it.each([['input:not([type="file"]):not([type="checkbox"])'], ['textarea'], ['select']])(
     'keeps every key while typing in %s',
     (tag) => {
       for (const key of ['1', 'z', 'h', ' ', 'Escape', 'ArrowDown']) {
@@ -139,11 +140,14 @@ describe('the element that has the focus', () => {
     expect(matchShortcut(press('z'), editable, true, true)).toBeNull();
   });
 
-  it.each([['button'], ['a'], ['summary']])('keeps Space, and only Space, on a %s', (tag) => {
-    expect(matchShortcut(press(' '), inside('span', tag), true, true)).toBeNull();
-    expect(matchShortcut(press('3'), inside('span', tag), true, true)).toEqual({
-      type: 'rate',
-      rating: 'good',
-    });
-  });
+  it.each([['button'], ['a'], ['summary'], ['input']])(
+    'keeps Space, and only Space, on a %s',
+    (tag) => {
+      expect(matchShortcut(press(' '), inside('span', tag), true, true)).toBeNull();
+      expect(matchShortcut(press('3'), inside('span', tag), true, true)).toEqual({
+        type: 'rate',
+        rating: 'good',
+      });
+    },
+  );
 });

@@ -1,0 +1,79 @@
+import type { CivilDate } from '../domain/calendar/civil-date';
+import { reviewCardsOf } from '../domain/cards/cards';
+import { dueAt } from '../domain/fsrs/fsrs-state';
+import type { Subject } from '../domain/knowledge/subject';
+import {
+  type Assessment,
+  assessmentsOf,
+  type Outlook,
+  outlookOf,
+  planDay,
+  type StudyTask,
+} from '../domain/organizer/plan';
+import type { Risk } from '../domain/organizer/risk';
+import { type CardProgress, progressOf } from '../domain/progress/card-progress';
+import type { SavedData } from './session';
+import { localDate, momentOf } from './when';
+
+export interface OrganizerView {
+  readonly today: CivilDate;
+  readonly assessments: readonly Assessment[];
+  readonly plan: readonly StudyTask[];
+  readonly outlook: Outlook | null;
+  readonly reviews: ReadonlyMap<CivilDate, number>;
+}
+
+export function viewOrganizer(saved: SavedData, now: number): OrganizerView {
+  const { subjects, progress, organizer } = saved;
+  const moment = momentOf(now);
+  const assessments = assessmentsOf(organizer.entries, subjects, progress, moment);
+  const plan = planDay(assessments, progress, organizer.checks, moment.date);
+  return {
+    today: moment.date,
+    assessments,
+    plan,
+    outlook: outlookOf(plan, progress),
+    reviews: reviewsByDay(subjects, progress, now),
+  };
+}
+
+/** How many cards are due on each day. The overdue ones wait today. */
+export function reviewsByDay(
+  subjects: readonly Subject[],
+  progress: readonly CardProgress[],
+  now: number,
+): ReadonlyMap<CivilDate, number> {
+  const counts = new Map<CivilDate, number>();
+  for (const subject of subjects) {
+    const byCard = progressOf(progress, subject.id);
+    for (const { id } of reviewCardsOf(subject, byCard)) {
+      const reviewed = byCard.get(id);
+      if (reviewed === undefined) continue;
+      const day = localDate(Math.max(now, dueAt(reviewed.fsrs)));
+      counts.set(day, (counts.get(day) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+export interface DayAgenda {
+  readonly day: CivilDate;
+  readonly open: readonly Assessment[];
+  readonly reviews: number;
+}
+
+export function agendaOf(day: CivilDate, { assessments, reviews }: OrganizerView): DayAgenda {
+  return {
+    day,
+    open: assessments.filter(({ entry }) => entry.date === day && !entry.isCompleted),
+    reviews: reviews.get(day) ?? 0,
+  };
+}
+
+export function highestRisk(assessments: readonly Assessment[]): Risk | null {
+  return assessments.reduce<Risk | null>(
+    (highest, { risk }) =>
+      risk !== null && risk.segments > (highest?.segments ?? 0) ? risk : highest,
+    null,
+  );
+}

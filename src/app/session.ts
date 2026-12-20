@@ -1,10 +1,12 @@
 import type { ExerciseAttempt } from '../domain/exercises/attempt';
 import type { Subject } from '../domain/knowledge/subject';
+import type { Organizer } from '../domain/organizer/entry';
 import type { CardProgress } from '../domain/progress/card-progress';
 import { isLocale, type Locale } from '../i18n/translate';
 import { starterSubjects } from '../kb/starter-subjects';
 import { readAttempts } from '../storage/attempts';
 import { type LocalDatabase, openDatabase } from '../storage/database';
+import { readOrganizer } from '../storage/organizer';
 import { readProgress } from '../storage/progress';
 import { readSetting, readSingleKeys, saveSetting } from '../storage/settings';
 import { readSubjects, saveStarterSubjects } from '../storage/subjects';
@@ -17,6 +19,7 @@ export interface SavedData {
   readonly subjects: readonly Subject[];
   readonly progress: readonly CardProgress[];
   readonly attempts: readonly ExerciseAttempt[];
+  readonly organizer: Organizer;
   /** Null follows the system. */
   readonly locale: Locale | null;
   /** Null follows the system. */
@@ -39,10 +42,11 @@ export async function openSession(): Promise<Session> {
 }
 
 export async function readSavedData(database: LocalDatabase): Promise<SavedData> {
-  const [subjects, progress, attempts, locale, theme, singleKeys] = await Promise.all([
+  const [subjects, progress, attempts, organizer, locale, theme, singleKeys] = await Promise.all([
     readSubjects(database),
     readProgress(database),
     readAttempts(database),
+    readOrganizer(database),
     readSetting(database, LOCALE_SETTING),
     readSetting(database, THEME_SETTING),
     readSingleKeys(database),
@@ -51,6 +55,7 @@ export async function readSavedData(database: LocalDatabase): Promise<SavedData>
     subjects,
     progress,
     attempts,
+    organizer,
     locale: isLocale(locale) ? locale : null,
     theme: isTheme(theme) ? theme : null,
     singleKeys,

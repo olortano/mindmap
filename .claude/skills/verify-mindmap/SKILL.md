@@ -7,7 +7,7 @@ description: Drive the real mindmap desktop app with the network cut off and con
 
 Needs macOS 14 or newer with a logged-in desktop session, and `cargo` on PATH
 (`export PATH="$HOME/.cargo/bin:$PATH"`). It does not change the machine's network connection, ask
-for permissions or touch the real app's data. The app window opens four times and takes focus, so
+for permissions or touch the real app's data. The app window opens five times and takes focus, so
 do not type or click until the script ends.
 
 1. Run `pnpm check`. Fix failures first.
@@ -26,44 +26,51 @@ do not type or click until the script ends.
    card is rated in a review session. Then an exercise: H shows hints but is only text in the answer
    field, a wrong answer stores the attempt with its flashcard and lowers the topic, the solution ends
    with the result, and an answer within the tolerance raises the topic. The script works out the result
-   and the mastery itself.
+   and the mastery itself. Last the organizer: lines typed in Polish and English are read while they are
+   typed and saved, a line that cannot be read gets an alert, Today and the risk bars match what the
+   script works out from SQLite before and after a topic is rated, and the calendar follows the keys.
 2. **Restart**: choices and the state of every point are still there, and SQLite is unchanged. The
-   exercise still shows that its flashcard waits.
+   exercise still shows that its flashcard waits, and deadlines and ticks are kept. Then an empty
+   install shows the organizer without deadlines in every layout.
 3. **Import** into an empty install: the exported file holds every row, a broken file is rejected,
    the preview writes nothing, and after confirming SQLite and a second export equal the originals.
 4. **Restart after import**, with the flashcard of the exercise moved a month back: it comes up for
    review with its solution and is rated. The same states again, cancelling the save dialog is harmless, the
    shortcuts work and stay out of the search field, and the wheel pans and zooms the map.
 5. **Layout** of every view at 960x640, 1280x800 and 1440x900, in both themes and languages:
-   overflow, 44x44 targets, gaps and cut text on the map, 56px rating buttons, control borders, focus
-   ring, bundled fonts.
+   overflow, 44x44 targets, gaps and cut text on the map, 56px rating buttons, 8 countable segments in
+   each risk bar, control borders, focus ring, bundled fonts.
 
 Every start also checks for console errors, Rust errors and a clean exit. The whole run must send
 no network request.
 
 ## When it fails
 
-| Failure                                                                                                | Look at                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `Timed out waiting for ... dataset.screen to be "subjects"`                                            | The app did not open its data: `src/app/session.ts`, `src-tauri/src/database.rs`, the newest migration, the `sql:` permissions |
-| `starter subjects ...`                                                                                 | `src/kb/starter-subjects.ts`, `src/storage/subjects.ts`                                                                        |
-| `choosing ... changes the page`, `... is saved in SQLite`                                              | `src/app/TopBar.tsx`, `src/i18n/`, `src/app/tokens.css`, `src/storage/settings.ts`                                             |
-| `Cover keeps ...`, `the ratings of ...`, `rated points ...`, `every point pairs ...`                   | `src/app/map-state.ts`, `src/domain/cards/`, `src/domain/progress/`, `src/storage/progress.ts`                                 |
-| `a card rated in a review session ...`, `the state of every point ...`                                 | `src/app/app-state.ts`, `src/domain/cards/`, `src/storage/progress.ts`                                                         |
-| `practice starts ...`, `H shows ...`, `the solution ends ...`, `the verdict ...`                       | `src/app/exercise-state.ts`, `src/app/ExerciseScreen.tsx`, `src/domain/exercises/task.ts`                                      |
-| `a wrong answer ...`, `a correct answer ...`, `attempts and the flashcard ...`                         | `src/domain/exercises/attempt.ts`, `src/storage/attempts.ts`, migration 0004                                                   |
-| `a due exercise ...`, `the flashcard of an exercise ...`                                               | `src/domain/cards/cards.ts`, `src/app/ReviewScreen.tsx`                                                                        |
-| `export holds every row`, or a timeout on `dataset.export`                                             | `src/storage/snapshot.ts`, `src-tauri/src/files.rs`, the `files:` permission                                                   |
-| `a broken file ...`, `the preview ...`, `the import ...`, `exporting again ...`                        | `src/domain/snapshot/`, `src/storage/snapshot.ts`, `src/app/data-transfer.ts`                                                  |
-| `nothing overflows ...`, `every control ...`, `no control ...`, `Tab reaches ...`, `a mouse click ...` | `src/app/app.css`. The output names the view and the element                                                                   |
-| `points on the map keep 8px ...`                                                                       | `src/layout/`, and the `.map-node` rules in `src/app/app.css`, which repeat its sizes                                          |
-| `Command+1 ...`, `the arrow keys ...`, `F shows ...`, `keys typed ...`, `... single-key shortcuts ...` | `src/app/shortcuts.ts`, and the app menu, which sees Command keys first                                                        |
-| `bundled fonts cover Polish letters`                                                                   | The `@fontsource` imports in `src/app/app.css`                                                                                 |
-| `Timed out waiting for [innerWidth, innerHeight] ...`                                                  | `Resize` in `src-tauri/src/verify.rs`                                                                                          |
-| `no console errors`                                                                                    | The message in the output. `CSP blocked` means the page tried to load something remote or inline                               |
-| `no network requests`                                                                                  | The offline build contacted a host. Find the call and remove it                                                                |
-| `trap sees WebKit traffic` times out                                                                   | The proxy setting no longer reaches WebKit, so `no network requests` proves nothing until this is fixed                        |
-| `EADDRINUSE`                                                                                           | Another run is still using port 47811                                                                                          |
+| Failure                                                                                                                 | Look at                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `Timed out waiting for ... dataset.screen to be "subjects"`                                                             | The app did not open its data: `src/app/session.ts`, `src-tauri/src/database.rs`, the newest migration, the `sql:` permissions |
+| `starter subjects ...`                                                                                                  | `src/kb/starter-subjects.ts`, `src/storage/subjects.ts`                                                                        |
+| `choosing ... changes the page`, `... is saved in SQLite`                                                               | `src/app/TopBar.tsx`, `src/i18n/`, `src/app/tokens.css`, `src/storage/settings.ts`                                             |
+| `Cover keeps ...`, `the ratings of ...`, `rated points ...`, `every point pairs ...`                                    | `src/app/map-state.ts`, `src/domain/cards/`, `src/domain/progress/`, `src/storage/progress.ts`                                 |
+| `a card rated in a review session ...`, `the state of every point ...`                                                  | `src/app/app-state.ts`, `src/domain/cards/`, `src/storage/progress.ts`                                                         |
+| `practice starts ...`, `H shows ...`, `the solution ends ...`, `the verdict ...`                                        | `src/app/exercise-state.ts`, `src/app/ExerciseScreen.tsx`, `src/domain/exercises/task.ts`                                      |
+| `a wrong answer ...`, `a correct answer ...`, `attempts and the flashcard ...`                                          | `src/domain/exercises/attempt.ts`, `src/storage/attempts.ts`, migration 0004                                                   |
+| `a due exercise ...`, `the flashcard of an exercise ...`                                                                | `src/domain/cards/cards.ts`, `src/app/ReviewScreen.tsx`                                                                        |
+| `the typed line ...`, `a line that cannot be read ...`, `"..." is saved in SQLite`                                      | `src/domain/organizer/quick-add.ts`, `src/app/QuickAdd.tsx`, `src/storage/organizer.ts`, migration 0005                        |
+| `Today ...`, `every deadline shows its risk ...`, `a ticked task ...`, `rating a topic opened ...`                      | `src/domain/organizer/plan.ts`, `src/domain/organizer/risk.ts`, `src/app/app-state.ts`                                         |
+| `the calendar ...`, `days with deadlines ...`, `the week view ...`                                                      | `src/app/Calendar.tsx`, `src/domain/calendar/civil-date.ts`                                                                    |
+| `risk bars show ...`                                                                                                    | `src/app/RiskList.tsx`, the risk rules in `src/app/app.css`                                                                    |
+| `export holds every row`, or a timeout on `dataset.export`                                                              | `src/storage/snapshot.ts`, `src-tauri/src/files.rs`, the `files:` permission                                                   |
+| `a broken file ...`, `the preview ...`, `the import ...`, `exporting again ...`                                         | `src/domain/snapshot/`, `src/storage/snapshot.ts`, `src/app/data-transfer.ts`                                                  |
+| `nothing overflows ...`, `every control ...`, `no control ...`, `Tab reaches ...`, `a mouse click ...`                  | `src/app/app.css`. The output names the view and the element                                                                   |
+| `points on the map keep 8px ...`                                                                                        | `src/layout/`, and the `.map-node` rules in `src/app/app.css`, which repeat its sizes                                          |
+| `Command+1 ...`, `Command+4 ...`, `the arrow keys ...`, `F shows ...`, `keys typed ...`, `... single-key shortcuts ...` | `src/app/shortcuts.ts`, and the app menu, which sees Command keys first                                                        |
+| `bundled fonts cover Polish letters`                                                                                    | The `@fontsource` imports in `src/app/app.css`                                                                                 |
+| `Timed out waiting for [innerWidth, innerHeight] ...`                                                                   | `Resize` in `src-tauri/src/verify.rs`                                                                                          |
+| `no console errors`                                                                                                     | The message in the output. `CSP blocked` means the page tried to load something remote or inline                               |
+| `no network requests`                                                                                                   | The offline build contacted a host. Find the call and remove it                                                                |
+| `trap sees WebKit traffic` times out                                                                                    | The proxy setting no longer reaches WebKit, so `no network requests` proves nothing until this is fixed                        |
+| `EADDRINUSE`                                                                                                            | Another run is still using port 47811                                                                                          |
 
 ## Checking something new
 
