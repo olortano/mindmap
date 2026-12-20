@@ -54,14 +54,11 @@ export async function importProgress(
   );
 }
 
-function toValues({ subjectId, cardId, mastery, reviewCount, fsrs }: CardProgress) {
-  return [
-    subjectId,
-    cardId,
-    mastery,
-    reviewCount,
-    fsrs.stability,
-    fsrs.difficulty,
-    fsrs.reviewedAt,
-  ];
+function toValues(progress: CardProgress) {
+  return [progress.subjectId, ...toReviewValues(progress)];
+}
+
+/** From `card_id` on, in the order of the columns. */
+export function toReviewValues({ cardId, mastery, reviewCount, fsrs }: CardProgress) {
+  return [cardId, mastery, reviewCount, fsrs.stability, fsrs.difficulty, fsrs.reviewedAt];
 }

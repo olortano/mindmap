@@ -47,7 +47,7 @@ it('numbers the sections in the order of the rail', () => {
   ]);
 });
 
-it('rates with 1 to 4 and uses bare keys for the map', () => {
+it('rates with 1 to 4 and uses bare keys for the map and for hints', () => {
   expect(['1', '2', '3', '4', '5'].map((key) => onPage(key))).toEqual([
     { type: 'rate', rating: 'again' },
     { type: 'rate', rating: 'hard' },
@@ -58,6 +58,7 @@ it('rates with 1 to 4 and uses bare keys for the map', () => {
   expect(onPage('Escape')).toEqual({ type: 'back' });
   expect(onPage('f')).toEqual({ type: 'focus' });
   expect(onPage('Z')).toEqual({ type: 'cover' });
+  expect(onPage('h')).toEqual({ type: 'hint' });
   expect(onPage(' ')).toEqual({ type: 'reveal' });
   expect(onPage('a')).toBeNull();
 });
@@ -82,7 +83,7 @@ describe('with single-key shortcuts turned off', () => {
   const off = (key: string, extra?: Partial<KeyPress>) =>
     matchShortcut(press(key, extra), inside('div', 'body'), true, false);
 
-  it.each(['f', 'F', 'z', 'Z', '1', '2', '3', '4', ' '])('ignores "%s"', (key) => {
+  it.each(['f', 'F', 'z', 'Z', 'h', 'H', '1', '2', '3', '4', ' '])('ignores "%s"', (key) => {
     expect(off(key)).toBeNull();
   });
 
@@ -104,7 +105,8 @@ describe('with single-key shortcuts turned off', () => {
 
 it('repeats steps while the key is held, and nothing else', () => {
   expect(onPage('ArrowDown', { repeat: true })).toEqual({ type: 'step', step: 'next' });
-  for (const key of ['1', 'z', ' ', 'Escape']) expect(onPage(key, { repeat: true })).toBeNull();
+  for (const key of ['1', 'z', 'h', ' ', 'Escape'])
+    expect(onPage(key, { repeat: true })).toBeNull();
   expect(onPage('2', { repeat: true, metaKey: true })).toBeNull();
 });
 
@@ -117,14 +119,15 @@ it.each<[string, Partial<KeyPress>]>([
   ['text composition', { isComposing: true }],
   ['an event something else handled', { defaultPrevented: true }],
 ])('leaves bare keys with %s alone', (_, extra) => {
-  for (const key of ['z', 'f', ' ', 'ArrowDown', 'Escape']) expect(onPage(key, extra)).toBeNull();
+  for (const key of ['z', 'f', 'h', ' ', 'ArrowDown', 'Escape'])
+    expect(onPage(key, extra)).toBeNull();
 });
 
 describe('the element that has the focus', () => {
   it.each([['input:not([type="file"])'], ['textarea'], ['select']])(
     'keeps every key while typing in %s',
     (tag) => {
-      for (const key of ['1', 'z', ' ', 'Escape', 'ArrowDown']) {
+      for (const key of ['1', 'z', 'h', ' ', 'Escape', 'ArrowDown']) {
         expect(matchShortcut(press(key), inside(tag), true, true)).toBeNull();
       }
       expect(matchShortcut(press('2', { metaKey: true }), inside(tag), true, true)).toBeNull();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleSubject } from '../../testing/sample-subject';
+import type { ExerciseAttempt } from '../exercises/attempt';
 import type { CardProgress } from '../progress/card-progress';
 import { parseSnapshot, previewImport, type Snapshot, serializeSnapshot } from './snapshot';
 
@@ -11,12 +12,33 @@ const progress = (cardId: string, reviewedAt = 1_767_225_600_000): CardProgress 
   fsrs: { stability: 2.3065, difficulty: 2.118103970459015, reviewedAt },
 });
 
+const attempt = (change: Partial<ExerciseAttempt> = {}): ExerciseAttempt => ({
+  subjectId: 'physics',
+  exerciseId: 'average-speed',
+  answeredAt: 1_767_225_600_000,
+  variant: 3,
+  answer: 0.1 + 0.2,
+  unit: 'm/s',
+  outcome: 'wrong-value',
+  hintsUsed: 1,
+  cardId: 'exercise:average-speed',
+  ...change,
+});
+
 const sample = (): Snapshot => ({
-  schemaVersion: 2,
+  schemaVersion: 3,
   exportedAt: '2026-01-31T12:00:00.000Z',
   settings: { locale: 'pl' },
   subjects: [sampleSubject()],
-  progress: [progress('topic:motion'), progress('node:dropped')],
+  progress: [
+    progress('topic:motion'),
+    progress('node:dropped'),
+    progress('exercise:average-speed'),
+  ],
+  attempts: [
+    attempt(),
+    attempt({ answeredAt: 1_767_225_600_001, unit: '', outcome: 'correct', cardId: null }),
+  ],
 });
 
 /** Applies `edits` (path to new value, undefined deletes) to the JSON of a valid file. */
@@ -44,11 +66,11 @@ describe('serializeSnapshot and parseSnapshot', () => {
   });
 
   it('writes readable JSON that ends with a newline', () => {
-    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 2,\n[\s\S]*\n\}\n$/);
+    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 3,\n[\s\S]*\n\}\n$/);
   });
 
   it('accepts an export of an empty database', () => {
-    const empty = { ...sample(), settings: {}, subjects: [], progress: [] };
+    const empty = { ...sample(), settings: {}, subjects: [], progress: [], attempts: [] };
     expect(parseSnapshot(serializeSnapshot(empty))).toEqual({ ok: true, snapshot: empty });
   });
 
@@ -69,8 +91,8 @@ describe('rejecting a file', () => {
     ['[]', ' wrong-type'],
     ['null', ' wrong-type'],
     ['{}', 'schemaVersion missing'],
-    ['{"schemaVersion": 3, "cards": []}', 'schemaVersion unsupported-version'],
-    ['{"schemaVersion": "2"}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": 4, "cards": []}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": "3"}', 'schemaVersion unsupported-version'],
     ['{"__proto__": {"schemaVersion": 1}}', 'schemaVersion missing'],
   ])('reports one problem for %j', (json, expected) => {
     expect(problemsOf(json)).toEqual([expected]);
@@ -108,9 +130,21 @@ describe('rejecting a file', () => {
     ['progress.1.fsrs.reviewedAt', 1e16, 'progress[1].fsrs.reviewedAt out-of-range'],
     ['progress.1.cardId', 'topic:motion', 'progress[1] duplicate'],
     ['progress.1.cardId', 'motion', 'progress[1].cardId bad-format'],
-    ['progress.1.cardId', 'exercise:motion', 'progress[1].cardId bad-format'],
+    ['progress.1.cardId', 'quiz:motion', 'progress[1].cardId bad-format'],
     ['progress.1.cardId', `node:${'a'.repeat(65)}`, 'progress[1].cardId bad-format'],
     ['progress.1.topicId', 'motion', 'progress[1].topicId unknown-field'],
+    ['attempts', undefined, 'attempts missing'],
+    ['attempts.0.cardId', null, 'attempts[0].cardId missing'],
+    ['attempts.0.cardId', 'exercise:other', 'attempts[0].cardId out-of-range'],
+    ['attempts.0.subjectId', 'chemistry', 'attempts[0].cardId out-of-range'],
+    ['attempts.1.cardId', 'exercise:other', 'attempts[1].cardId out-of-range'],
+    ['attempts.1.cardId', 'topic:motion', 'attempts[1].cardId bad-format'],
+    ['attempts.1.answeredAt', 1_767_225_600_000, 'attempts[1] duplicate'],
+    ['attempts.1.answeredAt', -1, 'attempts[1].answeredAt out-of-range'],
+    ['attempts.1.variant', 0, 'attempts[1].variant out-of-range'],
+    ['attempts.1.hintsUsed', -1, 'attempts[1].hintsUsed out-of-range'],
+    ['attempts.1.answer', null, 'attempts[1].answer wrong-type'],
+    ['attempts.1.outcome', 'maybe', 'attempts[1].outcome out-of-range'],
     ['subjects.1', sampleSubject(), 'subjects[1].id duplicate'],
     [
       'subjects.0.mindMap.nodes.1.parentId',
@@ -157,30 +191,55 @@ describe('rejecting a file', () => {
   });
 });
 
-describe('a file of version 1', () => {
-  const { progress: _, ...content } = sample();
-  const { cardId: __, ...review } = progress('');
-  const file = (topicIds: string[]) =>
-    JSON.stringify({
-      ...content,
-      schemaVersion: 1,
-      progress: topicIds.map((topicId) => ({ ...review, topicId })),
-    });
-
-  it('is read as progress on the cards of its topics', () => {
-    expect(parseSnapshot(file(['motion', 'dropped-topic']))).toEqual({
-      ok: true,
-      snapshot: {
-        ...content,
-        progress: [progress('topic:motion'), progress('topic:dropped-topic')],
-      },
-    });
+describe('files of earlier versions', () => {
+  const head = (version: number) =>
+    `{"schemaVersion": ${version}, "exportedAt": "2026-01-31T12:00:00.000Z", "settings": {"locale": "pl"}, "subjects": []`;
+  const review =
+    '"mastery": 0.6, "reviewCount": 3, "fsrs": {"stability": 2.3065, "difficulty": 2.5, "reviewedAt": 1767225600000}';
+  const upgraded = (...cardIds: string[]) => ({
+    ok: true,
+    snapshot: {
+      schemaVersion: 3,
+      exportedAt: '2026-01-31T12:00:00.000Z',
+      settings: { locale: 'pl' },
+      subjects: [],
+      progress: cardIds.map((cardId) => ({
+        subjectId: 'physics',
+        cardId,
+        mastery: 0.6,
+        reviewCount: 3,
+        fsrs: { stability: 2.3065, difficulty: 2.5, reviewedAt: 1_767_225_600_000 },
+      })),
+      attempts: [],
+    },
   });
 
-  it('is checked by its own rules', () => {
-    expect(problemsOf(file(['motion', 'topic:motion', 'motion']))).toEqual([
+  it('reads version 1 as progress on the cards of its topics', () => {
+    const file = `${head(1)}, "progress": [
+      {"subjectId": "physics", "topicId": "motion", ${review}},
+      {"subjectId": "physics", "topicId": "dropped-topic", ${review}}
+    ]}`;
+    expect(parseSnapshot(file)).toEqual(upgraded('topic:motion', 'topic:dropped-topic'));
+  });
+
+  it('reads version 2 as a file without answers to exercises', () => {
+    const file = `${head(2)}, "progress": [
+      {"subjectId": "physics", "cardId": "topic:motion", ${review}},
+      {"subjectId": "physics", "cardId": "node:path", ${review}}
+    ]}`;
+    expect(parseSnapshot(file)).toEqual(upgraded('topic:motion', 'node:path'));
+  });
+
+  it('checks each version by its own rules', () => {
+    const topics = ['motion', 'topic:motion', 'motion'].map(
+      (topicId) => `{"subjectId": "physics", "topicId": "${topicId}", ${review}}`,
+    );
+    expect(problemsOf(`${head(1)}, "progress": [${topics.join()}]}`)).toEqual([
       'progress[1].topicId bad-format',
       'progress[2] duplicate',
+    ]);
+    expect(problemsOf(`${head(2)}, "progress": [], "attempts": []}`)).toEqual([
+      'attempts unknown-field',
     ]);
   });
 });
@@ -202,10 +261,12 @@ describe('previewImport', () => {
         progress('d', 1),
         { ...progress('e', 10), reviewCount: 9 },
       ],
+      attempts: [attempt(), attempt({ answeredAt: 5 }), attempt({ exerciseId: 'other' })],
     };
     expect(previewImport(current, incoming)).toEqual({
       subjects: { added: 1, kept: 1 },
       progress: { added: 1, updated: 2, kept: 2 },
+      attempts: { added: 2, kept: 1 },
       settings: { added: 2, kept: 1 },
     });
   });

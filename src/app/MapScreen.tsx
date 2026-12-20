@@ -63,6 +63,7 @@ export function MapScreen(props: MapScreenProps) {
             <span className="visually-hidden">{translate(locale, 'search.label')}</span>
             <input
               type="search"
+              className="text-field"
               data-action="search"
               placeholder={translate(locale, 'search.label')}
               autoComplete="off"

@@ -1,8 +1,12 @@
 import { type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
-import { cardsOf } from '../domain/cards/cards';
+import { reviewCardsOf } from '../domain/cards/cards';
+import { parseAnswer } from '../domain/exercises/answer';
+import { recordAnswer } from '../domain/exercises/attempt';
+import { drawTask } from '../domain/exercises/task';
 import { dueAt, type Rating } from '../domain/fsrs/fsrs-state';
 import { type ProgressByCard, progressOf, recordReview } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
+import { saveGradedAnswer } from '../storage/attempts';
 import type { LocalDatabase } from '../storage/database';
 import { saveProgress } from '../storage/progress';
 import { saveSingleKeys } from '../storage/settings';
@@ -25,10 +29,13 @@ import {
 } from './app-state';
 import { DataScreen } from './DataScreen';
 import { checkImport, exportData, type ImportState } from './data-transfer';
+import { ExerciseScreen } from './ExerciseScreen';
+import { type ExerciseAction, isClosed } from './exercise-state';
 import { GlossaryScreen } from './GlossaryScreen';
 import { SingleKeys } from './KeyHint';
 import { MapScreen } from './MapScreen';
 import { NavRail } from './NavRail';
+import { type PracticeTab, PracticeTabs } from './PracticeTabs';
 import { ReviewCard, ReviewDone } from './ReviewScreen';
 import { StudyScreen } from './StudyScreen';
 import { SubjectsScreen } from './SubjectsScreen';
@@ -81,8 +88,10 @@ export function App() {
     previousScreen.current = screenName;
     // At launch the user has not gone anywhere yet, so there is no focus to move.
     if (previous === screenName || (previous === 'opening' && screenName !== 'error')) return;
-    title.current?.focus({ preventScroll: true });
     main.current?.scrollTo(0, 0);
+    // The tabs stay in place while they change the screen below them, so the focus stays too.
+    if (document.activeElement?.closest('[data-tab]') != null) return;
+    title.current?.focus({ preventScroll: true });
   }, [screenName]);
 
   useShortcuts(singleKeys, (shortcut) => state.status === 'ready' && runShortcut(state, shortcut));
@@ -125,6 +134,35 @@ export function App() {
       },
     );
     return true;
+  }
+
+  function answer(text: string) {
+    if (state.status !== 'ready' || isWriting(state)) return;
+    const { session, screen, learning } = state;
+    if (screen.name !== 'exercise' || screen.exercise === null || learning === null) return;
+    const { exercise, variant, hintsShown, attempt } = screen.exercise;
+    const task = drawTask(exercise, variant);
+    if (task === null || isClosed(screen.exercise)) return;
+    const onExercise = (action: ExerciseAction) => dispatch({ type: 'exercise', action });
+    const typed = parseAnswer(text, { commaGroupsThousands: locale === 'en' });
+    if (typed === null) {
+      onExercise({ type: 'input', input: 'invalid' });
+      return;
+    }
+    const subjectId = learning.subject.id;
+    const graded = recordAnswer(
+      { subjectId, task, answer: typed, hintsUsed: hintsShown, isRetry: attempt !== null },
+      progressOf(session.saved.progress, subjectId),
+      Date.now(),
+    );
+    onExercise({ type: 'input', input: 'saving' });
+    saveGradedAnswer(session.database, graded).then(
+      () => dispatch({ type: 'answered', graded }),
+      (error: unknown) => {
+        console.error('Saving an answer failed', error);
+        onExercise({ type: 'input', input: 'failed' });
+      },
+    );
   }
 
   return (
@@ -223,6 +261,8 @@ export function App() {
     const openProgress = progress.get(openCard(ready)?.cardId ?? '') ?? null;
     const go = (section: 'map' | 'review') => () =>
       dispatch({ type: 'go', section, now: Date.now() });
+    const openTab = (tab: PracticeTab) =>
+      tab === 'review' ? go('review')() : dispatch({ type: 'open-exercises' });
     switch (screen.name) {
       case 'map':
         return (
@@ -260,35 +300,66 @@ export function App() {
             termId={screen.termId}
           />
         );
+      case 'exercise':
       case 'review': {
-        const [card] = screen.queue;
-        if (card === undefined) {
-          return (
-            <ReviewDone
-              locale={locale}
-              done={screen.done}
-              hasMore={dueCards(ready, now).length > 0}
-              nextDue={nextDue(learning, progress, locale, now)}
-              onMore={go('review')}
-              onMap={go('map')}
-            />
-          );
-        }
+        const queue = screen.name === 'review' ? screen.queue : dueCards(ready, now);
         return (
-          <ReviewCard
+          <>
+            <PracticeTabs
+              locale={locale}
+              current={screen.name}
+              counts={{ review: queue.length, exercise: subject.exercises.length }}
+              onOpen={openTab}
+            />
+            {screen.name === 'review' ? renderReview(screen) : renderExercise(screen)}
+          </>
+        );
+      }
+    }
+
+    function renderExercise({ exercise }: Extract<Screen, { name: 'exercise' }>): ReactNode {
+      if (exercise === null) return <p className="lead">{translate(locale, 'exercise.none')}</p>;
+      return (
+        <ExerciseScreen
+          locale={locale}
+          subject={subject}
+          state={exercise}
+          progress={progress}
+          now={now}
+          onAction={(action) => dispatch({ type: 'exercise', action })}
+          onAnswer={answer}
+        />
+      );
+    }
+
+    function renderReview(review: Extract<Screen, { name: 'review' }>): ReactNode {
+      const [card] = review.queue;
+      if (card === undefined) {
+        return (
+          <ReviewDone
             locale={locale}
-            card={card}
-            position={screen.done + 1}
-            total={screen.done + screen.queue.length}
-            step={screen.step}
-            progress={openProgress}
-            now={now}
-            message={message}
-            onReveal={() => dispatch({ type: 'reveal' })}
-            onRate={rate}
+            done={review.done}
+            hasMore={dueCards(ready, now).length > 0}
+            nextDue={nextDue(learning, progress, locale, now)}
+            onMore={go('review')}
+            onMap={go('map')}
           />
         );
       }
+      return (
+        <ReviewCard
+          locale={locale}
+          card={card}
+          position={review.done + 1}
+          total={review.done + review.queue.length}
+          step={review.step}
+          progress={progress.get(card.id) ?? null}
+          now={now}
+          message={message}
+          onReveal={() => dispatch({ type: 'reveal' })}
+          onRate={rate}
+        />
+      );
     }
   }
 
@@ -342,7 +413,7 @@ function nextDue(
   locale: Locale,
   now: number,
 ): string | null {
-  const dates = cardsOf(subject).flatMap(({ id }) => {
+  const dates = reviewCardsOf(subject, progress).flatMap(({ id }) => {
     const reviewed = progress.get(id);
     return reviewed === undefined ? [] : [dueAt(reviewed.fsrs)];
   });
@@ -362,6 +433,7 @@ function titleOf(state: AppState, locale: Locale): string {
     case 'study':
       return screen.topic.title[locale];
     case 'review':
+    case 'exercise':
       return translate(locale, 'review.title', { subject });
     case 'glossary':
       return translate(locale, 'glossary.title', { subject });

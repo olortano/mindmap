@@ -23,11 +23,16 @@ do not type or click until the script ends.
 1. **First start** with no data: the starter subjects are listed and stored, each language and theme
    choice changes the page and is saved. Cover hides every label, Space uncovers, the digits rate, and
    the ratings reach `card_progress` and change the glyph, words and color of the points on the map. One
-   card is rated in a review session.
-2. **Restart**: choices and the state of every point are still there, and SQLite is unchanged.
+   card is rated in a review session. Then an exercise: H shows hints but is only text in the answer
+   field, a wrong answer stores the attempt with its flashcard and lowers the topic, the solution ends
+   with the result, and an answer within the tolerance raises the topic. The script works out the result
+   and the mastery itself.
+2. **Restart**: choices and the state of every point are still there, and SQLite is unchanged. The
+   exercise still shows that its flashcard waits.
 3. **Import** into an empty install: the exported file holds every row, a broken file is rejected,
    the preview writes nothing, and after confirming SQLite and a second export equal the originals.
-4. **Restart after import**: the same states again, cancelling the save dialog is harmless, the
+4. **Restart after import**, with the flashcard of the exercise moved a month back: it comes up for
+   review with its solution and is rated. The same states again, cancelling the save dialog is harmless, the
    shortcuts work and stay out of the search field, and the wheel pans and zooms the map.
 5. **Layout** of every view at 960x640, 1280x800 and 1440x900, in both themes and languages:
    overflow, 44x44 targets, gaps and cut text on the map, 56px rating buttons, control borders, focus
@@ -45,6 +50,9 @@ no network request.
 | `choosing ... changes the page`, `... is saved in SQLite`                                              | `src/app/TopBar.tsx`, `src/i18n/`, `src/app/tokens.css`, `src/storage/settings.ts`                                             |
 | `Cover keeps ...`, `the ratings of ...`, `rated points ...`, `every point pairs ...`                   | `src/app/map-state.ts`, `src/domain/cards/`, `src/domain/progress/`, `src/storage/progress.ts`                                 |
 | `a card rated in a review session ...`, `the state of every point ...`                                 | `src/app/app-state.ts`, `src/domain/cards/`, `src/storage/progress.ts`                                                         |
+| `practice starts ...`, `H shows ...`, `the solution ends ...`, `the verdict ...`                       | `src/app/exercise-state.ts`, `src/app/ExerciseScreen.tsx`, `src/domain/exercises/task.ts`                                      |
+| `a wrong answer ...`, `a correct answer ...`, `attempts and the flashcard ...`                         | `src/domain/exercises/attempt.ts`, `src/storage/attempts.ts`, migration 0004                                                   |
+| `a due exercise ...`, `the flashcard of an exercise ...`                                               | `src/domain/cards/cards.ts`, `src/app/ReviewScreen.tsx`                                                                        |
 | `export holds every row`, or a timeout on `dataset.export`                                             | `src/storage/snapshot.ts`, `src-tauri/src/files.rs`, the `files:` permission                                                   |
 | `a broken file ...`, `the preview ...`, `the import ...`, `exporting again ...`                        | `src/domain/snapshot/`, `src/storage/snapshot.ts`, `src/app/data-transfer.ts`                                                  |
 | `nothing overflows ...`, `every control ...`, `no control ...`, `Tab reaches ...`, `a mouse click ...` | `src/app/app.css`. The output names the view and the element                                                                   |

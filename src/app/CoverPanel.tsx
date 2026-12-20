@@ -45,6 +45,16 @@ export function CoverPanel(props: CoverPanelProps) {
     hadFocus.current = currentTarget.contains(relatedTarget);
   };
 
+  const place = (
+    <div className="details-place">
+      <NodePath locale={locale} outline={outline} map={map} />
+      {/* Only for the eye: a screen reader hears the pressed "Cover" button instead. */}
+      <p className="eyebrow leave-hint" data-leave-hint aria-hidden="true">
+        {translate(locale, 'cover.leave')} <KeyHint>Esc</KeyHint>
+      </p>
+    </div>
+  );
+
   return (
     <section
       ref={panel}
@@ -80,7 +90,7 @@ export function CoverPanel(props: CoverPanelProps) {
       {view === 'covered' && (
         <>
           <div className="details-text">
-            <NodePath locale={locale} outline={outline} map={map} />
+            {place}
             <h2 ref={heading} tabIndex={-1}>
               {translate(locale, 'cover.position', { ...position })}
             </h2>
@@ -104,7 +114,7 @@ export function CoverPanel(props: CoverPanelProps) {
       {view === 'open' && (
         <>
           <div className="details-text">
-            <NodePath locale={locale} outline={outline} map={map} />
+            {place}
             <h2 ref={heading} tabIndex={-1}>
               {node.label[locale]}
             </h2>

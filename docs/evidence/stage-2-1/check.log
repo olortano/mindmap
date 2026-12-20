@@ -1,0 +1,644 @@
+Clean checkout of 7522408051b41444edd8b84d38d4ee29c19d674a
+
+$ pnpm run --no-bail --aggregate-output "/^check:/"
+. check:i18n$ node scripts/check-i18n.ts
+. check:i18n: i18n: en.json and pl.json match
+. check:i18n: Done
+. check:theme$ node scripts/check-theme.ts
+. check:theme: theme: 19 color tokens are used correctly in both themes
+. check:theme: Done
+. check:types$ tsc -p tsconfig.json && tsc -p src/domain && tsc -p tsconfig.test.json && tsc -p scripts
+. check:types: Done
+. check:lint$ biome check .
+. check:lint: Checked 136 files in 622ms. No fixes applied.
+. check:lint: Done
+. check:imports$ depcruise src --output-type err-long
+. check:imports: 
+. check:imports: ✔ no dependency violations found (119 modules, 449 dependencies cruised)
+. check:imports: 
+. check:imports: Done
+. check:test$ vitest run
+. check:test: 
+. check:test:  RUN  v5.1.2 .
+. check:test: 
+. check:test: 
+. check:test:  Test Files  33 passed (33)
+. check:test:       Tests  526 passed (526)
+. check:test:    Start at  12:30:31
+. check:test:    Duration  1.74s (tests 40%, transform 36%, import 20%, worker 4%)
+. check:test: 
+. check:test:     Isolate  33 workers spawned · ~150ms startup each (spawn + environment, per file)
+. check:test:              at least ~300ms faster with isolate: false — reuses workers across files instead of one per file
+. check:test: 
+. check:test: Done
+. check:guards$ node scripts/check-guards.ts
+. check:guards: caught  fetch in src/domain/ (biome, exit 1)
+. check:guards: caught  eval in src/domain/ (biome, exit 1)
+. check:guards: caught  new Function in src/domain/ (biome, exit 1)
+. check:guards: caught  globalThis.fetch in src/kb/ (biome, exit 1)
+. check:guards: caught  current time in src/domain/ (biome, exit 1)
+. check:guards: caught  Math.random in src/domain/ (biome, exit 1)
+. check:guards: caught  localStorage in src/secrets/ (biome, exit 1)
+. check:guards: caught  sessionStorage in src/secrets/ (biome, exit 1)
+. check:guards: caught  document.cookie in src/secrets/ (biome, exit 1)
+. check:guards: caught  API key unwrapped in src/app/ (biome, exit 1)
+. check:guards: caught  src/storage/ imported in src/kb/ (imports, exit 1)
+. check:guards: caught  src/secrets/ type imported in src/kb/ (imports, exit 1)
+. check:guards: caught  SQL plugin imported in src/kb/ (imports, exit 1)
+. check:guards: caught  src/storage/ imported in src/files/ (imports, exit 1)
+. check:guards: caught  src/files/ imported in src/kb/ (imports, exit 1)
+. check:guards: caught  node:fs imported in src/domain/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/domain/ (imports, exit 1)
+. check:guards: caught  react imported in src/domain/ (imports, exit 1)
+. check:guards: caught  src/storage/ imported in src/layout/ (imports, exit 1)
+. check:guards: caught  elkjs imported in src/app/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/ai/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/main.tsx (imports, exit 1)
+. check:guards: caught  AI SDK imported in src/app/ (imports, exit 3)
+. check:guards: caught  missing pl key (i18n, exit 1)
+. check:guards: caught  extra pl key (i18n, exit 1)
+. check:guards: caught  empty pl message (i18n, exit 1)
+. check:guards: caught  placeholder mismatch (i18n, exit 1)
+. check:guards: caught  hex color in src/app/app.css (theme, exit 1)
+. check:guards: caught  custom property without the --osa- prefix (theme, exit 1)
+. check:guards: caught  secondary text too faint in the dark theme (theme, exit 1)
+. check:guards: caught  decorative hairline around a button (theme, exit 1)
+. check:guards: Done
+. check:rust$ vite build && cd src-tauri && cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings && cargo test
+. check:rust: vite v8.4.4 building client environment for production...
+. check:rust: transforming...
+. check:rust: ✓ 119 modules transformed.
+. check:rust: rendering chunks...
+. check:rust: computing gzip size...
+. check:rust: dist/index.html                                                     0.39 kB │ gzip:   0.26 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-400-normal-C-AVHoYA.woff       11.75 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-600-normal-JWvFwMhV.woff       11.81 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-400-normal-VQZwGNOI.woff           13.11 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-600-normal-hF_k_r_K.woff           13.17 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-400-normal-BAy4Vx0-.woff2      13.35 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-600-normal-Zgpisk-P.woff2      14.32 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-400-normal-RBey6euL.woff       14.36 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-400-normal-B6RhGwqP.woff2          14.64 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-500-normal-D0aIdm-b.woff       14.73 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-600-normal-DIrixKbi.woff       14.77 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-600-normal-BIgdCK9e.woff2          15.58 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-400-normal-C5H60-Va.woff2      15.98 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-600-normal-DOrvGEcy.woff2      16.44 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-500-normal-DakdToA3.woff2      16.45 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-400-normal-B5LksYz5.woff2     17.84 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-600-normal-pa-C5Dkf.woff2     18.33 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-700-normal-D0Q30MFM.woff2     18.46 kB
+. check:rust: dist/assets/source-serif-4-latin-400-normal-DJ5YJwmz.woff2         20.08 kB
+. check:rust: dist/assets/source-serif-4-latin-600-normal-DouSKlru.woff2         21.53 kB
+. check:rust: dist/assets/source-serif-4-latin-700-normal-CGGdTIBe.woff2         21.71 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-400-normal-DKmgyNre.woff      21.96 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-400-normal-CYLoc0-x.woff           22.10 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-600-normal-B2fExS53.woff      22.56 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-400-normal-CDDApCn2.woff2          22.58 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-700-normal-PGcHY9mz.woff      22.62 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-600-normal-Cu4Hd6ag.woff           23.87 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-500-normal-BgVn5rGT.woff           23.91 kB
+. check:rust: dist/assets/source-serif-4-latin-400-normal-C1O10bxN.woff          24.11 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-500-normal-6ng42L7E.woff2          24.18 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-600-normal-CuJfVYMP.woff2          24.25 kB
+. check:rust: dist/assets/source-serif-4-latin-600-normal-DeJomR3S.woff          25.71 kB
+. check:rust: dist/assets/source-serif-4-latin-700-normal-C30JPKlG.woff          25.80 kB
+. check:rust: dist/assets/index-B4IiEe2f.css                                     25.63 kB │ gzip:   4.85 kB
+. check:rust: dist/assets/index-BKe7RBAr.js                                     391.47 kB │ gzip: 123.42 kB
+. check:rust: dist/assets/elk.bundled-DJnQM7S_.js                             1,452.65 kB │ gzip: 450.66 kB
+. check:rust: 
+. check:rust: ✓ built in 852ms
+. check:rust:    Compiling objc2-exception-helper v0.1.1
+. check:rust:    Compiling objc2 v0.6.5
+. check:rust:    Compiling libsqlite3-sys v0.40.0
+. check:rust:     Checking objc2-core-foundation v0.3.2
+. check:rust:     Checking block2 v0.6.2
+. check:rust:     Checking objc2-javascript-core v0.3.2
+. check:rust:     Checking dispatch2 v0.3.1
+. check:rust:     Checking objc2-foundation v0.3.2
+. check:rust:     Checking objc2-core-graphics v0.3.2
+. check:rust:     Checking objc2-core-video v0.3.2
+. check:rust:     Checking objc2-core-text v0.3.2
+. check:rust:     Checking objc2-security v0.3.2
+. check:rust:    Compiling sqlx-sqlite v0.9.1
+. check:rust:    Compiling sqlx-macros-core v0.9.1
+. check:rust:    Compiling sqlx-macros v0.9.1
+. check:rust:     Checking sqlx v0.9.1
+. check:rust:     Checking objc2-cloud-kit v0.3.2
+. check:rust:     Checking objc2-core-image v0.3.2
+. check:rust:     Checking objc2-quartz-core v0.3.2
+. check:rust:     Checking objc2-core-data v0.3.2
+. check:rust:     Checking objc2-uniform-type-identifiers v0.3.2
+. check:rust:     Checking objc2-app-kit v0.3.2
+. check:rust:     Checking objc2-web-kit v0.3.2
+. check:rust:     Checking tao v0.38.0
+. check:rust:     Checking window-vibrancy v0.8.1
+. check:rust:     Checking muda v0.22.3
+. check:rust:     Checking rfd v0.18.0
+. check:rust:     Checking wry v0.58.2
+. check:rust:     Checking tauri-runtime v2.13.1
+. check:rust:     Checking tauri-runtime-wry v2.14.0
+. check:rust:     Checking tauri v2.13.1
+. check:rust:     Checking tauri-plugin-fs v2.8.0
+. check:rust:     Checking tauri-plugin-sql v2.7.0
+. check:rust:     Checking tauri-plugin-dialog v2.9.0
+. check:rust:     Checking mindmap v0.1.0 (./src-tauri)
+. check:rust:     Finished `dev` profile [unoptimized + debuginfo] target(s) in 28.03s
+. check:rust:    Compiling objc2-exception-helper v0.1.1
+. check:rust:    Compiling objc2 v0.6.5
+. check:rust:    Compiling sqlx-sqlite v0.9.1
+. check:rust:    Compiling libsqlite3-sys v0.40.0
+. check:rust:    Compiling block2 v0.6.2
+. check:rust:    Compiling objc2-core-foundation v0.3.2
+. check:rust:    Compiling objc2-foundation v0.3.2
+. check:rust:    Compiling dispatch2 v0.3.1
+. check:rust:    Compiling wry v0.58.2
+. check:rust:    Compiling sqlx-macros-core v0.9.1
+. check:rust:    Compiling sqlx-macros v0.9.1
+. check:rust:    Compiling sqlx v0.9.1
+. check:rust:    Compiling objc2-uniform-type-identifiers v0.3.2
+. check:rust:    Compiling objc2-quartz-core v0.3.2
+. check:rust:    Compiling objc2-app-kit v0.3.2
+. check:rust:    Compiling objc2-web-kit v0.3.2
+. check:rust:    Compiling tao v0.38.0
+. check:rust:    Compiling muda v0.22.3
+. check:rust:    Compiling window-vibrancy v0.8.1
+. check:rust:    Compiling rfd v0.18.0
+. check:rust:    Compiling tauri-runtime v2.13.1
+. check:rust:    Compiling tauri-runtime-wry v2.14.0
+. check:rust:    Compiling tauri v2.13.1
+. check:rust:    Compiling tauri-plugin-fs v2.8.0
+. check:rust:    Compiling tauri-plugin-sql v2.7.0
+. check:rust:    Compiling tauri-plugin-dialog v2.9.0
+. check:rust:    Compiling mindmap v0.1.0 (./src-tauri)
+. check:rust:     Finished `test` profile [unoptimized + debuginfo] target(s) in 15.50s
+. check:rust:      Running unittests src/lib.rs (target/debug/build/mindmap/92ae0f1d7a012d93/out/mindmap_lib-92ae0f1d7a012d93)
+. check:rust: 
+. check:rust: running 8 tests
+. check:rust: test files::tests::cancelling_writes_nothing ... ok
+. check:rust: test files::tests::write_errors_are_returned ... ok
+. check:rust: test keychain::tests::saved_key_reads_back_until_deleted ... ok
+. check:rust: test keychain::tests::deleting_a_missing_key_succeeds ... ok
+. check:rust: test database::tests::numbers_from_the_ui_keep_every_digit ... ok
+. check:rust: test keychain::tests::missing_key_reads_as_none ... ok
+. check:rust: test files::tests::chosen_file_holds_the_content ... ok
+. check:rust: test database::tests::registers_every_migration_file_in_order ... ok
+. check:rust: 
+. check:rust: test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+. check:rust: 
+. check:rust:      Running unittests src/main.rs (target/debug/build/mindmap/f5c2cee116c2f2d7/out/mindmap-f5c2cee116c2f2d7)
+. check:rust: 
+. check:rust: running 0 tests
+. check:rust: 
+. check:rust: test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+. check:rust: 
+. check:rust:    Doc-tests mindmap_lib
+. check:rust: 
+. check:rust: running 0 tests
+. check:rust: 
+. check:rust: test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+. check:rust: 
+. check:rust: Done
+
+exit 0
+
+$ vitest run --reporter=verbose (exercises, attempts, snapshot)
+
+ RUN  v5.1.2 .
+
+ ✓ src/app/when.test.ts > names close days in words and adds the time for today 13ms
+ ✓ src/app/when.test.ts > counts calendar days, not 24-hour spans 0ms
+ ✓ src/app/when.test.ts > switches to a date for distant days and adds the year when it differs 0ms
+ ✓ src/app/when.test.ts > names export files by the local date 0ms
+ ✓ src/storage/progress.test.ts > keeps the latest progress of each card 8ms
+ ✓ src/storage/progress.test.ts > the schema > refuses mastery below 0 2ms
+ ✓ src/storage/progress.test.ts > the schema > refuses mastery above 1 1ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a review count of 0 1ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a fractional review count 1ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a stability of 0 1ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a difficulty below 1 1ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a difficulty above 10 1ms
+ ✓ src/storage/progress.test.ts > the schema > refuses a fractional review date 1ms
+ ✓ src/storage/progress.test.ts > keeps progress saved per topic before cards existed 1ms
+ ✓ src/storage/attempts.test.ts > saveGradedAnswer > saves a wrong answer with the topic and the flashcard, every digit included 8ms
+ ✓ src/storage/attempts.test.ts > saveGradedAnswer > saves a correct answer with the topic only 1ms
+ ✓ src/storage/attempts.test.ts > saveGradedAnswer > replaces earlier progress and leaves other cards alone 1ms
+ ✓ src/storage/attempts.test.ts > saveGradedAnswer > keeps nothing when SQLite refuses the topic 2ms
+ ✓ src/storage/attempts.test.ts > saveGradedAnswer > keeps nothing when SQLite refuses the flashcard 1ms
+ ✓ src/storage/attempts.test.ts > saveGradedAnswer > keeps nothing when SQLite refuses the attempt 1ms
+ ✓ src/storage/attempts.test.ts > saveGradedAnswer > keeps nothing when SQLite refuses a wrong answer without a flashcard 1ms
+ ✓ src/storage/attempts.test.ts > saveGradedAnswer > counts an answer once when it is saved twice 1ms
+ ✓ src/storage/attempts.test.ts > importAttempt > adds a new answer and keeps one that is already here 1ms
+ ✓ src/storage/attempts.test.ts > importAttempt > refuses an answer whose flashcard is not here 1ms
+ ✓ src/storage/attempts.test.ts > importAttempt > refuses an unknown outcome 1ms
+ ✓ src/storage/attempts.test.ts > importAttempt > refuses a negative hint count 1ms
+ ✓ src/storage/attempts.test.ts > importAttempt > refuses a fractional variant 1ms
+ ✓ src/storage/attempts.test.ts > importAttempt > refuses a negative date 1ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > 2 + 3 * 4 is 14 2ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > (2 + 3) * 4 is 20 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > 10 - 4 - 3 is 3 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > 24 / 4 / 2 is 3 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > 2 ^ 3 ^ 2 is 512 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > -2 ^ 2 is -4 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > (-2) ^ 2 is 4 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > 2 ^ -1 is 0.5 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > --3 is 3 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > 2 * -3 is -6 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > 1.5e2 + 1E-1 is 150.1 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating >   7   is 7 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > sqrt(16) is 4 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > abs(-3) is 3 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > exp(0) is 1 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > ln(e) is 1 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > log10(1000) is 3 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > log2(8) is 3 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > cos(0) is 1 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > acos(1) is 0 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > sin(0) + tan(0) + asin(0) + atan(0) is 0 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > floor(2.7) is 2 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > ceil(2.1) is 3 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > round(2.5) is 3 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > atan2(0, 1) is 0 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > min(2, 3) is 2 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > max(2, 3) is 3 0ms
+ ✓ src/domain/exercises/formula.test.ts > calculating > uses the given numbers, and keeps pi and e for the constants 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "   " 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "1 +" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "* 2" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "(1 + 2" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "1 + 2)" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "1 2" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "2a" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "a.b" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "a[0]" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "a = 1" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "sqrt()" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "sqrt(4" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "1; 2" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "\"a\"" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "`a`" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "a ? 1 : 2" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "() => 1" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "+1" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text "1,5" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses the text ".5" 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no function called eval 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no function called constructor 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no function called __proto__x 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no function called toString 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no function called alert 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no function called Function 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no function called SQRT 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no value called constructor 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no value called toString 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no value called hasOwnProperty 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no value called sqrt 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > has no value called x 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > counts the arguments of sqrt(1, 2) 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > counts the arguments of min(1) 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > counts the arguments of max(1, 2, 3) 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses 1 / 0 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses 1 / (2 - 2) 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses 0 / 0 1ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses 1 / (1 / 0) 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses 1 / -(1 - 1) 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses ln(0) 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses sqrt(-1) 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses asin(2) 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses 10 ^ 400 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses 1 / 10 ^ 400 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses 0 ^ -1 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses min(1, exp(1000)) 0ms
+ ✓ src/domain/exercises/formula.test.ts > rejecting a formula > refuses a number that is too large, written or given 0ms
+ ✓ src/domain/exercises/formula.test.ts > the steps of a solution > starts with the numbers and calculates everything that is ready in each round 1ms
+ ✓ src/domain/exercises/formula.test.ts > the steps of a solution > gives a negated number no line of its own 0ms
+ ✓ src/domain/exercises/formula.test.ts > the steps of a solution > has one line when there is nothing to calculate 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes a+b*c as a + b · c 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes (a+b)*c as (a + b) · c 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes a-(b-c) as a − (b − c) 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes a-b-c as a − b − c 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes a/(b*c) as a / (b · c) 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes a/b*c as a / b · c 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes (a/b)/(c/d) as a / b / (c / d) 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes -a^2 as −a^2 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes (-a)^2 as (−a)^2 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes -(a*b) as −(a · b) 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes a*-b as a · (−b) 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes a+-b*c as a + (−b · c) 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes 2^3^2 as 2^(3^2) 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes (2^3)^2 as (2^3)^2 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes 2^-x as 2^(−x) 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes min(a+b,c) as min(a + b, c) 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > puts negative numbers where a sign could be misread in parentheses 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > never shows a negative zero 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > uses the number format and the separator of the language 0ms
+ ✓ src/domain/exercises/formula.test.ts > formatFormula > writes text that reads back as the same calculation 40ms
+ ✓ src/app/exercise-text.test.ts > writes the numbers of the prompt in the language of the reader 14ms
+ ✓ src/app/exercise-text.test.ts > the solution > goes step by step to a result with its unit, and marks rounding 1ms
+ ✓ src/app/exercise-text.test.ts > the solution > leaves out the unit of a plain number and uses a true minus sign 1ms
+ ✓ src/app/exercise-text.test.ts > explains the letters of the formula, then puts the numbers in 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > round-trips every field, including progress on a card the file does not have 3ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > writes readable JSON that ends with a newline 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > accepts an export of an empty database 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > keeps a setting named __proto__ as plain data 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": 1" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "[]" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "null" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": 4, \"cards\": []}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": \"3\"}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"__proto__\": {\"schemaVersion\": 1}}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is undefined 2ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is 1767225600000 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31T12:00:00+01:00" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-02-29T12:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-04-31T12:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-00T12:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31T24:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.theme is true 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.font size is 12 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.theme is "\ud800" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when notes is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress is {} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.0 is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.subjectId is "Physics" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is 1.01 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is "0.5" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.reviewCount is 0 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.reviewCount is 1.5 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.stability is 0 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.stability is 1e+300 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.difficulty is 0.9 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.difficulty is 10.1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is 0.5 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is -1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is 10000000000000000 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "topic:motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "quiz:motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "node:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.topicId is "motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.0.cardId is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.0.cardId is "exercise:other" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.0.subjectId is "chemistry" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.cardId is "exercise:other" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.cardId is "topic:motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.answeredAt is 1767225600000 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.answeredAt is -1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.variant is 0 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.hintsUsed is -1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.answer is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.outcome is "maybe" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.1 is {"id":"physics","title":{"pl":"Physics (pl)","en":"Physics"},"description":{"pl":"How things move. (pl)","en":"How things move."},"mindMap":{"nodes":[{"id":"root","label":{"pl":"Physics (pl)","en":"Physics"},"parentId":null},{"id":"motion","label":{"pl":"Motion (pl)","en":"Motion"},"parentId":"root","topicId":"motion"}]},"topics":[{"id":"motion","title":{"pl":"Motion (pl)","en":"Motion"},"summary":{"pl":"Change of position. (pl)","en":"Change of position."},"body":{"pl":"First paragraph.\n\nSecond paragraph. (pl)","en":"First paragraph.\n\nSecond paragraph."},"glossaryIds":["speed"],"sourceRef":{"type":"own-words","note":"Written for tests.","url":"https://example.com/motion?page=1"}}],"glossary":[{"id":"speed","term":{"pl":"speed (pl)","en":"speed"},"definition":{"pl":"Distance over time. (pl)","en":"Distance over time."},"sourceRef":{"type":"own-words","note":"Written for tests."}}],"exercises":[{"id":"average-speed","topicId":"motion","title":{"pl":"Average speed (pl)","en":"Average speed"},"prompt":{"pl":"You walk {{s}} m in {{t}} s. (pl)","en":"You walk {{s}} m in {{t}} s."},"parameters":[{"name":"s","type":"int","min":10,"max":100,"step":10,"unit":"m"},{"name":"t","type":"float","min":0.5,"max":2,"step":0.1,"unit":"s"}],"answer":{"formula":"s / t","unit":"m/s","tolerance":{"type":"relative","value":0.01}},"sourceRef":{"type":"own-words","note":"Written for tests."}}]} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.mindMap.nodes.1.parentId is "motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.schemaVersion is 1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.topics.1 is {"id":"motion","title":{"pl":"Motion (pl)","en":"Motion"},"summary":{"pl":"Change of position. (pl)","en":"Change of position."},"body":{"pl":"First paragraph.\n\nSecond paragraph. (pl)","en":"First paragraph.\n\nSecond paragraph."},"glossaryIds":["speed"],"sourceRef":{"type":"own-words","note":"Written for tests.","url":"https://example.com/motion?page=1"}} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.exercises.0.constructor is 1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > accepts 29 February in a leap year 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports an unknown __proto__ field and a number too large for JSON 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > collects every problem, including a duplicate of a broken item 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 1 as progress on the cards of its topics 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 2 as a file without answers to exercises 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > checks each version by its own rules 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts what is new, what is later and what stays 0ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > adds what is missing, takes later reviews and keeps everything else 6ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > takes the longer history when the clock was set back 1ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > changes nothing the second time 2ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > finishes after an interruption at any statement 21ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > changes exactly as many records as previewImport announces 2ms
+ ✓ src/storage/snapshot.test.ts > readSnapshot > gives the same file whatever order the records were saved in 3ms
+ ✓ src/app/app-state.test.ts > sections > starts with the first subject, so that every section opens at once 1ms
+ ✓ src/app/app-state.test.ts > sections > keeps the sections that need a subject closed without one 0ms
+ ✓ src/app/app-state.test.ts > sections > keeps the map as it was, and starts it anew for another subject 1ms
+ ✓ src/app/app-state.test.ts > study > opens a new topic at once and asks to recall a reviewed one 1ms
+ ✓ src/app/app-state.test.ts > study > returns to the map with a message once a review is saved 0ms
+ ✓ src/app/app-state.test.ts > study > stays while a review is being saved and after saving fails 0ms
+ ✓ src/app/app-state.test.ts > cover > can rate a point only after it is uncovered 0ms
+ ✓ src/app/app-state.test.ts > cover > saves the rating and goes on to the next covered point 0ms
+ ✓ src/app/app-state.test.ts > cover > rates a point only once 0ms
+ ✓ src/app/app-state.test.ts > cover > keeps the point when saving fails and lets nobody leave before that 0ms
+ ✓ src/app/app-state.test.ts > cover > announces positions, opened points and results, but never a covered point 15ms
+ ✓ src/app/app-state.test.ts > review > goes through a fixed queue one saved rating at a time 0ms
+ ✓ src/app/app-state.test.ts > review > keeps the card when saving fails 1ms
+ ✓ src/app/app-state.test.ts > review > ends empty, has nothing to reveal then, and starts anew when cards are due 0ms
+ ✓ src/app/app-state.test.ts > review > does not restart a session that is under way 0ms
+ ✓ src/app/app-state.test.ts > exercises > opens the first exercise with numbers nobody has seen 2ms
+ ✓ src/app/app-state.test.ts > exercises > has nothing to open in a subject without exercises 0ms
+ ✓ src/app/app-state.test.ts > exercises > takes another try and more hints after a wrong answer, with the same numbers 1ms
+ ✓ src/app/app-state.test.ts > exercises > shows the solution only after an answer 0ms
+ ✓ src/app/app-state.test.ts > exercises > starts clean with new numbers and with another exercise 0ms
+ ✓ src/app/app-state.test.ts > exercises > reveals hints one by one with H, until none is left 0ms
+ ✓ src/app/app-state.test.ts > exercises > has no more hints once the numbers are solved or the solution is open 0ms
+ ✓ src/app/app-state.test.ts > exercises > lets nobody leave while an answer is being saved, and can send it again 0ms
+ ✓ src/app/app-state.test.ts > exercises > brings a wrong answer back as a flashcard 0ms
+ ✓ src/app/app-state.test.ts > exercises > announces the exercise, then the verdict, then each hint 1ms
+ ✓ src/app/app-state.test.ts > keys > use Escape for the innermost thing that is open 0ms
+ ✓ src/app/app-state.test.ts > keys > move on the map only 0ms
+ ✓ src/app/app-state.test.ts > data > ignores an export that ends after the user left 0ms
+ ✓ src/app/app-state.test.ts > data > stays locked when the check of another file ends during an import 0ms
+ ✓ src/app/app-state.test.ts > data > takes imported preferences only where the user has not chosen 0ms
+ ✓ src/app/app-state.test.ts > data > continues with the fresh copy of the subject, and anew when a selected point is gone 0ms
+ ✓ src/app/app-state.test.ts > keeps a warning about a setting while the user works on the map 0ms
+ ✓ src/domain/exercises/multiple-choice.test.ts > shuffleOptions > replays the same order for the same seed 2ms
+ ✓ src/domain/exercises/multiple-choice.test.ts > shuffleOptions > keeps every option and tracks the correct one 4ms
+ ✓ src/domain/exercises/multiple-choice.test.ts > shuffleOptions > puts the correct option in every position about equally often 5ms
+ ✓ src/domain/exercises/multiple-choice.test.ts > isCorrect > accepts only the correct option 0ms
+ ✓ src/domain/exercises/task.test.ts > drawTask > always gives a variant the same numbers, and other variants and exercises others 3ms
+ ✓ src/domain/exercises/task.test.ts > drawTask > keeps the numbers of a variant between releases 0ms
+ ✓ src/domain/exercises/task.test.ts > drawTask > draws every step from min to max and nothing else 7ms
+ ✓ src/domain/exercises/task.test.ts > drawTask > gives null for a formula that cannot be solved 0ms
+ ✓ src/domain/exercises/task.test.ts > fills in the numbers of a prompt and leaves unknown names alone 0ms
+ ✓ src/domain/exercises/task.test.ts > hints at the idea, then the formula, then the numbers in it 0ms
+ ✓ src/domain/exercises/task.test.ts > solutionLines > says which lines show a rounded number 1ms
+ ✓ src/domain/exercises/task.test.ts > solutionLines > does not call the noise of binary fractions rounding 0ms
+ ✓ src/domain/exercises/task.test.ts > accepts answers around the result, by a share of it or by a fixed amount 0ms
+ ✓ src/kb/starter-exercises.test.ts > ships these exercises 2ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/equilibrium-price > has a finite result at the edges of its parameters 3ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/equilibrium-price > draws 50 variants that can be solved and stay within the bounds 6ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/equilibrium-price > names every parameter in both prompts 0ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/maximum-profit > has a finite result at the edges of its parameters 1ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/maximum-profit > draws 50 variants that can be solved and stay within the bounds 3ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/maximum-profit > names every parameter in both prompts 0ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/midpoint-elasticity > has a finite result at the edges of its parameters 2ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/midpoint-elasticity > draws 50 variants that can be solved and stay within the bounds 6ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/midpoint-elasticity > names every parameter in both prompts 0ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/optimal-quantity > has a finite result at the edges of its parameters 1ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/optimal-quantity > draws 50 variants that can be solved and stay within the bounds 3ms
+ ✓ src/kb/starter-exercises.test.ts > microeconomics/optimal-quantity > names every parameter in both prompts 0ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/at-least-one-success > has a finite result at the edges of its parameters 0ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/at-least-one-success > draws 50 variants that can be solved and stay within the bounds 2ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/at-least-one-success > names every parameter in both prompts 0ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/combined-mean > has a finite result at the edges of its parameters 1ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/combined-mean > draws 50 variants that can be solved and stay within the bounds 4ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/combined-mean > names every parameter in both prompts 0ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/margin-of-error-known-sigma > has a finite result at the edges of its parameters 0ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/margin-of-error-known-sigma > draws 50 variants that can be solved and stay within the bounds 2ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/margin-of-error-known-sigma > names every parameter in both prompts 0ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/one-sample-z-statistic > has a finite result at the edges of its parameters 2ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/one-sample-z-statistic > draws 50 variants that can be solved and stay within the bounds 5ms
+ ✓ src/kb/starter-exercises.test.ts > statistics/one-sample-z-statistic > names every parameter in both prompts 0ms
+ ✓ src/kb/starter-subjects.test.ts > starterSubjects > loads both bundled subjects with their topics in mind-map order 9ms
+ ✓ src/kb/starter-subjects.test.ts > starterSubjects > links every exercise and glossary reference to an existing record 2ms
+ ✓ src/kb/starter-subjects.test.ts > assembleSubjects > orders topics by the mind map, not by file name 0ms
+ ✓ src/kb/starter-subjects.test.ts > assembleSubjects > throws on a newer document 1ms
+ ✓ src/kb/starter-subjects.test.ts > assembleSubjects > throws on a missing glossary 0ms
+ ✓ src/kb/starter-subjects.test.ts > assembleSubjects > throws on an invalid topic 0ms
+ ✓ src/kb/starter-subjects.test.ts > assembleSubjects > throws on a mind map without its topic 0ms
+ ✓ src/app/map-state.test.ts > focus > shows the branch of the selected point and then the whole map again 2ms
+ ✓ src/app/map-state.test.ts > focus > does nothing for the subject itself 0ms
+ ✓ src/app/map-state.test.ts > focus > keeps the arrow keys inside the branch 0ms
+ ✓ src/app/map-state.test.ts > focus > ends when a search leads out of the branch 1ms
+ ✓ src/app/map-state.test.ts > cover > hides everything but the root, clears the search and starts at the first point 0ms
+ ✓ src/app/map-state.test.ts > cover > covers only the focused branch and leaves its root readable 0ms
+ ✓ src/app/map-state.test.ts > cover > uncovers the selected point with a key and any point with a click 0ms
+ ✓ src/app/map-state.test.ts > cover > moves over covered points without uncovering them 1ms
+ ✓ src/app/map-state.test.ts > cover > goes on to the next covered point and wraps around to the ones left out 0ms
+ ✓ src/app/map-state.test.ts > cover > says when nothing is left, until the user picks another point 0ms
+ ✓ src/app/map-state.test.ts > cover > moves past a rated point when the branch changes 0ms
+ ✓ src/app/map-state.test.ts > cover > stands still while a rating is being saved 0ms
+ ✓ src/app/map-state.test.ts > cover > selects a covered point when focus turns the selected one into the root 0ms
+ ✓ src/app/map-state.test.ts > cover > counts the points from the first one below the root 0ms
+ ✓ src/app/map-state.test.ts > leaves Cover first, then the focused branch, then stays 0ms
+ ✓ src/app/map-state.test.ts > lists the points above a point from the top 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "19,29" as 19.29 3ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "19.29" as 19.29 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads " 7 " as 7 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "-0,5" as -0.5 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "−0,5" as -0.5 1ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "+3" as 3 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "1 234,5" as 1234.5 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "1 234 567" as 1234567 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "Ed = -0.50" as -0.5 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "P=19,29" as 19.29 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "σ_1 = 2" as 2 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "1,5e3" as 1500 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "2E−2" as 0.02 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads "0" as 0 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads the unit in "19,29 PLN" 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads the unit in "19,29zł" 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads the unit in "12 kg^2" 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads the unit in "12 PLN / kg" 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads the unit in "5 1/PLN" 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads the unit in "41 %" 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads the unit in "3 szt." 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > reads the unit in "2 exp" 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "   " means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "PLN" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "około trzech" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "1,234.5" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "1.234,5" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "1,5,2" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "1 23" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "1234 567" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "12 / 5" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "2 + 3" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "3 lub 4" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "5," means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what ",5" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "1e999" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "Infinity" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "NaN" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "a = b = 2" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > does not guess what "--2" means 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > asks again when an English comma could group thousands 0ms
+ ✓ src/domain/exercises/answer.test.ts > parseAnswer > has no negative zero, which SQLite and JSON would not keep 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > includes both ends of the tolerance 2ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit PLN with 20: correct 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit PLN with 20 PLN: correct 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit PLN with 20 zł: correct 1ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit PLN with 20 pln: correct 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit PLN with 20 złom: wrong-unit 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit PLN with 20 kg: wrong-unit 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit PLN with 20 %: wrong-unit 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit PLN with 30 kg: wrong-value 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit PLN/kg² with 20 PLN/kg^2: correct 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit PLN/kg² with 20 zł / kg2: correct 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit PLN/kg² with 20 PLN/kg: wrong-unit 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit szt. with 20 szt: correct 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > compares the unit g with 20 G: wrong-unit 0ms
+ ✓ src/domain/exercises/answer.test.ts > gradeAnswer > reads percent only where the result is a plain number 0ms
+ ✓ src/storage/subjects.test.ts > replaces a stored subject only when the bundled version differs 8ms
+ ✓ src/storage/subjects.test.ts > rejects stored content that is not a subject 2ms
+ ✓ src/storage/subjects.test.ts > has a schema that refuses content that is not JSON 1ms
+ ✓ src/testing/backup-round-trip.test.ts > restores a full database from its own export 89ms
+ ✓ src/domain/exercises/attempt.test.ts > recordAnswer > lowers the topic and schedules a flashcard after a wrong answer 4ms
+ ✓ src/domain/exercises/attempt.test.ts > recordAnswer > treats a wrong unit like a wrong result 0ms
+ ✓ src/domain/exercises/attempt.test.ts > recordAnswer > raises the topic and creates no flashcard after a correct answer 0ms
+ ✓ src/domain/exercises/attempt.test.ts > recordAnswer > reviews the flashcard with every answer once it exists 0ms
+ ✓ src/domain/exercises/attempt.test.ts > recordAnswer > counts help and a second try with the same numbers as harder 0ms
+ ✓ src/domain/exercises/attempt.test.ts > recordAnswer > gives the same result for the same input 0ms
+ ✓ src/domain/exercises/attempt.test.ts > where practice starts > continues with the first numbers that were not used 0ms
+ ✓ src/domain/exercises/attempt.test.ts > where practice starts > picks the first exercise that was never solved 0ms
+ ✓ src/app/shortcuts.test.ts > opens a section with Command on macOS and Control elsewhere 2ms
+ ✓ src/app/shortcuts.test.ts > numbers the sections in the order of the rail 0ms
+ ✓ src/app/shortcuts.test.ts > rates with 1 to 4 and uses bare keys for the map and for hints 0ms
+ ✓ src/app/shortcuts.test.ts > moves with the arrows, Home and End 0ms
+ ✓ src/app/shortcuts.test.ts > reads the digit row on layouts where it types symbols 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "f" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "F" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "z" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "Z" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "h" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "H" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "1" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "2" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "3" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores "4" 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores " " 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > ignores the digit row on layouts where it types symbols 0ms
+ ✓ src/app/shortcuts.test.ts > with single-key shortcuts turned off > keeps Escape, the arrows, Home, End and the section keys 1ms
+ ✓ src/app/shortcuts.test.ts > repeats steps while the key is held, and nothing else 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with Shift alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with Alt alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with AltGr alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with Command alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with Control alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with text composition alone 0ms
+ ✓ src/app/shortcuts.test.ts > leaves bare keys with an event something else handled alone 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps every key while typing in input:not([type="file"]) 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps every key while typing in textarea 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps every key while typing in select 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps every key while typing in editable text 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps Space, and only Space, on a button 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps Space, and only Space, on a a 0ms
+ ✓ src/app/shortcuts.test.ts > the element that has the focus > keeps Space, and only Space, on a summary 0ms
+ ✓ src/kb/subject-json.test.ts > round-trips a subject 3ms
+ ✓ src/kb/subject-json.test.ts > drops private fields that were attached to exported objects 0ms
+ ✓ src/kb/subject-json.test.ts > refuses to write a subject that could not be read back 1ms
+ ✓ src/kb/subject-json.test.ts > says what is wrong with a malformed file 0ms
+ ✓ src/storage/settings.test.ts > returns null for a setting that was never saved 2ms
+ ✓ src/storage/settings.test.ts > keeps the latest value of each setting 1ms
+ ✓ src/storage/settings.test.ts > keeps the choice about single-key shortcuts, and knows when there is none 1ms
+ ✓ src/app/viewport.test.ts > zoomAt > keeps the point under the pointer in place 1ms
+ ✓ src/app/viewport.test.ts > zoomAt > stops at the smallest and largest scale without drifting 0ms
+ ✓ src/app/viewport.test.ts > puts the middle of a node in the middle of the canvas 0ms
+ ✓ src/app/viewport.test.ts > fit > shows the whole map with a margin 0ms
+ ✓ src/app/viewport.test.ts > fit > does not magnify a small branch 0ms
+ ✓ src/app/viewport.test.ts > fit > can be zoomed in from, but not further out, when it is below the smallest scale 0ms
+ ✓ src/app/viewport.test.ts > never lets the map leave the canvas 0ms
+ ✓ src/app/viewport.test.ts > tells a node that is cut off from one that is fully visible 0ms
+ ✓ src/testing/mind-map-layout.test.ts > draws microeconomics in pl and each of its branches without collisions 422ms
+ ✓ src/testing/mind-map-layout.test.ts > draws microeconomics in en and each of its branches without collisions 187ms
+ ✓ src/testing/mind-map-layout.test.ts > draws statistics in pl and each of its branches without collisions 172ms
+stdout | src/testing/mind-map-layout.test.ts > covers both subjects, both languages, the whole map and every branch
+mind map layout: 68 maps, 594 nodes, 526 lines, 0 collisions
+
+ ✓ src/testing/mind-map-layout.test.ts > draws statistics in en and each of its branches without collisions 177ms
+ ✓ src/testing/mind-map-layout.test.ts > covers both subjects, both languages, the whole map and every branch 1ms
+
+ Test Files  22 passed (22)
+      Tests  424 passed (424)
+   Start at  12:31:17
+   Duration  1.27s (tests 53%, transform 26%, import 18%, worker 3%)
+
+
+$ skipped tests and suppressions
+none

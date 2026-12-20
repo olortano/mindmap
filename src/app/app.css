@@ -12,6 +12,8 @@
 @import "@fontsource/source-serif-4/latin-ext-700.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-ext-400.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-ext-600.css";
 @import "./tokens.css";
 
 *,
@@ -35,13 +37,15 @@ h2,
 h3,
 p,
 ul,
+ol,
 dl,
 dd {
   margin: 0;
   padding: 0;
 }
 
-ul {
+ul,
+ol {
   list-style: none;
 }
 
@@ -201,7 +205,8 @@ button:where(:not(.map-node)):hover,
 }
 
 button.primary,
-button[aria-pressed="true"] {
+button[aria-pressed="true"],
+.tab[aria-current="page"] {
   color: var(--osa-accent-on);
   background-color: var(--osa-accent-primary);
   border-color: var(--osa-accent-primary);
@@ -212,7 +217,8 @@ button.primary {
 }
 
 button.primary:hover,
-button[aria-pressed="true"]:hover {
+button[aria-pressed="true"]:hover,
+.tab[aria-current="page"]:hover {
   color: var(--osa-bg-canvas);
   background-color: var(--osa-text-primary);
   border-color: var(--osa-text-primary);
@@ -503,7 +509,7 @@ main[data-screen="map"] {
   padding: var(--osa-space-3) var(--osa-space-3) var(--osa-space-1);
 }
 
-.search input {
+.text-field {
   width: 100%;
   height: var(--osa-target-size);
   padding-inline: var(--osa-space-3);
@@ -515,11 +521,11 @@ main[data-screen="map"] {
   appearance: none;
 }
 
-.search input:hover {
+.text-field:hover {
   border-color: var(--osa-text-primary);
 }
 
-.search input::placeholder {
+.text-field::placeholder {
   color: var(--osa-text-secondary);
   opacity: 1;
 }
@@ -752,9 +758,9 @@ main[data-screen="map"] {
   flex-direction: column;
   flex-shrink: 0;
   gap: var(--osa-space-2);
-  height: 208px;
+  height: 216px;
   margin: var(--osa-space-4);
-  padding: var(--osa-space-3) var(--osa-space-4);
+  padding: var(--osa-space-4);
   background-color: var(--osa-bg-surface);
   border: 1px solid var(--osa-border-subtle);
   border-radius: var(--osa-radius-lg);
@@ -771,6 +777,17 @@ main[data-screen="map"] {
   padding: var(--osa-space-1);
   overflow-y: auto;
   font-size: var(--osa-text-sm);
+}
+
+.details-place {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--osa-space-4);
+}
+
+.leave-hint {
+  flex-shrink: 0;
+  margin-inline-start: auto;
 }
 
 .details h2 {
@@ -1031,4 +1048,191 @@ tr > :last-child {
 .attribution {
   color: var(--osa-text-secondary);
   font-size: var(--osa-text-sm);
+}
+
+/* Exercises */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--osa-space-2);
+}
+
+.tab {
+  background-color: var(--osa-bg-subtle);
+  font-size: var(--osa-text-sm);
+}
+
+.exercise {
+  display: grid;
+  gap: var(--osa-space-4);
+  width: 100%;
+}
+
+.exercise-place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--osa-space-2) var(--osa-space-4);
+  color: var(--osa-text-secondary);
+  font-size: var(--osa-text-sm);
+}
+
+.exercise-steps {
+  display: flex;
+  gap: var(--osa-space-2);
+  margin-inline-start: auto;
+}
+
+.exercise-card {
+  display: grid;
+  gap: var(--osa-space-4);
+  min-width: 0;
+  padding: var(--osa-space-6);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-border-subtle);
+  border-radius: var(--osa-radius-lg);
+}
+
+.exercise-card > * {
+  min-width: 0;
+}
+
+.exercise-heading,
+.hint-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--osa-space-2) var(--osa-space-4);
+}
+
+.exercise-heading h2 {
+  font-size: var(--osa-text-lg);
+}
+
+.variant {
+  background-color: var(--osa-bg-subtle);
+  border: 1px solid var(--osa-border-default);
+}
+
+.queued {
+  color: var(--osa-risk-high);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-risk-high);
+}
+
+.answer {
+  display: grid;
+  gap: var(--osa-space-2);
+}
+
+.answer label {
+  font-size: var(--osa-text-sm);
+  font-weight: var(--osa-weight-medium);
+}
+
+.answer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--osa-space-2);
+}
+
+.answer-field {
+  flex: 1 1 12rem;
+  width: auto;
+  min-width: 0;
+  background-color: var(--osa-bg-canvas);
+  font-family: var(--osa-font-mono);
+}
+
+.answer-field[aria-invalid="true"] {
+  border-color: var(--osa-risk-high);
+}
+
+.verdict {
+  display: grid;
+  justify-items: start;
+  gap: var(--osa-space-2);
+  padding: var(--osa-space-3) var(--osa-space-4);
+  border-radius: var(--osa-radius-md);
+  font-size: var(--osa-text-sm);
+}
+
+.verdict[data-verdict="correct"] {
+  color: var(--osa-state-mastered-fg);
+  background-color: var(--osa-state-mastered-bg);
+  border: 1px solid var(--osa-risk-low);
+}
+
+.verdict:not([data-verdict="correct"]) {
+  color: var(--osa-risk-high);
+  background-color: var(--osa-state-weak-bg);
+  border: 1px solid var(--osa-risk-high);
+}
+
+.verdict-text {
+  display: flex;
+  gap: var(--osa-space-2);
+  font-size: var(--osa-text-md);
+  font-weight: var(--osa-weight-semibold);
+}
+
+.hint-box {
+  display: grid;
+  gap: var(--osa-space-3);
+  padding: var(--osa-space-4);
+  background-color: var(--osa-bg-subtle);
+  border: 1px solid var(--osa-border-default);
+  border-radius: var(--osa-radius-md);
+  font-size: var(--osa-text-sm);
+}
+
+.hint-box h3 {
+  color: var(--osa-accent-primary);
+  font-family: var(--osa-font-ui);
+  font-size: var(--osa-text-sm);
+}
+
+.hint-text {
+  display: grid;
+  gap: var(--osa-space-1);
+}
+
+.formula,
+.solution li {
+  font-family: var(--osa-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.solution {
+  display: grid;
+  gap: var(--osa-space-2);
+  min-width: 0;
+  padding: var(--osa-space-4);
+  background-color: var(--osa-bg-canvas);
+  border: 1px solid var(--osa-border-subtle);
+  border-radius: var(--osa-radius-md);
+  font-size: var(--osa-text-sm);
+}
+
+.solution h3 {
+  color: var(--osa-risk-low);
+  font-family: var(--osa-font-mono);
+  font-size: var(--osa-text-xs);
+  text-transform: uppercase;
+}
+
+.solution ol {
+  display: grid;
+  gap: var(--osa-space-1);
+}
+
+.solution li:last-child {
+  color: var(--osa-accent-primary);
+  font-weight: var(--osa-weight-semibold);
+}
+
+.solution p {
+  color: var(--osa-text-secondary);
 }

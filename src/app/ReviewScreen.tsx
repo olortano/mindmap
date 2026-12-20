@@ -1,12 +1,16 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import type { Card } from '../domain/cards/cards';
+import { drawTask, type Task } from '../domain/exercises/task';
 import type { Rating } from '../domain/fsrs/fsrs-state';
+import type { Exercise } from '../domain/knowledge/subject';
 import type { CardProgress } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
 import { Alert } from './Alert';
 import type { ReviewStep } from './app-state';
+import { promptText } from './exercise-text';
 import { SingleKeyHint, useSingleKeyShortcut } from './KeyHint';
 import { RatingButtons } from './RatingButtons';
+import { Solution } from './Solution';
 
 interface ReviewCardProps {
   readonly locale: Locale;
@@ -47,7 +51,7 @@ export function ReviewCard(props: ReviewCardProps) {
       </div>
       <article className="review-card" data-card-id={card.id}>
         <p className="eyebrow">{translate(locale, `review.${card.kind}Prompt`)}</p>
-        <Front locale={locale} card={card} titleRef={front} />
+        <Front locale={locale} card={card} progress={progress} titleRef={front} />
         {isOpen && (
           <section
             ref={back}
@@ -55,7 +59,7 @@ export function ReviewCard(props: ReviewCardProps) {
             className="review-answer"
             aria-label={translate(locale, 'review.answer')}
           >
-            <p className="reading">{answerOf(card, locale)}</p>
+            <Back locale={locale} card={card} progress={progress} />
           </section>
         )}
       </article>
@@ -92,13 +96,17 @@ export function ReviewCard(props: ReviewCardProps) {
   );
 }
 
-interface FrontProps {
+interface BackProps {
   readonly locale: Locale;
   readonly card: Card;
+  readonly progress: CardProgress | null;
+}
+
+interface FrontProps extends BackProps {
   readonly titleRef: React.RefObject<HTMLHeadingElement | null>;
 }
 
-function Front({ locale, card, titleRef }: FrontProps) {
+function Front({ locale, card, progress, titleRef }: FrontProps) {
   const heading = (text: string): ReactNode => (
     <h2 ref={titleRef} tabIndex={-1} className="review-front">
       {text}
@@ -109,6 +117,19 @@ function Front({ locale, card, titleRef }: FrontProps) {
       return heading(card.topic.title[locale]);
     case 'term':
       return heading(card.term.term[locale]);
+    case 'exercise': {
+      const task = reviewTask(card.exercise, progress);
+      return (
+        <>
+          {heading(card.exercise.title[locale])}
+          {task === null ? (
+            <Alert>{translate(locale, 'exercise.unsolvable')}</Alert>
+          ) : (
+            <p data-prompt>{promptText(task, locale)}</p>
+          )}
+        </>
+      );
+    }
     case 'node':
       return (
         <>
@@ -130,14 +151,23 @@ function Front({ locale, card, titleRef }: FrontProps) {
   }
 }
 
-function answerOf(card: Card, locale: Locale): string {
+/** Every review of an exercise has other numbers, and always the same ones for that review. */
+function reviewTask(exercise: Exercise, progress: CardProgress | null): Task | null {
+  return drawTask(exercise, (progress?.reviewCount ?? 0) + 1);
+}
+
+function Back({ locale, card, progress }: BackProps) {
   switch (card.kind) {
     case 'topic':
-      return card.topic.summary[locale];
+      return <p className="reading">{card.topic.summary[locale]}</p>;
     case 'node':
-      return card.node.label[locale];
+      return <p className="reading">{card.node.label[locale]}</p>;
     case 'term':
-      return card.term.definition[locale];
+      return <p className="reading">{card.term.definition[locale]}</p>;
+    case 'exercise': {
+      const task = reviewTask(card.exercise, progress);
+      return task && <Solution locale={locale} task={task} />;
+    }
   }
 }
 

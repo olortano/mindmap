@@ -1,4 +1,4 @@
-import type { Subject } from '../domain/knowledge/subject';
+import type { Exercise, Subject } from '../domain/knowledge/subject';
 
 const text = (en: string) => ({ pl: `${en} (pl)`, en });
 const sourceRef = { type: 'own-words', note: 'Written for tests.' } as const;
@@ -55,4 +55,28 @@ export function subjectWithTree(
     ...(topicId === undefined ? {} : { topicId }),
   }));
   return { ...sampleSubject(), mindMap: { nodes } };
+}
+
+/** An exercise whose every variant has exactly these numbers. */
+export function exerciseWith(
+  formula: string,
+  numbers: Readonly<Record<string, number>>,
+  answer: Partial<Exercise['answer']> = {},
+): Exercise {
+  return {
+    id: 'fixed-numbers',
+    topicId: 'motion',
+    title: text('Fixed numbers'),
+    prompt: text('Calculate.'),
+    parameters: Object.entries(numbers).map(([name, value]) => ({
+      name,
+      type: 'float',
+      min: value,
+      max: value,
+      step: 1,
+      unit: '1',
+    })),
+    answer: { formula, unit: 'PLN', tolerance: { type: 'relative', value: 0.01 }, ...answer },
+    sourceRef,
+  };
 }
