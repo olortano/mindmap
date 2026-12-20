@@ -27,10 +27,15 @@ export function recordReview(
   return {
     subjectId,
     cardId,
-    mastery: updateMastery(previous?.mastery ?? INITIAL_MASTERY, rating !== 'again'),
+    mastery: masteryAfter(previous?.mastery ?? null, rating),
     reviewCount: (previous?.reviewCount ?? 0) + 1,
     fsrs: reviewCard(previous?.fsrs ?? null, rating, now),
   };
+}
+
+/** `mastery` is null for a card that was never reviewed. */
+export function masteryAfter(mastery: number | null, rating: Rating): number {
+  return updateMastery(mastery ?? INITIAL_MASTERY, rating !== 'again');
 }
 
 export function knowledgeState(progress: CardProgress | null): KnowledgeState {

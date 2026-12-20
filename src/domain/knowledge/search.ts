@@ -1,3 +1,4 @@
+import { fold } from './fold';
 import { outlineOf } from './outline';
 import type { GlossaryTerm, MindMapNode, Subject } from './subject';
 
@@ -43,9 +44,4 @@ function rankOf(name: string, phrase: string): number {
 
 function spaced(text: string): string {
   return text.replace(/[^\p{L}\p{N}]/gu, ' ');
-}
-
-/** Compatibility decomposition also turns H₀ into h0. It leaves ł alone, so that one is mapped here. */
-function fold(text: string): string {
-  return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('ł', 'l');
 }
