@@ -1,4 +1,4 @@
-import { createServer, type IncomingHttpHeaders, type IncomingMessage } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type IncomingMessage, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { text } from 'node:stream/consumers';
 
@@ -54,6 +54,20 @@ export async function mockAiServer(
         server.closeAllConnections();
       }),
   };
+}
+
+/** Stands in for the global `fetch`: the same request goes to `server`, whatever host it names. */
+export function divertTo(server: MockAiServer) {
+  return (url: string, { method = 'GET', headers, body }: RequestInit): Promise<Response> =>
+    new Promise((resolve, reject) => {
+      const { pathname, search } = new URL(url);
+      const sent = Object.fromEntries(new Headers(headers));
+      request(server.url + pathname + search, { method, headers: sent }, async (incoming) => {
+        resolve(new Response(await text(incoming), { status: incoming.statusCode ?? 500 }));
+      })
+        .on('error', reject)
+        .end(body);
+    });
 }
 
 async function receive(incoming: IncomingMessage): Promise<ReceivedRequest> {
