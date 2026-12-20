@@ -1,0 +1,25 @@
+Clean checkout of ce5e851297aa538cc3e3842cb8bd8e6ea399934a
+
+$ cargo test keychain
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.25s
+     Running unittests src/lib.rs (target/debug/build/mindmap/c43f4533ce8e0b9c/out/mindmap_lib-c43f4533ce8e0b9c)
+
+running 9 tests
+test keychain::tests::keychain_stays_closed_until_a_key_is_needed ... ok
+test keychain::tests::longest_key_fits ... ok
+test keychain::tests::only_the_main_window_reaches_the_keychain ... ok
+test keychain::tests::malformed_keys_are_refused ... ok
+test keychain::tests::key_can_be_saved_replaced_and_deleted ... ok
+test keychain::tests::missing_or_crashing_keychain_is_reported_as_a_code ... ok
+test keychain::tests::keyring_errors_cross_the_bridge_as_a_code_only ... ok
+test keychain::tests::every_account_has_its_own_key ... ok
+test keychain::tests::unknown_accounts_are_refused ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (target/debug/build/mindmap/218a0eddbe7e114c/out/mindmap-218a0eddbe7e114c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

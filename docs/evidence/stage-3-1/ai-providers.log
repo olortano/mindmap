@@ -1,0 +1,144 @@
+Clean checkout of ce5e851297aa538cc3e3842cb8bd8e6ea399934a
+
+$ pnpm exec vitest run --reporter=verbose src/ai
+
+ RUN  v5.1.2 <scratch>/clean
+
+ ✓ src/ai/ask-model.test.ts > cloud providers > asks OpenAI with chat completions 24ms
+ ✓ src/ai/ask-model.test.ts > cloud providers > asks xAI with chat completions 5ms
+ ✓ src/ai/ask-model.test.ts > cloud providers > asks OpenRouter with chat completions 2ms
+ ✓ src/ai/ask-model.test.ts > cloud providers > asks Anthropic with messages and reads only the text blocks 2ms
+ ✓ src/ai/ask-model.test.ts > cloud providers > asks Gemini with generateContent and skips its thoughts 2ms
+ ✓ src/ai/ask-model.test.ts > cloud providers > keeps the Gemini model models/gemini-3-pro inside the models path 1ms
+ ✓ src/ai/ask-model.test.ts > cloud providers > keeps the Gemini model a/../../files inside the models path 1ms
+ ✓ src/ai/ask-model.test.ts > cloud providers > tells the browser to send no cookies and no referrer, and to store nothing 1ms
+ ✓ src/ai/ask-model.test.ts > local and custom providers > asks Ollama without a key, even with no network 2ms
+ ✓ src/ai/ask-model.test.ts > local and custom providers > asks LM Studio without a key, even with no network 3ms
+ ✓ src/ai/ask-model.test.ts > local and custom providers > asks a custom server with the key saved for that server 2ms
+ ✓ src/ai/ask-model.test.ts > local and custom providers > asks a custom server with no key 3ms
+ ✓ src/ai/ask-model.test.ts > local and custom providers > asks a custom server with a blank key 1ms
+ ✓ src/ai/ask-model.test.ts > local and custom providers > sends a custom https address to that address 1ms
+ ✓ src/ai/ask-model.test.ts > local and custom providers > reads an answer that a custom server sends as a list of blocks 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > marks an answer of openai as truncated on length 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > marks an answer of anthropic as truncated on max_tokens 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > marks an answer of anthropic as truncated on model_context_window_exceeded 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > marks an answer of gemini as truncated on MAX_TOKENS 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > reports a refusal of openai on content_filter 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > reports a refusal of openai on a refusal message 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > reports a refusal of anthropic on refusal 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > reports a refusal of gemini on a blocked prompt 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > reports a refusal of gemini on SAFETY 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > reports a refusal of gemini on RECITATION 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > reports a refusal of gemini on BLOCKLIST 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > reports a refusal of gemini on PROHIBITED_CONTENT 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > reports a refusal of gemini on SPII 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > reports a refusal of gemini on ESCALATION 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > calls malformed JSON from openai a bad response 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > calls a web page from openai a bad response 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > calls nothing from openai a bad response 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > calls JSON null from openai a bad response 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > calls no choices from openai a bad response 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > calls a blank answer from openai a bad response 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > calls an answer that is not text from openai a bad response 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > calls only thinking from anthropic a bad response 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > calls no content from anthropic a bad response 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > calls only thoughts from gemini a bad response 1ms
+ ✓ src/ai/ask-model.test.ts > how an answer ends > calls no candidates from gemini a bad response 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openai 401 {"error":{"message":"Incorrect API key provided: Zq8Wv2Lx7Rt4Np9Bd6Hs1Mc5Yf3Kg0Tj."}} as rejected-key 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 401 {"error":{"message":"invalid x-api-key","type":"authentication_error"}} as rejected-key 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openrouter 401 {"error":{"message":"No auth credentials found","code":401}} as rejected-key 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads xai 400 {"code":"invalid-argument","error":"Incorrect API key provided: Zq8Wv2Lx7Rt4Np9Bd6Hs1Mc5Yf3Kg0Tj."} as rejected-key 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads gemini 400 {"error":{"message":"API key not valid.","details":[{"reason":"API_KEY_INVALID"}]}} as rejected-key 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads gemini 403 {"error":{"message":"Your API key was reported as leaked."}} as rejected-key 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads xai 403 {"code":"forbidden","error":"Your API key or team is blocked."} as rejected-key 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 401 {"error":{"message":"CORS requests are not allowed for this Organization because of its settings"}} as rejected-request 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openai 404 {"error":{"message":"No access.","code":"model_not_found"}} as unknown-model 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 404 {"error":{"message":"model: claude-0","type":"not_found_error"}} as unknown-model 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openrouter 404 {"error":{"message":"No endpoints found for a/b.","code":404}} as unknown-model 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openrouter 400 {"error":{"message":"a/b is not a valid model ID","code":400}} as unknown-model 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads gemini 404 {"error":{"message":"models/x is not found for API version v1beta"}} as unknown-model 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openai 429 {"error":{"message":"Quota.","code":"insufficient_quota"}} as no-credit 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openai 429 {"error":{"message":"Empty.","code":"credit_balance_exhausted"}} as no-credit 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openai 429 {"error":{"message":"Limit.","code":"project_spend_limit_exceeded"}} as no-credit 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 400 {"error":{"message":"Your credit balance is too low to access the API"}} as no-credit 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 400 {"error":{"message":"You have reached your specified API usage limits."}} as no-credit 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 429 {"error":{"message":"Limit.","details":{"error_code":"enforced_spend_limit_reached"}}} as no-credit 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 402 {"error":{"message":"Payment failed","type":"billing_error"}} as no-credit 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openrouter 402 {"error":{"message":"Insufficient credits","code":402}} as no-credit 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openrouter 403 {"error":{"message":"Limit.","metadata":{"limit_source":"key"}}} as no-credit 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads gemini 400 {"error":{"message":"Your project has depleted Prepay credits"}} as no-credit 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads xai 403 {"error":"Your team doesn't have any credits yet."} as no-credit 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openai 429 {"error":{"message":"Too fast.","code":"rate_limit_exceeded"}} as rate-limited 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 429 {"error":{"message":"Too fast.","type":"rate_limit_error"}} as rate-limited 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads gemini 429 {"error":{"message":"You exceeded your current quota, please check your plan and billing details."}} as rate-limited 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openrouter 403 {"error":{"message":"Flagged","metadata":{"flagged_input":"x"}}} as refused 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads xai 403 {"error":"Content violates usage guidelines."} as refused 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openai 400 {"error":{"message":"Flagged.","code":"invalid_prompt"}} as refused 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openai 400 {"error":{"message":"Too long.","code":"context_length_exceeded"}} as rejected-request 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads xai 400 {"code":"invalid-argument","error":"Bad field."} as rejected-request 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads gemini 400 {"error":{"message":"Bad field.","status":"INVALID_ARGUMENT"}} as rejected-request 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openai 403 {"error":{"message":"Country, region, or territory not supported"}} as rejected-request 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 413 {"error":{"message":"Too large.","type":"request_too_large"}} as rejected-request 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openrouter 408 {"error":{"message":"Your request timed out"}} as timeout 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 504 {"error":{"message":"Timed out.","type":"timeout_error"}} as timeout 2ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 500 {"error":{"message":"Timed out.","type":"timeout_error"}} as timeout 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads openai 500 {"error":{"message":"Server error."}} as provider-error 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads gemini 503 {"error":{"message":"Overloaded.","status":"UNAVAILABLE"}} as provider-error 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads anthropic 529 {"error":{"message":"Overloaded.","type":"overloaded_error"}} as provider-error 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads a 400 without JSON as rejected-request 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads a 401 without JSON as rejected-key 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads a 403 without JSON as rejected-request 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads a 404 without JSON as rejected-request 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads a 429 without JSON as rate-limited 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads a 502 without JSON as provider-error 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > reads a 304 without JSON as bad-response 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > finds a rate limit inside a reply with status 200 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > finds an unknown failure inside a reply with status 200 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > finds a failure halfway through the answer inside a reply with status 200 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > finds a missing Ollama model and a wrong path on a custom server 1ms
+ ✓ src/ai/ask-model.test.ts > failures reported by a provider > asks for a key when a custom server wants one and none is saved 1ms
+ ✓ src/ai/ask-model.test.ts > failures before a request > sends nothing to openai without a key or without a network 0ms
+ ✓ src/ai/ask-model.test.ts > failures before a request > sends nothing to xai without a key or without a network 0ms
+ ✓ src/ai/ask-model.test.ts > failures before a request > sends nothing to anthropic without a key or without a network 0ms
+ ✓ src/ai/ask-model.test.ts > failures before a request > sends nothing to gemini without a key or without a network 0ms
+ ✓ src/ai/ask-model.test.ts > failures before a request > sends nothing to openrouter without a key or without a network 0ms
+ ✓ src/ai/ask-model.test.ts > failures before a request > sends nothing to a custom https server without a network 0ms
+ ✓ src/ai/ask-model.test.ts > failures before a request > reports a keychain that fails, without its error text 0ms
+ ✓ src/ai/ask-model.test.ts > failures before a request > rejects a key with a line break 0ms
+ ✓ src/ai/ask-model.test.ts > failures before a request > rejects a key with a letter that headers cannot carry 0ms
+ ✓ src/ai/ask-model.test.ts > connections that fail > tells a closed local app from a lost network 2ms
+ ✓ src/ai/ask-model.test.ts > connections that fail > reports an address with an impossible port as unreachable 0ms
+ ✓ src/ai/ask-model.test.ts > connections that fail > does not follow a 301 to another host 1ms
+ ✓ src/ai/ask-model.test.ts > connections that fail > does not follow a 302 to another host 1ms
+ ✓ src/ai/ask-model.test.ts > connections that fail > does not follow a 307 to another host 1ms
+ ✓ src/ai/ask-model.test.ts > connections that fail > does not follow a 308 to another host 1ms
+ ✓ src/ai/ask-model.test.ts > waiting > times out when the server stalls before-headers 102ms
+ ✓ src/ai/ask-model.test.ts > waiting > times out when the server stalls inside-body 106ms
+ ✓ src/ai/ask-model.test.ts > waiting > waits 2 minutes for a cloud provider 4ms
+ ✓ src/ai/ask-model.test.ts > waiting > waits 2 minutes for a custom server 1ms
+ ✓ src/ai/ask-model.test.ts > waiting > waits 5 minutes for Ollama 1ms
+ ✓ src/ai/ask-model.test.ts > waiting > waits 5 minutes for LM Studio 1ms
+ ✓ src/ai/ask-model.test.ts > waiting > sends nothing when the student has already cancelled 1ms
+ ✓ src/ai/ask-model.test.ts > waiting > sends nothing when the student cancels during the key lookup 0ms
+ ✓ src/ai/ask-model.test.ts > waiting > stops when the student cancels while the keychain waits for an answer 0ms
+ ✓ src/ai/ask-model.test.ts > waiting > stops when the student cancels before an answer starts 2ms
+ ✓ src/ai/ask-model.test.ts > waiting > stops when the student cancels halfway through an answer 3ms
+ ✓ src/ai/ask-model.test.ts > a hostile server > cannot fill the memory with an endless reply 17ms
+ ✓ src/ai/ask-model.test.ts > a hostile server > cannot break a letter that arrives in two parts 5ms
+ ✓ src/ai/ask-model.test.ts > a hostile server > cannot break the app with deep JSON and status 200 6ms
+ ✓ src/ai/ask-model.test.ts > a hostile server > cannot break the app with deep JSON and status 400 7ms
+ ✓ src/ai/ask-model.test.ts > a hostile server > cannot break the app with deep JSON and status 429 6ms
+ ✓ src/ai/ask-model.test.ts > a hostile server > cannot freeze the app with "reached your " over and over 14ms
+ ✓ src/ai/ask-model.test.ts > a hostile server > cannot freeze the app with "prepay" over and over 6ms
+ ✓ src/ai/ask-model.test.ts > a hostile server > cannot freeze the app with "reached your prepay " over and over 16ms
+ ✓ src/ai/ask-model.test.ts > leaves the word none alone when it is the key 1ms
+ ✓ src/ai/ask-model.test.ts > leaves the word x alone when it is the key 1ms
+ ✓ src/ai/ask-model.test.ts > leaves the word lm-studio alone when it is the key 1ms
+ ✓ src/ai/ask-model.test.ts > removes the key from an answer that repeats it 1ms
+ ✓ src/ai/ask-model.test.ts > removes a key that a server splits between two blocks 1ms
+
+ Test Files  1 passed (1)
+      Tests  132 passed (132)
+   Start at  14:55:23
+   Duration  614ms (tests 86%, transform 7%, import 5%, worker 1%)
+

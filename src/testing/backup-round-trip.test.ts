@@ -13,7 +13,15 @@ import {
   withCompletion,
 } from '../domain/organizer/entry';
 import { type CardProgress, progressOf, recordReview } from '../domain/progress/card-progress';
-import { parseSnapshot, serializeSnapshot } from '../domain/snapshot/snapshot';
+import { parseSnapshot, type Snapshot, serializeSnapshot } from '../domain/snapshot/snapshot';
+import type { ProviderSettings } from '../domain/tutor/provider';
+import type {
+  QuizQuestion,
+  TutorChange,
+  TutorMessage,
+  TutorRequest,
+  TutorThread,
+} from '../domain/tutor/thread';
 import { starterSubjects } from '../kb/starter-subjects';
 import { saveGradedAnswer } from '../storage/attempts';
 import { saveOrganizerChange } from '../storage/organizer';
@@ -21,12 +29,77 @@ import { readProgress, saveProgress } from '../storage/progress';
 import { saveSetting } from '../storage/settings';
 import { importSnapshot, readSnapshot } from '../storage/snapshot';
 import { saveStarterSubjects } from '../storage/subjects';
+import { saveProvider, saveTutorChange } from '../storage/tutor';
 import { fixedClock } from './fixed-clock';
 import { inMemoryDatabase } from './in-memory-database';
 import { seededRandom } from './seeded-random';
 
+const THREAD_ID = '5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942';
+const OTHER_THREAD_ID = 'f0c86b1e-29d7-4a05-b3c4-6e1d90a7258f';
+const PROVIDER: ProviderSettings = {
+  provider: 'lm-studio',
+  model: 'qwen/qwen3-8b',
+  baseUrl: 'http://localhost:1234/v1',
+};
+
+const asks = (request: TutorRequest, text: string, sentAt: number): TutorMessage => ({
+  role: 'student',
+  request,
+  text,
+  sentAt,
+});
+const replies = (text: string, sentAt: number): TutorMessage => ({
+  role: 'tutor',
+  request: null,
+  text,
+  sentAt,
+});
+
+const MESSAGES = [
+  asks('question', 'Zażółć gęślą jaźń: czym jest "p-value"? 🤔', 1001),
+  replies('To prawdopodobieństwo…\n\n- α = 0,05\n- 👩🏽‍🔬 badanie', 1002),
+  asks('simpler', '', 1003),
+  replies('Prościej: to miara zaskoczenia.', 1004),
+  asks('example', '', 1005),
+  replies('Rzucasz monetą 🪙…', 1006),
+  asks('analogy', '', 1007),
+  replies("To jak alarm, który bywa 'fałszywy' \\ zbyt czuły.", 1008),
+];
+
+const P_VALUE: QuizQuestion = {
+  termId: 'p-value',
+  optionIds: ['sample', 'p-value', 'dropped-term'],
+  chosenId: null,
+};
+const SAMPLE: QuizQuestion = {
+  termId: 'sample',
+  optionIds: ['sample', 'p-value'],
+  chosenId: null,
+};
+
+const EMPTY_THREAD: TutorThread = {
+  id: THREAD_ID,
+  subjectId: 'statistics',
+  startedAt: 1000,
+  topic: null,
+  messages: [],
+  quizzes: [],
+};
+
+const threadId = THREAD_ID;
+const TUTOR_CHANGES: readonly TutorChange[] = [
+  { type: 'start-thread', thread: { ...EMPTY_THREAD, id: OTHER_THREAD_ID, startedAt: 2000 } },
+  { type: 'start-thread', thread: EMPTY_THREAD },
+  ...MESSAGES.map((message) => ({ type: 'add-message', threadId, message }) as const),
+  { type: 'pin-topic', threadId, topic: { topicId: 'hypothesis-testing', pinnedAt: 1002 } },
+  { type: 'start-quiz', threadId, quiz: { askedAt: 1009, questions: [P_VALUE] } },
+  { type: 'answer-quiz', threadId, askedAt: 1009, position: 0, chosenId: 'sample' },
+  { type: 'start-quiz', threadId, quiz: { askedAt: 1010, questions: [P_VALUE, SAMPLE] } },
+  { type: 'answer-quiz', threadId, askedAt: 1010, position: 0, chosenId: 'p-value' },
+];
+
 // Lives here because it joins src/kb/ and src/storage/, which may not import each other.
-it('restores a full database from its own export', async () => {
+async function fullDatabase(): Promise<Snapshot> {
   const clock = fixedClock('2026-01-01T08:15:30.123Z');
   const random = seededRandom(7);
   const ratings: Rating[] = ['again', 'hard', 'good', 'easy'];
@@ -107,6 +180,9 @@ it('restores a full database from its own export', async () => {
   ];
   for (const change of changes) await saveOrganizerChange(original, change);
 
+  for (const change of TUTOR_CHANGES) await saveTutorChange(original, change);
+  await saveProvider(original, PROVIDER);
+
   const snapshot = await readSnapshot(original, clock.now());
   expect(snapshot.subjects).toHaveLength(2);
   expect(snapshot.progress).toHaveLength(cards.length + 3 + exercises.length);
@@ -118,10 +194,71 @@ it('restores a full database from its own export', async () => {
       { day: friday, taskId: 'topic:statistics/hypothesis-testing' },
     ],
   });
+  expect(snapshot.tutor).toEqual({
+    provider: PROVIDER,
+    threads: [
+      {
+        id: THREAD_ID,
+        subjectId: 'statistics',
+        startedAt: 1000,
+        topic: { topicId: 'hypothesis-testing', pinnedAt: 1002 },
+        messages: MESSAGES,
+        quizzes: [
+          { askedAt: 1009, questions: [{ ...P_VALUE, chosenId: 'sample' }] },
+          { askedAt: 1010, questions: [{ ...P_VALUE, chosenId: 'p-value' }, SAMPLE] },
+        ],
+      },
+      { ...EMPTY_THREAD, id: OTHER_THREAD_ID, startedAt: 2000 },
+    ],
+  });
+  return snapshot;
+}
 
-  const parsed = parseSnapshot(serializeSnapshot(snapshot));
+async function restore(json: string): Promise<Snapshot> {
+  const parsed = parseSnapshot(json);
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
   const restored = inMemoryDatabase();
   await importSnapshot(restored, parsed.snapshot);
-  expect(await readSnapshot(restored, clock.now())).toEqual(snapshot);
+  return readSnapshot(restored, Date.parse(parsed.snapshot.exportedAt));
+}
+
+it('restores a full database from its own export', async () => {
+  const snapshot = await fullDatabase();
+  expect(await restore(serializeSnapshot(snapshot))).toEqual(snapshot);
+});
+
+it('keeps everything that each version of the file can hold, also when exported again', async () => {
+  const full = await fullDatabase();
+  const { exportedAt, settings, subjects, progress, attempts, organizer } = full;
+  const content = { exportedAt, settings, subjects };
+  const topicProgress = progress.filter(({ cardId }) => cardId.startsWith('topic:'));
+  expect(topicProgress.length).toBeGreaterThan(1);
+
+  const noTutor = { provider: null, threads: [] };
+  const noOrganizer = { entries: [], checks: [] };
+  const version4: Snapshot = { ...full, tutor: noTutor };
+  const version3: Snapshot = { ...version4, organizer: noOrganizer };
+  const version2: Snapshot = { ...version3, attempts: [] };
+  const files: readonly { file: object; expected: Snapshot }[] = [
+    {
+      file: {
+        schemaVersion: 1,
+        ...content,
+        progress: topicProgress.map(({ cardId, ...review }) => ({
+          topicId: cardId.slice('topic:'.length),
+          ...review,
+        })),
+      },
+      expected: { ...version2, progress: topicProgress },
+    },
+    { file: { schemaVersion: 2, ...content, progress }, expected: version2 },
+    { file: { schemaVersion: 3, ...content, progress, attempts }, expected: version3 },
+    { file: { schemaVersion: 4, ...content, progress, attempts, organizer }, expected: version4 },
+    { file: full, expected: full },
+  ];
+  for (const { file, expected } of files) {
+    const restored = await restore(JSON.stringify(file));
+    expect(restored).toEqual(expected);
+    expect(await restore(serializeSnapshot(restored))).toEqual(restored);
+  }
 });

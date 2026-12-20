@@ -55,6 +55,14 @@ describe('saveGradedAnswer', () => {
     expect(await stored()).toEqual({ attempts: [wrong.attempt], progress: [card, topic] });
   });
 
+  it('hides an API key pasted as the unit', async () => {
+    const pasted = attempt({ unit: 'sk-proj-a1b2c3d4e5f6g7h8i9' });
+    await saveGradedAnswer(database, { ...wrong, attempt: pasted });
+    await importAttempt(database, { ...pasted, answeredAt: NOW + 1 });
+    const { attempts } = await stored();
+    expect(attempts.map(({ unit }) => unit)).toEqual(['[REDACTED]', '[REDACTED]']);
+  });
+
   it('saves a correct answer with the topic only', async () => {
     await saveGradedAnswer(database, correct);
     expect(await stored()).toEqual({ attempts: [correct.attempt], progress: [topic] });

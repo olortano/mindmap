@@ -1,0 +1,125 @@
+Clean checkout of ce5e851297aa538cc3e3842cb8bd8e6ea399934a
+
+$ pnpm exec vitest run --reporter=verbose src/storage/tutor.test.ts src/storage/snapshot.test.ts
+
+ RUN  v5.1.2 <scratch>/clean
+
+ ✓ src/storage/tutor.test.ts > starts empty 3ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > reads back what each one saved 3ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > have no second effect when repeated 3ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > start-thread takes one statement 1ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > add-message takes one statement 1ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > pin-topic takes one statement 1ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > start-quiz takes one statement 2ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > answer-quiz takes one statement 1ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > keeps the first answer to a question 1ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > moves the pin to another topic 1ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > leave other threads and quizzes alone 1ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > refuses to start a thread with content that one statement would drop 2ms
+ ✓ src/storage/tutor.test.ts > changes of a thread > never saves an API key pasted into a message 1ms
+ ✓ src/storage/tutor.test.ts > reads threads by start and id, messages and quizzes by time, questions by position 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > are one row that the last save replaces 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > of {"provider":"openai","model":"m","baseUrl":null} fit the schema 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > of {"provider":"xai","model":"m","baseUrl":null} fit the schema 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > of {"provider":"anthropic","model":"m","baseUrl":null} fit the schema 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > of {"provider":"gemini","model":"m","baseUrl":null} fit the schema 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > of {"provider":"openrouter","model":"a/mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm","baseUrl":null} fit the schema 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > of {"provider":"ollama","model":"m","baseUrl":"http://127.0.0.1/v1"} fit the schema 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > of {"provider":"lm-studio","model":"m","baseUrl":"http://localhost:1234"} fit the schema 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > of {"provider":"custom","model":"m","baseUrl":"https://example.com:8443/api/v1"} fit the schema 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > of {"provider":"custom","model":"m","baseUrl":"http://localhost:8080/v1"} fit the schema 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > saveProvider leaves no trace of a stray API key 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > importProvider leaves no trace of a stray API key 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > with a key as the model throw before any SQL and without repeating the value 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > with a key in the address throw before any SQL and without repeating the value 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > with plain HTTP to another computer throw before any SQL and without repeating the value 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > with a local provider without an address throw before any SQL and without repeating the value 1ms
+ ✓ src/storage/tutor.test.ts > provider settings > with an unknown provider throw before any SQL and without repeating the value 1ms
+ ✓ src/storage/tutor.test.ts > an import > adds a missing thread with everything in it, and nothing the second time 2ms
+ ✓ src/storage/tutor.test.ts > an import > of a later pin keeps the later of both 1ms
+ ✓ src/storage/tutor.test.ts > an import > of an earlier pin keeps the later of both 1ms
+ ✓ src/storage/tutor.test.ts > an import > of a pin at the same time keeps the later of both 1ms
+ ✓ src/storage/tutor.test.ts > an import > of a pin where there was none keeps the later of both 1ms
+ ✓ src/storage/tutor.test.ts > an import > of no pin where there was one keeps the later of both 1ms
+ ✓ src/storage/tutor.test.ts > an import > unites messages and quizzes and overwrites none 1ms
+ ✓ src/storage/tutor.test.ts > an import > fills in an unanswered question and keeps an answer 1ms
+ ✓ src/storage/tutor.test.ts > an import > adds the questions that a quiz here lacks 1ms
+ ✓ src/storage/tutor.test.ts > an import > takes no answer from a different question at the same place 1ms
+ ✓ src/storage/tutor.test.ts > an import > takes provider settings only when none are stored here 1ms
+ ✓ src/storage/tutor.test.ts > an import > leaves out a custom address on the internet, but not one on this computer 1ms
+ ✓ src/storage/tutor.test.ts > refuses a message after the year 9999 and stays readable 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"id":2} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"provider":"skynet"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"model":""} and accepts {"model":"m"} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"model":"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"} and accepts {"model":"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"base_url":null} and accepts {"provider":"openai","base_url":null} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"provider":"openai"} and accepts {"provider":"gemini","base_url":null} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"provider":"xai","base_url":"http://localhost:1/v1"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"provider":"ollama","base_url":null} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"provider":"ollama"} and accepts {"provider":"ollama","base_url":"http://localhost:11434/v1"} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"provider":"lm-studio","base_url":"http://192.168.0.2:1234/v1"} and accepts {"provider":"lm-studio","base_url":"http://127.0.0.1:1234/v1"} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"base_url":"http://localhost.example.com/v1"} and accepts {"base_url":"http://localhost/v1"} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"base_url":"http://example.com/v1"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"base_url":"https://me:secret@example.com/v1"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"base_url":"https://example.com/v1?key=secret"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"base_url":"https://example.com/v1#secret"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_provider refuses {"base_url":"https://example.com/v1 secret"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_threads refuses {"id":null} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_threads refuses {"id":"0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b6"} and accepts {"id":"c41d7e90-15ab-4f32-8b6e-97f0a2d35e18"} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_threads refuses {"started_at":-1} and accepts {"started_at":0} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_threads refuses {"started_at":0.5} and accepts {"started_at":1} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_threads refuses {"started_at":253402300800000} and accepts {"started_at":253402300799999} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_threads refuses {"pinned_at":253402300800000} and accepts {"pinned_at":253402300799999} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_threads refuses {"pinned_at":-1} and accepts {"pinned_at":0} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_threads refuses {"pinned_at":null} and accepts {"pinned_at":null,"topic_id":null} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_threads refuses {"topic_id":null} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"thread_id":"c41d7e90-15ab-4f32-8b6e-97f0a2d35e18"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"sent_at":-1} and accepts {"sent_at":0} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"sent_at":253402300800000} and accepts {"sent_at":253402300799999} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"role":"system","request":null} and accepts {"role":"tutor","request":null} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"request":"poem","text":""} and accepts {"request":"analogy","text":""} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"request":null} and accepts {"role":"tutor","request":null} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"role":"tutor"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"role":"tutor","request":"simpler","text":""} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"text":""} and accepts {"request":"simpler","text":""} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"role":"tutor","request":null,"text":""} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"request":"example"} and accepts {"request":"example","text":""} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses {"text":null} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses {"thread_id":"c41d7e90-15ab-4f32-8b6e-97f0a2d35e18"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses {"asked_at":-1} and accepts {"asked_at":0} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses {"asked_at":253402300800000} and accepts {"asked_at":253402300799999} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses {"position":-1} and accepts {"position":0} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses {"option_ids":"a, b"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses {"option_ids":"{\"a\":1,\"b\":2}"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses {"option_ids":"[\"a\"]","chosen_id":null} and accepts {"option_ids":"[\"a\",\"b\"]","chosen_id":null} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses {"option_ids":"[\"a\",\"b\",\"c\",\"d\",\"e\"]"} and accepts {"option_ids":"[\"a\",\"b\",\"c\",\"d\"]"} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses {"term_id":"c"} and accepts {"term_id":"b"} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses {"chosen_id":"c"} and accepts {"chosen_id":"a"} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses {"option_ids":"[\"a-b\",\"b\"]"} and accepts {} 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_messages refuses the same key twice 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses the same key twice 1ms
+ ✓ src/storage/tutor.test.ts > the schema > tutor_quiz_questions refuses the same key twice 1ms
+ ✓ src/storage/tutor.test.ts > a damaged file > is reported instead of read: UPDATE tutor_provider SET base_url = 'http://example.com' 1ms
+ ✓ src/storage/tutor.test.ts > a damaged file > is reported instead of read: UPDATE tutor_threads SET pinned_at = NULL 2ms
+ ✓ src/storage/tutor.test.ts > a damaged file > is reported instead of read: UPDATE tutor_messages SET role = 'system' 1ms
+ ✓ src/storage/tutor.test.ts > a damaged file > is reported instead of read: UPDATE tutor_messages SET text = '' 1ms
+ ✓ src/storage/tutor.test.ts > a damaged file > is reported instead of read: UPDATE tutor_quiz_questions SET option_ids = '["a"]' 1ms
+ ✓ src/storage/tutor.test.ts > a damaged file > is reported instead of read: UPDATE tutor_quiz_questions SET chosen_id = 'cost' 1ms
+ ✓ src/storage/tutor.test.ts > a damaged file > is reported instead of read: UPDATE tutor_quiz_questions SET option_ids = 'a, b' 1ms
+ ✓ src/storage/tutor.test.ts > a damaged file > is reported instead of read: DELETE FROM tutor_quiz_questions WHERE position = 0 1ms
+ ✓ src/storage/tutor.test.ts > is added without touching what an older version saved 2ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > adds what is missing, takes later reviews and keeps everything else 8ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > takes the longer history when the clock was set back 2ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > changes nothing the second time 4ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > finishes after an interruption at any statement 77ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > changes exactly as many records as previewImport announces 3ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > takes over the provider settings of the Tutor when none are here 2ms
+ ✓ src/storage/snapshot.test.ts > readSnapshot > hides an API key that an earlier version of the app has saved 2ms
+ ✓ src/storage/snapshot.test.ts > readSnapshot > hides an API key in the name of an imported setting 1ms
+ ✓ src/storage/snapshot.test.ts > readSnapshot > gives the same file whatever order the records were saved in 3ms
+
+ Test Files  2 passed (2)
+      Tests  113 passed (113)
+   Start at  14:55:25
+   Duration  273ms (tests 71%, import 14%, transform 12%, worker 4%)
+

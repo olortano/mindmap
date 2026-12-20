@@ -11,6 +11,7 @@ import type {
   OrganizerEntry,
   StudyCheck,
 } from '../domain/organizer/entry';
+import { redactApiKeys } from '../domain/tutor/redact-api-keys';
 import type { LocalDatabase } from './database';
 
 interface EntryRow {
@@ -104,7 +105,7 @@ function toEntry(row: EntryRow): OrganizerEntry {
     id: row.id,
     subjectId: row.subject_id,
     kind: row.kind,
-    note: row.note,
+    note: redactApiKeys(row.note),
     date: toCivilDate(row.due_date),
     time: row.due_time === null ? null : toClockTime(row.due_time),
     weight: row.weight,
@@ -115,7 +116,8 @@ function toEntry(row: EntryRow): OrganizerEntry {
 
 function toValues(entry: OrganizerEntry) {
   const { id, subjectId, kind, note, date, time, weight, isCompleted, updatedAt } = entry;
-  return [id, subjectId, kind, note, date, time, weight, isCompleted ? 1 : 0, updatedAt];
+  const text = redactApiKeys(note);
+  return [id, subjectId, kind, text, date, time, weight, isCompleted ? 1 : 0, updatedAt];
 }
 
 function toCivilDate(text: string): CivilDate {

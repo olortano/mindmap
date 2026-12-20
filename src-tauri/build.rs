@@ -1,7 +1,7 @@
 fn main() {
     let keychain = tauri_build::InlinedPlugin::new().commands(&[
-        "read_api_key",
-        "save_api_key",
+        "get_api_key",
+        "set_api_key",
         "delete_api_key",
     ]);
     let files = tauri_build::InlinedPlugin::new().commands(&["save_text_file"]);

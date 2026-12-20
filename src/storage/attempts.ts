@@ -1,5 +1,6 @@
 import type { Outcome } from '../domain/exercises/answer';
 import type { ExerciseAttempt, GradedAnswer } from '../domain/exercises/attempt';
+import { redactApiKeys } from '../domain/tutor/redact-api-keys';
 import type { LocalDatabase } from './database';
 import { toReviewValues } from './progress';
 
@@ -25,7 +26,7 @@ export async function readAttempts(database: LocalDatabase): Promise<ExerciseAtt
     answeredAt: row.answered_at,
     variant: row.variant,
     answer: row.answer,
-    unit: row.unit,
+    unit: redactApiKeys(row.unit),
     outcome: row.outcome,
     hintsUsed: row.hints_used,
     cardId: row.card_id,
@@ -70,5 +71,6 @@ export async function importAttempt(
 
 function toAttemptValues(attempt: ExerciseAttempt) {
   const { subjectId, exerciseId, answeredAt, variant, answer, unit, outcome, hintsUsed } = attempt;
-  return [subjectId, exerciseId, answeredAt, variant, answer, unit, outcome, hintsUsed];
+  const text = redactApiKeys(unit);
+  return [subjectId, exerciseId, answeredAt, variant, answer, text, outcome, hintsUsed];
 }

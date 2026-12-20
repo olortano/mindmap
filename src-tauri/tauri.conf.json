@@ -23,7 +23,7 @@
     "security": {
       "csp": {
         "default-src": "'self'",
-        "connect-src": "ipc: http://ipc.localhost",
+        "connect-src": "ipc: http://ipc.localhost https: http://localhost:* http://127.0.0.1:*",
         "img-src": "'self' data:",
         "object-src": "'none'",
         "frame-src": "'none'",
@@ -32,7 +32,7 @@
       },
       "devCsp": {
         "default-src": "'self'",
-        "connect-src": "'self' ws://localhost:1420 ipc: http://ipc.localhost",
+        "connect-src": "'self' ws://localhost:1420 ipc: http://ipc.localhost https: http://localhost:* http://127.0.0.1:*",
         "img-src": "'self' data:",
         "script-src": "'self' 'unsafe-inline'",
         "style-src": "'self' 'unsafe-inline'"

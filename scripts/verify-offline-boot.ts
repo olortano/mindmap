@@ -281,6 +281,10 @@ const TABLES = {
   attempts: 'SELECT * FROM exercise_attempts ORDER BY subject_id, exercise_id, answered_at',
   entries: 'SELECT * FROM organizer_entries ORDER BY due_date, due_time, id',
   checks: 'SELECT * FROM study_checks ORDER BY day, task_id',
+  provider: 'SELECT * FROM tutor_provider',
+  threads: 'SELECT * FROM tutor_threads ORDER BY started_at, id',
+  messages: 'SELECT * FROM tutor_messages ORDER BY thread_id, sent_at',
+  questions: 'SELECT * FROM tutor_quiz_questions ORDER BY thread_id, asked_at, position',
 };
 const REVIEW_COUNT = 'SELECT sum(review_count) AS total FROM card_progress';
 type Database = { [table in keyof typeof TABLES]: Record<string, unknown>[] };
@@ -302,11 +306,17 @@ function readDatabase(): Database {
     attempts: query(TABLES.attempts),
     entries: query(TABLES.entries),
     checks: query(TABLES.checks),
+    provider: query(TABLES.provider),
+    threads: query(TABLES.threads),
+    messages: query(TABLES.messages),
+    questions: query(TABLES.questions),
   };
 }
 
-const countRows = ({ settings, subjects, progress, attempts, entries, checks }: Database) =>
-  `${subjects.length} subjects, ${progress.length} reviewed cards, ${attempts.length} exercise answers, ${entries.length} deadlines, ${checks.length} ticked tasks, ${settings.length} settings`;
+const countRows = (database: Database) =>
+  Object.entries(database)
+    .map(([table, rows]) => `${rows.length} ${table}`)
+    .join(', ');
 
 function readSavedSetting(key: string): unknown {
   return query(TABLES.settings).find((row) => row.key === key)?.value;
@@ -807,6 +817,29 @@ async function checkExerciseAfterRestart(app: App): Promise<void> {
     `${outcomes.join(', ')}, badge for ${FLASHCARD}`,
   );
   await photographStep(app, 'exercise-after-restart');
+}
+
+/** The Tutor has no screen yet, so this stands in for one. */
+function saveConversation(): void {
+  const sqlite = new DatabaseSync(join(APP_DATA, 'mindmap.db'), { timeout: 5000 });
+  try {
+    sqlite.exec(`
+      BEGIN;
+      INSERT INTO tutor_provider VALUES (1, 'ollama', 'llama3.2:3b', 'http://localhost:11434/v1');
+      INSERT INTO tutor_threads VALUES
+        ('5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942', 'statistics', 1000, 'hypothesis-testing', 1002),
+        ('f0c86b1e-29d7-4a05-b3c4-6e1d90a7258f', 'statistics', 2000, NULL, NULL);
+      INSERT INTO tutor_messages VALUES
+        ('5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942', 1001, 'student', 'question', 'Żółć? 🤔'),
+        ('5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942', 1002, 'tutor', NULL, 'To…'),
+        ('5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942', 1003, 'student', 'simpler', '');
+      INSERT INTO tutor_quiz_questions VALUES
+        ('5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942', 1004, 0, 'p-value', '["sample","p-value"]', 'sample'),
+        ('5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942', 1004, 1, 'sample', '["sample","p-value"]', NULL);
+      COMMIT`);
+  } finally {
+    sqlite.close();
+  }
 }
 
 /** Stands in for waiting a month. Only while the app is closed. */
@@ -1376,6 +1409,7 @@ interface ExportFile {
   readonly progress: { fsrs: { stability: number } }[];
   readonly attempts: object[];
   readonly organizer: { readonly entries: object[]; readonly checks: object[] };
+  readonly tutor: { readonly provider: object | null; readonly threads: object[] };
 }
 
 /** With the macOS virtual key codes of the US layout. */
@@ -1421,7 +1455,7 @@ async function exportTo(app: App, path: string): Promise<ExportFile> {
 
 function checkExport(file: ExportFile, database: Database): void {
   const expected = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     exportedAt: file.exportedAt,
     settings: Object.fromEntries(database.settings.map(({ key, value }) => [key, value])),
     subjects: database.subjects.map(({ content }) => JSON.parse(String(content))),
@@ -1461,8 +1495,46 @@ function checkExport(file: ExportFile, database: Database): void {
       })),
       checks: database.checks.map((row) => ({ day: row.day, taskId: row.task_id })),
     },
+    tutor: {
+      provider:
+        database.provider.map(({ provider, model, base_url }) => ({
+          provider,
+          model,
+          baseUrl: base_url,
+        }))[0] ?? null,
+      threads: database.threads.map((thread) => toThread(thread, database)),
+    },
   };
   check('export holds every row', isDeepStrictEqual(file, expected), countRows(database));
+}
+
+function toThread(thread: Record<string, unknown>, { messages, questions }: Database) {
+  const ofThread = questions.filter((row) => row.thread_id === thread.id);
+  return {
+    id: thread.id,
+    subjectId: thread.subject_id,
+    startedAt: thread.started_at,
+    topic:
+      thread.topic_id === null ? null : { topicId: thread.topic_id, pinnedAt: thread.pinned_at },
+    messages: messages
+      .filter((row) => row.thread_id === thread.id)
+      .map((row) => ({
+        role: row.role,
+        request: row.request,
+        text: row.text,
+        sentAt: row.sent_at,
+      })),
+    quizzes: [...new Set(ofThread.map((row) => row.asked_at))].map((askedAt) => ({
+      askedAt,
+      questions: ofThread
+        .filter((row) => row.asked_at === askedAt)
+        .map((row) => ({
+          termId: row.term_id,
+          optionIds: JSON.parse(String(row.option_ids)),
+          chosenId: row.chosen_id,
+        })),
+    })),
+  };
 }
 
 /** Hands the file to the page the way the file picker does. */
@@ -1480,9 +1552,7 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
   const empty = readDatabase();
   check(
     'a new install starts without progress',
-    [empty.progress, empty.attempts, empty.entries, empty.checks, empty.settings].every(
-      ({ length }) => length === 0,
-    ),
+    Object.entries(empty).every(([table, rows]) => table === 'subjects' || rows.length === 0),
     countRows(empty),
   );
   await goTo(app, 'data');
@@ -1521,7 +1591,8 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
     ...[original.attempts.length, 0, 0],
     ...[original.entries.length, 0, 0],
     ...[original.checks.length, 0, 0],
-    ...[original.settings.length, 0, 0],
+    ...[original.threads.length, 0, 0],
+    ...[original.settings.length + original.provider.length, 0, 0],
   ].map(String);
   check(
     'the preview counts what will change',
@@ -2275,6 +2346,7 @@ async function main(): Promise<void> {
         await choose(app, setting, String(chosen.find(({ key }) => key === setting)?.value));
       }
       await checkSingleKeysOff(app);
+      saveConversation();
       return { nodes, exported: await exportTo(app, exportPath) };
     });
     const original = readDatabase();

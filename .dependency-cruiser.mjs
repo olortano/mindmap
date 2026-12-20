@@ -90,12 +90,12 @@ export default {
     ...layerRules,
     ...testRules,
     {
-      name: 'organizer-in-kb',
+      name: 'student-data-in-kb',
       comment:
-        'Deadlines belong to one student and must not reach KB exports. Fix: keep them in src/storage/organizer.ts and combine them with subjects in src/app/.',
+        'Deadlines and tutor conversations belong to one student and must not reach KB exports. Fix: keep them in src/storage/ and combine them with subjects in src/app/.',
       severity: 'error',
       from: { path: '^src/kb/' },
-      to: { path: '^src/domain/organizer/', reachable: true },
+      to: { path: '^src/domain/(?:organizer|tutor)/', reachable: true },
     },
     {
       name: 'ai-sdk-outside-ai',

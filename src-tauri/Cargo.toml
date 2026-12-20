@@ -30,6 +30,9 @@ objc2-web-kit = { version = "0.3", optional = true }
 
 [dev-dependencies]
 keyring-core = "1"
+# The version tauri-plugin-sql uses, so that the tests run its migrator.
+sqlx = { version = "0.9.1", default-features = false, features = ["migrate", "runtime-tokio", "sqlite-bundled"] }
+tauri = { version = "2.13.1", features = ["test"] }
 
 [features]
 # Lets scripts/verify-offline-boot.ts drive the real window. Refuses to compile in release builds.
