@@ -4,9 +4,17 @@
  * each tool's output.
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 const TOOLS = {
   biome: ['node_modules/@biomejs/biome/bin/biome', 'lint', '--colors=off', 'src'],
@@ -207,6 +215,58 @@ const VIOLATIONS: readonly Violation[] = [
     expected: ['student-data-in-kb', 'Fix: keep them in src/storage/'],
   },
   {
+    name: 'src/storage/ imported in src/domain/kb-contrib/',
+    tool: 'imports',
+    file: 'src/domain/kb-contrib/violation.ts',
+    content: "export { readSetting } from '../../storage/settings';\n",
+    expected: ['private-layer-in-kb', 'domain-imports', 'Fix: have src/app/ or src/github/ pass'],
+  },
+  {
+    name: 'src/secrets/ imported in src/domain/kb-contrib/',
+    tool: 'imports',
+    file: 'src/domain/kb-contrib/violation.ts',
+    content: "export { getApiKey } from '../../secrets/keychain';\n",
+    expected: ['private-layer-in-kb', 'domain-imports', 'Fix: have src/app/ or src/github/ pass'],
+  },
+  {
+    name: 'src/ai/ imported in src/domain/kb-contrib/',
+    tool: 'imports',
+    file: 'src/domain/kb-contrib/violation.ts',
+    content: "export { askModel } from '../../ai/ask-model';\n",
+    expected: ['private-layer-in-kb', 'domain-imports', 'Fix: have src/app/ or src/github/ pass'],
+  },
+  {
+    name: 'the keychain reached from src/domain/kb-contrib/ through another module',
+    tool: 'imports',
+    file: 'src/domain/decoding/decoder.ts',
+    content: (original) => `${original}\nexport { getApiKey } from '../../secrets/keychain';\n`,
+    expected: [
+      'private-layer-in-kb: src/domain/kb-contrib/',
+      'Fix: have src/app/ or src/github/ pass',
+    ],
+  },
+  {
+    name: 'deadlines imported in src/domain/kb-contrib/',
+    tool: 'imports',
+    file: 'src/domain/kb-contrib/violation.ts',
+    content: "export type { OrganizerEntry } from '../organizer/entry';\n",
+    expected: ['student-data-in-kb', 'Fix: keep them in src/storage/'],
+  },
+  {
+    name: 'src/storage/ imported in src/github/',
+    tool: 'imports',
+    file: 'src/github/violation.ts',
+    content: "export { readSetting } from '../storage/settings';\n",
+    expected: ['github-imports', 'Fix: src/github/ only sends finished contributions'],
+  },
+  {
+    name: 'HTTP plugin imported in src/app/',
+    tool: 'imports',
+    file: 'src/app/violation.ts',
+    content: "export { fetch } from '@tauri-apps/plugin-http';\n",
+    expected: ['ai-sdk-outside-ai', 'app-imports'],
+  },
+  {
     name: 'node:fs imported in src/domain/',
     tool: 'imports',
     file: 'src/domain/mastery/violation.ts',
@@ -369,6 +429,7 @@ try {
   for (const { name, tool, file, content, expected } of VIOLATIONS) {
     const path = join(copy, file);
     const original = typeof content === 'string' ? null : readFileSync(path, 'utf8');
+    mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, typeof content === 'string' ? content : content(original ?? ''));
     const { status, output } = run(tool);
     if (original === null) rmSync(path);

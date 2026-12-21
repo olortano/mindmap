@@ -8,7 +8,7 @@ const PIECE_LENGTH = 8;
 
 const WHITESPACE = /\s+/g;
 
-/** Wraps an API key so that logging, interpolating or serializing it never prints the key. */
+/** Wraps an API key or a GitHub token so that logging, interpolating or serializing it never prints the key. */
 export class ApiKeySecret {
   readonly #apiKey: string;
 
@@ -16,7 +16,7 @@ export class ApiKeySecret {
     this.#apiKey = apiKey;
   }
 
-  /** The raw key. Biome rejects calls outside `src/ai/` and `src/secrets/`. */
+  /** The raw key. Biome rejects calls outside `src/ai/`, `src/github/` and `src/secrets/`. */
   revealApiKey(): string {
     return this.#apiKey;
   }

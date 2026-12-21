@@ -1,7 +1,7 @@
 import { copyKnownFields, decode, describeProblems } from '../domain/decoding/decoder';
+import { redactApiKeys } from '../domain/redaction/redact-api-keys';
 import { tutorData } from '../domain/tutor/decode-tutor';
 import { isImportable, type ProviderSettings, providerSettings } from '../domain/tutor/provider';
-import { redactApiKeys } from '../domain/tutor/redact-api-keys';
 import type {
   QuizQuestion,
   TutorChange,

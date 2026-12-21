@@ -11,6 +11,9 @@ it.each([
   'pplx-sentinel0123456789abcdef',
   'gsk_sentinel0123456789abcdef',
   'hf_sentinel0123456789abcdef',
+  'gho_sentinel0123456789abcdefghijklmnopqr',
+  'ghp_sentinel0123456789abcdefghijklmnopqr',
+  'github_pat_11SENTINEL0123456789_abcdefghijkl',
 ])('replaces %s wherever it stands', (key) => {
   expect(redactApiKeys(`Mój klucz: "${key}", a tu ${key}`)).toBe(
     'Mój klucz: "[REDACTED]", a tu [REDACTED]',

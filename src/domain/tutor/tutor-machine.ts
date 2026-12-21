@@ -1,8 +1,8 @@
 import { termCardId } from '../cards/cards';
 import type { Subject, Topic } from '../knowledge/subject';
+import { redactApiKeys } from '../redaction/redact-api-keys';
 import { type AskedQuestion, isSameContent, questionsOf } from './questions';
 import { quizExercise, quizQuestions } from './quiz';
-import { redactApiKeys } from './redact-api-keys';
 import { parseReply } from './reply';
 import type { Quiz, TutorChange, TutorMessage, TutorRequest, TutorThread } from './thread';
 import { bestTopic, pinnedTopic, resolveTopic } from './topics';

@@ -39,7 +39,7 @@
     },
     {
       "path": "./biome-plugins/api-key-access.grit",
-      "includes": ["src/**", "!src/ai/**", "!src/secrets/**"]
+      "includes": ["src/**", "!src/ai/**", "!src/github/**", "!src/secrets/**"]
     },
     {
       "path": "./biome-plugins/domain-randomness.grit",

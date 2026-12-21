@@ -1,5 +1,5 @@
 import { type Decoder, nullable, object, oneOf, refine, string } from '../decoding/decoder';
-import { redactApiKeys } from './redact-api-keys';
+import { redactApiKeys } from '../redaction/redact-api-keys';
 
 export const CLOUD_PROVIDERS = ['openai', 'xai', 'anthropic', 'gemini', 'openrouter'] as const;
 export const LOCAL_PROVIDERS = ['ollama', 'lm-studio'] as const;
