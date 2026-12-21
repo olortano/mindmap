@@ -1,3 +1,5 @@
+import { redactApiKeys } from '../redaction/redact-api-keys';
+
 export type ProblemCode =
   | 'not-json'
   | 'unsupported-version'
@@ -201,7 +203,9 @@ function reject(problems: Problem[], path: string, code: ProblemCode): undefined
   problems.push({ path, code });
 }
 
+/** A file may use an API key as the name of a field, and paths end up in reports and errors. */
 function fieldPath(parent: string, key: string): string {
-  if (!/^[A-Za-z_]\w*$/.test(key)) return `${parent}[${JSON.stringify(key)}]`;
-  return parent === '' ? key : `${parent}.${key}`;
+  const name = redactApiKeys(key);
+  if (!/^[A-Za-z_]\w*$/.test(name)) return `${parent}[${JSON.stringify(name)}]`;
+  return parent === '' ? name : `${parent}.${name}`;
 }
