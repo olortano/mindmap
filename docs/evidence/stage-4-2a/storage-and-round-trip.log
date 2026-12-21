@@ -1,0 +1,220 @@
+
+ RUN  v5.1.2 ~/Projects/mindmap-stage-4-2a
+
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > round-trips every field, including progress on a card the file does not have 5ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > writes readable JSON that ends with a newline 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > accepts an export of an empty database 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > keeps a setting named __proto__ as plain data 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": 1" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "[]" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "null" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": 8, \"cards\": []}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": \"7\"}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"__proto__\": {\"schemaVersion\": 1}}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is undefined 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is 1767225600000 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31T12:00:00+01:00" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-02-29T12:00:00.000Z" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-04-31T12:00:00.000Z" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-00T12:00:00.000Z" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31T24:00:00.000Z" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings is [] 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.theme is true 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.font size is 12 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.theme is "\ud800" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when notes is [] 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress is {} 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.0 is null 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.subjectId is "Physics" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is 1.01 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is "0.5" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is null 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.reviewCount is 0 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.reviewCount is 1.5 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs is undefined 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.stability is 0 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.stability is 1e+300 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.difficulty is 0.9 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.difficulty is 10.1 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is 0.5 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is -1 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is 10000000000000000 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "topic:motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "quiz:motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "node:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.topicId is "motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts is undefined 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.0.cardId is null 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.0.cardId is "exercise:other" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.0.subjectId is "chemistry" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.cardId is "exercise:other" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.cardId is "topic:motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.answeredAt is 1767225600000 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.answeredAt is -1 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.variant is 0 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.hintsUsed is -1 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.answer is null 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.outcome is "maybe" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer is undefined 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer is [] 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.plans is [] 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries is undefined 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks is undefined 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.1.id is "0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b6" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.id is "0B9F3C52-6D1E-4C8A-9F07-2A5D8E41C3B6" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.id is "0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b60" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.id is "exam-1" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.subjectId is "Physics" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.subjectId is undefined 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.kind is "party" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.note is null 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.date is null 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.date is "2026-02-30" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.date is "25.12.2026" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.time is "24:00" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.time is "9:00" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.time is undefined 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.weight is 0 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.weight is 101 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.weight is 33.3 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.isCompleted is 1 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.updatedAt is -1 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.updatedAt is 10000000000000000 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.risk is "high" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.day is "2026-04-31" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.1.taskId is "topic:physics/motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:/motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:physics/" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:physics/motion/speed" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:Physics/motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:physics/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "entry:exam-1" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "entry:0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b6/motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "entry:0B9F3C52-6D1E-4C8A-9F07-2A5D8E41C3B6" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when tutor is undefined 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when tutor is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when tutor.provider.apiKey is "secret" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when tutor.threads.0.id is "thread-1" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when tutor.threads.0.messages.1.sentAt is 100 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts is {} 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.1.id is "7d3b1f60-94ce-4a27-8e05-b1c6f2a9d830" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.0.id is "draft-1" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.0.subjectId is "sk-ab1ab1ab1ab1ab1ab1ab1ab1ab1ab1" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.0.updatedAt is 10000000000000000 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.0.content.kind is "subject" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.0.token is "secret" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.1.content.term.token is "secret" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets is {} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets.1.subject.id is "optics" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets.0.subject.id is "sk-ab1ab1ab1ab1ab1ab1ab1ab1ab1ab1" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets.0.appliedAt is 10000000000000000 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets.0.bytes is "JVBERi0" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets.0.subject.topics.0.body.pl is " " 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets.0.subject.exercises.0.topicId is "x" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets.0.flashcards.0.topicId is "x" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets.0.flashcards.1.id is "c1" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets.0.flashcards.0.id is "C 1" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets.0.flashcards.0.question.en is "\t" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when studySets.0.flashcards.0.answer is undefined 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.1 is {"id":"physics","title":{"pl":"Physics (pl)","en":"Physics"},"description":{"pl":"How things move. (pl)","en":"How things move."},"mindMap":{"nodes":[{"id":"root","label":{"pl":"Physics (pl)","en":"Physics"},"parentId":null},{"id":"motion","label":{"pl":"Motion (pl)","en":"Motion"},"parentId":"root","topicId":"motion"}]},"topics":[{"id":"motion","title":{"pl":"Motion (pl)","en":"Motion"},"summary":{"pl":"Change of position. (pl)","en":"Change of position."},"body":{"pl":"First paragraph.\n\nSecond paragraph. (pl)","en":"First paragraph.\n\nSecond paragraph."},"glossaryIds":["speed"],"sourceRef":{"type":"own-words","note":"Written for tests.","url":"https://example.com/motion?page=1"}}],"glossary":[{"id":"speed","term":{"pl":"speed (pl)","en":"speed"},"definition":{"pl":"Distance over time. (pl)","en":"Distance over time."},"sourceRef":{"type":"own-words","note":"Written for tests."}}],"exercises":[{"id":"average-speed","topicId":"motion","title":{"pl":"Average speed (pl)","en":"Average speed"},"prompt":{"pl":"You walk {{s}} m in {{t}} s. (pl)","en":"You walk {{s}} m in {{t}} s."},"parameters":[{"name":"s","type":"int","min":10,"max":100,"step":10,"unit":"m"},{"name":"t","type":"float","min":0.5,"max":2,"step":0.1,"unit":"s"}],"answer":{"formula":"s / t","unit":"m/s","tolerance":{"type":"relative","value":0.01}},"sourceRef":{"type":"own-words","note":"Written for tests."}}]} 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.mindMap.nodes.1.parentId is "motion" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.schemaVersion is 1 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.topics.1 is {"id":"motion","title":{"pl":"Motion (pl)","en":"Motion"},"summary":{"pl":"Change of position. (pl)","en":"Change of position."},"body":{"pl":"First paragraph.\n\nSecond paragraph. (pl)","en":"First paragraph.\n\nSecond paragraph."},"glossaryIds":["speed"],"sourceRef":{"type":"own-words","note":"Written for tests.","url":"https://example.com/motion?page=1"}} 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.exercises.0.constructor is 1 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > accepts the longest names in a task, and the same task on two days 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > accepts 29 February in a leap year 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports an unknown __proto__ field and a number too large for JSON 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > collects every problem, including a duplicate of a broken item 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 1 as progress on the cards of its topics 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 2 as a file without answers to exercises 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 3 as a file with an empty organizer 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 4 as a file without Tutor conversations 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 5 as a file without drafts for the knowledge base 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 6 as a file without study sets 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > checks each version by its own rules 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts what is new, what is later and what stays 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts provider settings as a setting that is kept when some are here 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > does not count provider settings that the import leaves out 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a later pin as updated 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a pin at the same time as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with no pin as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a new message as updated 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with other text of a message that is here as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with no messages and quizzes as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a new quiz as updated 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a new question as updated 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a new answer as updated 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with another answer as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with an answer to a different question as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with an answer to a question with other options as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts the first pin of a thread as an update 0ms
+ ✓ src/storage/study-sets.test.ts > study sets > start empty 7ms
+ ✓ src/storage/study-sets.test.ts > study sets > read back every field in the order of the material, by subject 32ms
+ ✓ src/storage/study-sets.test.ts > study sets > keep flashcards in columns of their own 4ms
+ ✓ src/storage/study-sets.test.ts > study sets > are replaced as a whole when applied again 8ms
+ ✓ src/storage/study-sets.test.ts > study sets > are deleted with all their parts, and only they 6ms
+ ✓ src/storage/study-sets.test.ts > study sets > are imported when they are new or were applied later 4ms
+ ✓ src/storage/study-sets.test.ts > a set with mistakes > such as a lecturer is not saved, and the error does not quote it 7ms
+ ✓ src/storage/study-sets.test.ts > a set with mistakes > such as a banned source note is not saved, and the error does not quote it 6ms
+ ✓ src/storage/study-sets.test.ts > a set with mistakes > such as an unknown topic is not saved, and the error does not quote it 6ms
+ ✓ src/storage/study-sets.test.ts > a set with mistakes > such as the bytes of a file is not saved, and the error does not quote it 5ms
+ ✓ src/storage/study-sets.test.ts > a set with mistakes > is saved without a pasted API key 3ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses a subject without an id and keeps the set that was there 7ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses a time after the year 9999 and keeps the set that was there 6ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses a negative time and keeps the set that was there 5ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses a topic twice and keeps the set that was there 6ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses a topic without an id and keeps the set that was there 6ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses a topic that is a text and keeps the set that was there 6ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses a term without an id and keeps the set that was there 6ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses an exercise about nothing and keeps the set that was there 6ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses an exercise without a topic and keeps the set that was there 5ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses a flashcard about nothing and keeps the set that was there 5ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses a flashcard twice and keeps the set that was there 6ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses a blank question and keeps the set that was there 5ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses no answer and keeps the set that was there 6ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses a flashcard without a source and keeps the set that was there 6ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_topics SET id = 'other' 4ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_topics SET content = '[]' 3ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_topics SET content = '{' 4ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_terms SET id = 'other' 3ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_exercises SET content = json_set(content, '$.topicId', 'other') 3ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_exercises SET content = json_remove(content, '$.topicId') 4ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_subjects SET content = json_remove(content, '$.id') 3ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_flashcards SET topic_id = 'other' 3ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_flashcards SET answer_en = '' 3ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_flashcards SET source_ref = '"note"' 3ms
+ ✓ src/testing/backup-round-trip.test.ts > restores a full database from its own export 81ms
+ ✓ src/testing/backup-round-trip.test.ts > keeps everything that each version of the file can hold, also when exported again 147ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_flashcards SET position = -1 3ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_flashcards SET position = 0 3ms
+ ✓ src/storage/study-sets.test.ts > SQLite > refuses UPDATE kb_subjects SET applied_at = 0.5 3ms
+ ✓ src/storage/study-sets.test.ts > SQLite > accepts everything that the decoder of an import accepts 14ms
+ ✓ src/storage/study-sets.test.ts > a damaged file > is reported without its content instead of read: UPDATE kb_subjects SET content = 'sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1' 4ms
+ ✓ src/storage/study-sets.test.ts > a damaged file > is reported without its content instead of read: UPDATE kb_topics SET content = json_set(content, '$."sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1"', 1) 4ms
+ ✓ src/storage/study-sets.test.ts > a damaged file > is reported without its content instead of read: UPDATE kb_flashcards SET source_ref = '{"note": "sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1"}' 3ms
+ ✓ src/storage/study-sets.test.ts > a damaged file > is reported without its content instead of read: UPDATE kb_flashcards SET id = 'sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1' WHERE id = 'c1' 4ms
+ ✓ src/storage/study-sets.test.ts > a review of a flashcard > schedules it with FSRS and survives when the set is applied again 9ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > adds what is missing, takes later reviews and keeps everything else 16ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > takes the longer history when the clock was set back 2ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > changes nothing the second time 10ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > finishes after an interruption at any statement 248ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > changes exactly as many records as previewImport announces 8ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > takes over the provider settings of the Tutor when none are here 6ms
+ ✓ src/storage/snapshot.test.ts > readSnapshot > hides an API key that an earlier version of the app has saved 4ms
+ ✓ src/storage/snapshot.test.ts > readSnapshot > hides an API key in the name of an imported setting 1ms
+ ✓ src/storage/snapshot.test.ts > readSnapshot > gives the same file whatever order the records were saved in 7ms
+
+ Test Files  4 passed (4)
+      Tests  211 passed (211)
+   Start at  00:33:58
+   Duration  585ms (tests 59%, import 22%, transform 18%, worker 1%)
+
