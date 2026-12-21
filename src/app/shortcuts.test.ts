@@ -26,7 +26,7 @@ const onPage = (key: string, extra?: Partial<KeyPress>) =>
 it('opens a section with Command on macOS and Control elsewhere', () => {
   const map = { type: 'go', section: 'map' };
   const onNothing = (extra: Partial<KeyPress>, mac: boolean) =>
-    matchShortcut(press('2', extra), null, mac, true);
+    matchShortcut(press('1', extra), null, mac, true);
   expect(onNothing({ metaKey: true }, true)).toEqual(map);
   expect(onNothing({ ctrlKey: true }, false)).toEqual(map);
   expect(onNothing({ ctrlKey: true }, true)).toBeNull();
@@ -36,13 +36,14 @@ it('opens a section with Command on macOS and Control elsewhere', () => {
 });
 
 it('numbers the sections in the order of the rail', () => {
-  const sections = ['1', '2', '3', '4', '5', '6', '7'].map((key) => onPage(key, { metaKey: true }));
-  expect(sections).toEqual([
-    { type: 'go', section: 'subjects' },
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8'];
+  expect(keys.map((key) => onPage(key, { metaKey: true }))).toEqual([
     { type: 'go', section: 'map' },
     { type: 'go', section: 'review' },
+    { type: 'go', section: 'tutor' },
     { type: 'go', section: 'organizer' },
     { type: 'go', section: 'glossary' },
+    { type: 'go', section: 'subjects' },
     { type: 'go', section: 'data' },
     null,
   ]);
@@ -76,7 +77,10 @@ it('moves with the arrows, Home and End', () => {
 
 it('reads the digit row on layouts where it types symbols', () => {
   expect(onPage('&', { code: 'Digit1' })).toEqual({ type: 'rate', rating: 'again' });
-  expect(onPage('é', { code: 'Digit2', metaKey: true })).toEqual({ type: 'go', section: 'map' });
+  expect(onPage('é', { code: 'Digit2', metaKey: true })).toEqual({
+    type: 'go',
+    section: 'review',
+  });
   expect(onPage('End', { code: 'Numpad1' })).toEqual({ type: 'step', step: 'last' });
 });
 
@@ -98,7 +102,7 @@ describe('with single-key shortcuts turned off', () => {
       expect(off(key)).not.toBeNull();
       expect(off(key)).toEqual(onPage(key));
     }
-    for (const key of ['1', '2', '3', '4', '5', '6']) {
+    for (const key of ['1', '2', '3', '4', '5', '6', '7']) {
       expect(off(key, { metaKey: true })).toMatchObject({ type: 'go' });
     }
   });
@@ -134,6 +138,37 @@ describe('the element that has the focus', () => {
       expect(matchShortcut(press('2', { metaKey: true }), inside(tag), true, true)).toBeNull();
     },
   );
+
+  /** An element with this tag and type, matched against the simple selectors shortcuts use. */
+  const field = (tag: string, type: string): KeyTarget => ({
+    isContentEditable: false,
+    closest: (selector: string) => {
+      const matches = selector.split(', ').some((part) => {
+        const [, name, rest = ''] = /^(\w+)(.*)$/.exec(part) ?? [];
+        const excluded = [...rest.matchAll(/:not\(\[type="(\w+)"\]\)/g)].map(([, item]) => item);
+        return name === tag && !excluded.includes(type);
+      });
+      return matches ? ({} as Element) : null;
+    },
+  });
+
+  it.each([
+    ['the Tutor question', 'textarea', ''],
+    ['the API key', 'input', 'password'],
+    ['the model name', 'input', 'text'],
+  ])('keeps every key while typing %s', (_, tag, type) => {
+    for (const key of ['1', '3', 'z', 'h', ' ', 'Escape', 'ArrowDown']) {
+      expect(matchShortcut(press(key), field(tag, type), true, true)).toBeNull();
+    }
+    expect(matchShortcut(press('3', { metaKey: true }), field(tag, type), true, true)).toBeNull();
+  });
+
+  it('still rates while a checkbox has the focus', () => {
+    expect(matchShortcut(press('3'), field('input', 'checkbox'), true, true)).toEqual({
+      type: 'rate',
+      rating: 'good',
+    });
+  });
 
   it('keeps every key while typing in editable text', () => {
     const editable = { ...inside('div'), isContentEditable: true };

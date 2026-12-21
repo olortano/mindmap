@@ -174,6 +174,16 @@ main[data-screen="subjects"] .page {
   max-width: 68rem;
 }
 
+/* Keeps what gets the focus above the composer that stays at the bottom. */
+main[data-screen="tutor"] {
+  scroll-padding-block-end: 12rem;
+}
+
+main[data-screen="tutor"] .page {
+  max-width: 84rem;
+  padding: var(--osa-space-4) var(--osa-space-6) 0;
+}
+
 main[data-screen="organizer"] .page {
   gap: var(--osa-space-5);
   max-width: 84rem;
@@ -270,6 +280,7 @@ button[aria-pressed="true"]:hover,
   flex-shrink: 0;
 }
 
+button:disabled,
 button[aria-disabled="true"] {
   opacity: 0.48;
   cursor: default;
@@ -1681,4 +1692,450 @@ button.task-name:hover {
 
 .pace p {
   color: var(--osa-text-secondary);
+}
+
+/* Tutor */
+
+.tutor {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--osa-space-6);
+  width: 100%;
+}
+
+@media (min-width: 1200px) {
+  .tutor {
+    grid-template-columns: 18rem minmax(0, 1fr);
+    gap: var(--osa-space-8);
+  }
+}
+
+/* Measures the visible part of the screen, which the side column must not outgrow. */
+main[data-screen="tutor"] {
+  container-type: size;
+}
+
+/* Stays beside the newest message, and scrolls by itself only where it does not fit. */
+.tutor-side {
+  position: sticky;
+  top: var(--osa-space-4);
+  display: grid;
+  gap: var(--osa-space-4);
+  align-self: start;
+  max-height: calc(100cqb - var(--osa-space-4));
+  overflow-y: auto;
+  padding-bottom: var(--osa-space-8);
+}
+
+.tutor-side > * {
+  min-width: 0;
+}
+
+/* The sprite brings its own bronze frame, so the slot around it has none. */
+.professor {
+  justify-self: center;
+  padding: var(--osa-space-2);
+  background-color: var(--osa-bg-subtle);
+  border-radius: var(--osa-radius-sm);
+}
+
+/* Whole multiples of the 64px sprite only: a fractional scale would blur the pixel art. */
+.professor img {
+  width: 128px;
+  height: 128px;
+  image-rendering: pixelated;
+  display: block;
+}
+
+@media (min-height: 880px) {
+  .professor img {
+    width: 192px;
+    height: 192px;
+  }
+}
+
+/* Only a fallback, so pixelated wins wherever it is known. */
+@supports not (image-rendering: pixelated) {
+  .professor img {
+    image-rendering: crisp-edges;
+  }
+}
+
+.tutor-heading {
+  display: grid;
+  gap: var(--osa-space-1);
+}
+
+.tutor-side .tutor-heading {
+  text-align: center;
+}
+
+.tutor-heading h2 {
+  font-size: var(--osa-text-lg);
+}
+
+.tutor-heading .hint {
+  font-size: var(--osa-text-sm);
+}
+
+.side-section {
+  display: grid;
+  gap: var(--osa-space-2);
+  padding-top: var(--osa-space-4);
+  border-top: 1px solid var(--osa-border-subtle);
+}
+
+.side-button {
+  width: 100%;
+}
+
+.side-section .hint {
+  font-size: var(--osa-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.side-label,
+.provider-group legend {
+  color: var(--osa-text-secondary);
+  font-family: var(--osa-font-mono);
+  font-size: var(--osa-text-xs);
+  font-weight: var(--osa-weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pinned-topic {
+  display: flex;
+  align-items: center;
+  gap: var(--osa-space-2);
+  min-height: var(--osa-target-size);
+  padding: var(--osa-space-2) var(--osa-space-3);
+  color: var(--osa-accent-primary);
+  background-color: var(--osa-bg-subtle);
+  border: 1px solid var(--osa-border-default);
+  border-radius: var(--osa-radius-md);
+  font-weight: var(--osa-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.pin {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border: 5px solid var(--osa-accent-primary);
+  border-radius: 50%;
+}
+
+.topic-chips {
+  display: grid;
+  gap: var(--osa-space-2);
+}
+
+.topic-chip {
+  width: 100%;
+  font-size: var(--osa-text-sm);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.tutor-chat,
+.tutor-provider {
+  display: grid;
+  gap: var(--osa-space-4);
+  min-width: 0;
+}
+
+.tutor-chat > *,
+.tutor-provider > * {
+  min-width: 0;
+}
+
+.tutor-card {
+  display: grid;
+  justify-items: start;
+  gap: var(--osa-space-3);
+  padding: var(--osa-space-5);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-border-subtle);
+  border-radius: var(--osa-radius-lg);
+}
+
+.tutor-card h3 {
+  font-size: var(--osa-text-lg);
+}
+
+.tutor-card p {
+  max-width: 44rem;
+  color: var(--osa-text-secondary);
+}
+
+.messages {
+  display: grid;
+  gap: var(--osa-space-3);
+}
+
+.message {
+  display: grid;
+  gap: var(--osa-space-2);
+  padding: var(--osa-space-4) var(--osa-space-5);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-border-subtle);
+  border-radius: var(--osa-radius-lg);
+  overflow-wrap: anywhere;
+}
+
+.message[data-role="student"] {
+  background-color: var(--osa-bg-subtle);
+}
+
+.message-meta {
+  color: var(--osa-text-secondary);
+  font-family: var(--osa-font-mono);
+  font-size: var(--osa-text-xs);
+  text-transform: uppercase;
+}
+
+.message[data-role="tutor"] .message-meta {
+  color: var(--osa-accent-primary);
+  font-weight: var(--osa-weight-semibold);
+}
+
+.message-text {
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.message-terms {
+  display: grid;
+  gap: var(--osa-space-2);
+  padding-top: var(--osa-space-2);
+}
+
+.message-terms .hint {
+  font-size: var(--osa-text-sm);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--osa-space-2);
+}
+
+.term-chip {
+  font-size: var(--osa-text-sm);
+}
+
+.term-chip[aria-expanded="true"] {
+  background-color: var(--osa-bg-subtle);
+  border-color: var(--osa-text-primary);
+}
+
+.term-popover {
+  display: grid;
+  gap: var(--osa-space-2);
+  margin-top: var(--osa-space-2);
+  padding: var(--osa-space-3) var(--osa-space-3) var(--osa-space-4) var(--osa-space-5);
+  background-color: var(--osa-bg-canvas);
+  border: 1px solid var(--osa-border-default);
+  border-radius: var(--osa-radius-lg);
+}
+
+.term-popover-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--osa-space-3);
+}
+
+.term-popover-heading h3 {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--osa-text-lg);
+}
+
+.close-term {
+  flex-shrink: 0;
+  padding-inline: 0;
+  font-size: var(--osa-text-lg);
+}
+
+.term-popover > p {
+  padding-inline-end: var(--osa-space-2);
+  color: var(--osa-text-secondary);
+}
+
+.glossary-badge {
+  color: var(--osa-accent-primary);
+  background-color: var(--osa-bg-subtle);
+  border: 1px solid var(--osa-border-default);
+}
+
+.tutor-quiz {
+  display: grid;
+  gap: var(--osa-space-4);
+  padding: var(--osa-space-5);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-accent-primary);
+  border-radius: var(--osa-radius-lg);
+}
+
+.quiz-banner {
+  padding: var(--osa-space-3) var(--osa-space-4);
+  background-color: var(--osa-bg-subtle);
+  border-radius: var(--osa-radius-md);
+  font-weight: var(--osa-weight-semibold);
+}
+
+.quiz-answers {
+  display: grid;
+  gap: var(--osa-space-2);
+  font-size: var(--osa-text-sm);
+}
+
+.quiz-answer {
+  display: flex;
+  gap: var(--osa-space-2);
+  padding: var(--osa-space-2) var(--osa-space-3);
+  border-radius: var(--osa-radius-md);
+  overflow-wrap: anywhere;
+}
+
+[data-quiz-answer="right"] {
+  color: var(--osa-state-mastered-fg);
+  background-color: var(--osa-state-mastered-bg);
+}
+
+[data-quiz-answer="wrong"] {
+  color: var(--osa-risk-high);
+  background-color: var(--osa-state-weak-bg);
+}
+
+.quiz-question,
+.quiz-summary {
+  display: grid;
+  gap: var(--osa-space-3);
+}
+
+.quiz-question h3,
+.quiz-summary h3 {
+  font-size: var(--osa-text-lg);
+}
+
+.quiz-definition {
+  margin: 0;
+  padding: var(--osa-space-3) var(--osa-space-4);
+  background-color: var(--osa-bg-canvas);
+  border-inline-start: 3px solid var(--osa-accent-primary);
+  font-family: var(--osa-font-reading);
+  font-size: var(--osa-text-lg);
+  overflow-wrap: anywhere;
+}
+
+.quiz-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--osa-space-2);
+}
+
+.quiz-option {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.tutor-wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--osa-space-3) var(--osa-space-4);
+}
+
+/* Stays at the bottom of a long conversation, so a question can always be typed. */
+.tutor-compose {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: var(--osa-space-3);
+  padding-block: var(--osa-space-3) var(--osa-space-4);
+  background-color: var(--osa-bg-canvas);
+}
+
+.composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--osa-space-1) var(--osa-space-3);
+  padding: var(--osa-space-2);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-border-default);
+  border-radius: var(--osa-radius-lg);
+}
+
+.composer-field {
+  min-height: var(--osa-target-size);
+  max-height: 12rem;
+  padding: var(--osa-space-2) var(--osa-space-3);
+  color: var(--osa-text-primary);
+  background: none;
+  border: 0;
+  border-radius: var(--osa-radius-md);
+  font: inherit;
+  resize: vertical;
+  field-sizing: content;
+}
+
+.composer-field::placeholder {
+  color: var(--osa-text-secondary);
+  opacity: 1;
+}
+
+.composer .hint {
+  grid-column: 1 / -1;
+  padding-inline: var(--osa-space-3);
+  font-size: var(--osa-text-xs);
+}
+
+.provider-choices {
+  display: grid;
+  gap: var(--osa-space-4);
+}
+
+.provider-group legend {
+  margin-bottom: var(--osa-space-2);
+}
+
+.provider-fields {
+  display: grid;
+  gap: var(--osa-space-3);
+  padding: var(--osa-space-5);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-border-subtle);
+  border-radius: var(--osa-radius-lg);
+}
+
+.field {
+  display: grid;
+  gap: var(--osa-space-1);
+}
+
+.field label {
+  font-size: var(--osa-text-sm);
+  font-weight: var(--osa-weight-medium);
+}
+
+.field .hint {
+  font-size: var(--osa-text-sm);
+}
+
+.field .text-field {
+  background-color: var(--osa-bg-canvas);
+}
+
+.text-field[aria-invalid="true"] {
+  border-color: var(--osa-risk-high);
+}
+
+.field-error {
+  color: var(--osa-risk-high);
+  font-size: var(--osa-text-sm);
+  font-weight: var(--osa-weight-medium);
 }

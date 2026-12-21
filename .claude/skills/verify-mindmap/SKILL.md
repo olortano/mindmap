@@ -7,8 +7,11 @@ description: Drive the real mindmap desktop app with the network cut off and con
 
 Needs macOS 14 or newer with a logged-in desktop session, and `cargo` on PATH
 (`export PATH="$HOME/.cargo/bin:$PATH"`). It does not change the machine's network connection, ask
-for permissions or touch the real app's data. The app window opens five times and takes focus, so
-do not type or click until the script ends.
+for permissions or touch the real app's data. The app window opens seven times and takes focus, so
+do not type or click until the script ends. The Tutor runs save a made-up API key in the login
+keychain under `io.github.olortano.mindmap.verify`, borrow the clipboard to paste it and put the
+clipboard's text back, and delete the key at the end. If macOS asks for keychain access, stop the
+run and do not click the dialog.
 
 1. Run `pnpm check`. Fix failures first.
 2. Run `pnpm verify:offline`. Do not run it at the same time as `pnpm check`; both write `dist/`.
@@ -31,7 +34,8 @@ do not type or click until the script ends.
    script works out from SQLite before and after a topic is rated, and the calendar follows the keys.
 2. **Restart**: choices and the state of every point are still there, and SQLite is unchanged. The
    exercise still shows that its flashcard waits, and deadlines and ticks are kept. Then an empty
-   install shows the organizer without deadlines in every layout.
+   install: Command+3 opens the Tutor, which is off with a calm card, and the organizer without
+   deadlines and the Tutor without a provider pass the layout checks.
 3. **Import** into an empty install: the exported file holds every row, a broken file is rejected,
    the preview writes nothing, and after confirming SQLite and a second export equal the originals.
 4. **Restart after import**, with the flashcard of the exercise moved a month back: it comes up for
@@ -40,9 +44,25 @@ do not type or click until the script ends.
 5. **Layout** of every view at 960x640, 1280x800 and 1440x900, in both themes and languages:
    overflow, 44x44 targets, gaps and cut text on the map, 56px rating buttons, 8 countable segments in
    each risk bar, control borders, focus ring, bundled fonts.
+6. **Tutor with a mock model**, on an empty install. A local server on `127.0.0.1:47812` answers
+   like an OpenAI-compatible model, the same answer for the same request. The provider is set up in
+   the UI and saved in SQLite. A made-up key without a known prefix is pasted into the masked field,
+   saved in the keychain, and no 8-character piece of it is in any file of the app data or any table.
+   Test connection sends it as `Authorization`. Keys typed into the question and the key field are
+   only text. An unmatched question offers 2 or 3 topic chips and a click pins one; a question the
+   model links to a topic pins that one. Prościej, Na przykładzie and Analogia send their instructions
+   from `build-prompt.ts`. A term in an answer opens its definition, and Escape closes it and returns
+   the focus. The same question again starts a quiz without a request, a wrong answer is an Again
+   review of the term's card, and the Professor goes from neutral to explaining, quiz_challenging and
+   encouraging. A pasted key, alone or in a sentence, is blocked: no request, no message, nothing in
+   SQLite. The export holds the provider and the threads and no piece of the key.
+7. **Tutor after a restart**: messages, the pinned topic, the quiz answers and the key status are
+   kept. Then the Tutor's views pass the layout checks, with the Professor drawn in whole pixels of
+   the 64x64 sprite on `bg-subtle` without a border, and Remove key deletes the keychain entry.
 
-Every start also checks for console errors, Rust errors and a clean exit. The whole run must send
-no network request.
+Every start also checks for console errors, Rust errors and a clean exit. The offline runs must send
+no network request, the loopback mock included. The Tutor runs must send every request to the mock
+and none to the trap.
 
 ## When it fails
 
@@ -66,11 +86,18 @@ no network request.
 | `points on the map keep 8px ...`                                                                                        | `src/layout/`, and the `.map-node` rules in `src/app/app.css`, which repeat its sizes                                          |
 | `Command+1 ...`, `Command+4 ...`, `the arrow keys ...`, `F shows ...`, `keys typed ...`, `... single-key shortcuts ...` | `src/app/shortcuts.ts`, and the app menu, which sees Command keys first                                                        |
 | `bundled fonts cover Polish letters`                                                                                    | The `@fontsource` imports in `src/app/app.css`                                                                                 |
+| `Command+3 opens the Tutor ...`, `the thread, its topic ...`                                                            | `src/app/TutorScreen.tsx`, `src/app/tutor-state.ts`, `src/storage/tutor.ts`                                                    |
+| `the provider chosen ...`, `a key without a known prefix ...`, `Remove key ...`, `Test connection ...`                  | `src/app/ProviderView.tsx`, `src/app/use-tutor.ts`, `src-tauri/src/keychain.rs`. The mock's request log is in memory only      |
+| `... topics ...`, `... pins that topic`, `Prościej ...`, `a term in an answer ...`                                      | `src/domain/tutor/`, `src/app/tutor-session.ts`, and `mockAnswer` in the script, which reads the prompt of `build-prompt.ts`   |
+| `... starts a quiz ...`, `a wrong quiz answer ...`, `a finished quiz ...`, `the Professor changes ...`                  | `src/domain/tutor/tutor-machine.ts`, `src/domain/tutor/quiz.ts`, `answerQuiz` in `src/app/tutor-session.ts`                    |
+| `a pasted API key ...`                                                                                                  | `keyIn` in `src/app/tutor-session.ts`, `src/secrets/api-key-secret.ts`. Command+V needs the app's Edit menu                    |
+| `the Professor is drawn in whole pixels ...`                                                                            | `src/app/Professor.tsx` and the `.professor` rules in `src/app/app.css`                                                        |
+| `... went to the loopback mock ...`, `no request reached the loopback mock while offline`                               | The output names the method, host and path. Another process on port 47812 also breaks it                                       |
 | `Timed out waiting for [innerWidth, innerHeight] ...`                                                                   | `Resize` in `src-tauri/src/verify.rs`                                                                                          |
 | `no console errors`                                                                                                     | The message in the output. `CSP blocked` means the page tried to load something remote or inline                               |
 | `no network requests`                                                                                                   | The offline build contacted a host. Find the call and remove it                                                                |
 | `trap sees WebKit traffic` times out                                                                                    | The proxy setting no longer reaches WebKit, so `no network requests` proves nothing until this is fixed                        |
-| `EADDRINUSE`                                                                                                            | Another run is still using port 47811                                                                                          |
+| `EADDRINUSE`                                                                                                            | Another run is still using port 47811 or 47812                                                                                 |
 
 ## Checking something new
 

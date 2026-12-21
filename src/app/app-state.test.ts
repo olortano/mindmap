@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { termCardId } from '../domain/cards/cards';
 import { recordAnswer } from '../domain/exercises/attempt';
 import { drawTask } from '../domain/exercises/task';
 import type { Rating } from '../domain/fsrs/fsrs-state';
@@ -6,6 +7,8 @@ import type { Subject, Topic } from '../domain/knowledge/subject';
 import { createEntry, EMPTY_ORGANIZER, type StudyCheck } from '../domain/organizer/entry';
 import { progressOf, recordReview } from '../domain/progress/card-progress';
 import type { ImportPreview, Snapshot } from '../domain/snapshot/snapshot';
+import type { ProviderSettings } from '../domain/tutor/provider';
+import { EMPTY_TUTOR } from '../domain/tutor/thread';
 import { inMemoryDatabase } from '../testing/in-memory-database';
 import { sampleSubject } from '../testing/sample-subject';
 import { announcementOf } from './announcement';
@@ -19,6 +22,7 @@ import {
   updateApp,
 } from './app-state';
 import type { Section } from './sections';
+import { matchShortcut } from './shortcuts';
 import { localDate } from './when';
 
 const NOW = Date.UTC(2026, 0, 5, 12);
@@ -40,6 +44,7 @@ const session = {
     progress: [],
     attempts: [],
     organizer: EMPTY_ORGANIZER,
+    tutor: EMPTY_TUTOR,
     locale: null,
     theme: null,
     singleKeys: null,
@@ -70,7 +75,7 @@ function rate(state: ReadyState, rating: Rating = 'good', now = NOW): ReadyState
 
 describe('sections', () => {
   it('starts with the first subject, so that every section opens at once', () => {
-    for (const section of ['map', 'review', 'organizer', 'glossary', 'data'] as const) {
+    for (const section of ['map', 'review', 'tutor', 'organizer', 'glossary', 'data'] as const) {
       expect(run([go(section)]).screen.name).toBe(section);
     }
   });
@@ -80,7 +85,7 @@ describe('sections', () => {
       type: 'opened',
       session: { ...session, saved: { ...session.saved, subjects: [] } },
     });
-    for (const section of ['map', 'review', 'glossary'] as const) {
+    for (const section of ['map', 'review', 'tutor', 'glossary'] as const) {
       expect(run([go(section)], empty)).toBe(empty);
     }
     for (const section of ['organizer', 'data'] as const) {
@@ -494,6 +499,103 @@ describe('keys', () => {
       expect(press(glossary, { type })).toBe(glossary);
     }
     expect(press(glossary, { type: 'step', step: 'next' })).toBe(glossary);
+  });
+});
+
+describe('tutor', () => {
+  const thread = {
+    id: 'thread-1',
+    subjectId: subject.id,
+    startedAt: NOW,
+    topic: null,
+    messages: [],
+    quizzes: [],
+  };
+  const onTutor = (action: Extract<AppAction, { type: 'tutor' }>['action']): AppAction => ({
+    type: 'tutor',
+    action,
+  });
+  const saving = onTutor({ type: 'exchange', exchange: { step: 'saving' } });
+
+  it('opens with Command+3, for the subject being learned', () => {
+    const press = {
+      key: '3',
+      code: 'Digit3',
+      metaKey: true,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      repeat: false,
+      isComposing: false,
+      defaultPrevented: false,
+    };
+    const shortcut = matchShortcut(press, null, true, true);
+    if (shortcut === null || shortcut.type === 'rate') throw new Error('Expected a section key');
+    const action = actionFor(opened as ReadyState, shortcut, NOW);
+    const state = run(action === null ? [] : [action]);
+    expect(state.screen).toMatchObject({ name: 'tutor', tutor: { view: 'chat', draft: '' } });
+  });
+
+  it('holds the screen while it saves, but not while it waits for the model', () => {
+    const asking = run([go('tutor'), onTutor({ type: 'exchange', exchange: { step: 'asking' } })]);
+    expect(isWriting(asking)).toBe(false);
+    expect(run([go('map')], asking).screen.name).toBe('map');
+    const busy = run([saving], asking);
+    expect(isWriting(busy)).toBe(true);
+    expect(run([go('map')], busy)).toBe(busy);
+  });
+
+  it('keeps saved changes after the student has left the screen', () => {
+    const message = {
+      role: 'student',
+      request: 'question',
+      text: 'Why?',
+      sentAt: NOW + 1,
+    } as const;
+    const state = run([
+      go('tutor'),
+      go('map'),
+      { type: 'tutor-changed', changes: [{ type: 'start-thread', thread }] },
+      { type: 'tutor-changed', changes: [{ type: 'add-message', threadId: thread.id, message }] },
+      onTutor({ type: 'exchange', exchange: { step: 'idle' } }),
+    ]);
+    expect(state.screen.name).toBe('map');
+    expect(state.session.saved.tutor.threads).toEqual([{ ...thread, messages: [message] }]);
+  });
+
+  it('remembers a saved provider and a wrong quiz answer as a review', () => {
+    const provider: ProviderSettings = {
+      provider: 'ollama',
+      model: 'llama3',
+      baseUrl: 'http://localhost:11434/v1',
+    };
+    const card = { subjectId: subject.id, cardId: termCardId('speed') };
+    const progress = recordReview(card, null, 'again', NOW);
+    const state = run([
+      go('tutor'),
+      { type: 'provider-saved', provider },
+      { type: 'tutor-reviewed', progress },
+    ]);
+    expect(state.session.saved.tutor.provider).toEqual(provider);
+    expect(state.session.saved.progress).toEqual([progress]);
+  });
+
+  it('closes the open definition with Escape, then the provider view', () => {
+    const press = (state: ReadyState) => {
+      const action = actionFor(state, { type: 'back' }, NOW);
+      return action === null ? state : run([action], state);
+    };
+    const open = run([
+      go('tutor'),
+      onTutor({ type: 'show', view: 'provider' }),
+      onTutor({ type: 'show', view: 'chat' }),
+      onTutor({ type: 'open-term', term: { sentAt: NOW, termId: 'speed' } }),
+    ]);
+    const closed = press(open);
+    expect(closed.screen).toMatchObject({ tutor: { term: null, view: 'chat' } });
+    expect(press(closed)).toBe(closed);
+    const provider = run([onTutor({ type: 'show', view: 'provider' })], closed);
+    expect(press(provider).screen).toMatchObject({ tutor: { view: 'chat' } });
   });
 });
 

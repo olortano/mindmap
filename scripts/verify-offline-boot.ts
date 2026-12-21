@@ -1,17 +1,26 @@
 /**
  * Drives the real desktop app with the network cut off and checks what a user would see: the first
  * start, recalling a covered map, a review session, numeric exercises, the organizer, a restart,
- * moving all data to an empty install, and the layout of every screen. Writes screenshots, the steps of the study
- * loop (walkthrough-*), the exported files and report.json to artifacts/offline-boot/.
+ * moving all data to an empty install, the AI Tutor against a local mock model, and the layout of
+ * every screen. Writes screenshots, the steps of the study loop and the Tutor (walkthrough-*), the
+ * exported files and report.json to artifacts/offline-boot/.
  * macOS only.
  *
  * How the network is off without touching the machine's connection:
  * - the app process runs in a kernel sandbox that denies every socket;
  * - WebKit fetches in a separate system process, so its traffic is routed to a local trap that
  *   refuses and records each request. A canary window proves the trap sees WebKit traffic.
+ * - WebKit connects to loopback addresses itself, past the trap. The Tutor's mock model listens on
+ *   127.0.0.1:47812 for the whole run: the offline runs must send it nothing, and the Tutor runs must
+ *   send it all of their requests, and the trap nothing.
+ *
+ * The Tutor runs save a made-up API key in the login keychain under the verify identifier, enter it
+ * only by pasting, never print it, and delete it at the end.
  */
 import { type ChildProcessWithoutNullStreams, spawn, spawnSync } from 'node:child_process';
+import { randomInt } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
 import { createServer, type Server } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -37,7 +46,15 @@ type Locale = (typeof LOCALES)[number];
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
 type Screen =
-  'subjects' | 'map' | 'study' | 'review' | 'exercise' | 'organizer' | 'glossary' | 'data';
+  | 'subjects'
+  | 'map'
+  | 'study'
+  | 'review'
+  | 'exercise'
+  | 'tutor'
+  | 'organizer'
+  | 'glossary'
+  | 'data';
 
 interface Layout {
   readonly width: number;
@@ -393,7 +410,7 @@ async function choose(app: App, setting: 'locale' | 'theme', option: string): Pr
   );
 }
 
-type Section = 'subjects' | 'map' | 'review' | 'organizer' | 'glossary' | 'data';
+type Section = 'subjects' | 'map' | 'review' | 'tutor' | 'organizer' | 'glossary' | 'data';
 
 async function goTo(app: App, section: Section): Promise<void> {
   await app.click(`[data-action="go-${section}"]`);
@@ -426,7 +443,7 @@ async function typeInto(app: App, action: string, text: string): Promise<void> {
       app.evaluate<boolean>(`(() => {
         const input = document.querySelector('[data-action="${action}"]');
         if (input === null) return false;
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(text)});
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, ${JSON.stringify(text)});
         input.dispatchEvent(new Event('input', { bubbles: true }));
         return true;
       })()`),
@@ -1216,10 +1233,10 @@ async function checkPlan(app: App): Promise<void> {
     `${ticked}, with Space`,
   );
 
-  await app.send({ command: 'key', text: '1', code: 18, mod: true });
+  await app.send({ command: 'key', text: '6', code: 22, mod: true });
   await app.waitForScreen('subjects');
   await goTo(app, 'organizer');
-  check('Command+1 works while a checkbox has the focus', true, 'data-screen="subjects"');
+  check('Command+6 works while a checkbox has the focus', true, 'data-screen="subjects"');
 
   const opened = expectedPlan().ids[0] ?? '';
   await app.click(`[data-task-id="${opened}"] [data-action="open-task"]`);
@@ -1434,13 +1451,15 @@ const KEYS = {
   good: { command: 'key', text: '3', code: 20 },
   easy: { command: 'key', text: '4', code: 21 },
 } as const;
+/** In the order of the rail, starting from the second, so that every key changes the screen. */
 const SECTION_KEYS: readonly { section: Section; text: string; code: number }[] = [
-  { section: 'map', text: '2', code: 19 },
-  { section: 'review', text: '3', code: 20 },
+  { section: 'review', text: '2', code: 19 },
+  { section: 'tutor', text: '3', code: 20 },
   { section: 'organizer', text: '4', code: 21 },
   { section: 'glossary', text: '5', code: 23 },
-  { section: 'data', text: '6', code: 22 },
-  { section: 'subjects', text: '1', code: 18 },
+  { section: 'subjects', text: '6', code: 22 },
+  { section: 'data', text: '7', code: 26 },
+  { section: 'map', text: '1', code: 18 },
 ];
 
 const EXPORT_STATE = "document.querySelector('[data-export]')?.dataset.export";
@@ -1653,6 +1672,810 @@ async function checkCancelledExport(app: App): Promise<void> {
 }
 
 /**
+ * A deterministic stand-in for an OpenAI-compatible server on loopback. WebKit connects to loopback
+ * addresses itself, past the proxy, so this server sees the Tutor's requests and the trap does not.
+ */
+const MOCK_PORT = 47812;
+const MOCK_ORIGIN = `http://127.0.0.1:${MOCK_PORT}`;
+const MOCK_PATH = '/v1/chat/completions';
+const MOCK_MODEL = 'mock-tutor-1';
+/** `keyAccountOf` in src/domain/tutor/provider.ts. */
+const KEY_ACCOUNT = `custom:${MOCK_ORIGIN}`;
+/** `TEST_PROMPT` in src/app/tutor-session.ts. */
+const TEST_QUESTION = 'Say OK.';
+/** The tasks of `BUTTON_STYLES` in src/domain/tutor/build-prompt.ts. */
+const BUTTON_TASKS = {
+  simpler: 'Explain it again in a simpler way.',
+  example: 'Explain it with one worked example.',
+  analogy: 'Explain it with one analogy.',
+} as const;
+type MockRequestKind = keyof typeof BUTTON_TASKS | 'question';
+
+const MOCK_TEXTS: Record<MockRequestKind, LocalizedText> = {
+  question: {
+    pl: 'W skrócie: {term} to tu najważniejsze pojęcie.',
+    en: 'In short: {term} is the key idea here.',
+  },
+  simpler: {
+    pl: 'Prościej: {term} mówi, jak bardzo coś zaskakuje. Czy to jasne?',
+    en: 'Put simply: {term} tells how surprising something is. Is that clear?',
+  },
+  example: {
+    pl: 'Przykład: 1. Rzucamy monetą 10 razy. 2. Patrzymy na {term}. 3. Wynik mówi, co dalej.',
+    en: 'Example: 1. Toss a coin 10 times. 2. Look at the {term}. 3. The result says what next.',
+  },
+  analogy: {
+    pl: 'Analogia: {term} działa jak czujnik dymu, a ta analogia ma swoje granice.',
+    en: 'Analogy: the {term} works like a smoke alarm, and the analogy has its limits.',
+  },
+};
+
+interface MockRequest {
+  readonly method: string;
+  readonly path: string;
+  readonly host: string;
+  /** Holds the API key, so it is only ever compared. */
+  readonly authorization: string | null;
+  readonly body: string;
+}
+
+interface MockAnswer {
+  readonly content: string;
+  /** The glossary term that the answer names. */
+  readonly named: string | null;
+}
+
+/** What a model would answer, worked out from the request alone: the same body, the same answer. */
+function mockAnswer(body: string): MockAnswer {
+  const messages: { role: string; content: string }[] = JSON.parse(body).messages;
+  const system = messages.find(({ role }) => role === 'system')?.content ?? '';
+  const last = messages.findLast(({ role }) => role === 'user')?.content ?? '';
+  if (last === TEST_QUESTION) return { content: 'OK', named: null };
+  const section = (title: string) =>
+    system.split('\n## ').find((part) => part.startsWith(`${title}\n`)) ?? '';
+  const locale: Locale = section('Language').includes('English') ? 'en' : 'pl';
+  const kind =
+    (Object.keys(BUTTON_TASKS) as (keyof typeof BUTTON_TASKS)[]).find((name) =>
+      last.includes(BUTTON_TASKS[name]),
+    ) ?? 'question';
+  const question = (
+    kind === 'question' ? last : (/The question was: "(.*)"/.exec(last)?.[1] ?? '')
+  ).toLowerCase();
+  const topic =
+    [...section('Topic ids').matchAll(/^- ([a-z0-9-]+): (.+)$/gm)].find(([, , title = '']) =>
+      question.includes(title.toLowerCase()),
+    )?.[1] ?? null;
+  // A topic ends with the list of its terms, `- term: definition`.
+  const blocks = section('Knowledge base').split('\n### ').slice(1);
+  const block = topic === null ? blocks[0] : blocks.find((part) => part.includes(`(${topic})`));
+  const terms = block?.trimEnd().split('\n\n').at(-1) ?? '';
+  const named = /^- (.+?): /.exec(terms)?.[1] ?? null;
+  const text = MOCK_TEXTS[kind][locale].replace('{term}', named ?? '');
+  return { content: `topic: ${topic ?? 'none'}\n\n${text}`, named };
+}
+
+/** The text that the Tutor stores and shows for an answer of the mock. */
+const shownAnswer = (body: string) => mockAnswer(body).content.split('\n\n').slice(1).join('\n\n');
+
+async function startMock(requests: MockRequest[]): Promise<HttpServer> {
+  const server = createHttpServer((request, response) => {
+    let body = '';
+    request.setEncoding('utf8');
+    request.on('data', (chunk: string) => {
+      body += chunk;
+    });
+    request.on('end', () => {
+      const { method = '', url: path = '', headers } = request;
+      requests.push({
+        method,
+        path,
+        host: headers.host ?? '',
+        authorization: headers.authorization ?? null,
+        body,
+      });
+      response.setHeader('Access-Control-Allow-Origin', headers.origin ?? '*');
+      response.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
+      response.setHeader('Access-Control-Allow-Methods', 'POST');
+      if (method === 'OPTIONS' && path === MOCK_PATH) {
+        response.writeHead(204).end();
+        return;
+      }
+      let answer: MockAnswer | null = null;
+      try {
+        answer = method === 'POST' && path === MOCK_PATH ? mockAnswer(body) : null;
+      } catch {
+        answer = null;
+      }
+      if (answer === null) {
+        response.writeHead(400).end();
+        return;
+      }
+      const message = { role: 'assistant', content: answer.content };
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ choices: [{ message, finish_reason: 'stop' }] }));
+    });
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(MOCK_PORT, '127.0.0.1', resolve);
+  });
+  return server;
+}
+
+const posted = (requests: readonly MockRequest[]) =>
+  requests.filter(({ method }) => method === 'POST');
+
+/**
+ * Made up for each run, without any prefix that `redactApiKeys` knows, so only the comparison with
+ * the saved key can catch it. No hex id or UUID holds these letters.
+ */
+function madeUpKey(): string {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZghjkmnpqrstuvwxyz';
+  return `mmv${Array.from({ length: 40 }, () => letters[randomInt(letters.length)]).join('')}`;
+}
+
+/** `ApiKeySecret.isIn` looks for the same pieces. */
+const holdsKey = (text: string, key: string) =>
+  Array.from({ length: key.length - 7 }, (_, start) => key.slice(start, start + 8)).some((piece) =>
+    text.includes(piece),
+  );
+
+/** Every file of the app's data, the write-ahead log included, and every table. */
+function placesWithKey(key: string): string[] {
+  const files = readdirSync(APP_DATA, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  const sqlite = new DatabaseSync(join(APP_DATA, 'mindmap.db'), { readOnly: true });
+  try {
+    const tables = sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all()
+      .map(({ name }) => String(name));
+    return [
+      ...files.filter((file) => holdsKey(readFileSync(file, 'latin1'), key)),
+      ...tables
+        .filter((table) =>
+          holdsKey(JSON.stringify(sqlite.prepare(`SELECT * FROM "${table}"`).all()), key),
+        )
+        .map((table) => `table ${table}`),
+    ];
+  } finally {
+    sqlite.close();
+  }
+}
+
+/** The verify build stores keys under its own identifier, never under the real app's. */
+const KEYCHAIN_ENTRY = ['-s', IDENTIFIER, '-a', KEY_ACCOUNT];
+
+/** By the exit code alone. Without `-g` or `-w` the tool prints no secret, and its output is dropped. */
+function isKeyInKeychain(): boolean {
+  return (
+    spawnSync('/usr/bin/security', ['find-generic-password', ...KEYCHAIN_ENTRY], {
+      stdio: 'ignore',
+    }).status === 0
+  );
+}
+
+function deleteKeyFromKeychain(): void {
+  spawnSync('/usr/bin/security', ['delete-generic-password', ...KEYCHAIN_ENTRY], {
+    stdio: 'ignore',
+  });
+}
+
+/**
+ * Pastes the key with a real Command+V at the caret, so that no command to the app holds the key and
+ * no error message can print it. Puts the user's clipboard back afterwards.
+ */
+async function pasteKey(app: App, field: string, key: string, caret?: number): Promise<void> {
+  const length = await app.evaluate<number>(`${field}.value.length`);
+  await app.evaluate(`(() => {
+    const field = ${field};
+    field.focus();
+    field.setSelectionRange(${caret ?? length}, ${caret ?? length});
+  })()`);
+  const saved = spawnSync('/usr/bin/pbpaste').stdout;
+  spawnSync('/usr/bin/pbcopy', { input: key });
+  try {
+    await app.send(PASTE);
+    await app.waitForValue(`${field}.value.length`, length + key.length);
+  } finally {
+    spawnSync('/usr/bin/pbcopy', { input: saved });
+  }
+}
+
+const TUTOR_SUBJECT = 'statistics';
+const FALLBACK_SUBJECT = 'microeconomics';
+const PINNED_BY_MODEL = 'hypothesis-testing';
+/** Only `matched` names the title of a topic, and the mock links only such questions to a topic. */
+const QUESTIONS = {
+  unmatched: {
+    pl: 'Jak bardzo rozrzucone są wyniki w mojej próbie?',
+    en: 'How spread out are the results in my sample?',
+  },
+  matched: {
+    pl: 'Na czym polega testowanie hipotez i co mówi wartość p?',
+    en: 'What is hypothesis testing and what does the p-value say?',
+  },
+  elsewhere: {
+    pl: 'Dlaczego ceny w sklepie rosną zimą?',
+    en: 'Why do prices in the shop go up in winter?',
+  },
+} satisfies Record<string, LocalizedText>;
+const KEY_3 = { command: 'key', text: '3', code: 20, mod: true } as const;
+const PASTE = { command: 'key', text: 'v', code: 9, mod: true } as const;
+
+const TUTOR_STATUS = "document.querySelector('[data-tutor-status]')?.dataset.tutorStatus";
+const TUTOR_VIEW = "document.querySelector('[data-tutor-view]')?.dataset.tutorView";
+const EXCHANGE = "document.querySelector('[data-exchange]')?.dataset.exchange";
+const MOOD = "document.querySelector('img[data-professor]')?.dataset.professor";
+const STATUS_CARD = "document.querySelector('[data-status-card]')?.dataset.statusCard ?? null";
+const PINNED = "document.querySelector('[data-pinned-topic]')?.dataset.pinnedTopic ?? null";
+const CHIP_KIND = "document.querySelector('[data-chips]')?.dataset.chips ?? null";
+const CHIP_IDS =
+  "[...document.querySelectorAll('[data-topic-chip]')].map((chip) => chip.dataset.topicChip)";
+const MESSAGE_COUNT = "document.querySelectorAll('[data-message]').length";
+const QUIZ_POSITION = "document.querySelector('[data-quiz]')?.dataset.position ?? null";
+const QUIZ_ANSWERS =
+  "[...document.querySelectorAll('[data-quiz-answer]')].map((answer) => answer.dataset.quizAnswer)";
+const FAILURE = "document.querySelector('[data-tutor-failure]')?.dataset.tutorFailure ?? null";
+const KEY_STATUS = "document.querySelector('[data-key-status]')?.dataset.keyStatus";
+const KEY_RESULT = "document.querySelector('[data-key-result]')?.dataset.keyResult";
+const QUESTION_FIELD = `document.querySelector('[data-action="tutor-question"]')`;
+const KEY_FIELD = `document.querySelector('[data-action="api-key"]')`;
+const LAST_MESSAGE = 'li[data-message]:last-of-type';
+const SHOWN_MESSAGES = `[...document.querySelectorAll('[data-message]')].map((message) => ({
+  role: message.dataset.role,
+  request: message.dataset.request ?? null,
+  sentAt: Number(message.dataset.sentAt),
+  text: message.innerText,
+}))`;
+
+interface ShownMessage {
+  readonly role: string;
+  readonly request: string | null;
+  readonly sentAt: number;
+  readonly text: string;
+}
+
+async function openTutor(app: App, subjectId: string): Promise<void> {
+  await goTo(app, 'subjects');
+  await app.click(`button[data-subject-id="${subjectId}"]`);
+  await app.waitForScreen('map');
+  await goTo(app, 'tutor');
+}
+
+/** Opens the Tutor of a subject with the real Command+3. */
+async function pressTutorKey(app: App, subjectId: string): Promise<void> {
+  await goTo(app, 'subjects');
+  await app.click(`button[data-subject-id="${subjectId}"]`);
+  await app.waitForScreen('map');
+  await app.send(KEY_3);
+  await app.waitForScreen('tutor');
+}
+
+async function sendQuestion(app: App, text: string): Promise<void> {
+  await typeInto(app, 'tutor-question', text);
+  await app.click('[data-action="send-question"]');
+}
+
+/** Waits for the question and the answer to be on the screen. */
+async function askTutor(app: App, text: string): Promise<void> {
+  const count = await app.evaluate<number>(MESSAGE_COUNT);
+  await sendQuestion(app, text);
+  await app.waitForValue(`${MESSAGE_COUNT} === ${count + 2} && ${EXCHANGE} === 'idle'`, true);
+}
+
+const threadOf = (subjectId: string) =>
+  query(TABLES.threads).find(({ subject_id }) => subject_id === subjectId);
+const messagesOf = (subjectId: string) =>
+  query(TABLES.messages).filter(({ thread_id }) => thread_id === threadOf(subjectId)?.id);
+/** The questions of the subject's latest quiz, in order. */
+function latestQuiz(subjectId: string): Record<string, unknown>[] {
+  const questions = query(TABLES.questions).filter(
+    ({ thread_id }) => thread_id === threadOf(subjectId)?.id,
+  );
+  const askedAt = Math.max(...questions.map(({ asked_at }) => Number(asked_at)));
+  return questions.filter(({ asked_at }) => Number(asked_at) === askedAt);
+}
+
+interface Glossary {
+  readonly terms: readonly { id: string; term: LocalizedText; definition: LocalizedText }[];
+}
+const glossaryOf = (subjectId: string): Glossary =>
+  readJson(join(STARTER_KB, subjectId, 'glossary.json'));
+
+/** The flow of one student, in Polish, against the mock. Leaves the key saved for the restart. */
+async function checkTutor(
+  app: App,
+  key: string,
+  mock: MockRequest[],
+  exportPath: string,
+): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await goTo(app, 'data');
+  const singleKeys = await app.evaluate<string>(
+    `document.querySelector('[data-single-keys="true"]').ariaPressed`,
+  );
+  await pressTutorKey(app, TUTOR_SUBJECT);
+  const moods = [await app.evaluate<string>(MOOD)];
+  const seeMood = async (mood: string) => {
+    await app.waitForValue(MOOD, mood);
+    moods.push(mood);
+  };
+  await checkProviderSettings(app, key, mock);
+  await checkTypingGuard(app, singleKeys);
+  await checkTopics(app, mock);
+  await seeMood('explaining');
+  await checkButtons(app, mock);
+  await checkTermPopover(app, mock);
+  await checkQuiz(app, mock, seeMood);
+  check(
+    'the Professor changes with the state of the Tutor',
+    isDeepStrictEqual(moods, ['neutral', 'explaining', 'quiz_challenging', 'encouraging']),
+    moods.join(', then '),
+  );
+  await checkPastedKey(app, key, mock);
+  await openTutor(app, FALLBACK_SUBJECT);
+  await askTutor(app, QUESTIONS.elsewhere.pl);
+  await app.waitForValue(CHIP_KIND, 'fallback');
+  await checkTutorExport(app, key, exportPath);
+}
+
+async function checkProviderSettings(app: App, key: string, mock: MockRequest[]): Promise<void> {
+  await app.waitForValue(TUTOR_STATUS, 'off');
+  await app.click('[data-action="tutor-provider"]');
+  await app.waitForValue(TUTOR_VIEW, 'provider');
+  await app.click('[data-provider-choice="custom"]');
+  await app.waitForValue(
+    `document.querySelector('[data-provider-choice="custom"]').ariaPressed`,
+    'true',
+  );
+  await typeInto(app, 'provider-base-url', `${MOCK_ORIGIN}/v1`);
+  await typeInto(app, 'provider-model', MOCK_MODEL);
+  await app.click('[data-action="save-provider"]');
+  await app.waitForValue("document.querySelector('[data-provider-saved]') !== null", true);
+  const [row, ...more] = query(TABLES.provider);
+  check(
+    'the provider chosen in the Tutor is saved in SQLite',
+    more.length === 0 &&
+      row?.provider === 'custom' &&
+      row.model === MOCK_MODEL &&
+      row.base_url === `${MOCK_ORIGIN}/v1`,
+    JSON.stringify(row),
+  );
+
+  await app.waitForValue(KEY_STATUS, 'missing');
+  const type = await app.evaluate<string>(`${KEY_FIELD}.type`);
+  await pasteKey(app, KEY_FIELD, key);
+  const isPasted = (await app.evaluate<string>(`${KEY_FIELD}.value`)) === key;
+  await app.click('[data-action="save-key"]');
+  await app.waitForValue(KEY_RESULT, 'saved');
+  await app.waitForValue(KEY_STATUS, 'saved');
+  const isCleared = (await app.evaluate<string>(`${KEY_FIELD}.value`)) === '';
+  const leaks = placesWithKey(key);
+  check(
+    'a key without a known prefix is pasted masked, saved in the keychain and nowhere in SQLite',
+    type === 'password' && isPasted && isCleared && isKeyInKeychain() && leaks.length === 0,
+    `type="${type}", keychain entry for ${KEY_ACCOUNT}, ${
+      leaks.length === 0 ? 'no 8-character piece in the app data' : `pieces in ${leaks.join(', ')}`
+    }`,
+  );
+  await photographStep(app, 'tutor-provider');
+
+  const sent = mock.length;
+  await app.click('[data-action="test-connection"]');
+  await app.waitForValue("document.querySelector('[data-test-result]').dataset.testResult", 'ok');
+  const tests = posted(mock.slice(sent));
+  const hasKey = tests[0]?.authorization === `Bearer ${key}`;
+  check(
+    'Test connection reaches the mock with the saved key',
+    tests.length === 1 && hasKey && tests[0]?.body.includes(TEST_QUESTION) === true,
+    `${tests.length} request, Authorization ${hasKey ? 'holds' : 'lacks'} the key from the keychain`,
+  );
+}
+
+/** Bare shortcuts stay off in both text fields of the Tutor. */
+async function checkTypingGuard(app: App, singleKeys: string): Promise<void> {
+  const progress = query(TABLES.progress);
+  const typed = [KEYS.again, KEYS.hard, KEYS.good, KEYS.easy, KEYS.f, KEYS.z, KEYS.h, KEYS.space];
+  const places: string[] = [];
+  for (const { field, action, view } of [
+    { field: KEY_FIELD, action: 'api-key', view: 'provider' },
+    { field: QUESTION_FIELD, action: 'tutor-question', view: 'chat' },
+  ]) {
+    if ((await app.evaluate<string>(TUTOR_VIEW)) !== view) {
+      await app.click(`[data-action="tutor-${view === 'chat' ? 'chat' : 'provider'}"]`);
+      await app.waitForValue(TUTOR_VIEW, view);
+    }
+    await app.evaluate(`${field}.focus()`);
+    for (const key of typed) await app.send(key);
+    await app.waitForValue(`${field}.value`, '1234fzh ');
+    places.push(
+      `${await app.evaluate<string>("document.querySelector('main').dataset.screen")}/${await app.evaluate<string>(TUTOR_VIEW)}`,
+    );
+    await typeInto(app, action, '');
+  }
+  await app.waitForValue(TUTOR_STATUS, 'ready');
+  check(
+    'keys typed into the API key and the question are only text',
+    singleKeys === 'true' &&
+      isDeepStrictEqual(places, ['tutor/provider', 'tutor/chat']) &&
+      isDeepStrictEqual(query(TABLES.progress), progress),
+    `single-key shortcuts on, "1234fzh " in both fields, ${places.join(' and ')}, 0 new reviews`,
+  );
+}
+
+async function checkTopics(app: App, mock: MockRequest[]): Promise<void> {
+  await askTutor(app, QUESTIONS.unmatched.pl);
+  const answer = mockAnswer(posted(mock).at(-1)?.body ?? '{}').content;
+  const kind = await app.evaluate<string | null>(CHIP_KIND);
+  const ids = await app.evaluate<string[]>(CHIP_IDS);
+  const pinnedBefore = await app.evaluate<string | null>(PINNED);
+  const savedBefore = threadOf(TUTOR_SUBJECT)?.topic_id;
+  await photographStep(app, 'tutor-fallback');
+  const chosen = ids.find((id) => id !== PINNED_BY_MODEL) ?? '';
+  await app.click(`[data-topic-chip="${chosen}"]`);
+  await app.waitForValue(PINNED, chosen);
+  const saved = await waitFor(
+    'the pinned topic to be saved',
+    () => threadOf(TUTOR_SUBJECT)?.topic_id,
+    (id) => id === chosen,
+  );
+  check(
+    'an unmatched question offers 2 or 3 topics, and a click pins one',
+    answer.startsWith('topic: none\n') &&
+      kind === 'fallback' &&
+      ids.length >= 2 &&
+      ids.length <= 3 &&
+      pinnedBefore === null &&
+      savedBefore === null,
+    `${ids.join(', ')}; ${chosen} is pinned and tutor_threads.topic_id = "${saved}"`,
+  );
+
+  await askTutor(app, QUESTIONS.matched.pl);
+  await app.waitForValue(PINNED, PINNED_BY_MODEL);
+  const related = await app.evaluate<string | null>(CHIP_KIND);
+  const topicId = threadOf(TUTOR_SUBJECT)?.topic_id;
+  check(
+    'a question the model links to a topic pins that topic',
+    topicId === PINNED_BY_MODEL && related === 'related',
+    `tutor_threads.topic_id = "${topicId}", the other topics become ${related} chips`,
+  );
+  await photographStep(app, 'tutor-pinned');
+}
+
+async function checkButtons(app: App, mock: MockRequest[]): Promise<void> {
+  const problems: string[] = [];
+  for (const [request, task] of Object.entries(BUTTON_TASKS)) {
+    const sent = mock.length;
+    const count = await app.evaluate<number>(MESSAGE_COUNT);
+    await app.click(`[data-action="ask-${request}"]`);
+    await app.waitForValue(`${MESSAGE_COUNT} === ${count + 2} && ${EXCHANGE} === 'idle'`, true);
+    const requests = posted(mock.slice(sent));
+    const body = requests[0]?.body ?? '{}';
+    const asked: string =
+      JSON.parse(body).messages?.findLast(({ role }: { role: string }) => role === 'user')
+        ?.content ?? '';
+    const answer = shownAnswer(body);
+    const [question, reply] = messagesOf(TUTOR_SUBJECT).slice(-2);
+    const [shownQuestion, shownReply] = (await app.evaluate<ShownMessage[]>(SHOWN_MESSAGES)).slice(
+      -2,
+    );
+    const isRight =
+      requests.length === 1 &&
+      asked.includes(task) &&
+      question?.role === 'student' &&
+      question.request === request &&
+      reply?.role === 'tutor' &&
+      reply.text === answer &&
+      shownQuestion?.request === request &&
+      shownReply?.role === 'tutor' &&
+      shownReply.text.includes(answer);
+    if (!isRight) {
+      problems.push(
+        `${request}: ${requests.length} requests, saved ${question?.request} then ${reply?.role}`,
+      );
+    }
+  }
+  checkAll(
+    'Prościej, Na przykładzie and Analogia send their instructions and show the answers',
+    'each one request with its task, a student message with its request, the answer shown',
+    problems,
+  );
+  await photographStep(app, 'tutor-analogy');
+}
+
+async function checkTermPopover(app: App, mock: MockRequest[]): Promise<void> {
+  const named = mockAnswer(posted(mock).at(-1)?.body ?? '{}').named;
+  const term = glossaryOf(TUTOR_SUBJECT).terms.find(({ term: { pl } }) => pl === named);
+  if (term === undefined) throw new Error(`The mock named no term of the glossary: ${named}`);
+  const chip = `document.querySelector('${LAST_MESSAGE} [data-term-chip="${term.id}"]')`;
+  const popover = `document.querySelector('[data-term-popover="${term.id}"]')`;
+  await app.waitForValue(`${chip} !== null`, true);
+  const center = await app.evaluate<{ x: number; y: number }>(`(() => {
+    window.__chip = ${chip};
+    window.__chip.scrollIntoView({ block: 'center' });
+    const { x, y, width, height } = window.__chip.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  })()`);
+  await app.send({ command: 'click', ...center });
+  await app.waitForValue(`${popover} !== null`, true);
+  const opened = await app.evaluate<{
+    expanded: string;
+    controls: boolean;
+    role: string;
+    focused: boolean;
+    text: string;
+  }>(`(() => {
+    const box = ${popover};
+    return {
+      expanded: window.__chip.ariaExpanded,
+      controls: window.__chip.getAttribute('aria-controls') === box.id,
+      role: box.getAttribute('role'),
+      focused: box.contains(document.activeElement),
+      text: box.innerText,
+    };
+  })()`);
+  await photographStep(app, 'tutor-term');
+  await app.evaluate(`${popover}.focus()`);
+  await app.send(KEYS.escape);
+  await app.waitForValue(`${popover} === null`, true);
+  const isBack = await app.evaluate<boolean>(
+    `document.activeElement === window.__chip && window.__chip.ariaExpanded === 'false'`,
+  );
+  check(
+    'a term in an answer opens its definition, and Escape closes it and returns the focus',
+    opened.expanded === 'true' &&
+      opened.controls &&
+      opened.role === 'dialog' &&
+      opened.focused &&
+      opened.text.includes(term.definition.pl) &&
+      isBack,
+    `${term.id}: aria-expanded ${opened.expanded}, focus ${opened.focused ? 'in' : 'outside'} the popover, then ${isBack ? 'back on' : 'away from'} the term`,
+  );
+}
+
+async function checkQuiz(
+  app: App,
+  mock: MockRequest[],
+  seeMood: (mood: string) => Promise<void>,
+): Promise<void> {
+  const startedAt = Date.now();
+  const sent = mock.length;
+  const progress = query(TABLES.progress).length;
+  await sendQuestion(app, QUESTIONS.matched.pl);
+  await app.waitForValue(QUIZ_POSITION, '0');
+  await seeMood('quiz_challenging');
+  const [first, ...rest] = latestQuiz(TUTOR_SUBJECT);
+  check(
+    'asking an answered question again starts a quiz and asks the model nothing',
+    mock.length === sent && first !== undefined,
+    `${rest.length + 1} questions on ${[first, ...rest].map((question) => question?.term_id).join(', ')}, 0 requests`,
+  );
+  await photographStep(app, 'tutor-quiz');
+
+  const options: string[] = JSON.parse(String(first?.option_ids ?? '[]'));
+  const wrong = options.find((id) => id !== first?.term_id);
+  await app.click(`[data-quiz-option="${wrong}"]`);
+  await app.waitForValue(QUIZ_ANSWERS, ['wrong']);
+  const card = `term:${first?.term_id}`;
+  const row = await waitFor(
+    `the review of ${card}`,
+    () =>
+      query(TABLES.progress).find(
+        ({ subject_id, card_id }) => subject_id === TUTOR_SUBJECT && card_id === card,
+      ),
+    (found) => found !== undefined,
+  );
+  check(
+    'a wrong quiz answer is saved as an Again review of its term',
+    isReviewed(row, 1, startedAt) &&
+      isNear(Number(row?.mastery), masteryAfter(0.2, false)) &&
+      latestQuiz(TUTOR_SUBJECT)[0]?.chosen_id === wrong,
+    JSON.stringify(row),
+  );
+  await photographStep(app, 'tutor-quiz-wrong');
+
+  for (const [index, question] of rest.entries()) {
+    await app.click(`[data-quiz-option="${question.term_id}"]`);
+    await app.waitForValue(QUIZ_POSITION, index === rest.length - 1 ? 'done' : String(index + 2));
+  }
+  await seeMood('encouraging');
+  const answers = await app.evaluate<string[]>(QUIZ_ANSWERS);
+  check(
+    'a finished quiz shows every answer, and right answers add no review',
+    isDeepStrictEqual(answers, ['wrong', ...rest.map(() => 'right')]) &&
+      latestQuiz(TUTOR_SUBJECT).every(({ chosen_id }) => chosen_id !== null) &&
+      query(TABLES.progress).length === progress + 1,
+    `${answers.join(', ')}, data-position="done"`,
+  );
+  await photographStep(app, 'tutor-quiz-done');
+}
+
+/** Nothing of this is photographed, because the field holds the key. */
+async function checkPastedKey(app: App, key: string, mock: MockRequest[]): Promise<void> {
+  const sent = mock.length;
+  const messages = query(TABLES.messages).length;
+  const question = async () => app.evaluate<string>(`${QUESTION_FIELD}.value`);
+  await typeInto(app, 'tutor-question', '');
+  await pasteKey(app, QUESTION_FIELD, key);
+  const isPasted = (await question()) === key;
+  await app.click('[data-action="send-question"]');
+  await app.waitForValue(FAILURE, 'pasted-key');
+  const [before, after] = ['Czy mój klucz ', ' jest poprawny?'];
+  await typeInto(app, 'tutor-question', before + after);
+  await app.waitForValue(FAILURE, null);
+  await pasteKey(app, QUESTION_FIELD, key, before.length);
+  const isInside = (await question()) === before + key + after;
+  await app.click('[data-action="send-question"]');
+  await app.waitForValue(FAILURE, 'pasted-key');
+  const leaks = placesWithKey(key);
+  await typeInto(app, 'tutor-question', '');
+  check(
+    'a pasted API key and a sentence with it are blocked before they are saved or sent',
+    isPasted &&
+      isInside &&
+      mock.length === sent &&
+      query(TABLES.messages).length === messages &&
+      leaks.length === 0,
+    `Command+V ${isPasted && isInside ? 'pasted' : 'did not paste'} the key alone and in a sentence, data-tutor-failure="pasted-key" twice, ${mock.length - sent} requests, ${query(TABLES.messages).length - messages} new messages, ${leaks.length} places with a piece of the key`,
+  );
+}
+
+async function checkTutorExport(app: App, key: string, path: string): Promise<void> {
+  const file = await exportTo(app, path);
+  const database = readDatabase();
+  const expected = {
+    provider: { provider: 'custom', model: MOCK_MODEL, baseUrl: `${MOCK_ORIGIN}/v1` },
+    threads: database.threads.map((thread) => toThread(thread, database)),
+  };
+  const hasKey = holdsKey(readFileSync(path, 'utf8'), key);
+  check(
+    'the export holds the provider and every thread, and no piece of the API key',
+    file.schemaVersion === 5 && isDeepStrictEqual(file.tutor, expected) && !hasKey,
+    `${database.threads.length} threads, ${database.messages.length} messages, ${database.questions.length} quiz questions`,
+  );
+}
+
+async function checkTutorAfterRestart(app: App, saved: Database): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await pressTutorKey(app, TUTOR_SUBJECT);
+  await app.waitForValue(QUIZ_POSITION, 'done');
+  const thread = saved.threads.find(({ subject_id }) => subject_id === TUTOR_SUBJECT);
+  const expected = saved.messages
+    .filter(({ thread_id }) => thread_id === thread?.id)
+    .map(({ role, request, sent_at }) => ({ role, request, sentAt: sent_at }));
+  const shown = (await app.evaluate<ShownMessage[]>(SHOWN_MESSAGES)).map(
+    ({ role, request, sentAt }) => ({ role, request, sentAt }),
+  );
+  const pinned = await app.evaluate<string | null>(PINNED);
+  const answers = await app.evaluate<string[]>(QUIZ_ANSWERS);
+  await photographStep(app, 'tutor-after-restart');
+  await app.click('[data-action="tutor-provider"]');
+  await app.waitForValue(KEY_STATUS, 'saved');
+  check(
+    'the thread, its topic, the quiz answers and the saved key survive a restart',
+    isDeepStrictEqual(shown, expected) &&
+      pinned === thread?.topic_id &&
+      answers.length === latestQuiz(TUTOR_SUBJECT).length &&
+      answers.includes('wrong'),
+    `${shown.length} messages, pinned ${pinned}, quiz ${answers.join(' ')}, data-key-status="saved"`,
+  );
+}
+
+async function checkRemoveKey(app: App): Promise<void> {
+  await openTutor(app, TUTOR_SUBJECT);
+  await app.click('[data-action="tutor-provider"]');
+  await app.waitForValue(KEY_STATUS, 'saved');
+  await app.click('[data-action="remove-key"]');
+  await app.waitForValue(KEY_RESULT, 'removed');
+  await app.waitForValue(KEY_STATUS, 'missing');
+  check(
+    'Remove key deletes the key from the keychain',
+    !isKeyInKeychain(),
+    `no entry for ${KEY_ACCOUNT}`,
+  );
+}
+
+/** Without a provider the Tutor is off, and says so calmly. */
+async function checkTutorOff(app: App): Promise<void> {
+  await pressTutorKey(app, TUTOR_SUBJECT);
+  const shown = await app.evaluate<{
+    status: string;
+    card: string | null;
+    failure: string | null;
+    mood: string;
+    canAsk: boolean;
+  }>(`({
+    status: ${TUTOR_STATUS},
+    card: ${STATUS_CARD},
+    failure: ${FAILURE},
+    mood: ${MOOD},
+    canAsk: ${QUESTION_FIELD} !== null,
+  })`);
+  check(
+    'Command+3 opens the Tutor, which is off and calm without a provider',
+    isDeepStrictEqual(shown, {
+      status: 'off',
+      card: 'off',
+      failure: null,
+      mood: 'neutral',
+      canAsk: false,
+    }) && query(TABLES.provider).length === 0,
+    JSON.stringify(shown),
+  );
+}
+
+function checkMockTraffic(mock: readonly MockRequest[], trapped: readonly string[]): void {
+  const host = `127.0.0.1:${MOCK_PORT}`;
+  const elsewhere = mock.filter(
+    ({ method, path, host: to }) =>
+      !['OPTIONS', 'POST'].includes(method) || path !== MOCK_PATH || to !== host,
+  );
+  const posts = posted(mock).length;
+  checkAll(
+    'every request of the Tutor went to the loopback mock and nowhere else',
+    `${posts} POST and ${mock.length - posts} OPTIONS to ${MOCK_ORIGIN}${MOCK_PATH}, none at the trap`,
+    [
+      ...elsewhere.map(({ method, path, host: to }) => `${method} ${to}${path}`),
+      ...trapped.map((request) => `the trap caught ${request}`),
+    ],
+  );
+}
+
+/** Each opens a state of the Tutor again in every layout, so they run in this order. */
+const TUTOR_VIEWS: readonly View[] = [
+  {
+    name: 'tutor-provider',
+    open: async (app) => {
+      await openTutor(app, TUTOR_SUBJECT);
+      await app.click('[data-action="tutor-provider"]');
+      await app.waitForValue(KEY_STATUS, 'saved');
+    },
+  },
+  {
+    name: 'tutor-fallback',
+    open: async (app) => {
+      await openTutor(app, FALLBACK_SUBJECT);
+      await app.waitForValue(CHIP_KIND, 'fallback');
+    },
+  },
+  {
+    name: 'tutor-chat',
+    open: async (app) => {
+      await openTutor(app, TUTOR_SUBJECT);
+      const locale = await app.evaluate<Locale>('document.documentElement.lang');
+      await askTutor(app, QUESTIONS.matched[locale]);
+      await app.waitForValue(CHIP_KIND, 'related');
+      await app.click(`${LAST_MESSAGE} [data-term-chip]`);
+      await app.waitForValue("document.querySelector('[data-term-popover]') !== null", true);
+    },
+  },
+  {
+    name: 'tutor-quiz',
+    open: async (app) => {
+      await openTutor(app, TUTOR_SUBJECT);
+      const locale = await app.evaluate<Locale>('document.documentElement.lang');
+      await sendQuestion(app, QUESTIONS.matched[locale]);
+      await app.waitForValue(QUIZ_POSITION, '0');
+    },
+  },
+  {
+    name: 'tutor-quiz-done',
+    open: async (app) => {
+      const questions = latestQuiz(TUTOR_SUBJECT);
+      for (const [index, { term_id }] of questions.entries()) {
+        await app.click(`[data-quiz-option="${term_id}"]`);
+        await app.waitForValue(
+          QUIZ_POSITION,
+          index === questions.length - 1 ? 'done' : String(index + 1),
+        );
+      }
+    },
+  },
+];
+
+/**
  * Functions for the page. An input inside a label is judged by the label, because that is what the
  * user sees and clicks.
  */
@@ -1740,6 +2563,24 @@ const INSTALL_AUDIT = `(() => {
         style.getPropertyValue(\`border-\${side}-color\`) === faint,
     );
   };
+  const SIDES = ['top', 'right', 'bottom', 'left'];
+  /** MM-04: whole pixels of the 64x64 sprite, on bg-subtle, framed by the sprite alone. */
+  const professorProblems = (image) => {
+    const { width, height } = image.getBoundingClientRect();
+    const scale = width / 64;
+    const drawn = getComputedStyle(image);
+    const frame = getComputedStyle(image.parentElement);
+    return [
+      image.naturalWidth === 64 && image.naturalHeight === 64 ? '' : \`natural size \${image.naturalWidth}x\${image.naturalHeight}\`,
+      width === height && scale >= 1 && Number.isInteger(scale) && Number.isInteger(scale * devicePixelRatio)
+        ? '' : \`drawn at \${width}x\${height}\`,
+      drawn.imageRendering === (CSS.supports('image-rendering', 'pixelated') ? 'pixelated' : 'crisp-edges') ? '' : \`image-rendering \${drawn.imageRendering}\`,
+      drawn.display === 'block' ? '' : \`display \${drawn.display}\`,
+      SIDES.every((side) => frame.getPropertyValue(\`border-\${side}-width\`) === '0px') ? '' : 'a border',
+      SIDES.every((side) => frame.getPropertyValue(\`padding-\${side}\`) === '8px') ? '' : 'padding not 8px',
+      frame.backgroundColor === resolveColor('--osa-bg-subtle') ? '' : \`background \${frame.backgroundColor}\`,
+    ].filter(Boolean).map((problem) => \`Professor \${image.dataset.professor}: \${problem}\`);
+  };
   const hasFocusRing = (element) => {
     const { outlineStyle, outlineWidth, outlineOffset, outlineColor } = getComputedStyle(element);
     return (
@@ -1769,6 +2610,8 @@ const INSTALL_AUDIT = `(() => {
       dimmed: [...document.querySelectorAll('button[aria-disabled="true"]')]
         .filter((button) => getComputedStyle(button).opacity !== '0.48')
         .map(describe),
+      professor: [...document.querySelectorAll('img[data-professor]')].flatMap(professorProblems),
+      portraits: document.querySelectorAll('img[data-professor]').length,
     }),
     focusedControl: () => tabStops().indexOf(toTarget(document.activeElement)),
     controlCount: () => tabStops().length,
@@ -1781,6 +2624,26 @@ const INSTALL_AUDIT = `(() => {
       [...document.querySelectorAll('*')]
         .filter((element) => isVisible(element) && getComputedStyle(element).outlineStyle !== 'none')
         .map(describe),
+    /** Scrolls the screen to the newest message and lists what of the side column is out of view. */
+    sideOutOfView: (whole) => {
+      const main = document.querySelector('main');
+      main.scrollTo({ top: main.scrollHeight, behavior: 'instant' });
+      const side = document.querySelector('.tutor-side');
+      const clips = [main, side].map((element) => element.getBoundingClientRect());
+      const isInView = (element) => {
+        const { top, bottom } = element.getBoundingClientRect();
+        return clips.every((clip) => top >= clip.top - 0.5 && bottom <= clip.bottom + 0.5);
+      };
+      const pinned = document.querySelector('[data-pinned-topic]');
+      return {
+        scrolled: main.scrollTop > 0,
+        problems: [
+          isInView(document.querySelector('img[data-professor]')) ? '' : 'the Professor',
+          !whole || pinned === null || isInView(pinned) ? '' : 'the pinned topic',
+          !whole || side.scrollHeight <= side.clientHeight + 1 ? '' : 'the side column scrolls by itself',
+        ].filter(Boolean),
+      };
+    },
     centerOf: (selector) => {
       const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
       return { x: x + width / 2, y: y + height / 2 };
@@ -1796,6 +2659,8 @@ interface PageProblems {
   readonly ratings: string[];
   readonly risks: string[];
   readonly dimmed: string[];
+  readonly professor: string[];
+  readonly portraits: number;
 }
 
 async function openFreshExercise(app: App): Promise<void> {
@@ -1814,7 +2679,10 @@ async function typeLine(app: App, lines: Record<Locale, string>): Promise<void> 
   await typeInto(app, 'quick-add', lines[locale]);
 }
 
-const EMPTY_VIEWS: readonly View[] = [{ name: 'organizer-empty', open: openOrganizer }];
+const EMPTY_VIEWS: readonly View[] = [
+  { name: 'organizer-empty', open: openOrganizer },
+  { name: 'tutor-off', open: (app) => openTutor(app, TUTOR_SUBJECT) },
+];
 
 const VIEWS: readonly View[] = [
   { name: 'subjects', open: (app) => goTo(app, 'subjects') },
@@ -1952,11 +2820,15 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
     ratings: [] as string[],
     risks: [] as string[],
     dimmed: [] as string[],
+    professor: [] as string[],
+    side: [] as string[],
     ring: [] as string[],
     screenshots: [] as string[],
   };
   let screenshots = 0;
   let focusStops = 0;
+  let portraits = 0;
+  let scrolledThreads = 0;
   await app.evaluate(INSTALL_AUDIT);
 
   for (const layout of LAYOUTS) {
@@ -1975,8 +2847,18 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
         'ratings',
         'risks',
         'dimmed',
+        'professor',
       ] as const) {
         problems[kind].push(...found[kind].map((problem) => `${name}: ${problem}`));
+      }
+      portraits += found.portraits;
+      if (found.portraits > 0) {
+        // At the minimum size the side column may scroll by itself, but the Professor stays.
+        const side = await app.evaluate<{ scrolled: boolean; problems: string[] }>(
+          `window.__audit.sideOutOfView(${width !== MIN_WIDTH})`,
+        );
+        if (side.scrolled) scrolledThreads += 1;
+        problems.side.push(...side.problems.map((problem) => `${name}: ${problem} is out of view`));
       }
       if (width === MIN_WIDTH) continue;
 
@@ -1999,6 +2881,18 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
   checkAll(`rating buttons are 56px high and 8px apart${of}`, views, problems.ratings);
   checkAll(`risk bars show 8 countable segments, a glyph and words${of}`, views, problems.risks);
   checkAll(`controls that cannot be used are dimmed${of}`, views, problems.dimmed);
+  checkAll(
+    `the Professor is drawn in whole pixels on bg-subtle without a border${of}`,
+    `${portraits} portraits`,
+    problems.professor,
+  );
+  if (portraits > 0) {
+    checkAll(
+      `the Professor and the pinned topic stay in view at the bottom of a thread${of}`,
+      `${portraits} portraits, ${scrolledThreads} of them beside a scrolled thread`,
+      problems.side,
+    );
+  }
   checkAll(
     `Tab reaches every control and shows the focus ring${of}`,
     `${focusStops} stops in both themes`,
@@ -2028,10 +2922,11 @@ async function applyLayout(app: App, { width, height, theme, locale }: Layout): 
   await choose(app, 'locale', locale);
 }
 
-/** Waits until fonts are in and no transition is running, so measurements and images are final. */
+/** Waits until fonts and images are in and no transition runs, so measurements and images are final. */
 async function settle(app: App): Promise<void> {
   await app.waitForValue(
     `document.fonts.status === 'loaded' &&
+      [...document.images].every((image) => image.complete) &&
       document.getAnimations().every((animation) => animation.playState !== 'running')`,
     true,
   );
@@ -2040,13 +2935,54 @@ async function settle(app: App): Promise<void> {
 /** Returns the size of the saved image in pixels. */
 async function saveScreenshot(app: App, name: string, { width, height }: Layout): Promise<string> {
   const path = join(ARTIFACTS, `${name}.png`);
+  const readSize = () => {
+    const header = readFileSync(path).subarray(16, 24);
+    return `${header.readUInt32BE(0)}x${header.readUInt32BE(4)}`;
+  };
   // A scripted click leaves a focus ring that a mouse user would not see.
   await app.evaluate('document.activeElement.blur()');
   await app.send({ command: 'snapshot', path });
   // A Retina display gives two pixels per CSS pixel.
-  spawnSync('/usr/bin/sips', ['--resampleHeightWidth', String(height), String(width), path]);
-  const header = readFileSync(path).subarray(16, 24);
-  return `${header.readUInt32BE(0)}x${header.readUInt32BE(4)}`;
+  if (readSize() === `${2 * width}x${2 * height}`) halveImage(path);
+  return readSize();
+}
+
+/**
+ * Averages every 2x2 block of a PNG into one pixel. `sips --resampleHeightWidth` would sharpen across
+ * the blocks and draw halos around the Professor's pixels.
+ */
+function halveImage(path: string): void {
+  const bitmap = `${path}.bmp`;
+  spawnSync('/usr/bin/sips', ['--setProperty', 'format', 'bmp', path, '--out', bitmap]);
+  const source = readFileSync(bitmap);
+  const start = source.readUInt32LE(10);
+  const width = source.readInt32LE(18);
+  const height = source.readInt32LE(22);
+  const channels = source.readUInt16LE(28) / 8;
+  const stride = Math.ceil((width * channels) / 4) * 4;
+  const halfStride = Math.ceil(((width / 2) * channels) / 4) * 4;
+  const rows = Math.abs(height) / 2;
+  const half = Buffer.alloc(start + halfStride * rows);
+  source.copy(half, 0, 0, start);
+  half.writeUInt32LE(half.length, 2);
+  half.writeInt32LE(width / 2, 18);
+  half.writeInt32LE(height / 2, 22);
+  half.writeUInt32LE(halfStride * rows, 34);
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < (width / 2) * channels; x += 1) {
+      const left = start + 2 * y * stride + 2 * x - (x % channels);
+      const right = left + channels;
+      const sum =
+        source.readUInt8(left) +
+        source.readUInt8(right) +
+        source.readUInt8(left + stride) +
+        source.readUInt8(right + stride);
+      half.writeUInt8(Math.round(sum / 4), start + y * halfStride + x);
+    }
+  }
+  writeFileSync(bitmap, half);
+  spawnSync('/usr/bin/sips', ['--setProperty', 'format', 'png', bitmap, '--out', path]);
+  rmSync(bitmap);
 }
 
 async function tabThrough(app: App): Promise<{ stops: number; problems: string[] }> {
@@ -2115,7 +3051,7 @@ async function checkShortcuts(app: App): Promise<void> {
     await app.waitForScreen(section);
   }
   check(
-    'Command+1 to Command+6 open the six sections',
+    'Command+1 to Command+7 open the seven sections',
     true,
     SECTION_KEYS.map(({ section }) => section).join(', '),
   );
@@ -2231,9 +3167,9 @@ async function checkSingleKeysOff(app: App): Promise<void> {
     mentions === 0,
     `1 hint from the button, ${mentions} mentions`,
   );
-  await app.send({ command: 'key', text: '6', code: 22, mod: true });
+  await app.send({ command: 'key', text: '7', code: 26, mod: true });
   await app.waitForScreen('data');
-  check('arrows, Escape and Command+6 work with single-key shortcuts off', true, 'all acted');
+  check('arrows, Escape and Command+7 work with single-key shortcuts off', true, 'all acted');
 }
 
 /** Wheel events are scripted, because AppKit offers no way to make a pinch. */
@@ -2328,6 +3264,10 @@ async function main(): Promise<void> {
 
   const requests: string[] = [];
   const trap = await startTrap(requests);
+  const mock: MockRequest[] = [];
+  const mockServer = await startMock(mock);
+  // A key left by a run that broke off belongs to an older build, which macOS would ask about.
+  deleteKeyFromKeychain();
   try {
     checkSandbox();
 
@@ -2366,9 +3306,10 @@ async function main(): Promise<void> {
     );
 
     rmSync(APP_DATA, { recursive: true });
-    await runApp('empty organizer', null, (app) =>
-      checkLayouts(app, exported, EMPTY_VIEWS, ' without deadlines'),
-    );
+    await runApp('empty install', null, async (app) => {
+      await checkTutorOff(app);
+      await checkLayouts(app, exported, EMPTY_VIEWS, ' on an empty install');
+    });
 
     rmSync(APP_DATA, { recursive: true });
     const secondExportPath = join(ARTIFACTS, 'export-after-import.json');
@@ -2396,7 +3337,31 @@ async function main(): Promise<void> {
       await checkFonts(app);
       await checkCanary(app, requests);
     });
+    check(
+      'no request reached the loopback mock while offline',
+      mock.length === 0,
+      `${mock.length} at ${MOCK_ORIGIN}`,
+    );
+
+    // The Tutor against the mock. The canary is the only request the trap may hold.
+    const trapped = requests.length;
+    rmSync(APP_DATA, { recursive: true });
+    const key = madeUpKey();
+    const tutorExportPath = join(ARTIFACTS, 'export-tutor.json');
+    await runApp('Tutor with a mock model', tutorExportPath, (app) =>
+      checkTutor(app, key, mock, tutorExportPath),
+    );
+    const tutorSaved = readDatabase();
+    await runApp('Tutor after a restart', null, async (app) => {
+      await checkTutorAfterRestart(app, tutorSaved);
+      await checkLayouts(app, exported, TUTOR_VIEWS, ' in the Tutor');
+      await checkRemoveKey(app);
+    });
+    checkMockTraffic(mock, requests.slice(trapped));
   } finally {
+    if (isKeyInKeychain()) deleteKeyFromKeychain();
+    mockServer.closeAllConnections();
+    mockServer.close();
     trap.close();
     writeFileSync(join(ARTIFACTS, 'report.json'), `${JSON.stringify({ checks }, null, 2)}\n`);
   }
