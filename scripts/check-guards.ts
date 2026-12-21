@@ -184,7 +184,7 @@ const VIOLATIONS: readonly Violation[] = [
     tool: 'imports',
     file: 'src/files/violation.ts',
     content: "export { readSetting } from '../storage/settings';\n",
-    expected: ['files-imports', 'Fix: src/files/ only hands finished text'],
+    expected: ['files-imports', 'Fix: src/files/ only talks to the native file dialogs'],
   },
   {
     name: 'src/files/ imported in src/kb/',
@@ -252,6 +252,48 @@ const VIOLATIONS: readonly Violation[] = [
     content: "export type { OrganizerEntry } from '../organizer/entry';\n",
     expected: ['student-data-in-kb', 'Fix: keep them in src/storage/'],
   },
+  {
+    name: 'flashcards imported in src/domain/kb-contrib/',
+    tool: 'imports',
+    file: 'src/domain/kb-contrib/violation.ts',
+    content: "export type { Flashcard } from '../kb-intake/study-set';\n",
+    expected: ['course-material-in-kb', 'Fix: have src/app/ call studySetContribution'],
+  },
+  {
+    name: 'course material imported in src/kb/',
+    tool: 'imports',
+    file: 'src/kb/violation.ts',
+    content: "export type { SourceDocument } from '../domain/kb-intake/source-document';\n",
+    expected: ['course-material-in-kb', 'Fix: have src/app/ call studySetContribution'],
+  },
+  {
+    name: 'course material reached from src/kb/ through another module',
+    tool: 'imports',
+    file: 'src/domain/decoding/decoder.ts',
+    content: (original) =>
+      `${original}\nexport type { SourceDocument } from '../kb-intake/source-document';\n`,
+    expected: [
+      'course-material-in-kb: src/kb/',
+      'course-material-in-kb: src/domain/kb-contrib/',
+      'Fix: have src/app/ call studySetContribution',
+    ],
+  },
+  ...(
+    [
+      ['storage', "export { readStudySets } from '../../storage/study-sets';\n"],
+      ['secrets', "export { getApiKey } from '../../secrets/keychain';\n"],
+      ['ai', "export { askModel } from '../../ai/ask-model';\n"],
+      ['github', "export { signIn } from '../../github/sign-in';\n"],
+    ] as const
+  ).map(
+    ([layer, content]): Violation => ({
+      name: `src/${layer}/ imported in src/domain/kb-intake/`,
+      tool: 'imports',
+      file: 'src/domain/kb-intake/violation.ts',
+      content,
+      expected: ['domain-imports: src/domain/kb-intake/', 'Fix: keep src/domain/ pure'],
+    }),
+  ),
   {
     name: 'src/storage/ imported in src/github/',
     tool: 'imports',

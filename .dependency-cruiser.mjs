@@ -39,7 +39,7 @@ const layers = {
   files: {
     mayImport: [],
     packages: ['@tauri-apps/api'],
-    fix: 'src/files/ only hands finished text to the native save dialog: build the text in src/app/ and pass it in.',
+    fix: 'src/files/ only talks to the native file dialogs: build the text to save, and read the text of a document, in src/app/ or src/domain/.',
   },
   ai: {
     mayImport: ['domain', 'secrets'],
@@ -109,6 +109,14 @@ export default {
       severity: 'error',
       from: { path: '^src/(?:kb|domain/kb-contrib)/' },
       to: { path: '^src/(?:storage|secrets|ai|github)/', reachable: true },
+    },
+    {
+      name: 'course-material-in-kb',
+      comment:
+        'Course material belongs to its authors, and flashcards made from it stay on the device, so published files must not reach them. Fix: have src/app/ call studySetContribution in src/domain/kb-intake/ and pass its files to src/kb/.',
+      severity: 'error',
+      from: { path: '^src/(?:kb|domain/kb-contrib)/' },
+      to: { path: '^src/domain/kb-intake/', reachable: true },
     },
     {
       name: 'ai-sdk-outside-ai',
