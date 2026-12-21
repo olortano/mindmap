@@ -168,6 +168,15 @@ describe('a contribution', () => {
     }
   });
 
+  it('names the student without the email address of the account', async () => {
+    const { github, server } = await fakeGithub();
+    await submit(server);
+    const author = { name: 'student', email: '1+student@users.noreply.github.com' };
+    expect(github.newCommits('student/mindmap-kb', BRANCH)).toMatchObject([
+      { author, committer: author },
+    ]);
+  });
+
   it('counts several additions of one kind', async () => {
     const [, term] = sampleDrafts;
     if (term?.content.kind !== 'term') throw new Error('expected a term');
@@ -334,7 +343,7 @@ describe('a run after one that stopped', () => {
     const files = expectOneContribution(github);
     const { result, sent } = await submit(server);
     expect(result).toEqual(pullRequest(3));
-    expect(sent.filter((line) => line.startsWith('POST') && line.endsWith('/pulls'))).toEqual([]);
+    expect(sent.filter(isWrite)).toEqual([]);
     expect(expectOneContribution(github)).toEqual(files);
   });
 
@@ -526,6 +535,10 @@ describe('what GitHub can answer', () => {
   it.each([
     ['a login with a path', replies(({ url }) => url === '/user', { login: '../olortano' })],
     ['the token as the login', replies(({ url }) => url === '/user', { login: GITHUB_TOKEN })],
+    [
+      'the token as the id',
+      replies(({ url }) => url === '/user', { login: 'a', id: GITHUB_TOKEN }),
+    ],
     ['no commit', replies(({ url }) => url.includes('/ref/'), { object: { sha: 'main' } })],
     [
       'a tree without its end',
@@ -615,7 +628,7 @@ describe('a connection that ends in the middle', () => {
       },
     });
     expect(result).toEqual(failure('cancelled'));
-    expect(steps.at(-1)).toBe(step === 'check' ? 'fork' : step);
+    expect(steps.at(-1)).toBe(step);
     expect(github.pullRequests).toEqual([]);
   });
 

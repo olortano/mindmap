@@ -60,7 +60,7 @@ export function submitContribution(
     onStep('account');
     const token = await readToken(environment, signal);
     const api = githubApi(token, environment, signal);
-    const login = textIn(await api.get('/user'), /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/, 'login');
+    const { login, author } = authorIn(await api.get('/user'));
 
     onStep('read-subject');
     const subject = await readPublishedSubject(api, subjectId);
@@ -76,23 +76,44 @@ export function submitContribution(
       return failed('secret-in-content');
     }
 
+    const branch = `contrib/${subjectId}-${new Date(startedAt).toISOString().replace(/\D/g, '')}`;
+    const head = `${login}:${branch}`;
+    // Its branch may hold later commits of the student or of a reviewer.
+    const open = await findPullRequest(api, head);
+    if (open !== null) return sentAs(open);
+
     onStep('fork');
     const repository = await ensureFork(api, login);
 
     onStep('branch');
-    const branch = `contrib/${subjectId}-${new Date(startedAt).toISOString().replace(/\D/g, '')}`;
     await ensureBranch(api, repository, branch, subject.commit, (ms) =>
       environment.wait(ms, signal),
     );
 
     const { title, body } = describeContribution(subjectId, drafts);
     onStep('commit');
-    await commitFiles(api, repository, branch, subject, files, title);
+    await commitFiles(api, repository, branch, subject, files, title, author);
 
     onStep('pull-request');
-    const url = await ensurePullRequest(api, `${login}:${branch}`, title, body);
-    return { ok: true, url, number: Number(url.slice(url.lastIndexOf('/') + 1)) };
+    return sentAs(await ensurePullRequest(api, head, title, body));
   });
+}
+
+function sentAs(url: string): SubmitResult {
+  return { ok: true, url, number: Number(url.slice(url.lastIndexOf('/') + 1)) };
+}
+
+interface Author {
+  readonly name: string;
+  readonly email: string;
+}
+
+function authorIn(user: unknown): { readonly login: string; readonly author: Author } {
+  const login = textIn(user, /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/, 'login');
+  const id = at(user, 'id');
+  if (!Number.isSafeInteger(id) || Number(id) < 1) throw new GithubStop(failed('bad-response'));
+  // Without an author, GitHub may publish the private email address of the student.
+  return { login, author: { name: login, email: `${id}+${login}@users.noreply.github.com` } };
 }
 
 async function readToken(
@@ -159,6 +180,7 @@ async function commitFiles(
   subject: PublishedSubject,
   files: readonly KbFile[],
   message: string,
+  author: Author,
 ): Promise<void> {
   const git = `/repos/${repository}/git`;
   const tree = await write('POST', `${git}/trees`, {
@@ -169,6 +191,8 @@ async function commitFiles(
     message,
     tree: shaIn(tree, 'sha'),
     parents: [subject.commit],
+    author,
+    committer: author,
   });
   await write('PATCH', `${git}/refs/heads/${branch}`, { sha: shaIn(commit, 'sha'), force: true });
 }
@@ -179,8 +203,6 @@ async function ensurePullRequest(
   title: string,
   body: string,
 ): Promise<string> {
-  const open = await findPullRequest(api, head);
-  if (open !== null) return open;
   const path = `/repos/${UPSTREAM.repository}/pulls`;
   const created = await api.ask('POST', path, { title, body, head, base: UPSTREAM.branch });
   if (created.ok) return addressOf(created.content);

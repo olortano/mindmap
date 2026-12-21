@@ -14,6 +14,8 @@ interface Commit {
   readonly tree: string;
   readonly parents: readonly string[];
   readonly message: string;
+  readonly author?: unknown;
+  readonly committer?: unknown;
 }
 
 interface Repository {
@@ -81,7 +83,7 @@ export class FakeGithub {
     return this.#history(this.#repository(fullName).refs.get(branch) ?? '')
       .filter((sha) => !published.includes(sha))
       .map((sha) => {
-        const { tree, parents, message } = this.#commit(sha);
+        const { tree, parents, message, author, committer } = this.#commit(sha);
         const before = this.#files(this.#commit(parents[0] ?? '').tree);
         const after = this.#files(tree);
         const paths = [...new Set([...Object.keys(before), ...Object.keys(after)])];
@@ -89,6 +91,8 @@ export class FakeGithub {
         return {
           message,
           parents,
+          author,
+          committer,
           files: Object.fromEntries(changed.map((path) => [path, after[path]])),
         };
       });
@@ -197,11 +201,12 @@ export class FakeGithub {
       return [201, { sha: this.#addTree(files), truncated: false }];
     }
     if (method === 'POST' && path === 'commits') {
-      const { tree, parents, message } = sent as unknown as Commit;
+      const { tree, parents, message, author, committer } = sent as unknown as Commit;
       if (!this.#trees.has(tree) || !parents.every((parent) => this.#commits.has(parent))) {
         return invalid('Tree SHA or parent does not exist');
       }
-      return [201, { sha: this.#addCommit({ tree, parents, message }), tree: { sha: tree } }];
+      const commit = { tree, parents, message, author, committer };
+      return [201, { sha: this.#addCommit(commit), tree: { sha: tree } }];
     }
     const sha = String(sent.sha);
     if (method === 'POST' && path === 'refs') {

@@ -15,6 +15,14 @@ pnpm check           # everything CI runs
 pnpm verify:offline  # boot the real app with the network cut off (macOS)
 ```
 
+### Additions as files
+
+Without a GitHub account, additions are written to `kb/contributions/<name>/` in the app data folder,
+in the layout of [mindmap-kb](https://github.com/olortano/mindmap-kb). `subject.json` and
+`glossary.json` are whole files based on the subject in the app. If mindmap-kb has changed since,
+merge these two by hand instead of copying them over. Sending to GitHub always builds on the current
+files.
+
 ### Sending additions to GitHub
 
 The app can propose additions to [mindmap-kb](https://github.com/olortano/mindmap-kb) as a pull
