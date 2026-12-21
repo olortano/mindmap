@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { type CivilDate, parseCivilDate } from '../domain/calendar/civil-date';
 import { createEntry, type EntryDraft } from '../domain/organizer/entry';
 import { recordReview } from '../domain/progress/card-progress';
+import { EMPTY_TUTOR } from '../domain/tutor/thread';
 import type { Locale } from '../i18n/translate';
 import { sampleSubject } from '../testing/sample-subject';
 import {
@@ -39,6 +40,7 @@ const saved = {
   progress: [],
   attempts: [],
   organizer: { entries: [createEntry(draft, 'a', NOW)], checks: [] },
+  tutor: EMPTY_TUTOR,
   locale: null,
   theme: null,
   singleKeys: null,

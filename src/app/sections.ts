@@ -1,2 +1,11 @@
-export const SECTIONS = ['subjects', 'map', 'review', 'organizer', 'glossary', 'data'] as const;
+/** In the order of the rail, so `Mod+1` to `Mod+7` follow it. The app opens on `subjects`. */
+export const SECTIONS = [
+  'map',
+  'review',
+  'tutor',
+  'organizer',
+  'glossary',
+  'subjects',
+  'data',
+] as const;
 export type Section = (typeof SECTIONS)[number];

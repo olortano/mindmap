@@ -10,6 +10,8 @@ import { outlineOf } from '../domain/knowledge/outline';
 import type { LocalizedText, Subject, Topic } from '../domain/knowledge/subject';
 import { applyChange, type OrganizerChange, type StudyCheck } from '../domain/organizer/entry';
 import { type CardProgress, progressOf } from '../domain/progress/card-progress';
+import type { ProviderSettings } from '../domain/tutor/provider';
+import type { TutorChange } from '../domain/tutor/thread';
 import type { ExportState, ImportState } from './data-transfer';
 import {
   type ExerciseAction,
@@ -40,6 +42,13 @@ import {
 import type { Section } from './sections';
 import type { Preference, SavedData, Session } from './session';
 import type { Shortcut } from './shortcuts';
+import {
+  startTutor,
+  type TutorAction,
+  type TutorScreen,
+  updateTutor,
+  withTutorChanges,
+} from './tutor-state';
 
 /** `recall` hides the explanation; in every later step it is open. */
 export type StudyStep = 'recall' | 'open' | 'saving' | 'failed';
@@ -70,6 +79,7 @@ export type Screen =
   | { readonly name: 'exercise'; readonly exercise: ExerciseState | null }
   | { readonly name: 'organizer'; readonly organizer: OrganizerState }
   | { readonly name: 'glossary'; readonly termId: string | null }
+  | { readonly name: 'tutor'; readonly tutor: TutorScreen }
   | { readonly name: 'data'; readonly exporting: ExportState; readonly importing: ImportState };
 
 export type Notice =
@@ -125,7 +135,17 @@ export type AppAction =
   | { readonly type: 'organizer-not-changed'; readonly change: OrganizerChange }
   | { readonly type: 'export'; readonly state: ExportState }
   | { readonly type: 'import'; readonly state: ImportState }
-  | { readonly type: 'reload'; readonly saved: SavedData };
+  | { readonly type: 'reload'; readonly saved: SavedData }
+  | TutorUpdate
+  | { readonly type: 'provider-saved'; readonly provider: ProviderSettings };
+
+/** What the Tutor's requests report back, also after the student has left the screen. */
+export type TutorUpdate =
+  | { readonly type: 'tutor'; readonly action: TutorAction }
+  /** Saved in SQLite, in this order. */
+  | { readonly type: 'tutor-changed'; readonly changes: readonly TutorChange[] }
+  /** A wrong quiz answer, saved as a review of the term's card. */
+  | { readonly type: 'tutor-reviewed'; readonly progress: CardProgress };
 
 export function updateApp(state: AppState, action: AppAction): AppState {
   switch (action.type) {
@@ -207,6 +227,21 @@ export function updateApp(state: AppState, action: AppAction): AppState {
       const next = updateOrganizerOf(state, (shown) => withFailedChange(shown, action.change));
       return screen.name === 'organizer' ? next : { ...next, notice: { type: 'change-not-saved' } };
     }
+    case 'tutor':
+      if (screen.name !== 'tutor') return state;
+      return { ...state, screen: { ...screen, tutor: updateTutor(screen.tutor, action.action) } };
+    case 'tutor-changed':
+      return withSaved(state, {
+        ...session.saved,
+        tutor: withTutorChanges(session.saved.tutor, action.changes),
+      });
+    case 'tutor-reviewed':
+      return withReviews(state, [action.progress]);
+    case 'provider-saved':
+      return withSaved(state, {
+        ...session.saved,
+        tutor: { ...session.saved.tutor, provider: action.provider },
+      });
     case 'export':
       return screen.name === 'data'
         ? { ...state, screen: { ...screen, exporting: action.state } }
@@ -274,6 +309,8 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
         }
         case 'glossary':
           return show({ name: 'glossary', termId: null });
+        case 'tutor':
+          return show({ name: 'tutor', tutor: startTutor(session.saved.tutor.provider) });
         case 'data':
           return show({ name: 'data', exporting: 'idle', importing: { status: 'idle' } });
         case 'review':
@@ -284,7 +321,8 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
 }
 
 export function isAvailable(state: ReadyState, section: Section): boolean {
-  const needsSubject = section === 'map' || section === 'review' || section === 'glossary';
+  const needsSubject =
+    section === 'map' || section === 'review' || section === 'glossary' || section === 'tutor';
   return !needsSubject || state.learning !== null;
 }
 
@@ -344,6 +382,7 @@ export function isWriting({ screen, learning }: ReadyState): boolean {
     (screen.name === 'exercise' && screen.exercise?.input === 'saving') ||
     (screen.name === 'organizer' && screen.organizer.input.name === 'saving') ||
     (screen.name === 'data' && screen.importing.status === 'importing') ||
+    (screen.name === 'tutor' && screen.tutor.exchange.step === 'saving') ||
     learning?.map.cover?.step === 'saving'
   );
 }
@@ -375,8 +414,15 @@ export function actionFor(
           ? { type: 'import', state: { status: 'idle' } }
           : null;
       }
+      if (screen.name === 'tutor') return tutorBack(screen.tutor);
       return onMap({ type: 'leave' }) ?? { type: 'back' };
   }
+}
+
+/** Escape closes the open definition first, then the provider view. */
+function tutorBack({ term, view }: TutorScreen): AppAction | null {
+  if (term !== null) return { type: 'tutor', action: { type: 'close-term' } };
+  return view === 'provider' ? { type: 'tutor', action: { type: 'show', view: 'chat' } } : null;
 }
 
 function cardName(card: Card): LocalizedText {

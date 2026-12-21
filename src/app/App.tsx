@@ -47,7 +47,9 @@ import { SubjectsScreen } from './SubjectsScreen';
 import { openSession, type Preference, readSavedData, saveLocale, saveTheme } from './session';
 import { type Shortcut, useShortcuts } from './shortcuts';
 import { TopBar } from './TopBar';
+import { TutorScreen } from './TutorScreen';
 import { useSystemTheme } from './theme';
+import { useTutor } from './use-tutor';
 import { formatWhen, localDate, momentOf } from './when';
 
 const WARNINGS = {
@@ -105,6 +107,7 @@ export function App() {
   }, [screenName]);
 
   useShortcuts(singleKeys, (shortcut) => state.status === 'ready' && runShortcut(state, shortcut));
+  const tutor = useTutor(state, locale, dispatch);
 
   function runShortcut(ready: ReadyState, shortcut: Shortcut): boolean {
     if (shortcut.type === 'rate') return rate(shortcut.rating);
@@ -353,6 +356,17 @@ export function App() {
             onRate={rate}
           />
         );
+      case 'tutor':
+        return (
+          <TutorScreen
+            locale={locale}
+            subject={subject}
+            tutor={ready.session.saved.tutor}
+            screen={screen.tutor}
+            controls={tutor}
+            onAction={(action) => dispatch({ type: 'tutor', action })}
+          />
+        );
       case 'glossary':
         return (
           <GlossaryScreen
@@ -499,6 +513,8 @@ function titleOf(state: AppState, locale: Locale): string {
       return translate(locale, 'review.title', { subject });
     case 'glossary':
       return translate(locale, 'glossary.title', { subject });
+    case 'tutor':
+      return translate(locale, 'tutor.title', { subject });
     case 'organizer':
       return translate(locale, 'organizer.title');
     case 'data':
