@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { civilDate, clockTime } from '../domain/calendar/civil-date';
-import { cardsOf } from '../domain/cards/cards';
+import { cardsOf, flashcardCardId } from '../domain/cards/cards';
 import { recordAnswer } from '../domain/exercises/attempt';
 import { drawTask } from '../domain/exercises/task';
 import type { Rating } from '../domain/fsrs/fsrs-state';
@@ -29,11 +29,13 @@ import { saveOrganizerChange } from '../storage/organizer';
 import { readProgress, saveProgress } from '../storage/progress';
 import { saveSetting } from '../storage/settings';
 import { importSnapshot, readSnapshot } from '../storage/snapshot';
+import { saveStudySet } from '../storage/study-sets';
 import { saveStarterSubjects } from '../storage/subjects';
 import { saveProvider, saveTutorChange } from '../storage/tutor';
 import { fixedClock } from './fixed-clock';
 import { inMemoryDatabase } from './in-memory-database';
 import { emptyExerciseDraft, sampleKbDrafts } from './sample-kb-drafts';
+import { sampleStudySet } from './sample-study-set';
 import { seededRandom } from './seeded-random';
 
 const THREAD_ID = '5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942';
@@ -191,9 +193,13 @@ async function fullDatabase(): Promise<Snapshot> {
   ];
   for (const draft of drafts) await saveKbDraft(original, draft);
 
+  const studySets = [sampleStudySet('optics', clock.now()), sampleStudySet('physics', 0)];
+  for (const set of studySets) await saveStudySet(original, set);
+  await study('optics', flashcardCardId('c1'));
+
   const snapshot = await readSnapshot(original, clock.now());
   expect(snapshot.subjects).toHaveLength(2);
-  expect(snapshot.progress).toHaveLength(cards.length + 3 + exercises.length);
+  expect(snapshot.progress).toHaveLength(cards.length + 4 + exercises.length);
   expect(snapshot.attempts).toHaveLength(4 * exercises.length);
   expect(snapshot.organizer).toEqual({
     entries: [deadlineEntry, examEntry],
@@ -220,6 +226,8 @@ async function fullDatabase(): Promise<Snapshot> {
     ],
   });
   expect(snapshot.kbDrafts).toEqual(drafts);
+  expect(snapshot.studySets).toEqual(studySets);
+  expect(snapshot.progress.map(({ cardId }) => cardId)).toContain('flashcard:c1');
   return snapshot;
 }
 
@@ -238,14 +246,15 @@ it('restores a full database from its own export', async () => {
 
 it('keeps everything that each version of the file can hold, also when exported again', async () => {
   const full = await fullDatabase();
-  const { exportedAt, settings, subjects, progress, attempts, organizer, tutor } = full;
+  const { exportedAt, settings, subjects, progress, attempts, organizer, tutor, kbDrafts } = full;
   const content = { exportedAt, settings, subjects };
   const topicProgress = progress.filter(({ cardId }) => cardId.startsWith('topic:'));
   expect(topicProgress.length).toBeGreaterThan(1);
 
   const noTutor = { provider: null, threads: [] };
   const noOrganizer = { entries: [], checks: [] };
-  const version5: Snapshot = { ...full, kbDrafts: [] };
+  const version6: Snapshot = { ...full, studySets: [] };
+  const version5: Snapshot = { ...version6, kbDrafts: [] };
   const version4: Snapshot = { ...version5, tutor: noTutor };
   const version3: Snapshot = { ...version4, organizer: noOrganizer };
   const version2: Snapshot = { ...version3, attempts: [] };
@@ -268,14 +277,18 @@ it('keeps everything that each version of the file can hold, also when exported 
       file: { schemaVersion: 5, ...content, progress, attempts, organizer, tutor },
       expected: version5,
     },
+    {
+      file: { schemaVersion: 6, ...content, progress, attempts, organizer, tutor, kbDrafts },
+      expected: version6,
+    },
     { file: full, expected: full },
   ];
   expect(files.map(({ file }) => file)).toMatchObject(
-    [1, 2, 3, 4, 5, 6].map((schemaVersion) => ({ schemaVersion })),
+    [1, 2, 3, 4, 5, 6, 7].map((schemaVersion) => ({ schemaVersion })),
   );
   for (const { file, expected } of files) {
     const restored = await restore(JSON.stringify(file));
-    expect(restored.schemaVersion).toBe(6);
+    expect(restored.schemaVersion).toBe(7);
     expect(restored).toEqual(expected);
     expect(await restore(serializeSnapshot(restored))).toEqual(restored);
   }

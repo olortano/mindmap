@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { emptyExerciseDraft, sampleKbDrafts } from '../../testing/sample-kb-drafts';
+import { sampleStudySet } from '../../testing/sample-study-set';
 import { sampleSubject } from '../../testing/sample-subject';
 import { civilDate, clockTime } from '../calendar/civil-date';
 import type { ExerciseAttempt } from '../exercises/attempt';
+import type { KbDraft } from '../kb-contrib/draft';
 import type { Organizer, OrganizerEntry, StudyCheck } from '../organizer/entry';
 import type { CardProgress } from '../progress/card-progress';
 import type { TutorData, TutorThread } from '../tutor/thread';
@@ -82,7 +84,7 @@ const tutor = (): TutorData => ({
 });
 
 const sample = (): Snapshot => ({
-  schemaVersion: 6,
+  schemaVersion: 7,
   exportedAt: '2026-01-31T12:00:00.000Z',
   settings: { locale: 'pl' },
   subjects: [sampleSubject()],
@@ -90,6 +92,7 @@ const sample = (): Snapshot => ({
     progress('topic:motion'),
     progress('node:dropped'),
     progress('exercise:average-speed'),
+    progress('flashcard:c1'),
   ],
   attempts: [
     attempt(),
@@ -112,6 +115,7 @@ const sample = (): Snapshot => ({
   },
   tutor: tutor(),
   kbDrafts: [...sampleKbDrafts(), emptyExerciseDraft()],
+  studySets: [sampleStudySet('optics'), sampleStudySet('physics')],
 });
 
 /** Applies `edits` (path to new value, undefined deletes) to the JSON of a valid file. */
@@ -139,7 +143,7 @@ describe('serializeSnapshot and parseSnapshot', () => {
   });
 
   it('writes readable JSON that ends with a newline', () => {
-    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 6,\n[\s\S]*\n\}\n$/);
+    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 7,\n[\s\S]*\n\}\n$/);
   });
 
   it('accepts an export of an empty database', () => {
@@ -152,6 +156,7 @@ describe('serializeSnapshot and parseSnapshot', () => {
       organizer: { entries: [], checks: [] },
       tutor: { provider: null, threads: [] },
       kbDrafts: [],
+      studySets: [],
     };
     expect(parseSnapshot(serializeSnapshot(empty))).toEqual({ ok: true, snapshot: empty });
   });
@@ -173,8 +178,8 @@ describe('rejecting a file', () => {
     ['[]', ' wrong-type'],
     ['null', ' wrong-type'],
     ['{}', 'schemaVersion missing'],
-    ['{"schemaVersion": 7, "cards": []}', 'schemaVersion unsupported-version'],
-    ['{"schemaVersion": "6"}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": 8, "cards": []}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": "7"}', 'schemaVersion unsupported-version'],
     ['{"__proto__": {"schemaVersion": 1}}', 'schemaVersion missing'],
   ])('reports one problem for %j', (json, expected) => {
     expect(problemsOf(json)).toEqual([expected]);
@@ -286,6 +291,31 @@ describe('rejecting a file', () => {
     ['kbDrafts.0.content.kind', 'subject', 'kbDrafts[0].content.kind out-of-range'],
     ['kbDrafts.0.token', 'secret', 'kbDrafts[0].token unknown-field'],
     ['kbDrafts.1.content.term.token', 'secret', 'kbDrafts[1].content.term.token unknown-field'],
+    ['studySets', undefined, 'studySets missing'],
+    ['studySets', {}, 'studySets wrong-type'],
+    ['studySets.1.subject.id', 'optics', 'studySets[1].subject.id duplicate'],
+    ['studySets.0.subject.id', `sk-${'ab1'.repeat(10)}`, 'studySets[0].subject.id bad-format'],
+    ['studySets.0.appliedAt', 1e16, 'studySets[0].appliedAt out-of-range'],
+    ['studySets.0.bytes', 'JVBERi0', 'studySets[0].bytes unknown-field'],
+    [
+      'studySets.0.subject.topics.0.body.pl',
+      ' ',
+      'studySets[0].subject.topics[0].body.pl bad-format',
+    ],
+    [
+      'studySets.0.subject.exercises.0.topicId',
+      'x',
+      'studySets[0].subject.exercises[0].topicId out-of-range',
+    ],
+    ['studySets.0.flashcards.0.topicId', 'x', 'studySets[0].flashcards[0].topicId out-of-range'],
+    ['studySets.0.flashcards.1.id', 'c1', 'studySets[0].flashcards[1].id duplicate'],
+    ['studySets.0.flashcards.0.id', 'C 1', 'studySets[0].flashcards[0].id bad-format'],
+    [
+      'studySets.0.flashcards.0.question.en',
+      '\t',
+      'studySets[0].flashcards[0].question.en bad-format',
+    ],
+    ['studySets.0.flashcards.0.answer', undefined, 'studySets[0].flashcards[0].answer missing'],
     ['subjects.1', sampleSubject(), 'subjects[1].id duplicate'],
     [
       'subjects.0.mindMap.nodes.1.parentId',
@@ -348,10 +378,11 @@ describe('files of earlier versions', () => {
     attempts: readonly ExerciseAttempt[] = [],
     organizer: Organizer = { entries: [], checks: [] },
     tutor: TutorData = { provider: null, threads: [] },
+    kbDrafts: readonly KbDraft[] = [],
   ) => ({
     ok: true,
     snapshot: {
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: '2026-01-31T12:00:00.000Z',
       settings: { locale: 'pl' },
       subjects: [],
@@ -365,7 +396,8 @@ describe('files of earlier versions', () => {
       attempts,
       organizer,
       tutor,
-      kbDrafts: [],
+      kbDrafts,
+      studySets: [],
     },
   });
 
@@ -431,6 +463,22 @@ describe('files of earlier versions', () => {
     );
   });
 
+  const version6 = (id: string) => `${version5('motion').replace('5', '6')},
+    "kbDrafts": ${JSON.stringify([{ ...emptyExerciseDraft(), id }])}`;
+
+  it('reads version 6 as a file without study sets', () => {
+    const draft = emptyExerciseDraft();
+    expect(parseSnapshot(`${version6(draft.id)}}`)).toEqual(
+      upgraded(
+        ['exercise:average-speed'],
+        [attempt({ answer: 2.5 })],
+        { entries: [entry()], checks: [check('topic:physics/motion')] },
+        { provider: null, threads: [thread({ messages: [], quizzes: [] })] },
+        [draft],
+      ),
+    );
+  });
+
   it('checks each version by its own rules', () => {
     const topics = ['motion', 'topic:motion', 'motion'].map(
       (topicId) => `{"subjectId": "physics", "topicId": "${topicId}", ${review}}`,
@@ -462,6 +510,10 @@ describe('files of earlier versions', () => {
     expect(problemsOf(`${version5('motion')}, "kbDrafts": []}`)).toEqual([
       'kbDrafts unknown-field',
     ]);
+    expect(problemsOf(`${version6('draft-1')}}`)).toEqual(['kbDrafts[0].id bad-format']);
+    expect(problemsOf(`${version6(emptyExerciseDraft().id)}, "studySets": []}`)).toEqual([
+      'studySets unknown-field',
+    ]);
   });
 });
 
@@ -477,6 +529,7 @@ describe('previewImport', () => {
       },
       tutor: { provider: null, threads: ['a', 'b'].map((id) => thread({ id })) },
       kbDrafts: ['a', 'b', 'c'].map((id) => draft(id, 10)),
+      studySets: ['a', 'b', 'c'].map((id) => sampleStudySet(id, 10)),
     };
     const incoming = {
       ...sample(),
@@ -514,6 +567,13 @@ describe('previewImport', () => {
         ],
       },
       kbDrafts: [draft('a', 9), draft('b', 10), draft('c', 11), draft('d', 0)],
+      studySets: [
+        sampleStudySet('a', 9),
+        sampleStudySet('b', 10),
+        sampleStudySet('c', 11),
+        sampleStudySet('d', 0),
+        sampleStudySet('e', 0),
+      ],
     };
     expect(previewImport(current, incoming)).toEqual({
       subjects: { added: 1, kept: 1 },
@@ -523,6 +583,7 @@ describe('previewImport', () => {
       checks: { added: 2, kept: 1 },
       threads: { added: 2, updated: 1, kept: 1 },
       drafts: { added: 1, updated: 1, kept: 2 },
+      studySets: { added: 2, updated: 1, kept: 2 },
       settings: { added: 2, kept: 2 },
     });
   });

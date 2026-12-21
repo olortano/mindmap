@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { civilDate } from '../domain/calendar/civil-date';
 import type { ExerciseAttempt } from '../domain/exercises/attempt';
 import type { KbDraft } from '../domain/kb-contrib/draft';
+import type { StudySet } from '../domain/kb-intake/study-set';
 import type { OrganizerEntry, StudyCheck } from '../domain/organizer/entry';
 import type { CardProgress } from '../domain/progress/card-progress';
 import { previewImport, type Snapshot, serializeSnapshot } from '../domain/snapshot/snapshot';
 import type { Quiz, TutorMessage, TutorThread } from '../domain/tutor/thread';
 import { inMemoryDatabase } from '../testing/in-memory-database';
 import { emptyExerciseDraft } from '../testing/sample-kb-drafts';
+import { sampleStudySet } from '../testing/sample-study-set';
 import { sampleSubject } from '../testing/sample-subject';
 import type { LocalDatabase } from './database';
 import { importSnapshot, readSnapshot } from './snapshot';
@@ -88,8 +90,14 @@ const draft = (digit: number, updatedAt: number, subjectId = 'physics'): KbDraft
   updatedAt,
 });
 
+/** `cards` tells two versions of one set apart. */
+const studySet = (id: string, appliedAt: number, cards: number): StudySet => {
+  const set = sampleStudySet(id, appliedAt);
+  return { ...set, flashcards: set.flashcards.slice(0, cards) };
+};
+
 const snapshot = (content: Partial<Snapshot>): Snapshot => ({
-  schemaVersion: 6,
+  schemaVersion: 7,
   exportedAt: '2026-01-01T00:00:00.000Z',
   settings: {},
   subjects: [],
@@ -98,6 +106,7 @@ const snapshot = (content: Partial<Snapshot>): Snapshot => ({
   organizer: { entries: [], checks: [] },
   tutor: { provider: null, threads: [] },
   kbDrafts: [],
+  studySets: [],
   ...content,
 });
 
@@ -122,6 +131,7 @@ const local = snapshot({
     ],
   },
   kbDrafts: [draft(1, 200), draft(2, 200), draft(3, 200)],
+  studySets: [studySet('newer', 200, 2), studySet('older', 200, 2), studySet('same', 200, 2)],
 });
 
 const flashcard = { ...progress('', 150), cardId: 'exercise:average-speed' };
@@ -168,6 +178,12 @@ const file = snapshot({
     draft(2, 200, 'chemistry'),
     draft(3, 201, 'chemistry'),
     draft(4, 1, 'chemistry'),
+  ],
+  studySets: [
+    studySet('older', 199, 1),
+    studySet('same', 200, 1),
+    studySet('newer', 201, 1),
+    studySet('added', 1, 1),
   ],
 });
 
@@ -227,6 +243,12 @@ describe('importSnapshot', () => {
           draft(1, 200),
           draft(2, 200),
         ],
+        studySets: [
+          studySet('added', 1, 1),
+          studySet('newer', 201, 1),
+          studySet('older', 200, 2),
+          studySet('same', 200, 2),
+        ],
       }),
     );
   });
@@ -260,8 +282,8 @@ describe('importSnapshot', () => {
     await importSnapshot(counting, file);
     const expected = await readSnapshot(complete, NOW);
     // 17 rows of study data and settings, 3 threads, 4 messages, 6 quiz questions, 1 provider,
-    // 4 drafts.
-    expect(statements).toBe(35);
+    // 4 drafts, 4 study sets.
+    expect(statements).toBe(39);
     for (let allowed = 0; allowed < statements; allowed += 1) {
       const database = await databaseWith(local);
       let left = allowed;
@@ -302,6 +324,7 @@ describe('importSnapshot', () => {
       checks: { added: 1, kept: 1 },
       threads: { added: 1, updated: 1, kept: 1 },
       drafts: { added: 1, updated: 1, kept: 2 },
+      studySets: { added: 1, updated: 1, kept: 2 },
       settings: {
         added: Object.keys(after.settings).length - Object.keys(before.settings).length,
         // The language and the provider of the Tutor.
@@ -329,6 +352,14 @@ describe('importSnapshot', () => {
       ['1', 'physics'],
       ['2', 'physics'],
     ]);
+    expect(
+      after.studySets.map(({ subject, flashcards }) => [subject.id, flashcards.length]),
+    ).toEqual([
+      ['added', 1],
+      ['newer', 1],
+      ['older', 2],
+      ['same', 2],
+    ]);
     expect(after.tutor.provider).toEqual(before.tutor.provider);
     expect(previewImport(after, file)).toMatchObject({
       progress: { added: 0, updated: 0, kept: 5 },
@@ -337,6 +368,7 @@ describe('importSnapshot', () => {
       checks: { added: 0, kept: 2 },
       threads: { added: 0, updated: 0, kept: 3 },
       drafts: { added: 0, updated: 0, kept: 4 },
+      studySets: { added: 0, updated: 0, kept: 4 },
       settings: { added: 0, kept: 3 },
     });
   });
@@ -362,9 +394,15 @@ describe('readSnapshot', () => {
     await database.execute("UPDATE kb_drafts SET content = json_set(content, '$.exercise.id', ?)", [
       `zadanie ${key}`,
     ]);
+    await database.execute('UPDATE kb_flashcards SET answer_pl = ?', [`odpowiedź ${key}`]);
+    await database.execute("UPDATE kb_topics SET content = json_set(content, '$.body.pl', ?)", [
+      `temat:\n${key}`,
+    ]);
     const read = JSON.stringify(await readSnapshot(database, NOW));
     expect(read).toContain('sala [REDACTED]');
     expect(read).toContain('zadanie [REDACTED]');
+    expect(read).toContain('odpowiedź [REDACTED]');
+    expect(read).toContain('temat:\\n[REDACTED]');
     expect(read).not.toContain(key);
   });
 
@@ -396,6 +434,7 @@ describe('readSnapshot', () => {
         })),
       },
       kbDrafts: [...file.kbDrafts].reverse(),
+      studySets: [...file.studySets].reverse(),
     });
     const exportOf = async (content: Snapshot) =>
       serializeSnapshot(await readSnapshot(await databaseWith(content), NOW));

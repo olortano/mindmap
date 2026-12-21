@@ -25,6 +25,8 @@ import {
   MIN_STABILITY,
 } from '../fsrs/fsrs-state';
 import { type KbDraft, kbDraft } from '../kb-contrib/draft';
+import { studySet } from '../kb-intake/decode-study-set';
+import type { StudySet } from '../kb-intake/study-set';
 import { SLUG, slug, subject } from '../knowledge/decode-subject';
 import type { Subject } from '../knowledge/subject';
 import {
@@ -48,7 +50,7 @@ export type { Problem, ProblemCode } from '../decoding/decoder';
  * never part of it.
  */
 export interface Snapshot {
-  readonly schemaVersion: 6;
+  readonly schemaVersion: 7;
   /** ISO 8601, UTC. */
   readonly exportedAt: string;
   readonly settings: Readonly<Record<string, string>>;
@@ -58,6 +60,7 @@ export interface Snapshot {
   readonly organizer: Organizer;
   readonly tutor: TutorData;
   readonly kbDrafts: readonly KbDraft[];
+  readonly studySets: readonly StudySet[];
 }
 
 export type ParsedSnapshot =
@@ -78,7 +81,7 @@ const reviewFields = {
 
 const cardProgress = object<CardProgress>({
   subjectId: slug,
-  cardId: string(new RegExp(`^(?:topic|node|term|exercise):${SLUG}`)),
+  cardId: string(new RegExp(`^(?:topic|node|term|exercise|flashcard):${SLUG}`)),
   ...reviewFields,
 });
 
@@ -141,18 +144,30 @@ const importedDraft = refine(kbDraft, ({ subjectId }) =>
   redactApiKeys(subjectId) === subjectId ? [] : [{ path: 'subjectId', code: 'bad-format' }],
 );
 
+const draftsField = list(importedDraft, { uniqueBy: ['id'] });
+
 const snapshot = refine(
   object<Snapshot>({
-    schemaVersion: oneOf([6]),
+    schemaVersion: oneOf([7]),
     ...contentFields,
     progress: progressField,
     attempts: attemptsField,
     organizer: organizerField,
     tutor: tutorData,
-    kbDrafts: list(importedDraft, { uniqueBy: ['id'] }),
+    kbDrafts: draftsField,
+    studySets: list(studySet),
   }),
-  checkAttemptCards,
+  (data) => [...checkAttemptCards(data), ...checkStudySubjects(data)],
 );
+
+function checkStudySubjects({ studySets }: Snapshot): Problem[] {
+  const seen = new Set<string>();
+  return studySets.flatMap(({ subject: { id } }, index): Problem[] => {
+    const isRepeated = seen.has(id);
+    seen.add(id);
+    return isRepeated ? [{ path: `studySets[${index}].subject.id`, code: 'duplicate' }] : [];
+  });
+}
 
 /** SQLite links an attempt to its flashcard, so the file has to bring the flashcard along. */
 function checkAttemptCards({
@@ -167,7 +182,24 @@ function checkAttemptCards({
   );
 }
 
-interface SnapshotVersion5 extends Omit<Snapshot, 'schemaVersion' | 'kbDrafts'> {
+interface SnapshotVersion6 extends Omit<Snapshot, 'schemaVersion' | 'studySets'> {
+  readonly schemaVersion: 6;
+}
+
+const snapshotVersion6 = refine(
+  object<SnapshotVersion6>({
+    schemaVersion: oneOf([6]),
+    ...contentFields,
+    progress: progressField,
+    attempts: attemptsField,
+    organizer: organizerField,
+    tutor: tutorData,
+    kbDrafts: draftsField,
+  }),
+  checkAttemptCards,
+);
+
+interface SnapshotVersion5 extends Omit<SnapshotVersion6, 'schemaVersion' | 'kbDrafts'> {
   readonly schemaVersion: 5;
 }
 
@@ -251,21 +283,25 @@ export function parseSnapshot(json: string): ParsedSnapshot {
   switch (data.schemaVersion) {
     case 1:
       return toParsed(decode(snapshotVersion1, data), (old) =>
-        fromVersion5(fromVersion4(fromVersion3(fromVersion2(fromVersion1(old))))),
+        fromVersion6(fromVersion5(fromVersion4(fromVersion3(fromVersion2(fromVersion1(old)))))),
       );
     case 2:
       return toParsed(decode(snapshotVersion2, data), (old) =>
-        fromVersion5(fromVersion4(fromVersion3(fromVersion2(old)))),
+        fromVersion6(fromVersion5(fromVersion4(fromVersion3(fromVersion2(old))))),
       );
     case 3:
       return toParsed(decode(snapshotVersion3, data), (old) =>
-        fromVersion5(fromVersion4(fromVersion3(old))),
+        fromVersion6(fromVersion5(fromVersion4(fromVersion3(old)))),
       );
     case 4:
-      return toParsed(decode(snapshotVersion4, data), (old) => fromVersion5(fromVersion4(old)));
+      return toParsed(decode(snapshotVersion4, data), (old) =>
+        fromVersion6(fromVersion5(fromVersion4(old))),
+      );
     case 5:
-      return toParsed(decode(snapshotVersion5, data), fromVersion5);
+      return toParsed(decode(snapshotVersion5, data), (old) => fromVersion6(fromVersion5(old)));
     case 6:
+      return toParsed(decode(snapshotVersion6, data), fromVersion6);
+    case 7:
       return toParsed(decode(snapshot, data), (current) => current);
     default: {
       const code = Object.hasOwn(data, 'schemaVersion') ? 'unsupported-version' : 'missing';
@@ -302,8 +338,12 @@ function fromVersion4(old: SnapshotVersion4): SnapshotVersion5 {
   return { ...old, schemaVersion: 5, tutor: EMPTY_TUTOR };
 }
 
-function fromVersion5(old: SnapshotVersion5): Snapshot {
+function fromVersion5(old: SnapshotVersion5): SnapshotVersion6 {
   return { ...old, schemaVersion: 6, kbDrafts: [] };
+}
+
+function fromVersion6(old: SnapshotVersion6): Snapshot {
+  return { ...old, schemaVersion: 7, studySets: [] };
 }
 
 function reject(problem: Problem): ParsedSnapshot {
@@ -324,6 +364,7 @@ export interface ImportPreview {
   /** A thread counts as updated when anything in it would change. */
   readonly threads: { readonly added: number; readonly updated: number; readonly kept: number };
   readonly drafts: { readonly added: number; readonly updated: number; readonly kept: number };
+  readonly studySets: { readonly added: number; readonly updated: number; readonly kept: number };
   /** The provider settings of the Tutor count as one more setting. */
   readonly settings: { readonly added: number; readonly kept: number };
 }
@@ -336,6 +377,7 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
   const checkKeys = new Set(current.organizer.checks.map(checkKey));
   const threadOfId = new Map(current.tutor.threads.map((thread) => [thread.id, thread]));
   const draftOfId = new Map(current.kbDrafts.map((draft) => [draft.id, draft]));
+  const setOfId = new Map(current.studySets.map((set) => [set.subject.id, set]));
   const settings = countAdded(
     Object.keys(incoming.settings),
     (key) => !Object.hasOwn(current.settings, key),
@@ -356,6 +398,11 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
     checks: countAdded(incoming.organizer.checks, (check) => !checkKeys.has(checkKey(check))),
     threads: countChanged(incoming.tutor.threads, ({ id }) => threadOfId.get(id), addsToThread),
     drafts: countChanged(incoming.kbDrafts, ({ id }) => draftOfId.get(id), isLaterChange),
+    studySets: countChanged(
+      incoming.studySets,
+      ({ subject }) => setOfId.get(subject.id),
+      (set, local) => set.appliedAt > local.appliedAt,
+    ),
     settings: { added: settings.added + provider.added, kept: settings.kept + provider.kept },
   };
 }
