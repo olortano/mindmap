@@ -30,10 +30,10 @@ import type {
 export const SLUG = '(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$';
 export const slug = string(new RegExp(`^${SLUG}`));
 const text = string(/\S/);
-const localized = object<LocalizedText>({ pl: text, en: text });
+export const localized = object<LocalizedText>({ pl: text, en: text });
 const positive = number((value) => value > 0);
 
-const sourceRef = object<SourceRef>({
+export const sourceRef = object<SourceRef>({
   type: oneOf(['own-words', 'textbook-citation', 'public-spec']),
   note: text,
   url: optional(

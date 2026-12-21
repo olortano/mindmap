@@ -77,7 +77,7 @@ const anyCase = (word: string) =>
   [...word].map((letter) => `[${letter.toUpperCase()}${letter}]`).join('');
 const oneOf = (words: readonly string[]) => `(?:${words.map(anyCase).join('|')})`;
 const GAP = '(?:\\.\\s*|\\s+)';
-const TITLE_WORDS = ['profesor', 'professor', 'prof', 'dr', 'hab', 'mgr', 'inż', 'inz'];
+export const TITLE_WORDS = ['profesor', 'professor', 'prof', 'dr', 'hab', 'mgr', 'inż', 'inz'];
 const TITLE = `${oneOf(TITLE_WORDS)}${GAP}`;
 const TITLE_FILLER = `${oneOf(['nadzw', 'zw', 'uczelni', 'med', 'arch', 'n'])}${GAP}`;
 const TITLES = `${TITLE}(?:${TITLE}|${TITLE_FILLER}){0,8}`;
@@ -91,7 +91,7 @@ const LECTURER = new RegExp(
 );
 
 /** Folds look-alikes such as a full-width @, and drops invisible characters that split a match. */
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text.normalize('NFKC').replace(/\u00AD|[\u200B-\u200D]|\u2060|\uFEFF/g, '');
 }
 

@@ -31,7 +31,12 @@ interface SubjectTree {
   readonly existing: Set<string>;
 }
 
-type Report = (file: string, path: string, code: Finding['code'], detail?: string | null) => void;
+export type Report = (
+  file: string,
+  path: string,
+  code: Finding['code'],
+  detail?: string | null,
+) => void;
 
 const LAYOUT = /^(subjects\/([^/]+)\/)(?:(subject|glossary)|(topics|exercises)\/([^/]+))\.json$/;
 
@@ -76,7 +81,12 @@ export function checkSchema(files: readonly KbFile[]): {
   return { findings, exercises: [...trees.values()].flatMap(({ exercises }) => exercises) };
 }
 
-function load<T>(schema: z.ZodType<T>, file: KbFile, name: string, report: Report): Loaded<T>[] {
+export function load<T>(
+  schema: z.ZodType<T>,
+  file: KbFile,
+  name: string,
+  report: Report,
+): Loaded<T>[] {
   const document = parseJson(file.text);
   if (document === undefined) {
     report(file.path, '', 'not-json');
