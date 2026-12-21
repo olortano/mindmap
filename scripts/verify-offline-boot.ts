@@ -2574,7 +2574,7 @@ const INSTALL_AUDIT = `(() => {
       image.naturalWidth === 64 && image.naturalHeight === 64 ? '' : \`natural size \${image.naturalWidth}x\${image.naturalHeight}\`,
       width === height && scale >= 1 && Number.isInteger(scale) && Number.isInteger(scale * devicePixelRatio)
         ? '' : \`drawn at \${width}x\${height}\`,
-      ['pixelated', 'crisp-edges'].includes(drawn.imageRendering) ? '' : \`image-rendering \${drawn.imageRendering}\`,
+      drawn.imageRendering === (CSS.supports('image-rendering', 'pixelated') ? 'pixelated' : 'crisp-edges') ? '' : \`image-rendering \${drawn.imageRendering}\`,
       drawn.display === 'block' ? '' : \`display \${drawn.display}\`,
       SIDES.every((side) => frame.getPropertyValue(\`border-\${side}-width\`) === '0px') ? '' : 'a border',
       SIDES.every((side) => frame.getPropertyValue(\`padding-\${side}\`) === '8px') ? '' : 'padding not 8px',
@@ -2935,13 +2935,54 @@ async function settle(app: App): Promise<void> {
 /** Returns the size of the saved image in pixels. */
 async function saveScreenshot(app: App, name: string, { width, height }: Layout): Promise<string> {
   const path = join(ARTIFACTS, `${name}.png`);
+  const readSize = () => {
+    const header = readFileSync(path).subarray(16, 24);
+    return `${header.readUInt32BE(0)}x${header.readUInt32BE(4)}`;
+  };
   // A scripted click leaves a focus ring that a mouse user would not see.
   await app.evaluate('document.activeElement.blur()');
   await app.send({ command: 'snapshot', path });
   // A Retina display gives two pixels per CSS pixel.
-  spawnSync('/usr/bin/sips', ['--resampleHeightWidth', String(height), String(width), path]);
-  const header = readFileSync(path).subarray(16, 24);
-  return `${header.readUInt32BE(0)}x${header.readUInt32BE(4)}`;
+  if (readSize() === `${2 * width}x${2 * height}`) halveImage(path);
+  return readSize();
+}
+
+/**
+ * Averages every 2x2 block of a PNG into one pixel. `sips --resampleHeightWidth` would sharpen across
+ * the blocks and draw halos around the Professor's pixels.
+ */
+function halveImage(path: string): void {
+  const bitmap = `${path}.bmp`;
+  spawnSync('/usr/bin/sips', ['--setProperty', 'format', 'bmp', path, '--out', bitmap]);
+  const source = readFileSync(bitmap);
+  const start = source.readUInt32LE(10);
+  const width = source.readInt32LE(18);
+  const height = source.readInt32LE(22);
+  const channels = source.readUInt16LE(28) / 8;
+  const stride = Math.ceil((width * channels) / 4) * 4;
+  const halfStride = Math.ceil(((width / 2) * channels) / 4) * 4;
+  const rows = Math.abs(height) / 2;
+  const half = Buffer.alloc(start + halfStride * rows);
+  source.copy(half, 0, 0, start);
+  half.writeUInt32LE(half.length, 2);
+  half.writeInt32LE(width / 2, 18);
+  half.writeInt32LE(height / 2, 22);
+  half.writeUInt32LE(halfStride * rows, 34);
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < (width / 2) * channels; x += 1) {
+      const left = start + 2 * y * stride + 2 * x - (x % channels);
+      const right = left + channels;
+      const sum =
+        source.readUInt8(left) +
+        source.readUInt8(right) +
+        source.readUInt8(left + stride) +
+        source.readUInt8(right + stride);
+      half.writeUInt8(Math.round(sum / 4), start + y * halfStride + x);
+    }
+  }
+  writeFileSync(bitmap, half);
+  spawnSync('/usr/bin/sips', ['--setProperty', 'format', 'png', bitmap, '--out', path]);
+  rmSync(bitmap);
 }
 
 async function tabThrough(app: App): Promise<{ stops: number; problems: string[] }> {

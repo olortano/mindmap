@@ -289,7 +289,7 @@ function Chat({
       )}
       {exchange.step === 'asking' && (
         <div className="tutor-wait">
-          <p>{t('tutor.asking')}</p>
+          <p role="status">{t('tutor.asking')}</p>
           <button type="button" data-action="cancel-question" onClick={controls.cancel}>
             {t('tutor.cancel')}
           </button>

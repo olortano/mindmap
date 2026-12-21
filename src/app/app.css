@@ -1755,8 +1755,8 @@ main[data-screen="tutor"] {
   }
 }
 
-/* Where both are known, the later one wins: crisp-edges also keeps every pixel whole. */
-@supports (image-rendering: crisp-edges) {
+/* Only a fallback, so pixelated wins wherever it is known. */
+@supports not (image-rendering: pixelated) {
   .professor img {
     image-rendering: crisp-edges;
   }
