@@ -1,0 +1,322 @@
+
+ RUN  v5.1.2 ~/Projects/mindmap-stage-4-1
+
+ ✓ src/storage/kb-drafts.test.ts > drafts > start empty 20ms
+ ✓ src/storage/kb-drafts.test.ts > drafts > read back every field of every kind, finished or not 10ms
+ ✓ src/storage/kb-drafts.test.ts > drafts > come by subject, then time, then id 3ms
+ ✓ src/storage/kb-drafts.test.ts > drafts > are replaced as a whole by the next save, even with an earlier clock 2ms
+ ✓ src/storage/kb-drafts.test.ts > drafts > are deleted one by one, and deleting again changes nothing 2ms
+ ✓ src/storage/kb-drafts.test.ts > drafts > imported with a time 1 ms from the one here, keep the incoming one 3ms
+ ✓ src/storage/kb-drafts.test.ts > drafts > imported with a time 0 ms from the one here, keep the local one 2ms
+ ✓ src/storage/kb-drafts.test.ts > drafts > imported with a time -1 ms from the one here, keep the local one 2ms
+ ✓ src/storage/kb-drafts.test.ts > saveKbDraft > replaces an API key at the start of a line before any SQL 2ms
+ ✓ src/storage/kb-drafts.test.ts > saveKbDraft > replaces an API key after a tab before any SQL 1ms
+ ✓ src/storage/kb-drafts.test.ts > saveKbDraft > replaces an API key in quotes before any SQL 2ms
+ ✓ src/storage/kb-drafts.test.ts > saveKbDraft > replaces an API key before a backslash before any SQL 1ms
+ ✓ src/storage/kb-drafts.test.ts > saveKbDraft > drops fields that a draft does not have 3ms
+ ✓ src/storage/kb-drafts.test.ts > saveKbDraft > refuses an API key as the subject without SQL and without repeating the value 2ms
+ ✓ src/storage/kb-drafts.test.ts > saveKbDraft > refuses an API key as the id without SQL and without repeating the value 2ms
+ ✓ src/storage/kb-drafts.test.ts > saveKbDraft > refuses an unknown kind without SQL and without repeating the value 2ms
+ ✓ src/storage/kb-drafts.test.ts > saveKbDraft > refuses a time after the year 9999 without SQL and without repeating the value 2ms
+ ✓ src/storage/kb-drafts.test.ts > importKbDraft > replaces an API key at the start of a line before any SQL 3ms
+ ✓ src/storage/kb-drafts.test.ts > importKbDraft > replaces an API key after a tab before any SQL 4ms
+ ✓ src/storage/kb-drafts.test.ts > importKbDraft > replaces an API key in quotes before any SQL 2ms
+ ✓ src/storage/kb-drafts.test.ts > importKbDraft > replaces an API key before a backslash before any SQL 2ms
+ ✓ src/storage/kb-drafts.test.ts > importKbDraft > drops fields that a draft does not have 1ms
+ ✓ src/storage/kb-drafts.test.ts > importKbDraft > refuses an API key as the subject without SQL and without repeating the value 1ms
+ ✓ src/storage/kb-drafts.test.ts > importKbDraft > refuses an API key as the id without SQL and without repeating the value 3ms
+ ✓ src/storage/kb-drafts.test.ts > importKbDraft > refuses an unknown kind without SQL and without repeating the value 2ms
+ ✓ src/storage/kb-drafts.test.ts > importKbDraft > refuses a time after the year 9999 without SQL and without repeating the value 1ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"id":null} and accepts {} 3ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"id":"0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b6"} and accepts {"id":"other"} 2ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"subject_id":null} and accepts {"subject_id":"dropped-from-the-kb"} 2ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"kind":null} and accepts {} 2ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"kind":"topic"} and accepts {"kind":"topic","content":"{\"kind\":\"topic\"}"} 2ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"kind":"subject","content":"{\"kind\":\"subject\"}"} and accepts {"kind":"exercise","content":"{\"kind\":\"exercise\"}"} 2ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"content":null} and accepts {} 2ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"content":"{}"} and accepts {} 2ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"content":"{\"kind\":null}"} and accepts {} 2ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"content":"{\"kind\":[\"term\"]}"} and accepts {} 2ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"content":"{\"term\":{\"kind\":\"term\"}}"} and accepts {"content":"{\"term\":{},\"kind\":\"term\"}"} 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > round-trips every field, including progress on a card the file does not have 7ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > writes readable JSON that ends with a newline 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > accepts an export of an empty database 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > serializeSnapshot and parseSnapshot > keeps a setting named __proto__ as plain data 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": 1" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "[]" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "null" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": 7, \"cards\": []}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"schemaVersion\": \"6\"}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports one problem for "{\"__proto__\": {\"schemaVersion\": 1}}" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is undefined 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is 1767225600000 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31T12:00:00+01:00" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-02-29T12:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-04-31T12:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-00T12:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when exportedAt is "2026-01-31T24:00:00.000Z" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.theme is true 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.font size is 12 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when settings.theme is "\ud800" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when notes is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress is {} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.0 is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.subjectId is "Physics" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is 1.01 2ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is "0.5" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.mastery is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.reviewCount is 0 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.reviewCount is 1.5 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.stability is 0 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.stability is 1e+300 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.difficulty is 0.9 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.difficulty is 10.1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is 0.5 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is -1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.fsrs.reviewedAt is 10000000000000000 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "topic:motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "quiz:motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.cardId is "node:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when progress.1.topicId is "motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.0.cardId is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.0.cardId is "exercise:other" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.0.subjectId is "chemistry" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.cardId is "exercise:other" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.cardId is "topic:motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.answeredAt is 1767225600000 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.answeredAt is -1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.variant is 0 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.hintsUsed is -1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.answer is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when attempts.1.outcome is "maybe" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.plans is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.1.id is "0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b6" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.id is "0B9F3C52-6D1E-4C8A-9F07-2A5D8E41C3B6" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.id is "0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b60" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.id is "exam-1" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.subjectId is "Physics" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.subjectId is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.kind is "party" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.note is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.date is null 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.date is "2026-02-30" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.date is "25.12.2026" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.time is "24:00" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.time is "9:00" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.time is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.weight is 0 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.weight is 101 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.weight is 33.3 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.isCompleted is 1 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.updatedAt is -1 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.updatedAt is 10000000000000000 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.entries.0.risk is "high" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.day is "2026-04-31" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.1.taskId is "topic:physics/motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:/motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:physics/" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:physics/motion/speed" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:Physics/motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "topic:physics/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "entry:exam-1" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "entry:0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b6/motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when organizer.checks.0.taskId is "entry:0B9F3C52-6D1E-4C8A-9F07-2A5D8E41C3B6" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when tutor is undefined 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when tutor is [] 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when tutor.provider.apiKey is "secret" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when tutor.threads.0.id is "thread-1" 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when tutor.threads.0.messages.1.sentAt is 100 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts is undefined 2ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts is {} 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.1.id is "7d3b1f60-94ce-4a27-8e05-b1c6f2a9d830" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.0.id is "draft-1" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.0.subjectId is "sk-ab1ab1ab1ab1ab1ab1ab1ab1ab1ab1" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.0.updatedAt is 10000000000000000 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.0.content.kind is "subject" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.0.token is "secret" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when kbDrafts.1.content.term.token is "secret" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.1 is {"id":"physics","title":{"pl":"Physics (pl)","en":"Physics"},"description":{"pl":"How things move. (pl)","en":"How things move."},"mindMap":{"nodes":[{"id":"root","label":{"pl":"Physics (pl)","en":"Physics"},"parentId":null},{"id":"motion","label":{"pl":"Motion (pl)","en":"Motion"},"parentId":"root","topicId":"motion"}]},"topics":[{"id":"motion","title":{"pl":"Motion (pl)","en":"Motion"},"summary":{"pl":"Change of position. (pl)","en":"Change of position."},"body":{"pl":"First paragraph.\n\nSecond paragraph. (pl)","en":"First paragraph.\n\nSecond paragraph."},"glossaryIds":["speed"],"sourceRef":{"type":"own-words","note":"Written for tests.","url":"https://example.com/motion?page=1"}}],"glossary":[{"id":"speed","term":{"pl":"speed (pl)","en":"speed"},"definition":{"pl":"Distance over time. (pl)","en":"Distance over time."},"sourceRef":{"type":"own-words","note":"Written for tests."}}],"exercises":[{"id":"average-speed","topicId":"motion","title":{"pl":"Average speed (pl)","en":"Average speed"},"prompt":{"pl":"You walk {{s}} m in {{t}} s. (pl)","en":"You walk {{s}} m in {{t}} s."},"parameters":[{"name":"s","type":"int","min":10,"max":100,"step":10,"unit":"m"},{"name":"t","type":"float","min":0.5,"max":2,"step":0.1,"unit":"s"}],"answer":{"formula":"s / t","unit":"m/s","tolerance":{"type":"relative","value":0.01}},"sourceRef":{"type":"own-words","note":"Written for tests."}}]} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.mindMap.nodes.1.parentId is "motion" 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.schemaVersion is 1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.topics.1 is {"id":"motion","title":{"pl":"Motion (pl)","en":"Motion"},"summary":{"pl":"Change of position. (pl)","en":"Change of position."},"body":{"pl":"First paragraph.\n\nSecond paragraph. (pl)","en":"First paragraph.\n\nSecond paragraph."},"glossaryIds":["speed"],"sourceRef":{"type":"own-words","note":"Written for tests.","url":"https://example.com/motion?page=1"}} 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > names the path when subjects.0.exercises.0.constructor is 1 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > accepts the longest names in a task, and the same task on two days 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > accepts 29 February in a leap year 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > reports an unknown __proto__ field and a number too large for JSON 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > rejecting a file > collects every problem, including a duplicate of a broken item 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 1 as progress on the cards of its topics 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 2 as a file without answers to exercises 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 3 as a file with an empty organizer 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 4 as a file without Tutor conversations 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > reads version 5 as a file without drafts for the knowledge base 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > files of earlier versions > checks each version by its own rules 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts what is new, what is later and what stays 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts provider settings as a setting that is kept when some are here 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > does not count provider settings that the import leaves out 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a later pin as updated 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a pin at the same time as kept 1ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with no pin as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a new message as updated 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with other text of a message that is here as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with no messages and quizzes as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a new quiz as updated 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a new question as updated 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with a new answer as updated 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with another answer as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with an answer to a different question as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts a thread with an answer to a question with other options as kept 0ms
+ ✓ src/domain/snapshot/snapshot.test.ts > previewImport > counts the first pin of a thread as an update 0ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"content":"{\"kind\":\"term\""} and accepts {} 1ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"content":""} and accepts {} 1ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"content":"[{\"kind\":\"term\"}]"} and accepts {} 1ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"content":"\"term\""} and accepts {} 1ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"updated_at":-1} and accepts {"updated_at":0} 1ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"updated_at":0.5} and accepts {"updated_at":1} 1ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"updated_at":"now"} and accepts {} 4ms
+ ✓ src/storage/kb-drafts.test.ts > the schema > refuses {"updated_at":253402300800000} and accepts {"updated_at":253402300799999} 2ms
+ ✓ src/storage/kb-drafts.test.ts > a damaged file > is reported without its content instead of read: content = '{"kind":"term","sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1' 2ms
+ ✓ src/storage/kb-drafts.test.ts > a damaged file > is reported without its content instead of read: content = 'sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1' 2ms
+ ✓ src/storage/kb-drafts.test.ts > a damaged file > is reported without its content instead of read: content = '{"kind":"sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1"}' 2ms
+ ✓ src/storage/kb-drafts.test.ts > a damaged file > is reported without its content instead of read: content = '["sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1"]' 4ms
+ ✓ src/storage/kb-drafts.test.ts > a damaged file > is reported without its content instead of read: content = json_set(content, '$."sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1"', 'sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1') 2ms
+ ✓ src/storage/kb-drafts.test.ts > a damaged file > is reported without its content instead of read: content = json_set(content, '$.term.id', json('["sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1"]')) 2ms
+ ✓ src/storage/kb-drafts.test.ts > a damaged file > is reported without its content instead of read: subject_id = 'sk-ab1ab1ab1ab1ab1ab1ab1ab1ab1ab1' 1ms
+ ✓ src/storage/kb-drafts.test.ts > a damaged file > is reported without its content instead of read: id = 'sk-proj-Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1' 1ms
+ ✓ src/storage/kb-drafts.test.ts > a damaged file > is reported without its content instead of read: updated_at = 253402300800000 1ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > adds what is missing, takes later reviews and keeps everything else 13ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > takes the longer history when the clock was set back 2ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > changes nothing the second time 6ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > finishes after an interruption at any statement 163ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > changes exactly as many records as previewImport announces 6ms
+ ✓ src/storage/snapshot.test.ts > importSnapshot > takes over the provider settings of the Tutor when none are here 3ms
+ ✓ src/storage/snapshot.test.ts > readSnapshot > hides an API key that an earlier version of the app has saved 5ms
+ ✓ src/storage/snapshot.test.ts > readSnapshot > hides an API key in the name of an imported setting 1ms
+ ✓ src/storage/snapshot.test.ts > readSnapshot > gives the same file whatever order the records were saved in 5ms
+ ✓ src/testing/api-key-leak.test.ts > sees a key inside an object or the cause of an error on the console 8ms
+ ✓ src/testing/api-key-leak.test.ts > finds any piece of a key or a token 4ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with openai > leaves no piece of the key in SQLite, logs, results or the export 59ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with xai > leaves no piece of the key in SQLite, logs, results or the export 20ms
+ ✓ src/testing/backup-round-trip.test.ts > restores a full database from its own export 78ms
+ ✓ src/testing/backup-round-trip.test.ts > keeps everything that each version of the file can hold, also when exported again 142ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with anthropic > leaves no piece of the key in SQLite, logs, results or the export 23ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with gemini > leaves no piece of the key in SQLite, logs, results or the export 19ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with openrouter > leaves no piece of the key in SQLite, logs, results or the export 18ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with custom > leaves no piece of the key in SQLite, logs, results or the export 16ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > cannot bring a key of openai into SQLite through a text 13ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > cannot bring a key of xai into SQLite through a text 14ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > cannot bring a key of anthropic into SQLite through a text 12ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > cannot bring a key of gemini into SQLite through a text 13ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > cannot bring a key of openrouter into SQLite through a text 11ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > is refused with a key in a field of its own, and the report does not repeat it 10ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > is refused with a key in the model name, and the report does not repeat it 9ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > is refused with a key in the path of the address, and the report does not repeat it 10ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > is refused with a key in the query of the address, and the report does not repeat it 10ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > is refused with a key in the password of the address, and the report does not repeat it 9ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind topic > is redacted or refused in every field when saved 53ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind topic > is redacted or refused in every field when imported 50ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind term > is redacted or refused in every field when saved 30ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind term > is redacted or refused in every field when imported 29ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind exercise > is redacted or refused in every field when saved 84ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind exercise > is redacted or refused in every field when imported 88ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > cannot come into SQLite from a file of somebody else 4ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > in a draft makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > in its content makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > in the name of a field makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > in its subject makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind topic > is redacted or refused in every field when saved 53ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind topic > is redacted or refused in every field when imported 54ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind term > is redacted or refused in every field when saved 33ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind term > is redacted or refused in every field when imported 30ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind exercise > is redacted or refused in every field when saved 94ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind exercise > is redacted or refused in every field when imported 82ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > cannot come into SQLite from a file of somebody else 4ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > in a draft makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > in its content makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > in the name of a field makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > in its subject makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind topic > is redacted or refused in every field when saved 52ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind topic > is redacted or refused in every field when imported 48ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind term > is redacted or refused in every field when saved 27ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind term > is redacted or refused in every field when imported 27ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind exercise > is redacted or refused in every field when saved 75ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind exercise > is redacted or refused in every field when imported 68ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > cannot come into SQLite from a file of somebody else 4ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > in a draft makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > in its content makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > in the name of a field makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > in its subject makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind topic > is redacted or refused in every field when saved 44ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind topic > is redacted or refused in every field when imported 47ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind term > is redacted or refused in every field when saved 28ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind term > is redacted or refused in every field when imported 32ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind exercise > is redacted or refused in every field when saved 69ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind exercise > is redacted or refused in every field when imported 71ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > cannot come into SQLite from a file of somebody else 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > in a draft makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > in its content makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > in the name of a field makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > in its subject makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind topic > is redacted or refused in every field when saved 43ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind topic > is redacted or refused in every field when imported 50ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind term > is redacted or refused in every field when saved 27ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind term > is redacted or refused in every field when imported 30ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind exercise > is redacted or refused in every field when saved 73ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind exercise > is redacted or refused in every field when imported 72ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > cannot come into SQLite from a file of somebody else 4ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > in a draft makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > in its content makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > in the name of a field makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > in its subject makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind topic > is redacted or refused in every field when saved 50ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind topic > is redacted or refused in every field when imported 46ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind term > is redacted or refused in every field when saved 33ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind term > is redacted or refused in every field when imported 25ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind exercise > is redacted or refused in every field when saved 70ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind exercise > is redacted or refused in every field when imported 68ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > cannot come into SQLite from a file of somebody else 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > in a draft makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > in its content makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > in the name of a field makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > in its subject makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind topic > is redacted or refused in every field when saved 50ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind topic > is redacted or refused in every field when imported 44ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind term > is redacted or refused in every field when saved 25ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind term > is redacted or refused in every field when imported 26ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind exercise > is redacted or refused in every field when saved 81ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind exercise > is redacted or refused in every field when imported 66ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > cannot come into SQLite from a file of somebody else 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > in a draft makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > in its content makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > in the name of a field makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > in its subject makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind topic > is redacted or refused in every field when saved 47ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind topic > is redacted or refused in every field when imported 45ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind term > is redacted or refused in every field when saved 27ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind term > is redacted or refused in every field when imported 34ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind exercise > is redacted or refused in every field when saved 68ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind exercise > is redacted or refused in every field when imported 67ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > cannot come into SQLite from a file of somebody else 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > in a draft makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > in its content makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > in the name of a field makes a file refused, and the report does not repeat it 1ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > in its subject makes a file refused, and the report does not repeat it 1ms
+
+ Test Files  5 passed (5)
+      Tests  313 passed (313)
+   Start at  22:21:07
+   Duration  3.33s (tests 79%, transform 12%, import 8%, worker 1%)
+

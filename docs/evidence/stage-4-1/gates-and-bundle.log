@@ -1,0 +1,207 @@
+
+ RUN  v5.1.2 ~/Projects/mindmap-stage-4-1
+
+ ✓ src/kb/contribution-files.test.ts > writes every file under the path that it has in mindmap-kb 3ms
+ ✓ src/kb/contribution-files.test.ts > does not mix two contributions 2ms
+ ✓ src/domain/kb-contrib/kb-file.test.ts > writes every file of mindmap-kb exactly as it is there 6ms
+ ✓ src/domain/kb-contrib/schema.test.ts > reads documents without turning text into code 187ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > subjectFiles > writes a subject exactly as mindmap-kb stores it 5ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > subjectFiles > writes no glossary file for a subject without terms 1ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > returns only the new and changed files 21ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > leaves the map and the glossary alone when it adds only an exercise 3ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > starts a glossary in a subject without one 2ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > drops everything that a draft does not define 6ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > refuses an empty contribution 0ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > refuses a draft of another subject 0ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > says what an unfinished draft lacks 3ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > refuses ids that the subject already uses 7ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > refuses a topic under the parent nowhere 2ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > refuses a topic under the parent null 3ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > reports a subject.json that it cannot read 2ms
+ ✓ src/domain/kb-contrib/contribution.test.ts > buildContribution > reports a glossary.json that it cannot read 2ms
+ ✓ src/domain/kb-contrib/gates.test.ts > accepts the starter knowledge base 98ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > invalid JSON 44ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > a byte order mark 45ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > JSON null 42ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > schemaVersion 2 39ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > no schemaVersion 40ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > unknown field 35ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > unknown nested field 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > topic without sourceRef 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > glossary term without sourceRef 36ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > exercise without sourceRef 37ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > unknown source type 39ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > source note "" 40ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > source note " \n " 39ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > source note "todo: find the source" 37ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > source note "TODO" 37ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > source note "TBD" 36ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > source note "fixme later" 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > source note "slides" 37ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > source note "Based on lecture_slides, w… 40ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > source note "Na podstawie SLAJDÓW z wyk… 42ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > source note "Week 3 PPTX" 36ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > http:// link 37ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > link of 2049 characters 44ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > no English text 37ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > blank Polish text 35ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > number in place of a text 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > id with a capital 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > id of 65 characters 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > id that is not the file name 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > id that is not the folder name 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > no subject.json 29ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > JSON in another folder 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > upper-case .JSON 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > two topics with one id 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > glossary term twice 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > empty glossary 31ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > unknown glossary term 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > glossary term listed twice 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > unknown topic 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > map point with an unknown topic 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > map point with an unknown parent 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > map point twice 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > second root 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > no root 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > map points in a circle 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > empty map 29ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > number missing in the English prompt 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > undeclared number in the prompt 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > malformed placeholder 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > placeholder in the title 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > parameter twice 35ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > parameter named like a function 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > parameter name with a dash 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > no parameters 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > seven parameters 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > unknown parameter type 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > number not written yet 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > min above max 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > step that misses max 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > fractional step of an int 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > step 0 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > tolerance 0 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > relative tolerance 1 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > blank formula 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > formula of 501 characters 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 1 alone refuses > one path twice 35ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > unfinished formula 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > implicit multiplication 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > JavaScript 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > unknown function 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > two arguments for one 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > number too large 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > undeclared parameter 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > unused parameter 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > root of a negative number 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > infinite result 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > division by zero hidden by another divi… 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > zero only at min and max of two paramet… 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > zero at a decimal middle 32ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > zero only in a drawn value 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 2 alone refuses > last step a little above max 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 3 alone refuses > email 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 3 alone refuses > phone 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 3 alone refuses > lecturer name 35ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 3 alone refuses > email with an escaped @ 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 3 alone refuses > email in a field that JSON.parse drops 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 3 alone refuses > phone as a number 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 3 alone refuses > email in Markdown 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 3 alone refuses > email in a file name 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 3 alone refuses > API key 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > deck.pptx 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > notes.doc 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > data.xlsx 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > SCAN.PDF 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > a.png 35ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > a.svg 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > a.zip 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > a.bin 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > binary next to the topics 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > no extension 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > Markdown next to content 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > PDF renamed to .md 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > binary bytes in a text 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > JSON over 256 KB 148ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > JSON over 256 KB in bytes 677ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > image as a data: link 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > gate 4 alone refuses > half of a surrogate pair 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > reports the problems of every gate at once 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > reports one broken document once, and not again for everything that refers to it 17ms
+ ✓ src/domain/kb-contrib/gates.test.ts > formulas > names the first inputs that fail 98ms
+ ✓ src/domain/kb-contrib/gates.test.ts > formulas > names the parameter that is missing or unused 66ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the email in "jan.testowy@uczelnia.example.pl" and masks it 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the email in "jan＠example.com" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the email in "jan (at) example (dot) com" and masks it 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the email in "jan[małpa]example.pl" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the email in "jan​@example.com" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "+48 600 100 200" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "+48600100200" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "0048 600 100 200" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "600-100-200" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "600100200" and masks it 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "600 100 200" and masks it 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "22 600 10 20" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "(22) 600 10 20" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "tel. 6001002" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "+44 20 7946 0958" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "+1 (555) 010-0199" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the phone in "555-010-0199" and masks it 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "dr Jan Testowy" and masks it 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "dr. Testowy" and masks it 35ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "dr Jan Testowy" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "dr hab. Jan Testowy" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "Prof. dr hab. inż. Jan Testowy" and masks it 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "dr hab. n. med. Jan Testowy" and masks it 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "mgr Anna Testowa-Nowa" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "MGR INŻ. JAN TESTOWY" and masks it 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "inż.Jan Testowy" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "prof. J. Testowy" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "prowadzący: Jan Testowy" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "Prowadząca zajęcia – Anna Testowa" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "Prowadzący Jan Testowy" and masks it 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "wykładowca: Testowy" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "Wykładowca:\nJan Testowy" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "Lecturer: Jan Testowy" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "prof. Stefan Testowy" and masks it 32ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "dr Banach" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > finds the lecturer in "Δv = 2 m/s, dr Jan Testowy" and masks it 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "Prędkość światła wynosi 299 792 458 m/s." 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "Elektrownia ma moc 600 000 000 W." 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "Populacja: 1 600 100 200 osób" 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "N = 6.02214076e23, k = 0.001234567890, q = +1.602176634" 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "ISBN 978-83-01-12345-6, s. 120-135" 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "https://doi.org/10.1000/600100200" 32ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "x+123456789012" 32ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "Kod binarny: 0010110101 oraz 0011 0101 1100 1010" 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "Tytuł zawodowy MGR INŻ. nadaje uczelnia" 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "pnpm@12.30.1 and actions/checkout@v7" 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "s(t) = sin(at) dt. Koniec" 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "prof. Albert Einstein, dr Feynman, prof. S. Banach" 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "prof. Maria Skłodowska-Curie" 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "W = ∫ F dr. Praca jest skalarem." 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "dV = 4πr² dr. Objętość rośnie." 34ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "Inżynieria Środowiska i Drgania" 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "Wykładowca prowadzi zajęcia. Student słucha." 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > accepts "Halliday, Resnick, Walker, Fundamentals of Physics" 33ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > is masked in the findings of the other gates too 1ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "x" 97ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "a." 102ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "dr " 50ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "prof. n. " 46ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "A. " 42ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "0048 " 47ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "(" 40ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "wykładowca " 130ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "tel" 40ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "dr" 40ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "wykładowca" 47ms
+ ✓ src/domain/kb-contrib/gates.test.ts > personal data > does not stall on 256 KB of "a@" 40ms
+ ✓ src/domain/kb-contrib/gates.test.ts > accepts JSON of exactly 256 KB 152ms
+
+ Test Files  5 passed (5)
+      Tests  198 passed (198)
+   Start at  22:21:07
+   Duration  7.95s (tests 90%, transform 7%, import 3%)
+

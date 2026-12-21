@@ -1,0 +1,37 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.81s
+     Running unittests src/lib.rs (target/debug/build/mindmap/dc7ec892c4c42d3e/out/mindmap_lib-dc7ec892c4c42d3e)
+
+running 18 tests
+test files::tests::cancelling_writes_nothing ... ok
+test files::tests::write_errors_are_returned ... ok
+test database::tests::numbers_from_the_ui_keep_every_digit ... ok
+test database::tests::registers_every_migration_file_in_order ... ok
+test files::tests::chosen_file_holds_the_content ... ok
+test keychain::tests::keychain_stays_closed_until_a_key_is_needed ... ok
+test keychain::tests::longest_key_fits ... ok
+test keychain::tests::only_the_main_window_reaches_the_keychain ... ok
+test keychain::tests::malformed_keys_are_refused ... ok
+test keychain::tests::key_can_be_saved_replaced_and_deleted ... ok
+test keychain::tests::missing_or_crashing_keychain_is_reported_as_a_code ... ok
+test keychain::tests::keyring_errors_cross_the_bridge_as_a_code_only ... ok
+test keychain::tests::unknown_accounts_are_refused ... ok
+test keychain::tests::every_account_has_its_own_key ... ok
+test tests::requests_through_rust_reach_only_github ... ok
+test database::tests::migrating_again_changes_nothing ... ok
+test database::tests::each_upgrade_adds_its_empty_tables_and_keeps_every_row ... ok
+test database::tests::a_failed_upgrade_leaves_the_version_before_it_untouched_and_can_be_retried ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/main.rs (target/debug/build/mindmap/c359e6a232fea17b/out/mindmap-c359e6a232fea17b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mindmap_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

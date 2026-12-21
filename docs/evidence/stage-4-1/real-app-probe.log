@@ -1,0 +1,21 @@
+{
+  'GET api.github.com': 200,
+  'GET example.com': 'refused: url not allowed on the configured scope: https://example.com/',
+  'POST device code, unknown client': 404,
+  'mkdir contributions': 'ok',
+  'mkdir name': 'ok',
+  'mkdir name again': 'refused: failed to create directory at path: ~/Library/Application Support/io.github.olortano.mindmap.verify/kb/contributions/probe with error: File exists (os error 17)',
+  'mkdir nested': 'ok',
+  'write nested': 'ok',
+  'write outside kb': 'refused: forbidden path: ~/Library/Application Support/io.github.olortano.mindmap.verify/outside.json, maybe it is not allowed on the scope for `allow-write-text-file` permission in your capability file',
+  'write with ..': 'refused: Unsafe PathBuf: cannot traverse directory, rewrite the path without the use of `../`'
+} []
+[
+  'probe',
+  'probe/subjects',
+  'probe/subjects/statistics',
+  'probe/subjects/statistics/exercises',
+  'probe/subjects/statistics/exercises/a.json'
+]
+{"probe":"żółw"}
+
