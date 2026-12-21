@@ -1,5 +1,6 @@
 import { createServer, type IncomingHttpHeaders, type IncomingMessage, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { Readable } from 'node:stream';
 import { text } from 'node:stream/consumers';
 
 export interface ReceivedRequest {
@@ -55,14 +56,27 @@ export async function mockAiServer(
   };
 }
 
-/** Stands in for the global `fetch`: the same request goes to `server`, whatever host it names. */
+/**
+ * Stands in for `fetch`: the same request goes to `server`, whatever host it names. Hands a redirect
+ * back instead of following it.
+ */
 export function divertTo(server: MockAiServer) {
-  return (url: string, { method = 'GET', headers, body }: RequestInit): Promise<Response> =>
+  return (url: string, { method = 'GET', headers, body, signal }: RequestInit): Promise<Response> =>
     new Promise((resolve, reject) => {
       const { pathname, search } = new URL(url);
-      const sent = Object.fromEntries(new Headers(headers));
-      request(server.url + pathname + search, { method, headers: sent }, async (incoming) => {
-        resolve(new Response(await text(incoming), { status: incoming.statusCode ?? 500 }));
+      const options = {
+        method,
+        headers: Object.fromEntries(new Headers(headers)),
+        ...(signal ? { signal } : {}),
+      };
+      request(server.url + pathname + search, options, (incoming) => {
+        const { statusCode: status = 500, rawHeaders } = incoming;
+        const received = new Headers();
+        for (let index = 0; index + 1 < rawHeaders.length; index += 2) {
+          received.append(rawHeaders[index] ?? '', rawHeaders[index + 1] ?? '');
+        }
+        const stream = Readable.toWeb(incoming) as ReadableStream<Uint8Array>;
+        resolve(new Response(stream, { status, headers: received }));
       })
         .on('error', reject)
         .end(body);
