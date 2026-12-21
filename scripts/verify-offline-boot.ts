@@ -2624,6 +2624,26 @@ const INSTALL_AUDIT = `(() => {
       [...document.querySelectorAll('*')]
         .filter((element) => isVisible(element) && getComputedStyle(element).outlineStyle !== 'none')
         .map(describe),
+    /** Scrolls the screen to the newest message and lists what of the side column is out of view. */
+    sideOutOfView: (whole) => {
+      const main = document.querySelector('main');
+      main.scrollTo({ top: main.scrollHeight, behavior: 'instant' });
+      const side = document.querySelector('.tutor-side');
+      const clips = [main, side].map((element) => element.getBoundingClientRect());
+      const isInView = (element) => {
+        const { top, bottom } = element.getBoundingClientRect();
+        return clips.every((clip) => top >= clip.top - 0.5 && bottom <= clip.bottom + 0.5);
+      };
+      const pinned = document.querySelector('[data-pinned-topic]');
+      return {
+        scrolled: main.scrollTop > 0,
+        problems: [
+          isInView(document.querySelector('img[data-professor]')) ? '' : 'the Professor',
+          !whole || pinned === null || isInView(pinned) ? '' : 'the pinned topic',
+          !whole || side.scrollHeight <= side.clientHeight + 1 ? '' : 'the side column scrolls by itself',
+        ].filter(Boolean),
+      };
+    },
     centerOf: (selector) => {
       const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
       return { x: x + width / 2, y: y + height / 2 };
@@ -2801,12 +2821,14 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
     risks: [] as string[],
     dimmed: [] as string[],
     professor: [] as string[],
+    side: [] as string[],
     ring: [] as string[],
     screenshots: [] as string[],
   };
   let screenshots = 0;
   let focusStops = 0;
   let portraits = 0;
+  let scrolledThreads = 0;
   await app.evaluate(INSTALL_AUDIT);
 
   for (const layout of LAYOUTS) {
@@ -2830,6 +2852,14 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
         problems[kind].push(...found[kind].map((problem) => `${name}: ${problem}`));
       }
       portraits += found.portraits;
+      if (found.portraits > 0) {
+        // At the minimum size the side column may scroll by itself, but the Professor stays.
+        const side = await app.evaluate<{ scrolled: boolean; problems: string[] }>(
+          `window.__audit.sideOutOfView(${width !== MIN_WIDTH})`,
+        );
+        if (side.scrolled) scrolledThreads += 1;
+        problems.side.push(...side.problems.map((problem) => `${name}: ${problem} is out of view`));
+      }
       if (width === MIN_WIDTH) continue;
 
       const size = await saveScreenshot(app, name, layout);
@@ -2856,6 +2886,13 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
     `${portraits} portraits`,
     problems.professor,
   );
+  if (portraits > 0) {
+    checkAll(
+      `the Professor and the pinned topic stay in view at the bottom of a thread${of}`,
+      `${portraits} portraits, ${scrolledThreads} of them beside a scrolled thread`,
+      problems.side,
+    );
+  }
   checkAll(
     `Tab reaches every control and shows the focus ring${of}`,
     `${focusStops} stops in both themes`,
