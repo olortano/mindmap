@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Everything the UI may ask the Rust shell to do. The UI reads and writes only the kb/ folder, which never contains the database. Anywhere else it can only hand over text to save, and the user picks the path in the native save dialog.",
+  "description": "Everything the UI may ask the Rust shell to do. The UI reads and writes only the kb/ folder, which never contains the database. Anywhere else it can only hand over text to save, and the user picks the path in the native save dialog. Requests through Rust reach only the GitHub API and the two addresses of its device sign-in.",
   "windows": ["main"],
   "permissions": [
     "sql:allow-load",
@@ -25,6 +25,14 @@
         { "path": "$APPDATA/kb" },
         { "path": "$APPDATA/kb/contributions" },
         { "path": "$APPDATA/kb/contributions/**" }
+      ]
+    },
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://github.com/login/device/code" },
+        { "url": "https://github.com/login/oauth/access_token" },
+        { "url": "https://api.github.com/*" }
       ]
     }
   ]
