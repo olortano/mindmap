@@ -8,7 +8,7 @@ const NON_TAURI_PACKAGE = '(?!@tauri-apps/|\\.pnpm/)[^/]+';
 const layers = {
   domain: {
     mayImport: [],
-    packages: ['ts-fsrs'],
+    packages: ['ts-fsrs', 'zod'],
     fix: 'keep src/domain/ pure: take the value (data, `now`, `random`) as a function argument and let src/app/ do the I/O.',
   },
   i18n: {
@@ -46,10 +46,15 @@ const layers = {
     packages: [NON_TAURI_PACKAGE],
     fix: 'src/ai/ receives its input as arguments: read storage or KB content in src/app/ and pass it in.',
   },
+  github: {
+    mayImport: ['domain', 'secrets'],
+    packages: ['@tauri-apps/plugin-http'],
+    fix: 'src/github/ only sends finished contributions to GitHub: read drafts and subjects in src/app/ and pass them in.',
+  },
   app: {
-    mayImport: ['domain', 'i18n', 'layout', 'storage', 'secrets', 'kb', 'files', 'ai'],
+    mayImport: ['domain', 'i18n', 'layout', 'storage', 'secrets', 'kb', 'files', 'ai', 'github'],
     packages: ['react', 'react-dom'],
-    fix: 'src/app/ composes layers: put the I/O, SDK or layout call in src/storage/, src/secrets/, src/kb/, src/files/, src/ai/ or src/layout/ and call that.',
+    fix: 'src/app/ composes layers: put the I/O, SDK or layout call in src/storage/, src/secrets/, src/kb/, src/files/, src/ai/, src/github/ or src/layout/ and call that.',
   },
 };
 
@@ -94,15 +99,24 @@ export default {
       comment:
         'Deadlines and tutor conversations belong to one student and must not reach KB exports. Fix: keep them in src/storage/ and combine them with subjects in src/app/.',
       severity: 'error',
-      from: { path: '^src/kb/' },
+      from: { path: '^src/(?:kb|domain/kb-contrib)/' },
       to: { path: '^src/domain/(?:organizer|tutor)/', reachable: true },
+    },
+    {
+      name: 'private-layer-in-kb',
+      comment:
+        'Contributions are published, so their code must not reach the database, the keychain or the network, not even through another module. Fix: have src/app/ or src/github/ pass the drafts and base files in as arguments.',
+      severity: 'error',
+      from: { path: '^src/(?:kb|domain/kb-contrib)/' },
+      to: { path: '^src/(?:storage|secrets|ai|github)/', reachable: true },
     },
     {
       name: 'ai-sdk-outside-ai',
       comment:
         'AI SDKs and HTTP clients send data off the device. Fix: add a function to src/ai/ that takes plain arguments, import the SDK there, and call it from src/app/.',
       severity: 'error',
-      from: { pathNot: '^src/ai/' },
+      // src/github/ needs @tauri-apps/plugin-http; `github-imports` refuses everything else here.
+      from: { pathNot: '^src/(?:ai|github)/' },
       to: {
         path: '(?:^|node_modules/)(?:openai|ai|@ai-sdk/|@anthropic-ai/|@google/gen|@mistralai/|@langchain/|langchain|cohere-ai|groq-sdk|ollama|axios|ky|got|undici|@tauri-apps/plugin-http)(?:/|$)',
       },

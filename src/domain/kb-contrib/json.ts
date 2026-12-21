@@ -1,0 +1,18 @@
+import { fieldPath, isRecord } from '../decoding/decoder';
+
+export interface JsonString {
+  readonly path: string;
+  readonly text: string;
+}
+
+export function jsonStrings(value: unknown, path = ''): readonly JsonString[] {
+  if (typeof value === 'string') return [{ path, text: value }];
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => jsonStrings(item, `${path}[${index}]`));
+  }
+  if (!isRecord(value)) return [];
+  return Object.entries(value).flatMap(([key, item]) => {
+    const at = fieldPath(path, key);
+    return [{ path: at, text: key }, ...jsonStrings(item, at)];
+  });
+}

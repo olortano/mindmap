@@ -1,6 +1,7 @@
 import type { Snapshot } from '../domain/snapshot/snapshot';
 import { importAttempt, readAttempts } from './attempts';
 import type { LocalDatabase } from './database';
+import { importKbDraft, readKbDrafts } from './kb-drafts';
 import { importCheck, importEntry, readOrganizer } from './organizer';
 import { importProgress, readProgress } from './progress';
 import { importSetting, readSettings } from './settings';
@@ -10,7 +11,7 @@ import { importProvider, importThread, readTutor } from './tutor';
 /** Reads everything in a fixed order, so equal databases give equal exports. */
 export async function readSnapshot(database: LocalDatabase, now: number): Promise<Snapshot> {
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     exportedAt: new Date(now).toISOString(),
     settings: await readSettings(database),
     subjects: await readSubjects(database),
@@ -18,12 +19,13 @@ export async function readSnapshot(database: LocalDatabase, now: number): Promis
     attempts: await readAttempts(database),
     organizer: await readOrganizer(database),
     tutor: await readTutor(database),
+    kbDrafts: await readKbDrafts(database),
   };
 }
 
 /**
- * Adds what is missing and takes over later reviews, entries and pinned topics; see `previewImport`
- * for the same rules as counts. The SQL plugin cannot hold a transaction across calls, so every
+ * Adds what is missing and takes over later reviews, entries, drafts and pinned topics; see
+ * `previewImport` for the same rules as counts. The SQL plugin cannot hold a transaction across calls, so every
  * statement stands on its own: after an interruption, importing the same file again finishes the job.
  * Progress goes before attempts, because SQLite refuses an attempt without its flashcard.
  */
@@ -39,4 +41,5 @@ export async function importSnapshot(database: LocalDatabase, snapshot: Snapshot
   const { provider, threads } = snapshot.tutor;
   for (const thread of threads) await importThread(database, thread);
   if (provider !== null) await importProvider(database, provider);
+  for (const draft of snapshot.kbDrafts) await importKbDraft(database, draft);
 }

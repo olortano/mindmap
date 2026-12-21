@@ -3,6 +3,7 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askModel } from '../ai/ask-model';
 import { parseCivilDate } from '../domain/calendar/civil-date';
+import type { KbDraft } from '../domain/kb-contrib/draft';
 import { createEntry } from '../domain/organizer/entry';
 import { parseSnapshot, serializeSnapshot } from '../domain/snapshot/snapshot';
 import { buildPrompt } from '../domain/tutor/build-prompt';
@@ -19,12 +20,14 @@ import { starterSubjects } from '../kb/starter-subjects';
 import { ApiKeySecret } from '../secrets/api-key-secret';
 import { getApiKey, setApiKey } from '../secrets/keychain';
 import type { LocalDatabase } from '../storage/database';
+import { importKbDraft, readKbDrafts, saveKbDraft } from '../storage/kb-drafts';
 import { saveOrganizerChange } from '../storage/organizer';
 import { saveSetting } from '../storage/settings';
 import { importSnapshot, readSnapshot } from '../storage/snapshot';
 import { saveProvider, saveTutorChange } from '../storage/tutor';
 import { inMemoryDatabase } from './in-memory-database';
 import { divertTo, type MockAiServer, mockAiServer, type ReceivedRequest } from './mock-ai-server';
+import { sampleKbDrafts } from './sample-kb-drafts';
 import { seededRandom } from './seeded-random';
 
 // Lives here because it joins src/secrets/, src/ai/, src/domain/tutor/ and src/storage/.
@@ -49,12 +52,19 @@ const HOSTS: Readonly<Record<Exclude<Keyed, 'custom'>, string>> = {
 /** The only key that nobody can recognize in a text. */
 const isRecognizable = (provider: Keyed) => provider !== 'custom';
 
+const GITHUB_TOKENS = {
+  gho: `gho_${'T3stOnlyDev1ceFl0wAaBbCcDdEeFfGgHhIi'}`,
+  ghp: `ghp_${'T3stOnlyCl4ss1cJjKkLlMmNnOoPpQqRrSs'}`,
+  github_pat: `github_pat_${'11T3STONLYF1NEGRAINED0'}_${'aZ9bY8cX7dW6eV5fU4gT3hS2iR1jQ0kP'}`,
+} as const;
+const SECRETS = { ...KEYS, ...GITHUB_TOKENS };
+
 const NOW = Date.parse('2026-12-20T10:00:00Z');
 const TOPIC = 'descriptive-statistics';
 
-/** Pieces of 8 characters of any key that are in the text. */
+/** Pieces of 8 characters of any key or token that are in the text. */
 function leaksIn(text: string): string[] {
-  const pieces = Object.values(KEYS).flatMap((key) =>
+  const pieces = Object.values(SECRETS).flatMap((key) =>
     Array.from({ length: key.length - 7 }, (_, start) => key.slice(start, start + 8)),
   );
   return [...new Set(pieces)].filter((piece) => text.includes(piece));
@@ -217,9 +227,9 @@ it('sees a key inside an object or the cause of an error on the console', () => 
   expect(printed).toHaveLength(2);
 });
 
-it('finds any piece of a key', () => {
+it('finds any piece of a key or a token', () => {
   expect(leaksIn('An ordinary sentence about sk-learn and the median.')).toEqual([]);
-  for (const key of Object.values(KEYS)) {
+  for (const key of Object.values(SECRETS)) {
     expect(leaksIn(`…${key.slice(5, 13)}…`)).toHaveLength(1);
     expect(leaksIn(JSON.stringify([{ key }]))).toHaveLength(key.length - 7);
   }
@@ -243,7 +253,7 @@ describe.each(KEYED)('a conversation with %s', (provider) => {
     expect(leaksIn(seen)).toEqual([]);
 
     const file = serializeSnapshot(await readSnapshot(database, NOW));
-    expect(file).toContain('"schemaVersion": 5');
+    expect(file).toContain('"schemaVersion": 6');
     expect(file).toContain('Mediana dzieli dane na pół. Twój klucz: [REDACTED]');
     expect(leaksIn(file)).toEqual([]);
 
@@ -300,3 +310,95 @@ describe('a file from somebody else', () => {
     expect(leaksIn(JSON.stringify(parsed))).toEqual([]);
   });
 });
+
+type FieldPath = readonly (string | number)[];
+
+function fieldsOf(value: unknown, path: FieldPath = []): FieldPath[] {
+  if (Array.isArray(value)) return value.flatMap((item, at) => fieldsOf(item, [...path, at]));
+  if (typeof value !== 'object' || value === null) return [path];
+  return Object.entries(value).flatMap(([key, item]) => fieldsOf(item, [...path, key]));
+}
+
+function withField<T>(value: T, path: FieldPath, content: string): T {
+  const copy = structuredClone(value);
+  const parents = path.slice(0, -1);
+  const parent = parents.reduce((node: unknown, key) => Reflect.get(Object(node), key), copy);
+  Reflect.set(Object(parent), String(path.at(-1)), content);
+  return copy;
+}
+
+describe.each(Object.entries(SECRETS).filter(([name]) => name !== 'custom'))(
+  'a secret in a draft for the knowledge base: %s',
+  (_name, secret) => {
+    const REFUSING = /^(?:id|subjectId|updatedAt)$|\.(?:kind|type|min|max|step|value)$/;
+    const pasted = `Moje notatki:\n${secret}`;
+
+    describe.each(sampleKbDrafts().map((draft) => [draft.content.kind, draft] as const))(
+      'of the kind %s',
+      (_kind, draft) => {
+        it.each([
+          ['saved', saveKbDraft],
+          ['imported', importKbDraft],
+        ])('is redacted or refused in every field when %s', async (_how, write) => {
+          const refused: string[] = [];
+          for (const path of fieldsOf(draft)) {
+            for (const text of [secret, pasted]) {
+              const database = inMemoryDatabase();
+              const failure = await write(database, withField(draft, path, text)).then(
+                () => null,
+                (error: unknown) => inspect(error, { depth: null }),
+              );
+              if (failure !== null) refused.push(path.join('.'));
+              const stored = await readKbDrafts(database);
+              const expected = withField(draft, path, text.replace(secret, '[REDACTED]'));
+              expect(stored).toEqual(failure === null ? [expected] : []);
+              const file = serializeSnapshot(await readSnapshot(database, NOW));
+              expect(leaksIn(`${failure}${await dump(database)}${file}`)).toEqual([]);
+            }
+          }
+          const refusing = fieldsOf(draft)
+            .map((path) => path.join('.'))
+            .filter((path) => REFUSING.test(path));
+          expect([...new Set(refused)]).toEqual(refusing);
+          expect(leaksIn(printed.join('\n'))).toEqual([]);
+        });
+      },
+    );
+
+    const fileWith = async (edit: (draft: KbDraft) => object) => {
+      const snapshot = await readSnapshot(inMemoryDatabase(), NOW);
+      return JSON.stringify({ ...snapshot, kbDrafts: sampleKbDrafts().map(edit) });
+    };
+
+    it('cannot come into SQLite from a file of somebody else', async () => {
+      const file = await fileWith((draft) =>
+        fieldsOf(draft)
+          .filter((path) => !REFUSING.test(path.join('.')))
+          .reduce((edited, path) => withField(edited, path, pasted), draft),
+      );
+      expect(leaksIn(file)).not.toEqual([]);
+      const parsed = parseSnapshot(file);
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
+      const database = inMemoryDatabase();
+      await importSnapshot(database, parsed.snapshot);
+      const exported = serializeSnapshot(await readSnapshot(database, NOW));
+      expect(exported).toContain('Moje notatki:\\n[REDACTED]');
+      expect(leaksIn(`${await dump(database)}${exported}`)).toEqual([]);
+      expect(leaksIn(printed.join('\n'))).toEqual([]);
+    });
+
+    it.each<[string, (draft: KbDraft) => object]>([
+      ['a draft', (draft) => ({ ...draft, token: secret })],
+      ['its content', (draft) => ({ ...draft, content: { ...draft.content, token: secret } })],
+      ['the name of a field', (draft) => ({ ...draft, [secret]: 1 })],
+      ['its subject', (draft) => ({ ...draft, subjectId: secret })],
+    ])('in %s makes a file refused, and the report does not repeat it', async (_place, edit) => {
+      const file = await fileWith(edit);
+      expect(leaksIn(file)).not.toEqual([]);
+      const parsed = parseSnapshot(file);
+      expect(parsed.ok).toBe(false);
+      expect(leaksIn(JSON.stringify(parsed))).toEqual([]);
+      expect(leaksIn(printed.join('\n'))).toEqual([]);
+    });
+  },
+);

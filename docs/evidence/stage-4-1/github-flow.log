@@ -1,0 +1,144 @@
+
+ RUN  v5.1.2 ~/Projects/mindmap-stage-4-1
+
+ ✓ src/secrets/github-token.test.ts > keeps the token in the keychain, under an account of its own 3ms
+ ✓ src/github/tauri-environment.test.ts > tells the HTTP client of Rust to follow no redirect 23ms
+ ✓ src/github/tauri-environment.test.ts > waits for the given time, or until the student cancels 4ms
+ ✓ src/github/sign-in.test.ts > signs in and leaves the token only in the keychain 34ms
+ ✓ src/github/sign-in.test.ts > the client ID > counts undefined as not configured and sends nothing 1ms
+ ✓ src/github/sign-in.test.ts > the client ID > counts null as not configured and sends nothing 1ms
+ ✓ src/github/sign-in.test.ts > the client ID > counts "" as not configured and sends nothing 0ms
+ ✓ src/github/sign-in.test.ts > the client ID > counts " " as not configured and sends nothing 0ms
+ ✓ src/github/sign-in.test.ts > the client ID > counts "short" as not configured and sends nothing 0ms
+ ✓ src/github/sign-in.test.ts > the client ID > counts "Ov23liTestOnly012345 " as not configured and sends nothing 0ms
+ ✓ src/github/sign-in.test.ts > the client ID > counts "https://github.com" as not configured and sends nothing 0ms
+ ✓ src/github/sign-in.test.ts > the client ID > counts "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as not configured and sends nothing 0ms
+ ✓ src/github/sign-in.test.ts > the client ID > counts 42 as not configured and sends nothing 0ms
+ ✓ src/github/sign-in.test.ts > the client ID > comes from the build 0ms
+ ✓ src/github/sign-in.test.ts > the client ID > is not configured for an unknown app 2ms
+ ✓ src/github/sign-in.test.ts > the client ID > is not configured for an app without device flow 1ms
+ ✓ src/github/sign-in.test.ts > the client ID > is not configured for an app without device flow, with status 200 1ms
+ ✓ src/github/sign-in.test.ts > how the wait for the student ends > ends on access_denied with denied 7ms
+ ✓ src/github/sign-in.test.ts > how the wait for the student ends > ends on expired_token with expired 5ms
+ ✓ src/github/sign-in.test.ts > how the wait for the student ends > ends on incorrect_client_credentials with not-configured 7ms
+ ✓ src/github/sign-in.test.ts > how the wait for the student ends > ends on device_flow_disabled with not-configured 4ms
+ ✓ src/github/sign-in.test.ts > how the wait for the student ends > ends on incorrect_device_code with rejected-request 3ms
+ ✓ src/github/sign-in.test.ts > how the wait for the student ends > ends on unsupported_grant_type with rejected-request 3ms
+ ✓ src/github/sign-in.test.ts > how the wait for the student ends > ends on something about 3584d83530557fdd1f46af8289938c8ef79f9dc5 with bad-response 3ms
+ ✓ src/github/sign-in.test.ts > how the wait for the student ends > ends on undefined with bad-response 3ms
+ ✓ src/github/sign-in.test.ts > how the wait for the student ends > slows down by 5 seconds each time, or to what GitHub asks for 7ms
+ ✓ src/github/sign-in.test.ts > how the wait for the student ends > stops by itself when the code expires, without asking too often 7ms
+ ✓ src/github/sign-in.test.ts > how the wait for the student ends > waits 5 seconds when GitHub names no interval 3ms
+ ✓ src/github/sign-in.test.ts > a connection that fails > sends nothing while offline 1ms
+ ✓ src/github/sign-in.test.ts > a connection that fails > reports unreachable when the first request fails 1ms
+ ✓ src/github/sign-in.test.ts > a connection that fails > reports offline when the first request fails 0ms
+ ✓ src/github/sign-in.test.ts > a connection that fails > keeps polling through lost connections and server errors 4ms
+ ✓ src/github/sign-in.test.ts > a connection that fails > gives up on a code that expires while the network is away 2ms
+ ✓ src/github/sign-in.test.ts > a connection that fails > does not follow a redirect 1ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused: garbage 1ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused: a form instead of JSON 1ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused: no device code 1ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused: the device code as the user code 1ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused: another address 1ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused: an address with a query 1ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused: no expiry 1ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused: an endless expiry 1ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused when the token is "" 3ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused when the token is "short" 4ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused when the token is "gho_T3stOnly0Pa1b2c3d4e5f6g7h8i9j0k1l2m3\n" 3ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused when the token is "gho_T3stOnly0Pa1b2c3d4e5f6g7h8i9j0k1l2m3 x" 2ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused when the token is 7 2ms
+ ✓ src/github/sign-in.test.ts > a reply that cannot be right > is refused when the token is null 3ms
+ ✓ src/github/sign-in.test.ts > a student who cancels > before the start sends nothing 1ms
+ ✓ src/github/sign-in.test.ts > a student who cancels > while waiting sends no further request 2ms
+ ✓ src/github/sign-in.test.ts > a student who cancels > stops a poll that got no answer yet 4ms
+ ✓ src/github/sign-in.test.ts > a student who cancels > halfway through the reply with the token saves nothing 5ms
+ ✓ src/github/sign-in.test.ts > the keychain > reports a keychain that refuses the token 3ms
+ ✓ src/github/sign-in.test.ts > the keychain > forgets the token on sign-out, also when there is none 0ms
+ ✓ src/github/submit-contribution.test.ts > a contribution > becomes one commit in a new fork and one pull request 110ms
+ ✓ src/github/submit-contribution.test.ts > a contribution > names the student without the email address of the account 44ms
+ ✓ src/github/submit-contribution.test.ts > a contribution > counts several additions of one kind 38ms
+ ✓ src/testing/github-token-leak.test.ts > stays in the keychain from sign-in to sign-out, whatever the student pastes 154ms
+ ✓ src/github/submit-contribution.test.ts > a contribution > builds on the files that are on GitHub now, not on older ones 37ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > uses the existing fork student/mindmap-kb 33ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > uses the existing fork student/my-kb.copy 33ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > uses the existing fork Student/mindmap-kb 31ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > uses the name that GitHub gives to a new fork 29ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > is mindmap-kb itself for its owner 31ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > may need a while until it is filled 35ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > is given up after a minute, and a later run finishes the work 67ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > is refused when GitHub names one of somebody else 33ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > is refused when GitHub names one that is no fork 30ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > is refused when GitHub names one with a path 31ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > is refused when GitHub names one with dots only 32ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > is refused when GitHub names one named like the token 30ms
+ ✓ src/github/submit-contribution.test.ts > the repository of the student > has to be synced on GitHub when it misses newer workflow files 29ms
+ ✓ src/github/submit-contribution.test.ts > a run after one that stopped > converges wherever it stopped, before the request arrived 855ms
+ ✓ src/github/submit-contribution.test.ts > a run after one that stopped > converges wherever it stopped, after GitHub did the work, with the reply lost 797ms
+ ✓ src/github/submit-contribution.test.ts > a run after one that stopped > changes nothing visible after a whole one 53ms
+ ✓ src/github/submit-contribution.test.ts > a run after one that stopped > with a new start time is a new contribution 52ms
+ ✓ src/github/submit-contribution.test.ts > a run after one that stopped > finds a pull request that the first search missed 53ms
+ ✓ src/github/submit-contribution.test.ts > a run after one that stopped > is not fooled by a list with pull requests of other people 27ms
+ ✓ src/github/submit-contribution.test.ts > a contribution that must not leave > ends with the findings before anything is written 7ms
+ ✓ src/github/submit-contribution.test.ts > a contribution that must not leave > is stopped when a text holds the token 26ms
+ ✓ src/github/submit-contribution.test.ts > a contribution that must not leave > is stopped when a text holds a piece of the token over two lines 26ms
+ ✓ src/github/submit-contribution.test.ts > a contribution that must not leave > is refused by the four gates, and nothing is written 26ms
+ ✓ src/github/submit-contribution.test.ts > a contribution that must not leave > needs a subject that exists 2ms
+ ✓ src/github/submit-contribution.test.ts > before the first request > ends with signed-out 1ms
+ ✓ src/github/submit-contribution.test.ts > before the first request > ends with keychain 0ms
+ ✓ src/github/submit-contribution.test.ts > before the first request > ends with offline 0ms
+ ✓ src/github/submit-contribution.test.ts > before the first request > ends when the student has already cancelled 0ms
+ ✓ src/github/submit-contribution.test.ts > before the first request > ends when the student cancels while the keychain waits for an answer 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > 401 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > 403 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > 403 without requests left 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > 403 with a time to wait 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > 403 of the secondary limit 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > 429 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > 404 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > 500 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > 503 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > 302 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > garbage 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > half of a JSON 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > nothing 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > too much 3ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > keeps the token away from the target of a redirect 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > refuses a login with a path 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > refuses the token as the login 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > refuses the token as the id 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > refuses no commit 3ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > refuses a tree without its end 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > refuses no tree 1ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > refuses a file that is no text 2ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > refuses a file in no base64 4ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > refuses a file in another encoding 2ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > refuses no list of pull requests 27ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > refuses a pull request somewhere else 27ms
+ ✓ src/github/submit-contribution.test.ts > what GitHub can answer > reports a pull request that GitHub refuses for another reason 27ms
+ ✓ src/github/submit-contribution.test.ts > a connection that ends in the middle > is offline when the network went away 25ms
+ ✓ src/github/submit-contribution.test.ts > a connection that ends in the middle > times out after 30 seconds of silence before-headers 4ms
+ ✓ src/github/submit-contribution.test.ts > a connection that ends in the middle > times out after 30 seconds of silence inside-body 2ms
+ ✓ src/github/submit-contribution.test.ts > a connection that ends in the middle > stops when the student cancels at the step account 0ms
+ ✓ src/github/submit-contribution.test.ts > a connection that ends in the middle > stops when the student cancels at the step read-subject 1ms
+ ✓ src/github/submit-contribution.test.ts > a connection that ends in the middle > stops when the student cancels at the step check 27ms
+ ✓ src/github/submit-contribution.test.ts > a connection that ends in the middle > stops when the student cancels at the step fork 26ms
+ ✓ src/github/submit-contribution.test.ts > a connection that ends in the middle > stops when the student cancels at the step branch 26ms
+ ✓ src/github/submit-contribution.test.ts > a connection that ends in the middle > stops when the student cancels at the step commit 28ms
+ ✓ src/github/submit-contribution.test.ts > a connection that ends in the middle > stops when the student cancels at the step pull-request 28ms
+ ✓ src/github/submit-contribution.test.ts > a connection that ends in the middle > stops when the student cancels a request or a wait 53ms
+ ✓ src/github/submit-contribution.test.ts > a GitHub that repeats the token > gets it into no result, console line, file, commit or pull request 55ms
+ ✓ src/github/submit-contribution.test.ts > a GitHub that repeats the token > gets it into no failure with status 400, at any request 290ms
+ ✓ src/github/submit-contribution.test.ts > a GitHub that repeats the token > gets it into no failure with status 401, at any request 281ms
+ ✓ src/github/submit-contribution.test.ts > a GitHub that repeats the token > gets it into no failure with status 403, at any request 282ms
+ ✓ src/github/submit-contribution.test.ts > a GitHub that repeats the token > gets it into no failure with status 404, at any request 286ms
+ ✓ src/github/submit-contribution.test.ts > a GitHub that repeats the token > gets it into no failure with status 409, at any request 285ms
+ ✓ src/github/submit-contribution.test.ts > a GitHub that repeats the token > gets it into no failure with status 422, at any request 279ms
+ ✓ src/github/submit-contribution.test.ts > a GitHub that repeats the token > gets it into no failure with status 429, at any request 280ms
+ ✓ src/github/submit-contribution.test.ts > a GitHub that repeats the token > gets it into no failure with status 500, at any request 279ms
+
+ Test Files  5 passed (5)
+      Tests  135 passed (135)
+   Start at  22:21:07
+   Duration  5.81s (tests 84%, transform 10%, import 6%)
+

@@ -9,9 +9,9 @@ import {
   string,
 } from '../decoding/decoder';
 import { slug } from '../knowledge/decode-subject';
+import { redactApiKeys } from '../redaction/redact-api-keys';
 import { timestamp, UUID } from '../snapshot/fields';
 import { providerSettings } from './provider';
-import { redactApiKeys } from './redact-api-keys';
 import {
   type PinnedTopic,
   type Quiz,

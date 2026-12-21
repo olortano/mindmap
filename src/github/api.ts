@@ -1,0 +1,37 @@
+import type { ApiKeySecret } from '../secrets/api-key-secret';
+import type { GithubEnvironment } from './environment';
+import { contentOf, type GithubReply, requestGithub } from './request';
+
+export interface GithubApi {
+  readonly get: (path: string) => Promise<unknown>;
+  readonly ask: (method: 'GET' | 'POST', path: string, body?: object) => Promise<GithubReply>;
+  readonly write: (method: 'POST' | 'PATCH', path: string, body: object) => Promise<unknown>;
+}
+
+export function githubApi(
+  token: ApiKeySecret,
+  environment: GithubEnvironment,
+  signal: AbortSignal | undefined,
+): GithubApi {
+  const ask = (method: 'GET' | 'POST' | 'PATCH', path: string, body?: object) =>
+    requestGithub(
+      {
+        method,
+        url: `https://api.github.com${path}`,
+        headers: {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${token.revealApiKey()}`,
+          'X-GitHub-Api-Version': '2026-03-10',
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        signal,
+      },
+      environment,
+    );
+  return {
+    ask,
+    get: async (path) => contentOf(await ask('GET', path)),
+    write: async (method, path, body) => contentOf(await ask(method, path, body)),
+  };
+}

@@ -1,8 +1,8 @@
+import { parseJson } from '../domain/decoding/json';
 import type { TutorPrompt } from '../domain/tutor/prompt';
 import { type CloudProvider, keyAccountOf, type ProviderSettings } from '../domain/tutor/provider';
 import { type ApiKeySecret, MIN_SECRET_LENGTH } from '../secrets/api-key-secret';
 import { type AiFailureCode, failureInside, failureOf } from './failure';
-import { parseJson } from './json';
 import { anthropicFormat, geminiFormat, openAiFormat, type WireFormat } from './wire-format';
 
 export type { AiFailureCode } from './failure';

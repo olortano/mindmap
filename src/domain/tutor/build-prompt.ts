@@ -1,7 +1,7 @@
 import type { Subject, Topic } from '../knowledge/subject';
+import { redactApiKeys } from '../redaction/redact-api-keys';
 import type { PromptMessage, TutorPrompt } from './prompt';
 import { questionsOf } from './questions';
-import { redactApiKeys } from './redact-api-keys';
 import type { TutorMessage, TutorRequest, TutorThread } from './thread';
 import { bestTopic, pinnedTopic, rankTopics } from './topics';
 import type { Locale } from './words';

@@ -11,7 +11,7 @@ import type {
   OrganizerEntry,
   StudyCheck,
 } from '../domain/organizer/entry';
-import { redactApiKeys } from '../domain/tutor/redact-api-keys';
+import { redactApiKeys } from '../domain/redaction/redact-api-keys';
 import type { LocalDatabase } from './database';
 
 interface EntryRow {

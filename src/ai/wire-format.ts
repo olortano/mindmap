@@ -1,5 +1,5 @@
+import { at } from '../domain/decoding/json';
 import type { TutorPrompt } from '../domain/tutor/prompt';
-import { at } from './json';
 
 export interface ModelAnswer {
   /** Empty when the reply holds no answer. */

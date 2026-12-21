@@ -221,6 +221,7 @@ function PreviewTable({ locale, preview }: { locale: Locale; preview: ImportPrev
     { label: 'data.kindEntries', ...preview.entries },
     { label: 'data.kindChecks', updated: 0, ...preview.checks },
     { label: 'data.kindThreads', ...preview.threads },
+    { label: 'data.kindDrafts', ...preview.drafts },
     { label: 'data.kindSettings', updated: 0, ...preview.settings },
   ] as const;
   return (

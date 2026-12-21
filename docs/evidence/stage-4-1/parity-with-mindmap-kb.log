@@ -1,0 +1,47 @@
+{
+ "defects": {
+  "cases": 105,
+  "refused": 104,
+  "verdictDiffers": [],
+  "pathDiffers": []
+ },
+ "deliberately different": {
+  "cases": 3,
+  "refused": 0,
+  "verdictDiffers": [
+   "one path twice",
+   "API key",
+   "half of a surrogate pair"
+  ],
+  "pathDiffers": []
+ },
+ "built bundles": {
+  "cases": 3,
+  "refused": 0,
+  "verdictDiffers": [],
+  "pathDiffers": []
+ },
+ "personal data texts (one run)": {
+  "texts": 1453,
+  "flaggedByUpstream": 443,
+  "findings": 512,
+  "differ": []
+ },
+ "formulas (one run)": {
+  "cases": 800,
+  "refused": 374,
+  "verdictDiffers": [],
+  "pathDiffers": [],
+  "failingInputs": 109,
+  "inputsDiffer": []
+ },
+ "damaged subjects (one run)": {
+  "cases": 400,
+  "refused": 373,
+  "verdictDiffers": [],
+  "pathDiffers": [],
+  "findings": 604,
+  "differ": [],
+  "example": []
+ }
+}

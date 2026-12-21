@@ -20,6 +20,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-fs = "2.8.0"
+tauri-plugin-http = { version = "2.10", default-features = false, features = ["rustls-tls", "http2", "system-proxy"] }
 tauri-plugin-sql = { version = "2.7.0", features = ["sqlite"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

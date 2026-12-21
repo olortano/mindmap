@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { civilDate } from '../domain/calendar/civil-date';
 import type { ExerciseAttempt } from '../domain/exercises/attempt';
+import type { KbDraft } from '../domain/kb-contrib/draft';
 import type { OrganizerEntry, StudyCheck } from '../domain/organizer/entry';
 import type { CardProgress } from '../domain/progress/card-progress';
 import { previewImport, type Snapshot, serializeSnapshot } from '../domain/snapshot/snapshot';
 import type { Quiz, TutorMessage, TutorThread } from '../domain/tutor/thread';
 import { inMemoryDatabase } from '../testing/in-memory-database';
+import { emptyExerciseDraft } from '../testing/sample-kb-drafts';
 import { sampleSubject } from '../testing/sample-subject';
 import type { LocalDatabase } from './database';
 import { importSnapshot, readSnapshot } from './snapshot';
@@ -80,8 +82,14 @@ const thread = (digit: number, change: Partial<TutorThread> = {}): TutorThread =
   ...change,
 });
 
+const draft = (digit: number, updatedAt: number, subjectId = 'physics'): KbDraft => ({
+  ...emptyExerciseDraft(subjectId),
+  id: `2f8e6c14-0a5d-4b93-9c7e-d4e1b8a03f5${digit}`,
+  updatedAt,
+});
+
 const snapshot = (content: Partial<Snapshot>): Snapshot => ({
-  schemaVersion: 5,
+  schemaVersion: 6,
   exportedAt: '2026-01-01T00:00:00.000Z',
   settings: {},
   subjects: [],
@@ -89,6 +97,7 @@ const snapshot = (content: Partial<Snapshot>): Snapshot => ({
   attempts: [],
   organizer: { entries: [], checks: [] },
   tutor: { provider: null, threads: [] },
+  kbDrafts: [],
   ...content,
 });
 
@@ -112,6 +121,7 @@ const local = snapshot({
       thread(2, { topic: { topicId: 'motion', pinnedAt: 200 }, messages: [message(100, 'same')] }),
     ],
   },
+  kbDrafts: [draft(1, 200), draft(2, 200), draft(3, 200)],
 });
 
 const flashcard = { ...progress('', 150), cardId: 'exercise:average-speed' };
@@ -153,6 +163,12 @@ const file = snapshot({
       }),
     ],
   },
+  kbDrafts: [
+    draft(1, 199, 'chemistry'),
+    draft(2, 200, 'chemistry'),
+    draft(3, 201, 'chemistry'),
+    draft(4, 1, 'chemistry'),
+  ],
 });
 
 async function databaseWith(content: Snapshot): Promise<LocalDatabase> {
@@ -205,6 +221,12 @@ describe('importSnapshot', () => {
             ...file.tutor.threads.slice(2),
           ],
         },
+        kbDrafts: [
+          draft(4, 1, 'chemistry'),
+          draft(3, 201, 'chemistry'),
+          draft(1, 200),
+          draft(2, 200),
+        ],
       }),
     );
   });
@@ -237,8 +259,9 @@ describe('importSnapshot', () => {
     };
     await importSnapshot(counting, file);
     const expected = await readSnapshot(complete, NOW);
-    // 17 rows of study data and settings, 3 threads, 4 messages, 6 quiz questions, 1 provider.
-    expect(statements).toBe(31);
+    // 17 rows of study data and settings, 3 threads, 4 messages, 6 quiz questions, 1 provider,
+    // 4 drafts.
+    expect(statements).toBe(35);
     for (let allowed = 0; allowed < statements; allowed += 1) {
       const database = await databaseWith(local);
       let left = allowed;
@@ -278,6 +301,7 @@ describe('importSnapshot', () => {
       entries: { added: 1, updated: 1, kept: 2 },
       checks: { added: 1, kept: 1 },
       threads: { added: 1, updated: 1, kept: 1 },
+      drafts: { added: 1, updated: 1, kept: 2 },
       settings: {
         added: Object.keys(after.settings).length - Object.keys(before.settings).length,
         // The language and the provider of the Tutor.
@@ -299,6 +323,12 @@ describe('importSnapshot', () => {
       (item) => !threadsAfter.has(JSON.stringify(item)),
     );
     expect(changedThreads).toHaveLength(1);
+    expect(after.kbDrafts.map(({ id, subjectId }) => [id.at(-1), subjectId])).toEqual([
+      ['4', 'chemistry'],
+      ['3', 'chemistry'],
+      ['1', 'physics'],
+      ['2', 'physics'],
+    ]);
     expect(after.tutor.provider).toEqual(before.tutor.provider);
     expect(previewImport(after, file)).toMatchObject({
       progress: { added: 0, updated: 0, kept: 5 },
@@ -306,6 +336,7 @@ describe('importSnapshot', () => {
       entries: { added: 0, updated: 0, kept: 4 },
       checks: { added: 0, kept: 2 },
       threads: { added: 0, updated: 0, kept: 3 },
+      drafts: { added: 0, updated: 0, kept: 4 },
       settings: { added: 0, kept: 3 },
     });
   });
@@ -328,8 +359,12 @@ describe('readSnapshot', () => {
       key,
       key,
     ]);
+    await database.execute("UPDATE kb_drafts SET content = json_set(content, '$.exercise.id', ?)", [
+      `zadanie ${key}`,
+    ]);
     const read = JSON.stringify(await readSnapshot(database, NOW));
     expect(read).toContain('sala [REDACTED]');
+    expect(read).toContain('zadanie [REDACTED]');
     expect(read).not.toContain(key);
   });
 
@@ -360,6 +395,7 @@ describe('readSnapshot', () => {
           quizzes: [...item.quizzes].reverse(),
         })),
       },
+      kbDrafts: [...file.kbDrafts].reverse(),
     });
     const exportOf = async (content: Snapshot) =>
       serializeSnapshot(await readSnapshot(await databaseWith(content), NOW));

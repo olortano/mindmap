@@ -109,6 +109,11 @@ const CONSTANTS: ReadonlyMap<string, number> = new Map([
   ['e', Math.E],
 ]);
 
+/** Names a parameter cannot have, because in a formula they already mean something else. */
+export function isReservedName(name: string): boolean {
+  return FUNCTIONS.has(name) || CONSTANTS.has(name);
+}
+
 function functionNamed(name: string): MathFunction {
   const found = FUNCTIONS.get(name);
   if (found === undefined) throw new FormulaError('unknown-function', name);
@@ -204,6 +209,21 @@ export function parseFormula(source: string): Formula {
   const formula = parseSum();
   if (peek() !== END) throw new FormulaError('syntax', `unexpected ${peek().text}`);
   return formula;
+}
+
+export function variablesIn(formula: Formula): readonly string[] {
+  switch (formula.type) {
+    case 'number':
+      return [];
+    case 'name':
+      return CONSTANTS.has(formula.name) ? [] : [formula.name];
+    case 'negate':
+      return variablesIn(formula.operand);
+    case 'binary':
+      return [...variablesIn(formula.left), ...variablesIn(formula.right)];
+    case 'call':
+      return formula.args.flatMap(variablesIn);
+  }
 }
 
 /**

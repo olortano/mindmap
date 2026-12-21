@@ -302,6 +302,7 @@ const TABLES = {
   threads: 'SELECT * FROM tutor_threads ORDER BY started_at, id',
   messages: 'SELECT * FROM tutor_messages ORDER BY thread_id, sent_at',
   questions: 'SELECT * FROM tutor_quiz_questions ORDER BY thread_id, asked_at, position',
+  drafts: 'SELECT * FROM kb_drafts ORDER BY subject_id, updated_at, id',
 };
 const REVIEW_COUNT = 'SELECT sum(review_count) AS total FROM card_progress';
 type Database = { [table in keyof typeof TABLES]: Record<string, unknown>[] };
@@ -327,6 +328,7 @@ function readDatabase(): Database {
     threads: query(TABLES.threads),
     messages: query(TABLES.messages),
     questions: query(TABLES.questions),
+    drafts: query(TABLES.drafts),
   };
 }
 
@@ -1427,6 +1429,7 @@ interface ExportFile {
   readonly attempts: object[];
   readonly organizer: { readonly entries: object[]; readonly checks: object[] };
   readonly tutor: { readonly provider: object | null; readonly threads: object[] };
+  readonly kbDrafts: object[];
 }
 
 /** With the macOS virtual key codes of the US layout. */
@@ -1474,7 +1477,7 @@ async function exportTo(app: App, path: string): Promise<ExportFile> {
 
 function checkExport(file: ExportFile, database: Database): void {
   const expected = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     exportedAt: file.exportedAt,
     settings: Object.fromEntries(database.settings.map(({ key, value }) => [key, value])),
     subjects: database.subjects.map(({ content }) => JSON.parse(String(content))),
@@ -1523,6 +1526,12 @@ function checkExport(file: ExportFile, database: Database): void {
         }))[0] ?? null,
       threads: database.threads.map((thread) => toThread(thread, database)),
     },
+    kbDrafts: database.drafts.map((row) => ({
+      id: row.id,
+      subjectId: row.subject_id,
+      content: JSON.parse(String(row.content)),
+      updatedAt: row.updated_at,
+    })),
   };
   check('export holds every row', isDeepStrictEqual(file, expected), countRows(database));
 }
@@ -1611,6 +1620,7 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
     ...[original.entries.length, 0, 0],
     ...[original.checks.length, 0, 0],
     ...[original.threads.length, 0, 0],
+    ...[original.drafts.length, 0, 0],
     ...[original.settings.length + original.provider.length, 0, 0],
   ].map(String);
   check(
@@ -2332,7 +2342,7 @@ async function checkTutorExport(app: App, key: string, path: string): Promise<vo
   const hasKey = holdsKey(readFileSync(path, 'utf8'), key);
   check(
     'the export holds the provider and every thread, and no piece of the API key',
-    file.schemaVersion === 5 && isDeepStrictEqual(file.tutor, expected) && !hasKey,
+    file.schemaVersion === 6 && isDeepStrictEqual(file.tutor, expected) && !hasKey,
     `${database.threads.length} threads, ${database.messages.length} messages, ${database.questions.length} quiz questions`,
   );
 }

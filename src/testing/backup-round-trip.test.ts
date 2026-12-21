@@ -24,6 +24,7 @@ import type {
 } from '../domain/tutor/thread';
 import { starterSubjects } from '../kb/starter-subjects';
 import { saveGradedAnswer } from '../storage/attempts';
+import { saveKbDraft } from '../storage/kb-drafts';
 import { saveOrganizerChange } from '../storage/organizer';
 import { readProgress, saveProgress } from '../storage/progress';
 import { saveSetting } from '../storage/settings';
@@ -32,6 +33,7 @@ import { saveStarterSubjects } from '../storage/subjects';
 import { saveProvider, saveTutorChange } from '../storage/tutor';
 import { fixedClock } from './fixed-clock';
 import { inMemoryDatabase } from './in-memory-database';
+import { emptyExerciseDraft, sampleKbDrafts } from './sample-kb-drafts';
 import { seededRandom } from './seeded-random';
 
 const THREAD_ID = '5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942';
@@ -183,6 +185,12 @@ async function fullDatabase(): Promise<Snapshot> {
   for (const change of TUTOR_CHANGES) await saveTutorChange(original, change);
   await saveProvider(original, PROVIDER);
 
+  const drafts = [
+    ...sampleKbDrafts('statistics'),
+    emptyExerciseDraft('subject-dropped-from-the-kb'),
+  ];
+  for (const draft of drafts) await saveKbDraft(original, draft);
+
   const snapshot = await readSnapshot(original, clock.now());
   expect(snapshot.subjects).toHaveLength(2);
   expect(snapshot.progress).toHaveLength(cards.length + 3 + exercises.length);
@@ -211,6 +219,7 @@ async function fullDatabase(): Promise<Snapshot> {
       { ...EMPTY_THREAD, id: OTHER_THREAD_ID, startedAt: 2000 },
     ],
   });
+  expect(snapshot.kbDrafts).toEqual(drafts);
   return snapshot;
 }
 
@@ -229,14 +238,15 @@ it('restores a full database from its own export', async () => {
 
 it('keeps everything that each version of the file can hold, also when exported again', async () => {
   const full = await fullDatabase();
-  const { exportedAt, settings, subjects, progress, attempts, organizer } = full;
+  const { exportedAt, settings, subjects, progress, attempts, organizer, tutor } = full;
   const content = { exportedAt, settings, subjects };
   const topicProgress = progress.filter(({ cardId }) => cardId.startsWith('topic:'));
   expect(topicProgress.length).toBeGreaterThan(1);
 
   const noTutor = { provider: null, threads: [] };
   const noOrganizer = { entries: [], checks: [] };
-  const version4: Snapshot = { ...full, tutor: noTutor };
+  const version5: Snapshot = { ...full, kbDrafts: [] };
+  const version4: Snapshot = { ...version5, tutor: noTutor };
   const version3: Snapshot = { ...version4, organizer: noOrganizer };
   const version2: Snapshot = { ...version3, attempts: [] };
   const files: readonly { file: object; expected: Snapshot }[] = [
@@ -254,10 +264,18 @@ it('keeps everything that each version of the file can hold, also when exported 
     { file: { schemaVersion: 2, ...content, progress }, expected: version2 },
     { file: { schemaVersion: 3, ...content, progress, attempts }, expected: version3 },
     { file: { schemaVersion: 4, ...content, progress, attempts, organizer }, expected: version4 },
+    {
+      file: { schemaVersion: 5, ...content, progress, attempts, organizer, tutor },
+      expected: version5,
+    },
     { file: full, expected: full },
   ];
+  expect(files.map(({ file }) => file)).toMatchObject(
+    [1, 2, 3, 4, 5, 6].map((schemaVersion) => ({ schemaVersion })),
+  );
   for (const { file, expected } of files) {
     const restored = await restore(JSON.stringify(file));
+    expect(restored.schemaVersion).toBe(6);
     expect(restored).toEqual(expected);
     expect(await restore(serializeSnapshot(restored))).toEqual(restored);
   }

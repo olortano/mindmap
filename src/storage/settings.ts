@@ -1,4 +1,4 @@
-import { redactApiKeys } from '../domain/tutor/redact-api-keys';
+import { redactApiKeys } from '../domain/redaction/redact-api-keys';
 import type { LocalDatabase } from './database';
 
 export async function readSetting(database: LocalDatabase, key: string): Promise<string | null> {

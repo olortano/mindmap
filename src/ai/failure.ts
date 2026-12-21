@@ -1,4 +1,4 @@
-import { at } from './json';
+import { at } from '../domain/decoding/json';
 
 export type AiFailureCode =
   | 'offline'
