@@ -11,7 +11,6 @@ interface Found {
   readonly detail: string | null;
 }
 
-/** Gate 3: no emails, phone numbers, lecturer names or API keys, file names included. */
 export function checkPrivacy(files: readonly KbFile[]): readonly Finding[] {
   return files.flatMap((file) =>
     scanFile(file).map(({ path, code, detail }) => ({

@@ -74,7 +74,6 @@ interface Outcome extends GithubHarness {
   readonly steps: readonly SubmitStep[];
 }
 
-/** Every test submits through here, so no result and no console line may ever hold the token. */
 async function submit(
   server: MockAiServer,
   request: Partial<SubmitRequest> = {},
@@ -108,7 +107,6 @@ const pullRequest = (number: number) => ({
 });
 const isWrite = (line: string) => !line.startsWith('GET ');
 
-/** One branch with one commit on top of the published files, and one pull request for it. */
 function expectOneContribution(github: FakeGithub, fork = 'student/mindmap-kb') {
   const branches = github.branches(fork).filter((name) => name !== 'main');
   expect(branches).toEqual([BRANCH]);
@@ -413,7 +411,6 @@ describe('a contribution that must not leave', () => {
     });
     const { github, server } = await fakeGithub();
     const { result, sent } = await submit(server, { drafts });
-    // The third gate may know the token by its prefix and stop it first.
     expect(['secret-in-content', 'invalid']).toContain(result.ok ? 'sent' : result.code);
     expect(sent.filter(isWrite)).toEqual([]);
     expect(github.forks()).toEqual([]);
@@ -618,7 +615,6 @@ describe('a connection that ends in the middle', () => {
       },
     });
     expect(result).toEqual(failure('cancelled'));
-    // The check itself sends nothing, so the run ends with the next request.
     expect(steps.at(-1)).toBe(step === 'check' ? 'fork' : step);
     expect(github.pullRequests).toEqual([]);
   });

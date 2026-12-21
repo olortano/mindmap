@@ -7,7 +7,6 @@ const MAX_JSON_BYTES = 256 * 1024;
 const TEXT_EXTENSIONS = ['.json', '.md', '.ts', '.yml', '.yaml'];
 const TEXT_FILE_NAMES = ['LICENSE', 'CODEOWNERS', '.gitignore'];
 
-/** Gate 4: only text files, and only JSON next to the content, because it has to name its source. */
 export function checkTextOnly(files: readonly KbFile[]): readonly Finding[] {
   return files.flatMap((file) => {
     const problem = inspect(file);

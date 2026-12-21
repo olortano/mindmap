@@ -5,7 +5,6 @@ const OWN_WORDS = {
   note: 'Written from scratch for this knowledge base; the numbers are invented.',
 } as const;
 
-/** One addition of every kind to the statistics subject. They pass all gates of mindmap-kb. */
 export const sampleDrafts: readonly KbDraft[] = [
   {
     id: '3f0c8a52-91d7-4e6b-8c24-5b7a9e1d0f36',

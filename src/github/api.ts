@@ -3,14 +3,11 @@ import type { GithubEnvironment } from './environment';
 import { contentOf, type GithubReply, requestGithub } from './request';
 
 export interface GithubApi {
-  /** What GitHub sent, or the end of the whole run. */
   readonly get: (path: string) => Promise<unknown>;
-  /** For requests that go on after some failures. */
   readonly ask: (method: 'GET' | 'POST', path: string, body?: object) => Promise<GithubReply>;
   readonly write: (method: 'POST' | 'PATCH', path: string, body: object) => Promise<unknown>;
 }
 
-/** The REST API in the name of the student. Every path starts with a slash. */
 export function githubApi(
   token: ApiKeySecret,
   environment: GithubEnvironment,

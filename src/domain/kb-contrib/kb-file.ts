@@ -1,6 +1,4 @@
-/** One text file of olortano/mindmap-kb. */
 export interface KbFile {
-  /** From the root of the repository, for example `subjects/statistics/glossary.json`. */
   readonly path: string;
   readonly text: string;
 }

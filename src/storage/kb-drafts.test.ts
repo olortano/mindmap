@@ -8,9 +8,7 @@ import { deleteKbDraft, importKbDraft, readKbDrafts, saveKbDraft } from './kb-dr
 const NOW = 1_767_225_600_123;
 const LAST_TIME = 253_402_300_799_999;
 const DRAFT_ID = '0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b6';
-/** Made up, in the format of a real one. */
 const API_KEY = `sk-proj-${'Ab1'.repeat(12)}`;
-/** Some keys have only small letters and digits, so they pass for the id of a subject. */
 const KEY_LIKE_ID = `sk-${'ab1'.repeat(10)}`;
 
 const term = (change: Partial<KbDraft> = {}, note = 'Moje słowa.'): KbDraft => ({
@@ -167,7 +165,6 @@ describe('the schema', () => {
     );
   };
 
-  // Each refused row stands next to the closest one that is fine.
   it.each<[Parameters<typeof insert>[0], Parameters<typeof insert>[0]]>([
     [{ id: null }, {}],
     [{ id: DRAFT_ID }, { id: 'other' }],

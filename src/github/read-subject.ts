@@ -4,12 +4,9 @@ import type { GithubApi } from './api';
 import { failed, GithubStop } from './failure';
 import { shaIn } from './reply-fields';
 
-/** The public knowledge base. Everybody may propose changes, and only its owner merges them. */
 export const UPSTREAM = { owner: 'olortano', repository: 'olortano/mindmap-kb', branch: 'main' };
 
-/** One subject as it is on GitHub now. */
 export interface PublishedSubject {
-  /** The commit that the contribution builds on. */
   readonly commit: string;
   readonly tree: string;
   readonly files: readonly KbFile[];

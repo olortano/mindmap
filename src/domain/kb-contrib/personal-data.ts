@@ -175,7 +175,6 @@ export function maskPersonalData({ rule, match }: PersonalData): string {
   }
 }
 
-/** The text without personal data and secrets, safe to show in a message or a log. */
 export function maskPrivateData(raw: string): string {
   const masked = findPersonalData(raw).reduce(
     (text, found) => text.replace(found.match, () => maskPersonalData(found)),

@@ -82,7 +82,6 @@ const thread = (digit: number, change: Partial<TutorThread> = {}): TutorThread =
   ...change,
 });
 
-/** The last digit tells the drafts apart. */
 const draft = (digit: number, updatedAt: number, subjectId = 'physics'): KbDraft => ({
   ...emptyExerciseDraft(subjectId),
   id: `2f8e6c14-0a5d-4b93-9c7e-d4e1b8a03f5${digit}`,

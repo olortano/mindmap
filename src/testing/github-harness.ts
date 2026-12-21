@@ -7,14 +7,11 @@ export const GITHUB_TOKEN = 'gho_T3stOnly0Pa1b2c3d4e5f6g7h8i9j0k1l2m3';
 
 export interface GithubHarness {
   readonly environment: GithubEnvironment;
-  /** Method and address of every request, before it is diverted. */
   readonly sent: string[];
   readonly inits: RequestInit[];
-  /** The milliseconds of every wait. None of them takes real time. */
   readonly waits: number[];
 }
 
-/** Sends to `server` what would leave for GitHub. */
 export function githubHarness(
   server: MockAiServer,
   changes: Partial<GithubEnvironment> = {},
@@ -38,7 +35,6 @@ export function githubHarness(
   return { environment, sent, inits, waits };
 }
 
-/** Everything that goes to the console from now on. End it with `vi.restoreAllMocks()`. */
 export function recordConsole(): string[] {
   const printed: string[] = [];
   for (const method of ['log', 'info', 'warn', 'error', 'debug', 'trace'] as const) {
@@ -49,7 +45,6 @@ export function recordConsole(): string[] {
   return printed;
 }
 
-/** The pieces of 8 characters of `secret` that are in the text. */
 export function piecesIn(text: string, secret: string): string[] {
   const starts = Array.from({ length: secret.length - 7 }, (_, start) => start);
   return starts

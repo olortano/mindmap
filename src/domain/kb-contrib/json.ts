@@ -5,7 +5,6 @@ export interface JsonString {
   readonly text: string;
 }
 
-/** Every text in a JSON value, field names included. */
 export function jsonStrings(value: unknown, path = ''): readonly JsonString[] {
   if (typeof value === 'string') return [{ path, text: value }];
   if (Array.isArray(value)) {

@@ -13,7 +13,6 @@ export interface GithubRequest {
 export type GithubReply =
   { readonly ok: true; readonly status: number; readonly content: unknown } | GithubFailure;
 
-/** Covers one request and its whole reply. */
 const TIMEOUT_MS = 30_000;
 
 /** Far above any real answer. Without it a broken server could fill the memory. */
@@ -46,7 +45,6 @@ export async function requestGithub(
   return content === undefined ? failed('bad-response', status) : { ok: true, status, content };
 }
 
-/** Why nothing can be sent now. */
 export function obstacleTo(
   { isOnline }: GithubEnvironment,
   signal: AbortSignal | undefined,
@@ -55,7 +53,6 @@ export function obstacleTo(
   return isOnline() ? null : failed('offline');
 }
 
-/** What GitHub sent, or the end of the whole run. */
 export function contentOf(reply: GithubReply): unknown {
   if (!reply.ok) throw new GithubStop(reply);
   return reply.content;
@@ -97,7 +94,6 @@ async function exchangeWithin(
   }
 }
 
-/** Null when the reply is too long. */
 async function readBody({ body }: Response): Promise<string | null> {
   if (body === null) return '';
   const reader = body.getReader();

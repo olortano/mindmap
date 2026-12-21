@@ -18,7 +18,6 @@ const UPSERT_DRAFT = `
     content = excluded.content,
     updated_at = excluded.updated_at`;
 
-/** Drafts come by subject, then from the one that was left alone the longest. */
 export async function readKbDrafts(database: LocalDatabase): Promise<readonly KbDraft[]> {
   const rows = await database.select<DraftRow[]>(
     'SELECT id, subject_id, content, updated_at FROM kb_drafts ORDER BY subject_id, updated_at, id',

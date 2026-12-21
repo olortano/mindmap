@@ -17,8 +17,6 @@ import type { MockAiServer } from './mock-ai-server';
 import { type MockKeychain, mockKeychain } from './mock-keychain';
 import { sampleDrafts } from './sample-drafts';
 
-// Lives here because it joins src/github/, src/secrets/ and src/storage/.
-
 const NOW = Date.parse('2026-12-21T20:15:30Z');
 const DEVICE_CODE = 'd3v1ceT3stOnly9f8e7d6c5b4a39281706f5e4d3';
 

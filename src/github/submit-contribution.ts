@@ -52,7 +52,6 @@ export type SubmitResult =
 /** GitHub fills a new fork in the background, mostly within seconds. */
 const FORK_WAITS_MS = [1000, 2000, 4000, 8000, 15_000, 15_000, 15_000];
 
-/** Proposes the drafts to mindmap-kb as a pull request from a fork of the student. */
 export function submitContribution(
   { subjectId, drafts, startedAt, signal, onStep = () => undefined }: SubmitRequest,
   environment: GithubEnvironment,
@@ -114,7 +113,6 @@ async function readToken(
   return token;
 }
 
-/** The repository that holds the branch of the student. */
 async function ensureFork({ write }: GithubApi, login: string): Promise<string> {
   // Nobody can fork their own repository.
   if (login.toLowerCase() === UPSTREAM.owner) return UPSTREAM.repository;

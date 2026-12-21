@@ -19,7 +19,6 @@ interface Commit {
 interface Repository {
   readonly fullName: string;
   readonly refs: Map<string, string>;
-  /** How many more requests find it still empty. */
   emptyFor: number;
 }
 
@@ -33,22 +32,14 @@ export interface FakePullRequest {
 }
 
 export interface FakeGithubOptions {
-  /** The files of the main branch. */
   readonly files: Files;
   readonly login?: string;
   readonly token: string;
-  /** The name that a new fork gets. */
   readonly forkName?: string;
-  /** How many git requests a new fork answers with an error. */
   readonly forkEmptyFor?: number;
-  /** Repeats what the request held, the token included, in the headers and the body of replies. */
   readonly isEchoing?: boolean;
 }
 
-/**
- * GitHub in memory, as strict as the real one about references: an unknown object, a second branch
- * or a second pull request with the same name is refused.
- */
 export class FakeGithub {
   readonly #blobs = new Map<string, string>();
   readonly #trees = new Map<string, Files>();
@@ -56,7 +47,6 @@ export class FakeGithub {
   readonly #repositories = new Map<string, Repository>();
   readonly #options: FakeGithubOptions;
   readonly pullRequests: FakePullRequest[] = [];
-  /** Answers instead of GitHub when it returns something. */
   intercept: (request: ReceivedRequest) => MockAnswer | undefined = () => undefined;
 
   constructor(options: FakeGithubOptions) {
@@ -65,7 +55,6 @@ export class FakeGithub {
     this.commitUpstream(options.files);
   }
 
-  /** What another contributor or the owner merges into the main branch. */
   commitUpstream(files: Files): void {
     const { refs } = this.#repository(UPSTREAM);
     const parent = refs.get('main');
@@ -87,7 +76,6 @@ export class FakeGithub {
     return [...this.#repository(fullName).refs.keys()];
   }
 
-  /** The commits of a branch that are not on the main branch, with what each one changed. */
   newCommits(fullName: string, branch: string) {
     const published = this.#history(this.#repository(UPSTREAM).refs.get('main') ?? '');
     return this.#history(this.#repository(fullName).refs.get(branch) ?? '')
@@ -106,7 +94,6 @@ export class FakeGithub {
       });
   }
 
-  /** Everything that a visitor of GitHub could read. */
   everything(): string {
     const { pullRequests } = this;
     const maps = [this.#blobs, this.#trees, this.#commits].map((map) => [...map]);
@@ -297,7 +284,6 @@ export class FakeGithub {
     return sha;
   }
 
-  /** Only first parents: nothing here makes a merge commit. */
   #history(sha: string): string[] {
     const parent = this.#commit(sha).parents[0];
     return parent === undefined ? [sha] : [sha, ...this.#history(parent)];

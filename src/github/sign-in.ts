@@ -7,10 +7,8 @@ import { failed, type GithubFailure, type GithubFailureCode, GithubStop, settle 
 import { contentOf, type GithubReply, requestGithub } from './request';
 
 export interface SignInRequest {
-  /** From `githubClientId`. */
   readonly clientId: ClientId | null;
   readonly signal?: AbortSignal;
-  /** Called once, when the student can type the code on GitHub. */
   readonly onCode: (code: SignInCode) => void;
 }
 
@@ -31,13 +29,11 @@ interface DeviceFlow extends SignInCode {
 const VERIFICATION_URI = 'https://github.com/login/device';
 const CODE_URL = 'https://github.com/login/device/code';
 const TOKEN_URL = 'https://github.com/login/oauth/access_token';
-/** Enough to fork a public repository and to open a pull request. */
 const SCOPE = 'public_repo';
 
 const TOKEN = /^[\x21-\x7e]{16,1024}$/;
 const SLOW_DOWN_SECONDS = 5;
 
-/** The answers of GitHub that end the wait for the student. */
 const ENDINGS: ReadonlyMap<unknown, GithubFailureCode> = new Map([
   ['access_denied', 'denied'],
   ['expired_token', 'expired'],
@@ -58,7 +54,6 @@ const RETRIED: ReadonlySet<GithubFailureCode> = new Set([
 
 type Post = (url: string, parameters: Readonly<Record<string, string>>) => Promise<GithubReply>;
 
-/** Signs in with the OAuth device flow and leaves the token in the OS keychain. */
 export function signIn(
   { clientId, signal, onCode }: SignInRequest,
   environment: GithubEnvironment,

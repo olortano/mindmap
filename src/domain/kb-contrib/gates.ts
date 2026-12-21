@@ -6,7 +6,6 @@ import { checkPrivacy } from './privacy-gate';
 import { checkSchema } from './schema-gate';
 import { checkTextOnly } from './text-only-gate';
 
-/** Runs all four gates, so one report shows every problem. */
 export function checkKbFiles(files: readonly KbFile[]): readonly Finding[] {
   const { findings, exercises } = checkSchema(files);
   return [

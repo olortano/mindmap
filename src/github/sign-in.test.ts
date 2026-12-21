@@ -47,7 +47,6 @@ const json = (value: unknown, status = 200): MockAnswer => ({
   body: JSON.stringify(value),
 });
 
-/** Answers the first request with `code`, and the polls with `polls`, the last one repeatedly. */
 async function github(code: Answer, ...polls: Answer[]): Promise<MockAiServer> {
   let requests = 0;
   const server = await mockAiServer(() => {
@@ -64,7 +63,6 @@ interface Outcome extends GithubHarness {
   readonly codes: readonly SignInCode[];
 }
 
-/** Every test signs in through here, so no outcome and no console line may ever hold a secret. */
 async function start(
   server: MockAiServer,
   request: Partial<SignInRequest> = {},
@@ -135,7 +133,6 @@ describe('the client ID', () => {
     'a'.repeat(65),
     42,
   ])('counts %j as not configured and sends nothing', async (value) => {
-    // `undefined` would read the setting of the machine that runs the test.
     const clientId = value === undefined ? null : githubClientId(value);
     expect(clientId).toBeNull();
     const { result, sent } = await start(await github(json(CODE)), { clientId });
@@ -239,7 +236,6 @@ describe('a connection that fails', () => {
     );
     let polls = 0;
     const { environment } = githubHarness(server);
-    // Asked before every request, and once more after a failed one.
     const online = [true, true, true, false];
     const { result, waits, sent } = await start(
       server,
@@ -254,7 +250,6 @@ describe('a connection that fails', () => {
       },
     );
     expect(result).toEqual({ ok: true });
-    // Lost, offline, 502, 429, token.
     expect(waits).toEqual([5000, 5000, 5000, 5000, 10_000]);
     expect(sent.filter((line) => line.endsWith('access_token'))).toHaveLength(4);
   });

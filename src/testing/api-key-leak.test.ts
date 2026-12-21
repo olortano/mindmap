@@ -52,7 +52,6 @@ const HOSTS: Readonly<Record<Exclude<Keyed, 'custom'>, string>> = {
 /** The only key that nobody can recognize in a text. */
 const isRecognizable = (provider: Keyed) => provider !== 'custom';
 
-/** In the formats of an OAuth token, a classic and a fine-grained personal token. */
 const GITHUB_TOKENS = {
   gho: `gho_${'T3stOnlyDev1ceFl0wAaBbCcDdEeFfGgHhIi'}`,
   ghp: `ghp_${'T3stOnlyCl4ss1cJjKkLlMmNnOoPpQqRrSs'}`,
@@ -314,7 +313,6 @@ describe('a file from somebody else', () => {
 
 type FieldPath = readonly (string | number)[];
 
-/** The path of every text and number in a value, at any depth. */
 function fieldsOf(value: unknown, path: FieldPath = []): FieldPath[] {
   if (Array.isArray(value)) return value.flatMap((item, at) => fieldsOf(item, [...path, at]));
   if (typeof value !== 'object' || value === null) return [path];
@@ -332,7 +330,6 @@ function withField<T>(value: T, path: FieldPath, content: string): T {
 describe.each(Object.entries(SECRETS).filter(([name]) => name !== 'custom'))(
   'a secret in a draft for the knowledge base: %s',
   (_name, secret) => {
-    /** What cannot hold any text: ids of the draft, choices and numbers. */
     const REFUSING = /^(?:id|subjectId|updatedAt)$|\.(?:kind|type|min|max|step|value)$/;
     const pasted = `Moje notatki:\n${secret}`;
 

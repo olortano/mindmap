@@ -17,7 +17,6 @@ import {
 
 export interface Loaded<T> {
   readonly file: string;
-  /** The file or folder name, which must be the id of the document. */
   readonly name: string;
   readonly data: T;
 }
@@ -36,10 +35,6 @@ type Report = (file: string, path: string, code: Finding['code'], detail?: strin
 
 const LAYOUT = /^(subjects\/([^/]+)\/)(?:(subject|glossary)|(topics|exercises)\/([^/]+))\.json$/;
 
-/**
- * Gate 1: the shape of every document, unique ids, references, and the same placeholders in both
- * languages.
- */
 export function checkSchema(files: readonly KbFile[]): {
   readonly findings: readonly Finding[];
   readonly exercises: readonly Loaded<ExerciseFile>[];

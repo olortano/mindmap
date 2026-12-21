@@ -1,6 +1,3 @@
--- Additions to the public knowledge base that wait on this device. Holds no API keys and no GitHub
--- tokens: those live in the OS keychain.
--- No foreign key on subject_id: a later knowledge base may drop a subject, and the draft must survive.
 -- A missing `$.kind` is NULL, and a CHECK lets NULL through, so the kinds are compared with IS.
 CREATE TABLE kb_drafts (
   id TEXT PRIMARY KEY NOT NULL,

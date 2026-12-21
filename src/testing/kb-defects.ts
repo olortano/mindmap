@@ -8,7 +8,6 @@ const starter = import.meta.glob<string>('../kb/starter/**/*.json', {
   import: 'default',
 });
 
-/** The starter knowledge base as it lies in olortano/mindmap-kb, which accepts it. */
 export const starterFiles: readonly KbFile[] = Object.entries(starter).map(([path, text]) => ({
   path: path.replace('../kb/starter/', 'subjects/'),
   text,
@@ -16,14 +15,12 @@ export const starterFiles: readonly KbFile[] = Object.entries(starter).map(([pat
 
 type Change = (files: readonly KbFile[]) => readonly KbFile[];
 
-/** One mistake in otherwise good files. Exactly one gate must refuse it. */
 export interface KbDefect {
   readonly name: string;
   readonly gate: Finding['gate'];
   readonly code: Finding['code'];
   readonly path: string;
   readonly change: Change;
-  /** Set when the CI of mindmap-kb lets the files pass, or cannot be given them. */
   readonly whyOnlyHere?: string;
 }
 
@@ -43,7 +40,6 @@ const rewrite =
   (files) =>
     files.map((file) => (file.path === path ? { path, text: change(file.text) } : file));
 
-/** Changes the value at `keys`, such as `mindMap.nodes.2.id`. Undefined removes the field. */
 const edit = (path: string, keys: string, change: (value: unknown) => unknown): Change =>
   rewrite(path, (text) => JSON.stringify(changed(JSON.parse(text), keys.split('.'), change)));
 
@@ -453,7 +449,6 @@ export const personalData: readonly (readonly ['email' | 'phone' | 'lecturer', s
   ['lecturer', 'Δv = 2 m/s, dr Jan Testowy'],
 ];
 
-/** Constants, citations, formulas and people from history. */
 export const harmlessTexts: readonly string[] = [
   'Prędkość światła wynosi 299 792 458 m/s.',
   'Elektrownia ma moc 600 000 000 W.',

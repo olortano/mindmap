@@ -70,9 +70,7 @@ mod tests {
 
     struct Upgrade {
         version: i64,
-        /// In alphabetical order.
         adds: &'static [&'static str],
-        /// The last table that the migration creates.
         last: &'static str,
     }
 

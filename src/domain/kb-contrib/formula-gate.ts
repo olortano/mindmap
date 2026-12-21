@@ -7,7 +7,6 @@ import type { Loaded } from './schema-gate';
 
 const RANDOM_DRAWS = 20;
 
-/** Gate 2: every formula gives a number for the smallest, middle, largest and 20 drawn inputs. */
 export function checkFormulas(exercises: readonly Loaded<ExerciseFile>[]): readonly Finding[] {
   return exercises.flatMap(({ file, data }) => {
     const finding = (path: string, code: Finding['code'], detail: string | null): Finding => ({

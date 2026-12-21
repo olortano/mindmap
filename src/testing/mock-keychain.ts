@@ -2,13 +2,10 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import { vi } from 'vitest';
 
 export interface MockKeychain {
-  /** Keys by account. */
   readonly keys: Map<string, string>;
-  /** The next call fails with this code. */
   failNext(code: string): void;
 }
 
-/** A keychain in memory instead of the one of the OS. End it with `vi.unstubAllGlobals()`. */
 export function mockKeychain(): MockKeychain {
   const keys = new Map<string, string>();
   const failures: string[] = [];

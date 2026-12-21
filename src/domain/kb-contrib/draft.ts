@@ -29,7 +29,6 @@ export type Unfinished<T> = T extends number
       ? { readonly [Key in keyof T]: Unfinished<T[Key]> }
       : T;
 
-/** A topic comes with its point on the mind map. The point always links to that topic. */
 export interface TopicDraft {
   readonly kind: 'topic';
   readonly node: Omit<MindMapNode, 'topicId'>;
@@ -53,7 +52,6 @@ export const KB_DRAFT_KINDS = ['topic', 'term', 'exercise'] as const satisfies r
   ...KbDraftContent['kind'][],
 ];
 
-/** One addition to a subject of the public knowledge base, kept on this device until it is sent. */
 export interface KbDraft {
   readonly id: string;
   readonly subjectId: string;
@@ -132,7 +130,6 @@ const content: Decoder<KbDraftContent> = (value, path, problems) => {
   return undefined;
 };
 
-/** Refuses fields it does not know, so nothing else can travel in a draft. */
 export const kbDraft = object<KbDraft>({
   id: string(new RegExp(`^${UUID}`)),
   subjectId: slug,

@@ -211,7 +211,6 @@ export function parseFormula(source: string): Formula {
   return formula;
 }
 
-/** The parameters that the formula uses. */
 export function variablesIn(formula: Formula): readonly string[] {
   switch (formula.type) {
     case 'number':

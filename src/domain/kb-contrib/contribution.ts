@@ -47,7 +47,6 @@ export function buildContribution(
   return findings.length === 0 ? { ok: true, files: changed } : { ok: false, findings };
 }
 
-/** The files of a subject as mindmap-kb stores them. */
 export function subjectFiles(subject: Subject): readonly KbFile[] {
   const { topics, glossary, exercises, ...map } = subject;
   const folder = subjectFolder(subject.id);

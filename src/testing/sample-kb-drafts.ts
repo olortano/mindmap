@@ -7,7 +7,6 @@ const sourceRef = {
   url: 'https://example.com/zrodlo?page=1',
 } as const;
 
-/** A finished draft of every kind, with every field of the format, in the order SQLite gives back. */
 export function sampleKbDrafts(subjectId = 'physics'): readonly KbDraft[] {
   const { topics, glossary, exercises } = sampleSubject();
   const contents: KbDraftContent[] = [
@@ -30,7 +29,6 @@ export function sampleKbDrafts(subjectId = 'physics'): readonly KbDraft[] {
   }));
 }
 
-/** What the app has right after the student has opened an empty form. */
 export function emptyExerciseDraft(subjectId = 'physics'): KbDraft {
   const text = { pl: '', en: '' };
   return {

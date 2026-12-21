@@ -12,7 +12,6 @@ export function saveGithubToken(token: ApiKeySecret): Promise<void> {
   return setApiKey(ACCOUNT, token);
 }
 
-/** Succeeds when there is no token to delete. */
 export function deleteGithubToken(): Promise<void> {
   return deleteApiKey(ACCOUNT);
 }
