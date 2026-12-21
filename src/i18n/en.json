@@ -146,7 +146,7 @@
   "organizer.title": "Organizer",
   "organizer.unchecked": "To do again: {{name}}",
   "outline.label": "Outline",
-  "pace.done": "Today's plan is done. Well done!",
+  "pace.done": "Today's plan is done. Well done.",
   "pace.empty": "Add a deadline to see your goal for today here.",
   "pace.goal": "Today's goal: {{goal}} min. Done: {{done}} min.",
   "pace.lowerRisk": "If it goes well, your mastery of {{subject}} goes up to {{percent}}% and the risk goes down from {{from}} to {{to}}.",

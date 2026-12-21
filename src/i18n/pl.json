@@ -146,7 +146,7 @@
   "organizer.title": "Organizer",
   "organizer.unchecked": "Znów do zrobienia: {{name}}",
   "outline.label": "Plan",
-  "pace.done": "Plan na dziś jest gotowy. Dobra robota!",
+  "pace.done": "Plan na dziś jest gotowy. Dobra robota.",
   "pace.empty": "Gdy dodasz termin, zobaczysz tu cel na dziś.",
   "pace.goal": "Cel na dziś: {{goal}} min. Zrobione: {{done}} min.",
   "pace.lowerRisk": "Jeśli dobrze pójdzie, opanowanie przedmiotu {{subject}} wzrośnie do {{percent}}%, a ryzyko spadnie z {{from}} do {{to}}.",
