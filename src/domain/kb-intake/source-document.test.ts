@@ -108,6 +108,7 @@ describe('a refusal of the extractor', () => {
     [undefined],
     ['failed to open /Users/jan/wyklad.pdf'],
     [{ code: 'other', limit: null }],
+    [{ code: 'too-large', limit: null }],
     [{ code: 'scanned', limit: null, path: '/Users/jan' }],
   ])('in another shape, %j, becomes unreadable without its text', (error) => {
     expect(readExtractionFailure(error)).toEqual({ code: 'unreadable', limit: null });

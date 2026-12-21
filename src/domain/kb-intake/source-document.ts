@@ -1,4 +1,13 @@
-import { type Decoder, decode, integer, list, object, oneOf, string } from '../decoding/decoder';
+import {
+  decode,
+  integer,
+  list,
+  nullable,
+  object,
+  oneOf,
+  refine,
+  string,
+} from '../decoding/decoder';
 import { withoutPersonalData } from './personal-data';
 
 /** The text of course material, free of personal data, API keys and embedded files. */
@@ -47,13 +56,16 @@ const extracted = object<SourceDocument>({
   }),
 });
 
-const nullableLimit: Decoder<number | null> = (value, path, problems) =>
-  value === null ? null : integer((limit) => limit > 0)(value, path, problems);
+const LIMITED: readonly SourceFailure['code'][] = ['too-large', 'too-many-pages', 'too-slow'];
 
-const extractionFailure = object<SourceFailure>({
-  code: oneOf(EXTRACTION_FAILURES),
-  limit: nullableLimit,
-});
+const extractionFailure = refine(
+  object<SourceFailure>({
+    code: oneOf(EXTRACTION_FAILURES),
+    limit: nullable(integer((value) => value > 0)),
+  }),
+  ({ code, limit }) =>
+    LIMITED.includes(code) === (limit !== null) ? [] : [{ path: 'limit', code: 'out-of-range' }],
+);
 
 const UNREADABLE: SourceFailure = { code: 'unreadable', limit: null };
 
