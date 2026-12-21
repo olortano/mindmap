@@ -1,5 +1,6 @@
+import { parseJson } from '../decoding/json';
 import type { Finding } from './finding';
-import { jsonStrings, parseJson } from './json';
+import { jsonStrings } from './json';
 import type { KbFile } from './kb-file';
 
 const MAX_JSON_BYTES = 256 * 1024;

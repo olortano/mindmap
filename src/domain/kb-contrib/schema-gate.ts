@@ -1,8 +1,8 @@
 import type { z } from 'zod';
 import { fieldPath } from '../decoding/decoder';
+import { parseJson } from '../decoding/json';
 import { isReservedName } from '../exercises/formula';
 import { type Finding, SCHEMA_CODES } from './finding';
-import { parseJson } from './json';
 import type { KbFile } from './kb-file';
 import {
   type ExerciseFile,

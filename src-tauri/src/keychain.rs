@@ -1,5 +1,5 @@
-//! API keys and the GitHub token live in the OS keychain only, under one service name, so the webview can never
-//! address another application's credentials.
+//! API keys and the GitHub token live in the OS keychain only, under one service name, so the webview
+//! can never address another application's credentials.
 
 use std::sync::Arc;
 

@@ -1,5 +1,6 @@
+import { parseJson } from '../decoding/json';
 import type { Finding, PrivateDataCode } from './finding';
-import { type JsonString, jsonStrings, parseJson } from './json';
+import { type JsonString, jsonStrings } from './json';
 import type { KbFile } from './kb-file';
 import { findPersonalData, hasSecret, maskPersonalData } from './personal-data';
 

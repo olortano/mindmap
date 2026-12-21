@@ -1,3 +1,4 @@
+/** Undefined when the text is not JSON, because no JSON text means undefined. */
 export function parseJson(body: string): unknown {
   try {
     return JSON.parse(body);

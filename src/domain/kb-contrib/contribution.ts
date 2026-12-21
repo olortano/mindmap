@@ -1,9 +1,9 @@
 import { copyKnownFields, isRecord } from '../decoding/decoder';
+import { parseJson } from '../decoding/json';
 import type { Subject } from '../knowledge/subject';
 import { type KbDraft, kbDraft } from './draft';
 import type { Finding } from './finding';
 import { checkKbFiles } from './gates';
-import { parseJson } from './json';
 import { formatKbJson, KB_SCHEMA_VERSION, type KbFile, subjectFolder } from './kb-file';
 
 export type Contribution =

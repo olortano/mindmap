@@ -24,8 +24,8 @@ export async function readSnapshot(database: LocalDatabase, now: number): Promis
 }
 
 /**
- * Adds what is missing and takes over later reviews, entries, drafts and pinned topics; see `previewImport`
- * for the same rules as counts. The SQL plugin cannot hold a transaction across calls, so every
+ * Adds what is missing and takes over later reviews, entries, drafts and pinned topics; see
+ * `previewImport` for the same rules as counts. The SQL plugin cannot hold a transaction across calls, so every
  * statement stands on its own: after an interruption, importing the same file again finishes the job.
  * Progress goes before attempts, because SQLite refuses an attempt without its flashcard.
  */

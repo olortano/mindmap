@@ -419,6 +419,27 @@ describe('a contribution that must not leave', () => {
     expect(github.forks()).toEqual([]);
   });
 
+  it('is refused by the four gates, and nothing is written', async () => {
+    const { github, server } = await fakeGithub();
+    const drafts = JSON.parse(
+      JSON.stringify(sampleDrafts)
+        .replace('share * n', 'n / (share - 0.2)')
+        .replace('Osobne losowanie', 'Pytania: jan.testowy@example.com'),
+    );
+    const { result, sent } = await submit(server, { drafts });
+    const place = { path: expect.any(String), detail: expect.any(String) };
+    expect(result).toEqual({
+      ...failure('invalid'),
+      findings: [
+        { gate: 2, file: NEW_FILES[0], code: 'division-by-zero', ...place },
+        { gate: 3, file: NEW_FILES[1], code: 'email', ...place },
+      ],
+    });
+    expect(JSON.stringify(result)).not.toContain('jan.testowy');
+    expect(sent.filter(isWrite)).toEqual([]);
+    expect(github.forks()).toEqual([]);
+  });
+
   it('needs a subject that exists', async () => {
     const drafts = sampleDrafts.map((draft) => ({ ...draft, subjectId: 'philosophy' }));
     const { server } = await fakeGithub();
