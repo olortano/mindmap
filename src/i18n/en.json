@@ -122,7 +122,7 @@
   "intake.failure.encrypted": "This file is protected with a password. Save a copy without the password and choose that one.",
   "intake.failure.no-text": "There is no text here. Choose another file or paste the text.",
   "intake.failure.scanned": "This PDF holds only pictures of pages and no text. Run text recognition (OCR) on it and choose the new file, or paste the text.",
-  "intake.failure.too-large": "This file is over {{limit}} MB. Split it into smaller parts or save a copy without pictures.",
+  "intake.failure.too-large": "This file is too large, or grows too much when unpacked. The limit is {{limit}} MB. Split it into smaller parts, or save a copy without pictures.",
   "intake.failure.too-many-pages": "This file has too many pages. The limit is {{limit}}. Split it into smaller parts, for example one lecture each.",
   "intake.failure.too-much-text": "This material is too long. The limit is {{limit}} characters. Split it into smaller parts, for example one lecture each.",
   "intake.failure.too-slow": "Reading the file went over the time limit ({{limit}} s). Split the file into smaller parts and try again.",

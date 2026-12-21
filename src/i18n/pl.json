@@ -122,7 +122,7 @@
   "intake.failure.encrypted": "Ten plik jest chroniony hasłem. Zapisz kopię bez hasła i wybierz ją.",
   "intake.failure.no-text": "Nie ma tu żadnego tekstu. Wybierz inny plik albo wklej tekst.",
   "intake.failure.scanned": "Ten PDF zawiera tylko obrazy stron, bez tekstu. Rozpoznaj w nim tekst programem z OCR i wybierz nowy plik albo wklej tekst.",
-  "intake.failure.too-large": "Ten plik ma ponad {{limit}} MB. Podziel go na mniejsze części albo zapisz kopię bez zdjęć.",
+  "intake.failure.too-large": "Ten plik jest za duży albo za bardzo rośnie po rozpakowaniu. Limit to {{limit}} MB. Podziel go na mniejsze części albo zapisz kopię bez zdjęć.",
   "intake.failure.too-many-pages": "Ten plik ma za dużo stron. Limit to {{limit}}. Podziel go na mniejsze części, na przykład po jednym wykładzie.",
   "intake.failure.too-much-text": "Ten materiał jest za długi. Limit znaków to {{limit}}. Podziel go na mniejsze części, na przykład po jednym wykładzie.",
   "intake.failure.too-slow": "Odczytywanie pliku przekroczyło limit czasu ({{limit}} s). Podziel plik na mniejsze części i spróbuj ponownie.",

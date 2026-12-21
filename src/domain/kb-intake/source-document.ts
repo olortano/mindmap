@@ -37,7 +37,7 @@ const EXTRACTION_FAILURES = [
 
 export interface SourceFailure {
   readonly code: (typeof EXTRACTION_FAILURES)[number] | 'too-much-text';
-  /** Megabytes, pages, seconds or characters, depending on the code. */
+  /** Megabytes in the file or after unpacking, pages, seconds or characters, depending on the code. */
   readonly limit: number | null;
 }
 
