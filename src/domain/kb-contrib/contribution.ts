@@ -3,6 +3,7 @@ import type { Subject } from '../knowledge/subject';
 import { type KbDraft, kbDraft } from './draft';
 import type { Finding } from './finding';
 import { checkKbFiles } from './gates';
+import { parseJson } from './json';
 import { formatKbJson, KB_SCHEMA_VERSION, type KbFile, subjectFolder } from './kb-file';
 
 export type Contribution =
@@ -84,12 +85,7 @@ function withTerms(base: readonly KbFile[], path: string, terms: readonly object
 
 function readDocument(files: readonly KbFile[], path: string): unknown {
   const file = files.find((candidate) => candidate.path === path);
-  if (file === undefined) return undefined;
-  try {
-    return JSON.parse(file.text);
-  } catch {
-    return undefined;
-  }
+  return file === undefined ? undefined : parseJson(file.text);
 }
 
 function refuse(file: string, code: Finding['code']): Contribution {

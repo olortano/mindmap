@@ -204,7 +204,7 @@ function reject(problems: Problem[], path: string, code: ProblemCode): undefined
 }
 
 /** A file may use an API key as the name of a field, and paths end up in reports and errors. */
-function fieldPath(parent: string, key: string): string {
+export function fieldPath(parent: string, key: string): string {
   const name = redactApiKeys(key);
   if (!/^[A-Za-z_]\w*$/.test(name)) return `${parent}[${JSON.stringify(name)}]`;
   return parent === '' ? name : `${parent}.${name}`;
