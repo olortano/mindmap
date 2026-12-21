@@ -17,11 +17,15 @@
     },
     {
       "identifier": "fs:allow-write-text-file",
-      "allow": [{ "path": "$APPDATA/kb/*" }]
+      "allow": [{ "path": "$APPDATA/kb/*" }, { "path": "$APPDATA/kb/contributions/**" }]
     },
     {
       "identifier": "fs:allow-mkdir",
-      "allow": [{ "path": "$APPDATA/kb" }]
+      "allow": [
+        { "path": "$APPDATA/kb" },
+        { "path": "$APPDATA/kb/contributions" },
+        { "path": "$APPDATA/kb/contributions/**" }
+      ]
     }
   ]
 }
