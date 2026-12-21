@@ -13,7 +13,11 @@ name = "mindmap_lib"
 tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
+encoding_rs = "0.8"
+flate2 = "1"
 keyring = "4.2.0"
+pdf-extract = "0.12.1"
+quick-xml = "0.42"
 serde = { version = "1", features = ["derive"] }
 # Without `float_roundtrip`, about 1 in 13 decimals changes its last bit on the way to SQLite.
 serde_json = { version = "1", features = ["float_roundtrip"] }
@@ -22,6 +26,8 @@ tauri-plugin-dialog = "2.9.0"
 tauri-plugin-fs = "2.8.0"
 tauri-plugin-http = { version = "2.10", default-features = false, features = ["rustls-tls", "http2", "system-proxy"] }
 tauri-plugin-sql = { version = "2.7.0", features = ["sqlite"] }
+unicode-normalization = "0.1"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = { version = "0.6", optional = true }

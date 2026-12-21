@@ -66,10 +66,14 @@ enum Command {
     Open { url: Url },
 }
 
-/// Nobody can click the native save dialog during a check, so the script decides up front what the
+/// Nobody can click a native file dialog during a check, so the script decides up front what the
 /// user "chooses". Without the variable the user cancels.
 pub fn chosen_save_path() -> Option<PathBuf> {
     std::env::var_os("MINDMAP_VERIFY_SAVE_PATH").map(PathBuf::from)
+}
+
+pub fn chosen_document_path() -> Option<PathBuf> {
+    std::env::var_os("MINDMAP_VERIFY_DOCUMENT_PATH").map(PathBuf::from)
 }
 
 pub fn plugin() -> TauriPlugin<Wry> {
