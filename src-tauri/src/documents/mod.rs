@@ -4,6 +4,8 @@
 mod cmap;
 mod pdf;
 mod pptx;
+#[cfg(test)]
+mod tests;
 mod text;
 mod xml;
 
