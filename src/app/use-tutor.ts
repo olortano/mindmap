@@ -99,20 +99,27 @@ export function useTutor(
     return { subject, locale, settings: provider, thread, progress: saved.progress };
   }
 
+  // A double click comes before the first click's `asking` or `saving` has rendered, and would
+  // answer a quiz question twice from the same thread: two reviews of one card.
+  const isBusy = useRef(false);
+
   /** One request at a time, so every step builds on the thread the last one saved. */
-  function whenIdle(run: (current: TutorTurn, io: TutorIo) => void): void {
+  function whenIdle(run: (current: TutorTurn, io: TutorIo) => Promise<void>): void {
     const current = turn();
     const step = screen?.exchange.step;
     if (ready === null || current === null || step === 'asking' || step === 'saving') return;
-    run(current, ioOf(ready.session.database));
+    if (isBusy.current) return;
+    isBusy.current = true;
+    void run(current, ioOf(ready.session.database)).finally(() => {
+      isBusy.current = false;
+    });
   }
 
   function ask(asked: TutorRequest, text: string) {
     whenIdle((current, io) => {
-      request.current?.abort();
       const controller = new AbortController();
       request.current = controller;
-      void askTutor(current, asked, text, io, controller.signal);
+      return askTutor(current, asked, text, io, controller.signal);
     });
   }
 
@@ -124,9 +131,9 @@ export function useTutor(
       if (pending !== null) ask(pending.request, pending.text);
     },
     cancel: () => request.current?.abort(),
-    chooseTopic: (topicId) => whenIdle((current, io) => void chooseTopic(current, topicId, io)),
+    chooseTopic: (topicId) => whenIdle((current, io) => chooseTopic(current, topicId, io)),
     answerQuiz: (position, chosenId) =>
-      whenIdle((current, io) => void answerQuiz(current, position, chosenId, io)),
+      whenIdle((current, io) => answerQuiz(current, position, chosenId, io)),
     saveSettings: async (settings) => {
       if (ready === null) return false;
       try {
