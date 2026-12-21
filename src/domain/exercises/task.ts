@@ -33,7 +33,7 @@ export function drawTask(exercise: Exercise, variant: number): Task | null {
 }
 
 /** FNV-1a. */
-function hash(text: string): number {
+export function hash(text: string): number {
   let state = 0x811c9dc5;
   for (let index = 0; index < text.length; index += 1) {
     state = Math.imul(state ^ text.charCodeAt(index), 0x01000193);
@@ -41,12 +41,21 @@ function hash(text: string): number {
   return state;
 }
 
-function drawValue({ min, max, step }: ExerciseParameter, random: () => number): number {
-  const steps = Math.round((max - min) / step);
-  const index = Math.floor(random() * (steps + 1));
-  // Rounds to the decimals of the bounds, so 3 steps of 0.1 give 0.3 and not 0.30000000000000004.
+function drawValue(parameter: ExerciseParameter, random: () => number): number {
+  const index = Math.floor(random() * (stepCount(parameter) + 1));
+  return Math.min(parameter.max, valueAt(parameter, index));
+}
+
+type Range = Pick<ExerciseParameter, 'min' | 'max' | 'step'>;
+
+export function stepCount({ min, max, step }: Range): number {
+  return Math.round((max - min) / step);
+}
+
+/** Rounds to the decimals of the bounds, so 3 steps of 0.1 give 0.3 and not 0.30000000000000004. */
+export function valueAt({ min, step }: Range, index: number): number {
   const decimals = Math.min(100, Math.max(decimalPlaces(min), decimalPlaces(step)));
-  return Math.min(max, Number((min + index * step).toFixed(decimals)));
+  return Number((min + index * step).toFixed(decimals));
 }
 
 function decimalPlaces(value: number): number {
