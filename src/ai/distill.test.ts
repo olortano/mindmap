@@ -199,6 +199,17 @@ describe('a reply that is not right', () => {
     expect(server.requests).toHaveLength(3);
   });
 
+  it('loses a key of anybody before it is read, sent back or kept', async () => {
+    const token = 'ghp_T3stOnlyCl4ss1cJjKkLlMmNnOoPpQqRrSs';
+    const { terms: _, ...broken } = withBody(appealReply, `Token: ${token}`);
+    const server = await modelSaying(broken, withBody(appealReply, `Token: ${token}`));
+    const result = await run({});
+    if (result.status !== 'ok') throw new Error(JSON.stringify(result));
+    expect(result.set.subject.topics[0]?.body.pl).toBe('Token: [REDACTED]');
+    expect(server.requests).toHaveLength(2);
+    expect(JSON.stringify([result, server.requests])).not.toContain('T3stOnly');
+  });
+
   it('does not show private data in the report', async () => {
     const field = { ...appealReply, 'jan.testowy@example.com': 1 };
     await modelSaying(field, field, field);
