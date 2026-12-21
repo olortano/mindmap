@@ -1,0 +1,38 @@
+{
+  "pdf": {
+    "name": "elastycznosc.pdf",
+    "format": "pdf",
+    "pages": [
+      {
+        "number": 1,
+        "text": "Elastyczność cenowa popytu\nProwadzący: dr hab. Jan Kowalski, jan.kowalski@example.edu"
+      },
+      {
+        "number": 2,
+        "text": "Wzór: E = (ΔQ / Q) / (ΔP / P)\nPopyt jest elastyczny, gdy |E| > 1."
+      },
+      { "number": 3, "text": "" }
+    ]
+  },
+  "pptx": {
+    "name": "odwolanie.pptx",
+    "format": "pptx",
+    "pages": [
+      { "number": 1, "text": "Odwołanie od decyzji\nPostępowanie administracyjne" },
+      {
+        "number": 2,
+        "text": "Termin na odwołanie\nStrona ma 14 dni od doręczenia decyzji.\nOrgan\tSkutek\nwyższego stopnia\tuchyla albo utrzymuje decyzję\nWyjątek: decyzja ostateczna nie podlega odwołaniu."
+      }
+    ]
+  },
+  "markdown": {
+    "name": "notatki.md",
+    "format": "markdown",
+    "pages": [{ "number": 1, "text": "# Odwołanie\n\n- termin: **14 dni**\n- wnosi strona" }]
+  },
+  "text": {
+    "name": "notatki.txt",
+    "format": "text",
+    "pages": [{ "number": 1, "text": "Zażółć gęślą jaźń.\nKworum to połowa członków." }]
+  }
+}
