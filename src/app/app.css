@@ -1711,19 +1711,21 @@ button.task-name:hover {
   }
 }
 
+/* Measures the visible part of the screen, which the side column must not outgrow. */
+main[data-screen="tutor"] {
+  container-type: size;
+}
+
+/* Stays beside the newest message, and scrolls by itself only where it does not fit. */
 .tutor-side {
+  position: sticky;
+  top: var(--osa-space-4);
   display: grid;
   gap: var(--osa-space-4);
   align-self: start;
+  max-height: calc(100cqb - var(--osa-space-4));
+  overflow-y: auto;
   padding-bottom: var(--osa-space-8);
-}
-
-/* The side column stays in view only where all of it fits under the header. */
-@media (min-height: 880px) {
-  .tutor-side {
-    position: sticky;
-    top: 0;
-  }
 }
 
 .tutor-side > * {
@@ -1738,9 +1740,19 @@ button.task-name:hover {
   border-radius: var(--osa-radius-sm);
 }
 
+/* Whole multiples of the 64px sprite only: a fractional scale would blur the pixel art. */
 .professor img {
+  width: 128px;
+  height: 128px;
   image-rendering: pixelated;
   display: block;
+}
+
+@media (min-height: 880px) {
+  .professor img {
+    width: 192px;
+    height: 192px;
+  }
 }
 
 /* Where both are known, the later one wins: crisp-edges also keeps every pixel whole. */
