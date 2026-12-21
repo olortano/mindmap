@@ -1,6 +1,6 @@
 import type { TutorPrompt } from '../domain/tutor/prompt';
 import { type CloudProvider, keyAccountOf, type ProviderSettings } from '../domain/tutor/provider';
-import type { ApiKeySecret } from '../secrets/api-key-secret';
+import { type ApiKeySecret, MIN_SECRET_LENGTH } from '../secrets/api-key-secret';
 import { type AiFailureCode, failureInside, failureOf } from './failure';
 import { parseJson } from './json';
 import { anthropicFormat, geminiFormat, openAiFormat, type WireFormat } from './wire-format';
@@ -57,9 +57,6 @@ const CLOUD_SERVICES: Readonly<Record<CloudProvider, Service>> = {
 
 /** Far above any real answer. Without it a broken server could fill the memory. */
 const MAX_REPLY_BYTES = 2 * 1024 * 1024;
-
-/** Shorter ones are dummies such as `none`, which local servers ask for. They are ordinary words. */
-const MIN_SECRET_LENGTH = 12;
 
 const LOOPBACK = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?:[:/]|$)/;
 
