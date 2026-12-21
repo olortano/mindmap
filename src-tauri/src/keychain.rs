@@ -1,4 +1,4 @@
-//! API keys live in the OS keychain only, under one service name, so the webview can never
+//! API keys and the GitHub token live in the OS keychain only, under one service name, so the webview can never
 //! address another application's credentials.
 
 use std::sync::Arc;
@@ -11,6 +11,9 @@ use tauri::{
 };
 
 const CLOUD_PROVIDERS: [&str; 5] = ["openai", "xai", "anthropic", "gemini", "openrouter"];
+
+/// `ACCOUNT` in `src/secrets/github-token.ts`.
+const GITHUB: &str = "github";
 
 /// Windows Credential Manager holds 2560 bytes and stores text as UTF-16.
 const MAX_KEY_LENGTH: usize = 1024;
@@ -120,11 +123,12 @@ fn is_api_key(text: &str) -> bool {
     (1..=MAX_KEY_LENGTH).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_graphic())
 }
 
-/// Accepts what `keyAccountOf` in `src/domain/tutor/provider.ts` returns, and nothing else.
+/// Accepts what `keyAccountOf` in `src/domain/tutor/provider.ts` returns and the account of the
+/// GitHub token, and nothing else.
 fn is_account(text: &str) -> bool {
     match text.strip_prefix("custom:") {
         Some(origin) => is_origin(origin),
-        None => CLOUD_PROVIDERS.contains(&text),
+        None => text == GITHUB || CLOUD_PROVIDERS.contains(&text),
     }
 }
 
@@ -294,6 +298,7 @@ mod tests {
             "anthropic",
             "gemini",
             "openrouter",
+            "github",
             "custom:https://llm.example.com",
             "custom:https://llm.example.com:8443",
             "custom:https://localhost",
@@ -312,12 +317,13 @@ mod tests {
         for account in accounts {
             assert_eq!(app.get(account), Ok(json!(format!("key-of-{account}"))));
         }
-        assert_eq!(app.delete(accounts[5]), Ok(Value::Null));
-        assert_eq!(app.get(accounts[5]), Ok(Value::Null));
-        assert_eq!(
-            app.get(accounts[6]),
-            Ok(json!(format!("key-of-{}", accounts[6])))
-        );
+        for (index, account) in accounts.iter().enumerate() {
+            assert_eq!(app.delete(account), Ok(Value::Null));
+            assert_eq!(app.get(account), Ok(Value::Null), "{account}");
+            for other in &accounts[index + 1..] {
+                assert_eq!(app.get(other), Ok(json!(format!("key-of-{other}"))));
+            }
+        }
     }
 
     #[test]
@@ -329,6 +335,11 @@ mod tests {
             "OpenAI",
             "ollama",
             "lm-studio",
+            "GitHub",
+            "github ",
+            "github.com",
+            "github:olortano",
+            "custom:github",
             "custom",
             "custom:",
             "custom:openai",
