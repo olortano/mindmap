@@ -1430,6 +1430,8 @@ async function checkDueCards(app: App): Promise<void> {
   );
 }
 
+const EXPORT_VERSION = 7;
+
 interface ExportFile {
   readonly schemaVersion: number;
   readonly exportedAt: string;
@@ -1488,7 +1490,7 @@ async function exportTo(app: App, path: string): Promise<ExportFile> {
 
 function checkExport(file: ExportFile, database: Database): void {
   const expected = {
-    schemaVersion: 7,
+    schemaVersion: EXPORT_VERSION,
     exportedAt: file.exportedAt,
     settings: Object.fromEntries(database.settings.map(({ key, value }) => [key, value])),
     subjects: database.subjects.map(({ content }) => JSON.parse(String(content))),
@@ -2378,7 +2380,7 @@ async function checkTutorExport(app: App, key: string, path: string): Promise<vo
   const hasKey = holdsKey(readFileSync(path, 'utf8'), key);
   check(
     'the export holds the provider and every thread, and no piece of the API key',
-    file.schemaVersion === 6 && isDeepStrictEqual(file.tutor, expected) && !hasKey,
+    file.schemaVersion === EXPORT_VERSION && isDeepStrictEqual(file.tutor, expected) && !hasKey,
     `${database.threads.length} threads, ${database.messages.length} messages, ${database.questions.length} quiz questions`,
   );
 }
