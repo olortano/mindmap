@@ -32,16 +32,14 @@ interface SubjectTree {
   readonly existing: Set<string>;
 }
 
-type Report = (
-  file: string,
-  path: string,
-  code: Finding['code'],
-  detail?: string | null,
-) => undefined;
+type Report = (file: string, path: string, code: Finding['code'], detail?: string | null) => void;
 
 const LAYOUT = /^(subjects\/([^/]+)\/)(?:(subject|glossary)|(topics|exercises)\/([^/]+))\.json$/;
 
-/** Gate 1: the shape of every document, unique ids, references and the same placeholders in both languages. */
+/**
+ * Gate 1: the shape of every document, unique ids, references, and the same placeholders in both
+ * languages.
+ */
 export function checkSchema(files: readonly KbFile[]): {
   readonly findings: readonly Finding[];
   readonly exercises: readonly Loaded<ExerciseFile>[];
