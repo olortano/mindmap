@@ -47,6 +47,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0007_kb_drafts.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 8,
+            description: "keep study sets from course material",
+            sql: include_str!("../migrations/0008_study_sets.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -71,10 +77,12 @@ mod tests {
     struct Upgrade {
         version: i64,
         adds: &'static [&'static str],
+        /// The views and triggers that it adds.
+        helpers: &'static [&'static str],
         last: &'static str,
     }
 
-    const UPGRADES: [Upgrade; 2] = [
+    const UPGRADES: [Upgrade; 3] = [
         Upgrade {
             version: 6,
             adds: &[
@@ -83,18 +91,32 @@ mod tests {
                 "tutor_quiz_questions",
                 "tutor_threads",
             ],
+            helpers: &[],
             last: "tutor_quiz_questions",
         },
         Upgrade {
             version: 7,
             adds: &["kb_drafts"],
+            helpers: &[],
             last: "kb_drafts",
+        },
+        Upgrade {
+            version: 8,
+            adds: &[
+                "kb_exercises",
+                "kb_flashcards",
+                "kb_subjects",
+                "kb_terms",
+                "kb_topics",
+            ],
+            helpers: &["applied_study_sets", "apply_study_set"],
+            last: "applied_study_sets",
         },
     ];
 
     /// One row in every table that a version has added, version 5 with all before it. The values are
     /// ones that a careless copy would change.
-    const ROWS: [(i64, &str); 3] = [
+    const ROWS: [(i64, &str); 4] = [
         (
             5,
             r#"
@@ -125,6 +147,18 @@ mod tests {
             r#"
             INSERT INTO kb_drafts
                 VALUES ('draft-1', 'physics', 'term', '{"kind":  "term"}', 1760000000006);
+            "#,
+        ),
+        (
+            8,
+            r#"
+            INSERT INTO applied_study_sets VALUES (
+                '{"id": "optics", "topics": [{"id": "lens"}], "glossary": [{"id": "focus"}],
+                  "exercises": [{"id": "power", "topicId": "lens"}]}',
+                '[{"id": "c1", "topicId": "lens", "question": {"pl": "Czym jest ½ \"soczewki\"?", "en": "?"},
+                   "answer": {"pl": "!", "en": "!"}, "sourceRef": {"type": "own-words"}}]',
+                1760000000007
+            );
             "#,
         ),
     ];
@@ -208,7 +242,13 @@ mod tests {
     #[test]
     fn each_upgrade_adds_its_empty_tables_and_keeps_every_row() {
         block_on(async {
-            for Upgrade { version, adds, .. } in UPGRADES {
+            for Upgrade {
+                version,
+                adds,
+                helpers,
+                ..
+            } in UPGRADES
+            {
                 let mut database = database_of_version(version - 1).await;
                 let mut before = contents(&mut database).await;
 
@@ -217,7 +257,9 @@ mod tests {
                 assert_eq!(applied_version(&mut database).await, version);
                 assert_empty_strict_tables(&mut database, adds).await;
                 let mut after = contents(&mut database).await;
-                after.retain(|name, _| !adds.contains(&name.as_str()));
+                for name in adds.iter().chain(helpers) {
+                    assert!(after.remove(*name).is_some(), "{name}");
+                }
                 let applied_before = before.remove("_sqlx_migrations").unwrap();
                 let applied_after = after.remove("_sqlx_migrations").unwrap();
                 assert_eq!(after, before);
@@ -233,6 +275,7 @@ mod tests {
                 version,
                 adds,
                 last,
+                ..
             } in UPGRADES
             {
                 let mut database = database_of_version(version - 1).await;
@@ -273,6 +316,25 @@ mod tests {
             let before = contents(&mut database).await;
             migrator().run(&mut database).await.unwrap();
             assert_eq!(contents(&mut database).await, before);
+        });
+    }
+
+    /// Needs foreign keys, which the app's connections and this one have on by default.
+    #[test]
+    fn applying_a_study_set_again_replaces_all_of_it() {
+        block_on(async {
+            let mut database = database_of_version(8).await;
+            let again = r#"INSERT INTO applied_study_sets VALUES
+                ('{"id": "optics", "topics": [{"id": "mirror"}], "glossary": [], "exercises": []}', '[]', 9)"#;
+            raw_sql(again).execute(&mut database).await.unwrap();
+            let left = "SELECT 'topic ' || id FROM kb_topics
+                UNION ALL SELECT 'term ' || id FROM kb_terms
+                UNION ALL SELECT 'exercise ' || id FROM kb_exercises
+                UNION ALL SELECT 'flashcard ' || id FROM kb_flashcards";
+            assert_eq!(
+                texts(&mut database, left.to_owned()).await,
+                ["topic mirror"]
+            );
         });
     }
 
