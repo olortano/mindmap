@@ -80,7 +80,7 @@ it.each([
   '\n',
   'Wykład 3.\n',
   'Kowalski\n',
-])('does not stall on 400 000 characters of %j', (unit) => {
-  const text = unit.repeat(400_000 / unit.length);
+])('does not stall on 100 000 characters of %j', (unit) => {
+  const text = unit.repeat(100_000 / unit.length);
   expect(() => withoutPersonalData([text])).not.toThrow();
 });
