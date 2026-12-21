@@ -24,6 +24,7 @@ import {
   MIN_DIFFICULTY,
   MIN_STABILITY,
 } from '../fsrs/fsrs-state';
+import { type KbDraft, kbDraft } from '../kb-contrib/draft';
 import { SLUG, slug, subject } from '../knowledge/decode-subject';
 import type { Subject } from '../knowledge/subject';
 import {
@@ -34,6 +35,7 @@ import {
   type StudyCheck,
 } from '../organizer/entry';
 import type { CardProgress } from '../progress/card-progress';
+import { redactApiKeys } from '../redaction/redact-api-keys';
 import { tutorData } from '../tutor/decode-tutor';
 import { isImportable } from '../tutor/provider';
 import { EMPTY_TUTOR, type QuizQuestion, type TutorData, type TutorThread } from '../tutor/thread';
@@ -41,9 +43,12 @@ import { timestamp, UUID } from './fields';
 
 export type { Problem, ProblemCode } from '../decoding/decoder';
 
-/** Everything the app keeps in SQLite. API keys live in the OS keychain and are never part of it. */
+/**
+ * Everything the app keeps in SQLite. API keys and the GitHub token live in the OS keychain and are
+ * never part of it.
+ */
 export interface Snapshot {
-  readonly schemaVersion: 5;
+  readonly schemaVersion: 6;
   /** ISO 8601, UTC. */
   readonly exportedAt: string;
   readonly settings: Readonly<Record<string, string>>;
@@ -52,6 +57,7 @@ export interface Snapshot {
   readonly attempts: readonly ExerciseAttempt[];
   readonly organizer: Organizer;
   readonly tutor: TutorData;
+  readonly kbDrafts: readonly KbDraft[];
 }
 
 export type ParsedSnapshot =
@@ -130,14 +136,20 @@ const organizerField = object<Organizer>({
   checks: list(studyCheck, { uniqueBy: ['day', 'taskId'] }),
 });
 
+/** The storage refuses a subject that looks like an API key, and an import must not stop halfway. */
+const importedDraft = refine(kbDraft, ({ subjectId }) =>
+  redactApiKeys(subjectId) === subjectId ? [] : [{ path: 'subjectId', code: 'bad-format' }],
+);
+
 const snapshot = refine(
   object<Snapshot>({
-    schemaVersion: oneOf([5]),
+    schemaVersion: oneOf([6]),
     ...contentFields,
     progress: progressField,
     attempts: attemptsField,
     organizer: organizerField,
     tutor: tutorData,
+    kbDrafts: list(importedDraft, { uniqueBy: ['id'] }),
   }),
   checkAttemptCards,
 );
@@ -155,7 +167,23 @@ function checkAttemptCards({
   );
 }
 
-interface SnapshotVersion4 extends Omit<Snapshot, 'schemaVersion' | 'tutor'> {
+interface SnapshotVersion5 extends Omit<Snapshot, 'schemaVersion' | 'kbDrafts'> {
+  readonly schemaVersion: 5;
+}
+
+const snapshotVersion5 = refine(
+  object<SnapshotVersion5>({
+    schemaVersion: oneOf([5]),
+    ...contentFields,
+    progress: progressField,
+    attempts: attemptsField,
+    organizer: organizerField,
+    tutor: tutorData,
+  }),
+  checkAttemptCards,
+);
+
+interface SnapshotVersion4 extends Omit<SnapshotVersion5, 'schemaVersion' | 'tutor'> {
   readonly schemaVersion: 4;
 }
 
@@ -223,17 +251,21 @@ export function parseSnapshot(json: string): ParsedSnapshot {
   switch (data.schemaVersion) {
     case 1:
       return toParsed(decode(snapshotVersion1, data), (old) =>
-        fromVersion4(fromVersion3(fromVersion2(fromVersion1(old)))),
+        fromVersion5(fromVersion4(fromVersion3(fromVersion2(fromVersion1(old))))),
       );
     case 2:
       return toParsed(decode(snapshotVersion2, data), (old) =>
-        fromVersion4(fromVersion3(fromVersion2(old))),
+        fromVersion5(fromVersion4(fromVersion3(fromVersion2(old)))),
       );
     case 3:
-      return toParsed(decode(snapshotVersion3, data), (old) => fromVersion4(fromVersion3(old)));
+      return toParsed(decode(snapshotVersion3, data), (old) =>
+        fromVersion5(fromVersion4(fromVersion3(old))),
+      );
     case 4:
-      return toParsed(decode(snapshotVersion4, data), fromVersion4);
+      return toParsed(decode(snapshotVersion4, data), (old) => fromVersion5(fromVersion4(old)));
     case 5:
+      return toParsed(decode(snapshotVersion5, data), fromVersion5);
+    case 6:
       return toParsed(decode(snapshot, data), (current) => current);
     default: {
       const code = Object.hasOwn(data, 'schemaVersion') ? 'unsupported-version' : 'missing';
@@ -266,8 +298,12 @@ function fromVersion3(old: SnapshotVersion3): SnapshotVersion4 {
   return { ...old, schemaVersion: 4, organizer: EMPTY_ORGANIZER };
 }
 
-function fromVersion4(old: SnapshotVersion4): Snapshot {
+function fromVersion4(old: SnapshotVersion4): SnapshotVersion5 {
   return { ...old, schemaVersion: 5, tutor: EMPTY_TUTOR };
+}
+
+function fromVersion5(old: SnapshotVersion5): Snapshot {
+  return { ...old, schemaVersion: 6, kbDrafts: [] };
 }
 
 function reject(problem: Problem): ParsedSnapshot {
@@ -287,6 +323,7 @@ export interface ImportPreview {
   readonly checks: { readonly added: number; readonly kept: number };
   /** A thread counts as updated when anything in it would change. */
   readonly threads: { readonly added: number; readonly updated: number; readonly kept: number };
+  readonly drafts: { readonly added: number; readonly updated: number; readonly kept: number };
   /** The provider settings of the Tutor count as one more setting. */
   readonly settings: { readonly added: number; readonly kept: number };
 }
@@ -298,6 +335,7 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
   const entryOfId = new Map(current.organizer.entries.map((entry) => [entry.id, entry]));
   const checkKeys = new Set(current.organizer.checks.map(checkKey));
   const threadOfId = new Map(current.tutor.threads.map((thread) => [thread.id, thread]));
+  const draftOfId = new Map(current.kbDrafts.map((draft) => [draft.id, draft]));
   const settings = countAdded(
     Object.keys(incoming.settings),
     (key) => !Object.hasOwn(current.settings, key),
@@ -314,15 +352,20 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
       isLaterReview,
     ),
     attempts: countAdded(incoming.attempts, (item) => !attemptKeys.has(attemptKey(item))),
-    entries: countChanged(
-      incoming.organizer.entries,
-      ({ id }) => entryOfId.get(id),
-      (entry, local) => entry.updatedAt > local.updatedAt,
-    ),
+    entries: countChanged(incoming.organizer.entries, ({ id }) => entryOfId.get(id), isLaterChange),
     checks: countAdded(incoming.organizer.checks, (check) => !checkKeys.has(checkKey(check))),
     threads: countChanged(incoming.tutor.threads, ({ id }) => threadOfId.get(id), addsToThread),
+    drafts: countChanged(incoming.kbDrafts, ({ id }) => draftOfId.get(id), isLaterChange),
     settings: { added: settings.added + provider.added, kept: settings.kept + provider.kept },
   };
+}
+
+interface Changed {
+  readonly updatedAt: number;
+}
+
+function isLaterChange(item: Changed, local: Changed): boolean {
+  return item.updatedAt > local.updatedAt;
 }
 
 /** After the clock was set back, reviews share the latest date and only their count grows. */
