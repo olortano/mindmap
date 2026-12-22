@@ -17,7 +17,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-26]
+        # GitHub-hosted macOS runners are currently broken; macOS tests/builds are verified locally on MacBook Pro.
+        # Revert to [ubuntu-24.04, macos-26] once GitHub fixes macOS runners.
+        os: [ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
