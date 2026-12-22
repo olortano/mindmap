@@ -3,13 +3,15 @@ import { buildContribution } from '../domain/kb-contrib/contribution';
 import type { KbDraft } from '../domain/kb-contrib/draft';
 import type { Finding } from '../domain/kb-contrib/finding';
 import type { KbFile } from '../domain/kb-contrib/kb-file';
+import { studySetContribution } from '../domain/kb-intake/check-study-set';
+import type { Subject } from '../domain/knowledge/subject';
 import type { ApiKeySecret } from '../secrets/api-key-secret';
 import { readGithubToken } from '../secrets/github-token';
 import { type GithubApi, githubApi } from './api';
 import type { GithubEnvironment } from './environment';
 import { failed, type GithubFailure, GithubStop, settle } from './failure';
-import { describeContribution } from './pull-request-text';
-import { type PublishedSubject, readPublishedSubject, UPSTREAM } from './read-subject';
+import { describeContribution, describeNewSubject } from './pull-request-text';
+import { findPublishedSubject, type PublishedSubject, readFiles, UPSTREAM } from './read-subject';
 import { shaIn, textIn } from './reply-fields';
 import { contentOf, obstacleTo } from './request';
 
@@ -26,10 +28,20 @@ export const SUBMIT_STEPS = [
 
 export type SubmitStep = (typeof SUBMIT_STEPS)[number];
 
-export interface SubmitRequest {
+export type SubmitRequest = SubmitOptions & (Additions | NewSubject);
+
+interface Additions {
   readonly subjectId: string;
   /** Only drafts of this subject. */
   readonly drafts: readonly KbDraft[];
+}
+
+interface NewSubject {
+  /** Flashcards that come along with it stay on this device. */
+  readonly newSubject: Subject;
+}
+
+interface SubmitOptions {
   /**
    * Epoch milliseconds. Names the branch, so a run with the same value finishes what an earlier one
    * left halfway, instead of opening a second pull request.
@@ -53,9 +65,12 @@ export type SubmitResult =
 const FORK_WAITS_MS = [1000, 2000, 4000, 8000, 15_000, 15_000, 15_000];
 
 export function submitContribution(
-  { subjectId, drafts, startedAt, signal, onStep = () => undefined }: SubmitRequest,
+  request: SubmitRequest,
   environment: GithubEnvironment,
 ): Promise<SubmitResult> {
+  const { startedAt, signal, onStep = () => undefined } = request;
+  const isNew = 'newSubject' in request;
+  const subjectId = isNew ? request.newSubject.id : request.subjectId;
   return settle(async () => {
     onStep('account');
     const token = await readToken(environment, signal);
@@ -63,11 +78,16 @@ export function submitContribution(
     const { login, author } = authorIn(await api.get('/user'));
 
     onStep('read-subject');
-    const subject = await readPublishedSubject(api, subjectId);
+    const published = await findPublishedSubject(api, subjectId);
+    const isPublished = published.blobs.length > 0;
+    if (!isNew && !isPublished) return failed('unknown-subject');
+    // Over the files of now, so the pull request never takes back what others added since.
+    const base = isNew ? [] : await readFiles(api, published.blobs);
 
     onStep('check');
-    // Over the files of now, so the pull request never takes back what others added since.
-    const contribution = buildContribution(subjectId, subject.files, drafts);
+    const contribution = isNew
+      ? studySetContribution({ subject: request.newSubject })
+      : buildContribution(subjectId, base, request.drafts);
     if (!contribution.ok) {
       return { ok: false, code: 'invalid', status: null, findings: contribution.findings };
     }
@@ -81,18 +101,21 @@ export function submitContribution(
     // Its branch may hold later commits of the student or of a reviewer.
     const open = await findPullRequest(api, head);
     if (open !== null) return sentAs(open);
+    if (isNew && isPublished) return failed('subject-taken');
 
     onStep('fork');
     const repository = await ensureFork(api, login);
 
     onStep('branch');
-    await ensureBranch(api, repository, branch, subject.commit, (ms) =>
+    await ensureBranch(api, repository, branch, published.commit, (ms) =>
       environment.wait(ms, signal),
     );
 
-    const { title, body } = describeContribution(subjectId, drafts);
+    const { title, body } = isNew
+      ? describeNewSubject(request.newSubject)
+      : describeContribution(subjectId, request.drafts);
     onStep('commit');
-    await commitFiles(api, repository, branch, subject, files, title, author);
+    await commitFiles(api, repository, branch, published, files, title, author);
 
     onStep('pull-request');
     return sentAs(await ensurePullRequest(api, head, title, body));
@@ -177,20 +200,20 @@ async function commitFiles(
   { write }: GithubApi,
   repository: string,
   branch: string,
-  subject: PublishedSubject,
+  published: PublishedSubject,
   files: readonly KbFile[],
   message: string,
   author: Author,
 ): Promise<void> {
   const git = `/repos/${repository}/git`;
   const tree = await write('POST', `${git}/trees`, {
-    base_tree: subject.tree,
+    base_tree: published.tree,
     tree: files.map(({ path, text }) => ({ path, mode: '100644', type: 'blob', content: text })),
   });
   const commit = await write('POST', `${git}/commits`, {
     message,
     tree: shaIn(tree, 'sha'),
-    parents: [subject.commit],
+    parents: [published.commit],
     author,
     committer: author,
   });
