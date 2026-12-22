@@ -37,7 +37,8 @@ it('never pulls the student away from typing when something ends by itself', () 
 });
 
 it('brings a lost focus back to the next useful control', () => {
-  expect(after({ question: 'notes' }, { question: null })?.selectors).toHaveLength(1);
+  expect(after({ question: 'blank' }, { question: null })?.selectors[0]).toContain('start-blank');
+  expect(after({ question: 'notes' }, { question: null })?.selectors[0]).toContain('prepare-notes');
   expect(after({ run: 'distilling' }, { run: 'stopped' })?.selectors[0]).toContain('prepare-notes');
   expect(after({ delivery: 'sending' }, { delivery: 'idle' })?.selectors[0]).toContain(
     'open-pull-request',

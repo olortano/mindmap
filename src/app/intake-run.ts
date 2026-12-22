@@ -50,7 +50,7 @@ export interface IntakeWork {
 
 export type IntakeWorkAction =
   | { readonly type: 'read' }
-  /** Null when the student closed the dialog. */
+  /** Null when the student closed the dialog or the field for a transcript. */
   | { readonly type: 'read-ended'; readonly result: SourceResult | null }
   | { readonly type: 'ask'; readonly question: 'notes' | 'blank' }
   | { readonly type: 'keep' }
@@ -82,7 +82,7 @@ export function updateWork(work: IntakeWork, action: IntakeWorkAction): IntakeWo
       const before = run.step === 'reading' ? run.before : run;
       const { result } = action;
       if (!isResting(before)) return work;
-      if (result === null) return { ...work, run: before };
+      if (result === null) return { ...work, run: before, refusal: null };
       if (!result.ok) return { ...show(before), refusal: result.failure };
       return show({ step: 'ready', document: result.document, done: [] });
     }
@@ -112,7 +112,7 @@ export function updateWork(work: IntakeWork, action: IntakeWorkAction): IntakeWo
     }
     case 'replaced': {
       const document = documentOf(run);
-      if (action.by === 'blank' || document === null) return { ...work, question: null };
+      if (action.by === 'blank' || document === null) return show(run);
       return show({ step: 'finished', document });
     }
   }

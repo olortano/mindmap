@@ -50,6 +50,7 @@ import { type Shortcut, useShortcuts } from './shortcuts';
 import { TopBar } from './TopBar';
 import { TutorScreen } from './TutorScreen';
 import { useSystemTheme } from './theme';
+import { useIntake } from './use-intake';
 import { useTutor } from './use-tutor';
 import { formatWhen, localDate, momentOf } from './when';
 
@@ -109,6 +110,7 @@ export function App() {
 
   useShortcuts(singleKeys, (shortcut) => state.status === 'ready' && runShortcut(state, shortcut));
   const tutor = useTutor(state, locale, dispatch);
+  const intake = useIntake(state, dispatch);
 
   function runShortcut(ready: ReadyState, shortcut: Shortcut): boolean {
     if (shortcut.type === 'rate') return rate(shortcut.rating);
@@ -293,7 +295,17 @@ export function App() {
           />
         );
       case 'intake':
-        return <IntakeScreen locale={locale} />;
+        return (
+          <IntakeScreen
+            locale={locale}
+            intake={intake}
+            onOpenProvider={() => {
+              dispatch({ type: 'go', section: 'tutor', now: Date.now() });
+              dispatch({ type: 'tutor', action: { type: 'show', view: 'provider' } });
+            }}
+            onGo={(section) => dispatch({ type: 'go', section, now: Date.now() })}
+          />
+        );
       case 'organizer':
         return (
           <OrganizerScreen

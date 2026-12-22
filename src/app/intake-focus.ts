@@ -47,8 +47,11 @@ export function focusAfter(before: IntakeMoment, after: IntakeMoment): FocusMove
       ? { selectors: AFTER_RUN.finished, isAsked: false }
       : { selectors: ['[data-field="title.pl"]'], isAsked: true };
   }
-  if (after.run !== before.run || after.question !== before.question) {
-    return { selectors: AFTER_RUN[after.run], isAsked: false };
+  if (after.run !== before.run) return { selectors: AFTER_RUN[after.run], isAsked: false };
+  if (after.question !== before.question) {
+    // The student kept the set, so the focus goes back to where the question came from.
+    const opener = before.question === 'blank' ? 'start-blank' : 'prepare-notes';
+    return { selectors: [action(opener), ...AFTER_RUN[after.run]], isAsked: false };
   }
   if (after.delivery === before.delivery) return null;
   return {

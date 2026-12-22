@@ -95,8 +95,10 @@ describe('preparing notes', () => {
 
 it('writing by hand keeps the material for later', () => {
   const blank = run([read(document), { type: 'ask', question: 'blank' }]);
-  expect(run([{ type: 'replaced', by: 'blank' }], blank)).toMatchObject({
+  const refusal = { code: 'no-text', limit: null } as const;
+  expect(run([{ type: 'replaced', by: 'blank' }], { ...blank, refusal })).toMatchObject({
     run: { step: 'ready' },
+    refusal: null,
     question: null,
   });
 });
