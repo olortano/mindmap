@@ -1,0 +1,97 @@
+# .github/workflows/release.yml, 2026-12-22
+76fcb77bf24467f60f4a53e40c611419c7fb289e34be7edf7635e76dd14f13f0  .github/workflows/release.yml
+
+$ actionlint -shellcheck shellcheck .github/workflows/release.yml   # 1.7.12, shellcheck 0.12.0
+exit 0
+
+$ zizmor --no-config --persona auditor .github/workflows/release.yml
+ INFO zizmor: 🌈 zizmor v1.33.1
+ INFO audit: zizmor: 🌈 completed .github/workflows/release.yml
+No findings to report. Good job!
+exit 0
+
+$ ruby audit.rb .github/workflows/release.yml
+triggers: {"workflow_dispatch"=>nil, "push"=>{"tags"=>["v*"]}}
+workflow permissions: {"contents"=>"read"}
+job build: permissions=inherited (contents: read) if=always
+  OK  actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 = v7.0.1
+  OK  pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 = v6.1.1
+  OK  actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 = v7.0.2
+job checksums: permissions=inherited (contents: read) if=always
+  OK  actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 = v8.0.2
+  OK  actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 = v7.0.2
+job draft-release: permissions={"contents"=>"write"} if=github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+  OK  actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 = v8.0.2
+release commands: ["gh release create \"$TAG\" --draft --verify-tag --title \"MindMap $TAG\" --notes \"$NOTES\" installers/*"]
+secrets used: []
+PASS
+exit 0
+
+$ git diff --exit-code origin/main -- .github/workflows/ci.yml
+exit 0
+
+# Runs on GitHub runners, 2026-12-22
+
+$ gh workflow run release.yml --ref feat/stage-4-3-release-pipeline-and-docs
+HTTP 404: workflow release.yml not found on the default branch
+# GitHub offers workflow_dispatch only after the merge. The two runs below come from a throwaway
+# branch, now deleted. It had a branch trigger in place of the tag trigger and no tag check.
+
+https://github.com/olortano/mindmap/actions/runs/51053294412
+  windows-2022 success, ubuntu-24.04 success
+  macos-15 cancelled after 15 minutes: "The job was not acquired by Runner of type hosted"
+  checksums and draft release skipped, because the macOS build is missing
+https://github.com/olortano/mindmap/actions/runs/51056348614   (without the macOS row)
+  windows-2022 success, ubuntu-24.04 success, checksums success, draft release skipped
+
+$ gh run download 51056348614 -n mindmap-installers && shasum -a 256 -c SHA256SUMS.txt
+mindmap_1.0.0_amd64.AppImage: OK
+mindmap_1.0.0_amd64.deb: OK
+mindmap_1.0.0_x64-setup.exe: OK
+mindmap_1.0.0_x64_en-US.msi: OK
+exit 0
+
+c671d08a4655a961c7ab4080f62713707454d5a6e990856c3a26121c9b235df1  mindmap_1.0.0_amd64.AppImage
+fbc95cbdddbcfd7e5277904769f7b210ad7e9968f9f32eec8d52bc09371ea17d  mindmap_1.0.0_amd64.deb
+aaa51592ff41d83d02bff4a2c033e06dc49c44fc18f4bd27f679dea42d01e335  mindmap_1.0.0_x64-setup.exe
+0246c7c45efffc6cc3dd824cb9d372575edc2d03647fd8cc286c847bb01927e8  mindmap_1.0.0_x64_en-US.msi
+
+89434616 bytes  mindmap_1.0.0_amd64.AppImage
+11731618 bytes  mindmap_1.0.0_amd64.deb
+9195520 bytes  mindmap_1.0.0_x64_en-US.msi
+6811789 bytes  mindmap_1.0.0_x64-setup.exe
+373 bytes  SHA256SUMS.txt
+
+mindmap_1.0.0_x64-setup.exe:  PE32 executable (GUI) Intel 80386, for MS Windows, Nullsoft Installer self-extracting archive
+mindmap_1.0.0_x64_en-US.msi:  Composite Document File V2 Document, Little Endian, Os: Windows, Version 6.2, MSI Installer, Code page: 1252, Title: Ins
+mindmap_1.0.0_amd64.deb:      Debian binary package (format 2.0), with control.tar.gz, data compression gz
+mindmap_1.0.0_amd64.AppImage: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), static-pie linked, BuildID[sha1]=ef655b05ac26feebfd3bc24ec7ccb3
+
+$ gh release list; git ls-remote --tags origin
+# (empty: no release and no tag)
+
+# audit.rb
+require 'yaml'
+w = YAML.load_file(ARGV[0]); bad = []
+text = File.read(ARGV[0])
+puts "triggers: #{w[true]}"
+puts "workflow permissions: #{w['permissions']}"
+bad << 'workflow permissions' unless w['permissions'] == { 'contents' => 'read' }
+w['jobs'].each do |name, job|
+  puts "job #{name}: permissions=#{job['permissions'] || 'inherited (contents: read)'} if=#{job['if'] || 'always'}"
+  bad << "#{name} permissions" unless job['permissions'] == (name == 'draft-release' ? { 'contents' => 'write' } : nil)
+  job['steps'].map { |s| s['uses'] }.compact.each do |u|
+    repo, sha = u.split('@')
+    tag = text[/#{Regexp.escape(u)} # (v\S+)/, 1]
+    live = `gh api repos/#{repo}/commits/#{tag} --jq .sha`.strip
+    ok = sha.match?(/\A\h{40}\z/) && live == sha
+    puts "  #{ok ? 'OK ' : 'BAD'} #{u} = #{tag}"
+    bad << u unless ok
+  end
+end
+bad << 'draft-release condition' unless w['jobs']['draft-release']['if'] == "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
+create = text.lines.grep(/gh release/); puts "release commands: #{create.map(&:strip)}"
+bad << 'release is not a draft' unless create.size == 1 && create[0].include?('--draft') && create[0].include?('--verify-tag')
+secrets = text.scan(/secrets\.\w+|APPLE_\w+|TAURI_SIGNING\w+|WINDOWS_CERT\w+/); puts "secrets used: #{secrets}"
+bad << 'secrets' unless secrets.empty?
+puts bad.empty? ? 'PASS' : "FAIL #{bad}"; exit bad.empty?
