@@ -1,25 +1,30 @@
 import { mockIPC } from '@tauri-apps/api/mocks';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import extracted from '../testing/extracted-documents.json';
-import { extractDocument } from './extract-document';
+import { extractDocument, extractDroppedDocument } from './extract-document';
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('asks the extractor for a document without naming a path', async () => {
-  const calls: unknown[] = [];
-  vi.stubGlobal('window', {});
-  mockIPC((command, args) => {
-    calls.push([command, args]);
-    return extracted.pptx;
+describe.each([
+  { extract: extractDocument, command: 'plugin:files|extract_document' },
+  { extract: extractDroppedDocument, command: 'plugin:files|extract_dropped_document' },
+])('$command', ({ extract, command }) => {
+  it('asks the extractor for a document without naming a path', async () => {
+    const calls: unknown[] = [];
+    vi.stubGlobal('window', {});
+    mockIPC((name, args) => {
+      calls.push([name, args]);
+      return extracted.pptx;
+    });
+    expect(await extract()).toEqual(extracted.pptx);
+    expect(calls).toEqual([[command, {}]]);
   });
-  expect(await extractDocument()).toEqual(extracted.pptx);
-  expect(calls).toEqual([['plugin:files|extract_document', {}]]);
-});
 
-it('passes on the reason of a refusal', async () => {
-  vi.stubGlobal('window', {});
-  mockIPC(() => Promise.reject({ code: 'too-large', limit: 50 }));
-  await expect(extractDocument()).rejects.toEqual({ code: 'too-large', limit: 50 });
+  it('passes on the reason of a refusal', async () => {
+    vi.stubGlobal('window', {});
+    mockIPC(() => Promise.reject({ code: 'too-large', limit: 50 }));
+    await expect(extract()).rejects.toEqual({ code: 'too-large', limit: 50 });
+  });
 });
