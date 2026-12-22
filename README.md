@@ -15,6 +15,15 @@ pnpm check           # everything CI runs
 pnpm verify:offline  # boot the real app with the network cut off (macOS)
 ```
 
+### Material studio
+
+The fifth screen (Command or Ctrl + 5) turns a lecture into a study set: a mind map, Q&A flashcards, a
+glossary and optional numeric exercises. Drop a PDF, PPTX, MD or TXT file on the window, paste a
+transcript, or write everything by hand. The file is read on this device. Only its cleaned text goes
+to the AI provider chosen in the Tutor, and only after **Prepare notes**. A set that passes the four
+gates can be studied at once, exported as JSON for a friend, or sent as a pull request. The JSON file
+is loaded on the Data screen. The flashcards are never part of a pull request.
+
 ### Additions as files
 
 Without a GitHub account, additions are written to `kb/contributions/<name>/` in the app data folder,
@@ -25,8 +34,8 @@ files.
 
 ### Sending additions to GitHub
 
-The app can propose additions to [mindmap-kb](https://github.com/olortano/mindmap-kb) as a pull
-request. This is optional: without the setup below, everything else works, also offline.
+The material studio can propose a study set to
+[mindmap-kb](https://github.com/olortano/mindmap-kb) as a public pull request. This is optional: without the setup below, everything else works, also offline.
 
 1. In GitHub, open Settings → Developer settings → OAuth Apps and create an app. The device flow does
    not use the callback URL, so any address will do.
