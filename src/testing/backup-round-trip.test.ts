@@ -35,7 +35,7 @@ import { saveProvider, saveTutorChange } from '../storage/tutor';
 import { fixedClock } from './fixed-clock';
 import { inMemoryDatabase } from './in-memory-database';
 import { emptyExerciseDraft, sampleKbDrafts } from './sample-kb-drafts';
-import { sampleStudySet } from './sample-study-set';
+import { sampleStudySet, studySubject } from './sample-study-set';
 import { seededRandom } from './seeded-random';
 
 const THREAD_ID = '5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942';
@@ -122,7 +122,7 @@ async function fullDatabase(): Promise<Snapshot> {
     }
   };
   const cards = starterSubjects().flatMap((subject) =>
-    cardsOf(subject).map((card) => [subject.id, card.id] as const),
+    cardsOf(studySubject(subject)).map((card) => [subject.id, card.id] as const),
   );
   for (const [subjectId, cardId] of cards) await study(subjectId, cardId);
   await study('statistics', 'topic:dropped-from-the-kb');

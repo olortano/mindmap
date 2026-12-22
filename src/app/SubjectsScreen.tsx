@@ -1,5 +1,5 @@
 import { cardsOf } from '../domain/cards/cards';
-import type { Subject } from '../domain/knowledge/subject';
+import type { StudySubject } from '../domain/kb-intake/study-set';
 import { knowledgeState, progressOf } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
 import type { SavedData } from './session';
@@ -7,7 +7,7 @@ import type { SavedData } from './session';
 interface SubjectsScreenProps {
   readonly locale: Locale;
   readonly saved: SavedData;
-  readonly onOpen: (subject: Subject) => void;
+  readonly onOpen: (subject: StudySubject) => void;
 }
 
 export function SubjectsScreen({ locale, saved, onOpen }: SubjectsScreenProps) {
@@ -36,7 +36,7 @@ export function SubjectsScreen({ locale, saved, onOpen }: SubjectsScreenProps) {
   );
 }
 
-function countMastered({ progress }: SavedData, subject: Subject) {
+function countMastered({ progress }: SavedData, subject: StudySubject) {
   const byCard = progressOf(progress, subject.id);
   const states = cardsOf(subject).map(({ id }) => knowledgeState(byCard.get(id) ?? null));
   return { mastered: states.filter((state) => state === 'mastered').length, total: states.length };

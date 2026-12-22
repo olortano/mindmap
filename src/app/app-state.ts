@@ -6,6 +6,8 @@ import {
   topicCardId,
 } from '../domain/cards/cards';
 import type { ExerciseAttempt, GradedAnswer } from '../domain/exercises/attempt';
+import type { IntakeDraft } from '../domain/kb-intake/intake-draft';
+import type { StudySubject } from '../domain/kb-intake/study-set';
 import { outlineOf } from '../domain/knowledge/outline';
 import type { LocalizedText, Subject, Topic } from '../domain/knowledge/subject';
 import { applyChange, type OrganizerChange, type StudyCheck } from '../domain/organizer/entry';
@@ -52,6 +54,8 @@ import {
 
 /** `recall` hides the explanation; in every later step it is open. */
 export type StudyStep = 'recall' | 'open' | 'saving' | 'failed';
+/** `done` stays until the next change of the draft. */
+export type ApplyStep = 'idle' | 'saving' | 'failed' | 'done';
 export type ReviewStep = 'front' | 'back' | 'saving' | 'failed';
 
 export interface PlannedStudy {
@@ -78,6 +82,7 @@ export type Screen =
   /** Null when the subject has no exercises. */
   | { readonly name: 'exercise'; readonly exercise: ExerciseState | null }
   | { readonly name: 'organizer'; readonly organizer: OrganizerState }
+  | { readonly name: 'intake'; readonly applying: ApplyStep }
   | { readonly name: 'glossary'; readonly termId: string | null }
   | { readonly name: 'tutor'; readonly tutor: TutorScreen }
   | { readonly name: 'data'; readonly exporting: ExportState; readonly importing: ImportState };
@@ -89,7 +94,7 @@ export type Notice =
   | { readonly type: 'change-not-saved' };
 
 export interface Learning {
-  readonly subject: Subject;
+  readonly subject: StudySubject;
   readonly map: MapState;
 }
 
@@ -105,7 +110,7 @@ export type AppState = { readonly status: 'opening' } | { readonly status: 'erro
 
 type NavigationAction =
   | { readonly type: 'go'; readonly section: Section; readonly now: number }
-  | { readonly type: 'open-subject'; readonly subject: Subject }
+  | { readonly type: 'open-subject'; readonly subject: StudySubject }
   | { readonly type: 'read-topic'; readonly topic: Topic }
   | {
       readonly type: 'open-task';
@@ -136,6 +141,15 @@ export type AppAction =
   | { readonly type: 'export'; readonly state: ExportState }
   | { readonly type: 'import'; readonly state: ImportState }
   | { readonly type: 'reload'; readonly saved: SavedData }
+  /** The next version of the draft, or null after it was deleted. */
+  | { readonly type: 'intake-draft-changed'; readonly draft: IntakeDraft | null }
+  | { readonly type: 'applying'; readonly step: 'saving' | 'failed' }
+  /** Opens the applied subject on the map and in the review, without leaving the screen. */
+  | {
+      readonly type: 'study-set-applied';
+      readonly saved: SavedData;
+      readonly subjectId: string;
+    }
   | TutorUpdate
   | { readonly type: 'provider-saved'; readonly provider: ProviderSettings };
 
@@ -180,6 +194,24 @@ export function updateApp(state: AppState, action: AppAction): AppState {
         }),
         learning: refresh(learning, action.saved.subjects),
       };
+    case 'intake-draft-changed':
+      return withApplyStep(
+        withSaved(state, { ...session.saved, intakeDraft: action.draft }),
+        screen.name === 'intake' && screen.applying === 'saving' ? 'saving' : 'idle',
+      );
+    case 'applying':
+      return withApplyStep(state, action.step);
+    case 'study-set-applied': {
+      const { saved, subjectId } = action;
+      const reloaded = updateApp(state, { type: 'reload', saved });
+      if (reloaded.status !== 'ready') return reloaded;
+      const applied = saved.subjects.find(({ id }) => id === subjectId);
+      const isOpen = learning?.subject.id === subjectId;
+      return withApplyStep(
+        isOpen ? reloaded : { ...reloaded, learning: startLearning(applied) },
+        'done',
+      );
+    }
     case 'map':
       return updateMapOf(state, (map, subject) =>
         updateMap(map, action.action, outlineOf(subject)),
@@ -264,7 +296,7 @@ function endsImport(next: ImportState): boolean {
 function navigate(state: ReadyState, action: NavigationAction): ReadyState {
   const { screen, learning, session } = state;
   const show = (next: Screen): ReadyState => ({ ...state, screen: next, notice: null });
-  const learn = (subject: Subject): Learning | null =>
+  const learn = (subject: StudySubject): Learning | null =>
     learning?.subject.id === subject.id ? learning : startLearning(subject);
   const study = (subject: Subject, topic: Topic, planned: PlannedStudy | null): Screen => {
     const isKnown = progressOf(session.saved.progress, subject.id).has(topicCardId(topic.id));
@@ -279,8 +311,9 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
     case 'read-topic':
       return learning === null ? state : show(study(learning.subject, action.topic, null));
     case 'open-task': {
-      if (screen.name !== 'organizer') return state;
-      const { subject, topic, check } = action;
+      const { topic, check } = action;
+      const subject = session.saved.subjects.find(({ id }) => id === action.subject.id);
+      if (screen.name !== 'organizer' || subject === undefined) return state;
       const organizer = { ...screen.organizer, message: null };
       return { ...show(study(subject, topic, { check, organizer })), learning: learn(subject) };
     }
@@ -303,6 +336,8 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
         case 'subjects':
         case 'map':
           return show({ name: section });
+        case 'intake':
+          return show({ name: section, applying: 'idle' });
         case 'organizer': {
           const planned = screen.name === 'study' ? screen.planned : null;
           return show({ name: section, organizer: planned?.organizer ?? startOrganizer() });
@@ -381,6 +416,7 @@ export function isWriting({ screen, learning }: ReadyState): boolean {
     ((screen.name === 'study' || screen.name === 'review') && screen.step === 'saving') ||
     (screen.name === 'exercise' && screen.exercise?.input === 'saving') ||
     (screen.name === 'organizer' && screen.organizer.input.name === 'saving') ||
+    (screen.name === 'intake' && screen.applying === 'saving') ||
     (screen.name === 'data' && screen.importing.status === 'importing') ||
     (screen.name === 'tutor' && screen.tutor.exchange.step === 'saving') ||
     learning?.map.cover?.step === 'saving'
@@ -427,6 +463,8 @@ function tutorBack({ term, view }: TutorScreen): AppAction | null {
 
 function cardName(card: Card): LocalizedText {
   switch (card.kind) {
+    case 'flashcard':
+      return card.flashcard.question;
     case 'topic':
       return card.topic.title;
     case 'node':
@@ -522,17 +560,22 @@ function withMap(state: ReadyState, change: ChangeMap): ReadyState {
   return next === map ? state : { ...state, learning: { subject, map: next } };
 }
 
-function startLearning(subject: Subject | undefined): Learning | null {
+function startLearning(subject: StudySubject | undefined): Learning | null {
   return subject === undefined ? null : { subject, map: startMap(outlineOf(subject)) };
 }
 
-function refresh(learning: Learning | null, subjects: readonly Subject[]): Learning | null {
+function refresh(learning: Learning | null, subjects: readonly StudySubject[]): Learning | null {
   const subject = subjects.find(({ id }) => id === learning?.subject.id);
   if (learning === null || subject === undefined) return startLearning(subjects[0]);
   const outline = outlineOf(subject);
   const { selectedId, focusId } = learning.map;
   const isIntact = [selectedId, focusId].every((id) => id === null || itemOf(outline, id));
   return isIntact ? { subject, map: learning.map } : startLearning(subject);
+}
+
+function withApplyStep(state: ReadyState, applying: ApplyStep): ReadyState {
+  const { screen } = state;
+  return screen.name === 'intake' ? { ...state, screen: { ...screen, applying } } : state;
 }
 
 function withSaved(state: ReadyState, saved: SavedData): ReadyState {

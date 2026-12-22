@@ -36,6 +36,7 @@ import { checkImport, exportData, type ImportState } from './data-transfer';
 import { ExerciseScreen } from './ExerciseScreen';
 import { type ExerciseAction, isClosed } from './exercise-state';
 import { GlossaryScreen } from './GlossaryScreen';
+import { IntakeScreen } from './IntakeScreen';
 import { SingleKeys } from './KeyHint';
 import { MapScreen } from './MapScreen';
 import { NavRail } from './NavRail';
@@ -291,6 +292,8 @@ export function App() {
             }}
           />
         );
+      case 'intake':
+        return <IntakeScreen locale={locale} />;
       case 'organizer':
         return (
           <OrganizerScreen
@@ -317,7 +320,7 @@ export function App() {
   function renderLearning(
     ready: ReadyState,
     learning: Learning,
-    screen: Exclude<Screen, { name: 'subjects' | 'organizer' | 'data' }>,
+    screen: Exclude<Screen, { name: 'subjects' | 'organizer' | 'intake' | 'data' }>,
   ): ReactNode {
     const { subject } = learning;
     const progress = progressOf(ready.session.saved.progress, subject.id);
@@ -517,6 +520,8 @@ function titleOf(state: AppState, locale: Locale): string {
       return translate(locale, 'tutor.title', { subject });
     case 'organizer':
       return translate(locale, 'organizer.title');
+    case 'intake':
+      return translate(locale, 'intake.title');
     case 'data':
       return translate(locale, 'data.title');
   }

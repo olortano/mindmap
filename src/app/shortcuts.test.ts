@@ -36,12 +36,13 @@ it('opens a section with Command on macOS and Control elsewhere', () => {
 });
 
 it('numbers the sections in the order of the rail', () => {
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8'];
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
   expect(keys.map((key) => onPage(key, { metaKey: true }))).toEqual([
     { type: 'go', section: 'map' },
     { type: 'go', section: 'review' },
     { type: 'go', section: 'tutor' },
     { type: 'go', section: 'organizer' },
+    { type: 'go', section: 'intake' },
     { type: 'go', section: 'glossary' },
     { type: 'go', section: 'subjects' },
     { type: 'go', section: 'data' },
@@ -102,7 +103,7 @@ describe('with single-key shortcuts turned off', () => {
       expect(off(key)).not.toBeNull();
       expect(off(key)).toEqual(onPage(key));
     }
-    for (const key of ['1', '2', '3', '4', '5', '6', '7']) {
+    for (const key of ['1', '2', '3', '4', '5', '6', '7', '8']) {
       expect(off(key, { metaKey: true })).toMatchObject({ type: 'go' });
     }
   });

@@ -9,6 +9,7 @@ import { Alert } from './Alert';
 import type { ReviewStep } from './app-state';
 import { promptText } from './exercise-text';
 import { SingleKeyHint, useSingleKeyShortcut } from './KeyHint';
+import { Paragraphs } from './Paragraphs';
 import { RatingButtons } from './RatingButtons';
 import { Solution } from './Solution';
 
@@ -113,6 +114,8 @@ function Front({ locale, card, progress, titleRef }: FrontProps) {
     </h2>
   );
   switch (card.kind) {
+    case 'flashcard':
+      return heading(card.flashcard.question[locale]);
     case 'topic':
       return heading(card.topic.title[locale]);
     case 'term':
@@ -158,6 +161,12 @@ function reviewTask(exercise: Exercise, progress: CardProgress | null): Task | n
 
 function Back({ locale, card, progress }: BackProps) {
   switch (card.kind) {
+    case 'flashcard':
+      return (
+        <div className="reading">
+          <Paragraphs text={card.flashcard.answer[locale]} />
+        </div>
+      );
     case 'topic':
       return <p className="reading">{card.topic.summary[locale]}</p>;
     case 'node':

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../../testing/fixed-clock';
+import { sampleStudySet, studySubject } from '../../testing/sample-study-set';
 import { sampleSubject, subjectWithTree } from '../../testing/sample-subject';
 import { dueAt, type Rating } from '../fsrs/fsrs-state';
 import { branchOf, outlineOf } from '../knowledge/outline';
@@ -13,13 +14,15 @@ import {
   reviewQueue,
 } from './cards';
 
-const subject = subjectWithTree([
-  ['root', null],
-  ['motion', 'root', 'motion'],
-  ['path', 'motion'],
-  ['time', 'motion'],
-  ['motion-again', 'root', 'motion'],
-]);
+const subject = studySubject(
+  subjectWithTree([
+    ['root', null],
+    ['motion', 'root', 'motion'],
+    ['path', 'motion'],
+    ['time', 'motion'],
+    ['motion-again', 'root', 'motion'],
+  ]),
+);
 
 const review = (cardId: string, ratings: readonly Rating[], now = 0) =>
   ratings.reduce<CardProgress | null>(
@@ -36,6 +39,18 @@ describe('cardsOf', () => {
   it('gives one card per topic, then nodes and terms, in reading order', () => {
     const ids = cardsOf(subject).map(({ id }) => id);
     expect(ids).toEqual(['topic:motion', 'node:path', 'node:time', 'term:speed']);
+  });
+
+  it('starts with the flashcards, so that they are among the few new cards of a session', () => {
+    const { flashcards } = sampleStudySet();
+    const own = studySubject(subject, flashcards);
+    const ids = cardsOf(own).map(({ id }) => id);
+    expect(ids).toEqual(['flashcard:c1', 'flashcard:a2', ...cardsOf(subject).map(({ id }) => id)]);
+    const many = flashcards.flatMap((card) =>
+      Array.from({ length: 6 }, (_, index) => ({ ...card, id: `${card.id}-${index}` })),
+    );
+    const queue = reviewQueue(cardsOf(studySubject(subject, many)), new Map(), 0);
+    expect(queue.every(({ kind }) => kind === 'flashcard')).toBe(true);
   });
 
   it('gives a node card its parent and all the siblings', () => {
@@ -126,7 +141,7 @@ describe('reviewQueue', () => {
       ['root', null],
       ...Array.from({ length: 12 }, (_, index) => [`n${index}`, 'root'] as const),
     ]);
-    const queue = reviewQueue(cardsOf(many), new Map(), 0);
+    const queue = reviewQueue(cardsOf(studySubject(many)), new Map(), 0);
     expect(queue.map(({ id }) => id)).toEqual(
       Array.from({ length: NEW_CARDS_PER_SESSION }, (_, index) => `node:n${index}`),
     );

@@ -59,6 +59,7 @@ export function DataScreen(props: DataScreenProps) {
         <h2>{translate(locale, 'data.exportTitle')}</h2>
         <p>{translate(locale, 'data.exportText')}</p>
         <p>{translate(locale, 'data.apiKeys')}</p>
+        <p>{translate(locale, 'data.intakeDraft')}</p>
         <button
           type="button"
           className="primary"

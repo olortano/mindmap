@@ -1,5 +1,6 @@
 import type { ChunkContent, ChunkExercise } from '../domain/kb-intake/reply';
-import type { StudySet } from '../domain/kb-intake/study-set';
+import type { Flashcard, StudySet, StudySubject } from '../domain/kb-intake/study-set';
+import type { Subject } from '../domain/knowledge/subject';
 import { sampleSubject } from './sample-subject';
 
 const sourceRef = {
@@ -21,6 +22,14 @@ export function sampleStudySet(id = 'physics', appliedAt = 1_767_225_600_000): S
     flashcards: [card('c1', 'prędkość', 'speed'), card('a2', 'droga', 'distance')],
     appliedAt,
   };
+}
+
+/** The subject the way the app studies it. */
+export function studySubject(
+  subject: Subject = sampleSubject(),
+  flashcards: readonly Flashcard[] = [],
+): StudySubject {
+  return { ...subject, flashcards };
 }
 
 /** What a model writes about a chapter of law, which has nothing to calculate. */
