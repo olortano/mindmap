@@ -1,7 +1,7 @@
 import type { CivilDate } from '../domain/calendar/civil-date';
 import type { Subject } from '../domain/knowledge/subject';
 import type { EntryDraft } from '../domain/organizer/entry';
-import { type Assessment, MINUTES_PER_TASK, type StudyTask } from '../domain/organizer/plan';
+import type { Assessment } from '../domain/organizer/plan';
 import { RISK_SEGMENTS, type Risk, type RiskTier } from '../domain/organizer/risk';
 import { type Locale, type MessageKey, translate } from '../i18n/translate';
 import type { OrganizerMessage } from './organizer-state';
@@ -15,18 +15,6 @@ const RISKS = {
   medium: { glyph: '▲', label: 'risk.medium' },
   high: { glyph: '◆', label: 'risk.high' },
 } satisfies Record<RiskTier, { glyph: string; label: MessageKey }>;
-
-export const REASONS = {
-  urgent: { glyph: '◆', label: 'plan.urgent' },
-  weak: { glyph: '△', label: 'knowledge.weak' },
-  planned: { glyph: '○', label: 'plan.planned' },
-} satisfies Record<StudyTask['reason'], { glyph: string; label: MessageKey }>;
-
-const ACTIVITIES = {
-  learn: 'plan.learn',
-  recall: 'plan.recall',
-  prepare: 'plan.prepare',
-} satisfies Record<StudyTask['activity'], MessageKey>;
 
 export function riskGlyph({ tier }: Risk): string {
   return RISKS[tier].glyph;
@@ -112,28 +100,6 @@ function weightText({ weight }: Pick<EntryDraft, 'weight'>, locale: Locale): str
   return translate(locale, 'entry.weight', { weight });
 }
 
-export function taskTitle(
-  { topic, activity, assessment }: StudyTask,
-  subjects: readonly Subject[],
-  locale: Locale,
-): string {
-  const name = topic?.title[locale] ?? entryTitle(assessment.entry, subjects, locale);
-  return translate(locale, ACTIVITIES[activity], { name });
-}
-
-export function taskMeta(
-  { topic, assessment: { entry, subject } }: StudyTask,
-  today: CivilDate,
-  locale: Locale,
-): string {
-  const minutes = translate(locale, 'plan.minutes', { minutes: MINUTES_PER_TASK });
-  if (topic === null || subject === null) {
-    return [minutes, entryWhen(entry, today, locale)].join(SEPARATOR);
-  }
-  const serves = `${ownName(entry, locale)}, ${formatDay(locale, entry.date, today)}`;
-  return [subject.title[locale], minutes, serves].join(SEPARATOR);
-}
-
 export function dayLabel(
   { day, open, reviews }: DayAgenda,
   subjects: readonly Subject[],
@@ -157,22 +123,11 @@ export function reviewsText(count: number, locale: Locale): string {
 /** Empty for a change that could not be saved, because an alert says so already. */
 export function messageText(
   message: OrganizerMessage,
-  plan: readonly StudyTask[],
   subjects: readonly Subject[],
   locale: Locale,
 ): string {
-  switch (message.type) {
-    case 'not-saved':
-      return '';
-    case 'checked':
-    case 'unchecked': {
-      const task = plan.find(({ id }) => id === message.check.taskId);
-      const name = task === undefined ? '' : taskTitle(task, subjects, locale);
-      return name && translate(locale, `organizer.${message.type}`, { name });
-    }
-    default:
-      return translate(locale, `organizer.${message.type}`, {
-        name: entryTitle(message.entry, subjects, locale),
-      });
-  }
+  if (message.type === 'not-saved') return '';
+  return translate(locale, `organizer.${message.type}`, {
+    name: entryTitle(message.entry, subjects, locale),
+  });
 }

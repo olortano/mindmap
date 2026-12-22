@@ -129,6 +129,7 @@ kbd {
 
 .side-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .side-heading {
@@ -389,16 +390,11 @@ button[aria-pressed="true"]:hover,
 .count-badge {
   min-width: 20px;
   padding: 1px 6px;
-  color: var(--osa-state-untouched-fg);
-  background-color: var(--osa-state-untouched-bg);
+  color: var(--osa-state-weak-fg);
+  background-color: var(--osa-state-weak-bg);
   border-radius: var(--osa-radius-pill);
   font-weight: var(--osa-weight-semibold);
   text-align: center;
-}
-
-.count-badge[data-badge="assessments"] {
-  color: var(--osa-state-weak-fg);
-  background-color: var(--osa-state-weak-bg);
 }
 
 .due-risk {
@@ -720,6 +716,25 @@ main[data-full="true"] .course {
 .text-field::placeholder {
   color: var(--osa-text-secondary);
   opacity: 1;
+}
+
+.side-filter {
+  position: relative;
+}
+
+.side-filter .text-field {
+  padding-inline: 10px var(--osa-target-size);
+  font-size: var(--osa-text-sm);
+}
+
+.side-filter button {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  padding: 0;
+  background-color: transparent;
+  border-color: transparent;
+  font-size: var(--osa-text-lg);
 }
 
 .outline,
@@ -1572,21 +1587,6 @@ tr > :last-child {
   font-size: var(--osa-text-sm);
 }
 
-.card-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--osa-space-4);
-}
-
-.card-count,
-.urgent-when {
-  color: var(--osa-text-secondary);
-  font-family: var(--osa-font-mono);
-  font-size: var(--osa-text-xs);
-}
-
 .rows {
   display: grid;
 }
@@ -1601,22 +1601,6 @@ tr > :last-child {
 
 .row:not(:last-child) {
   border-bottom: 1px solid var(--osa-border-subtle);
-}
-
-.urgent {
-  grid-template-columns: minmax(0, 1fr) 9rem auto 5.5rem;
-  gap: 0 var(--osa-space-4);
-  min-height: 48px;
-  overflow-wrap: anywhere;
-}
-
-.urgent-when {
-  grid-column: -2 / -1;
-  text-align: end;
-}
-
-.task {
-  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
 .entry {
@@ -1674,25 +1658,12 @@ tr > :last-child {
   outline: none;
 }
 
-.task-name,
 .entry-name {
   display: grid;
   min-width: 0;
   padding: var(--osa-space-2);
   line-height: 1.35;
   overflow-wrap: anywhere;
-}
-
-button.task-name {
-  background-color: transparent;
-  border-color: transparent;
-  border-radius: var(--osa-radius-sm);
-  text-align: start;
-}
-
-button.task-name:hover {
-  background-color: var(--osa-bg-subtle);
-  border-color: var(--osa-border-default);
 }
 
 .row-title {
@@ -1708,16 +1679,6 @@ button.task-name:hover {
 .row[data-done="true"] .row-title {
   color: var(--osa-text-secondary);
   text-decoration: line-through;
-}
-
-[data-reason] {
-  color: var(--osa-state-weak-fg);
-  background-color: var(--osa-state-weak-bg);
-}
-
-[data-reason="planned"] {
-  color: var(--osa-state-untouched-fg);
-  background-color: var(--osa-state-untouched-bg);
 }
 
 .glyph {
@@ -1737,12 +1698,6 @@ button.task-name:hover {
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 6px;
   padding-inline: var(--osa-space-3) var(--osa-space-2);
-}
-
-.urgent > .risk-bar {
-  grid-column: auto;
-  gap: 3px;
-  padding: 0;
 }
 
 [data-segment] {
@@ -1966,9 +1921,6 @@ button.task-name:hover {
   right: 22px;
   bottom: 0;
   z-index: 2;
-  display: flex;
-  align-items: flex-end;
-  gap: var(--osa-space-3);
 }
 
 /* The sprite brings its own bronze frame, so the button around it has none. */
@@ -1982,7 +1934,7 @@ button.task-name:hover {
 }
 
 /* Exactly the size of the sprite: any other scale would blur the pixel art. */
-.professor img {
+img[data-professor] {
   display: block;
   width: 64px;
   height: 64px;
@@ -1991,25 +1943,8 @@ button.task-name:hover {
 
 /* Only a fallback, so pixelated wins wherever it is known. */
 @supports not (image-rendering: pixelated) {
-  .professor img {
+  img[data-professor] {
     image-rendering: crisp-edges;
-  }
-}
-
-.bubble {
-  max-width: 240px;
-  margin-bottom: var(--osa-space-4);
-  padding: var(--osa-space-2) var(--osa-space-4);
-  background-color: var(--osa-bg-surface);
-  border: 1px solid var(--osa-border-default);
-  border-radius: 12px 12px 3px 12px;
-  font-size: var(--osa-text-sm);
-}
-
-/* Beside the text column there is room for it only from here on. */
-@media (max-width: 1399px) {
-  .bubble {
-    display: none;
   }
 }
 
@@ -2100,8 +2035,20 @@ button.task-name:hover {
   font-size: var(--osa-text-lg);
 }
 
-/* What gets the focus must stay above the composer, which covers the end. */
+.chat-toggle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--osa-space-2);
+  white-space: nowrap;
+}
+
+/*
+ * What gets the focus must stay above the composer, which covers the end. Positioned, so that visually
+ * hidden text scrolls along and cannot lengthen the page.
+ */
 .tutor {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -2412,7 +2359,7 @@ button.task-name:hover {
 }
 
 /* In the dark, a fill lighter than the page and the cards sets the panel apart from both. */
-:root[data-theme="dark"] :is(.chat-panel, .composer) {
+:root[data-theme="dark"] :is(.chat-panel, .chat-panel .composer) {
   background-color: var(--osa-bg-subtle);
 }
 
@@ -2458,6 +2405,79 @@ button.task-name:hover {
 
 .composer .hint {
   font-size: var(--osa-text-xs);
+}
+
+/* The page of the Professor. Only the conversation scrolls. */
+main[data-screen="professor"] {
+  overflow: hidden;
+}
+
+.professor-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: calc(820px + 2 * var(--osa-space-8));
+  padding: var(--osa-space-2) var(--osa-space-8) 0;
+}
+
+.professor-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--osa-space-4);
+  padding-block: var(--osa-space-2) var(--osa-space-3);
+  border-bottom: 1px solid var(--osa-border-subtle);
+}
+
+.professor-header img {
+  flex-shrink: 0;
+}
+
+.professor-title {
+  flex: 1;
+  min-width: 9rem;
+}
+
+.professor-title h1 {
+  font-size: 1.5rem;
+}
+
+.professor-title .hint {
+  font-size: var(--osa-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.professor-header .chat-subject {
+  flex: 0 1 18rem;
+  min-width: 0;
+}
+
+/* Its own padding leaves room for focus rings, so the text still lines up with the header. */
+.professor-page .tutor {
+  margin-inline: calc(-1 * var(--osa-space-3));
+  border-radius: 0;
+  scroll-padding-block-end: 12rem;
+}
+
+.professor-page .tutor-chat > .primary {
+  align-self: start;
+}
+
+.professor-page .message {
+  font-size: var(--osa-text-md);
+}
+
+.professor-page .composer {
+  background-color: var(--osa-bg-canvas);
+}
+
+.professor-page .composer-row {
+  background-color: var(--osa-bg-surface);
+}
+
+.professor-page .composer-field {
+  min-height: 6.5rem;
+  max-height: 30vh;
 }
 
 .provider-choices {

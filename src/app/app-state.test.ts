@@ -5,7 +5,7 @@ import { drawTask } from '../domain/exercises/task';
 import type { Rating } from '../domain/fsrs/fsrs-state';
 import type { StudySubject } from '../domain/kb-intake/study-set';
 import type { Topic } from '../domain/knowledge/subject';
-import { createEntry, EMPTY_ORGANIZER, type StudyCheck } from '../domain/organizer/entry';
+import { createEntry, EMPTY_ORGANIZER } from '../domain/organizer/entry';
 import { progressOf, recordReview } from '../domain/progress/card-progress';
 import type { ImportPreview, Snapshot } from '../domain/snapshot/snapshot';
 import type { ProviderSettings } from '../domain/tutor/provider';
@@ -98,8 +98,8 @@ function rate(state: ReadyState, rating: Rating = 'good', now = NOW): ReadyState
 }
 
 describe('sections', () => {
-  it('starts on today with the first subject, so that every section opens at once', () => {
-    expect(run([]).screen).toEqual({ name: 'today' });
+  it('starts on the assessments with the first subject, so that every section opens at once', () => {
+    expect(run([]).screen).toEqual({ name: 'assessments' });
     for (const section of [
       'calendar',
       'assessments',
@@ -135,15 +135,15 @@ describe('sections', () => {
     expect(changed.learning).toMatchObject({ subject: other, map: { selectedId: 'root' } });
   });
 
-  it('goes back to today from the row that is active', () => {
-    for (const place of ['calendar', 'assessments', 'intake', 'data'] as const) {
+  it('goes back to the assessments from the row that is active, and stays when that is theirs', () => {
+    for (const place of ['calendar', 'intake', 'data'] as const) {
       const choose: AppAction = { type: 'choose-place', place, now: NOW };
       const open = run([choose]);
       expect(open.screen.name).toBe(place);
-      expect(run([choose], open).screen).toEqual({ name: 'today' });
+      expect(run([choose], open).screen).toEqual({ name: 'assessments' });
     }
-    const today = run([]);
-    expect(run([{ type: 'choose-place', place: 'today', now: NOW }], today)).toBe(today);
+    const ground = run([]);
+    expect(run([{ type: 'choose-place', place: 'assessments', now: NOW }], ground)).toBe(ground);
   });
 
   it('counts a subject as active on each of its screens', () => {
@@ -155,7 +155,7 @@ describe('sections', () => {
       { type: 'open-exercises' },
     ];
     for (const open of screens) {
-      expect(run([open, learn(subject)]).screen).toEqual({ name: 'today' });
+      expect(run([open, learn(subject)]).screen).toEqual({ name: 'assessments' });
       expect(run([open, learn(other)])).toMatchObject({
         screen: { name: 'map' },
         learning: { subject: other },
@@ -164,35 +164,34 @@ describe('sections', () => {
     expect(run([go('data'), learn(subject)]).screen.name).toBe('map');
   });
 
-  it('opens the views with Mod+1 to 3 and the first subjects from Mod+4 on', () => {
+  it('opens the views with Mod+1 and 2 and the first subjects from Mod+3 on', () => {
     const subjects = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) =>
       studySubject(sampleSubject(id)),
     );
     const many = run([{ type: 'reload', saved: { ...session.saved, subjects } }]);
     const at = (position: number) => press(many, { type: 'place', position });
-    expect([1, 2, 3].map((position) => at(position).screen.name)).toEqual([
-      'today',
-      'calendar',
-      'assessments',
-    ]);
-    expect([4, 5, 6, 7, 8, 9].map((position) => at(position).learning?.subject.id)).toEqual([
+    expect(press(many, { type: 'place', position: 1 })).toBe(many);
+    expect(press(at(2), { type: 'place', position: 1 }).screen.name).toBe('assessments');
+    expect(at(2).screen.name).toBe('calendar');
+    expect([3, 4, 5, 6, 7, 8, 9].map((position) => at(position).learning?.subject.id)).toEqual([
       'a',
       'b',
       'c',
       'd',
       'e',
       'f',
+      'g',
     ]);
     expect(at(9).screen.name).toBe('map');
-    expect(press(at(9), { type: 'place', position: 9 }).screen.name).toBe('today');
+    expect(press(at(9), { type: 'place', position: 9 }).screen.name).toBe('assessments');
     expect(actionFor(run([]), { type: 'place', position: 6 }, NOW)).toBeNull();
   });
 
-  it('leads back to the map from a topic, and to today from everything else', () => {
+  it('leads back to the map from a topic, and to the assessments from everything else', () => {
     const back: AppAction = { type: 'back' };
     expect(run([{ type: 'read-topic', topic }, back]).screen.name).toBe('map');
     for (const section of ['map', 'review', 'glossary', 'intake', 'data'] as const) {
-      expect(run([go(section), back]).screen).toEqual({ name: 'today' });
+      expect(run([go(section), back]).screen).toEqual({ name: 'assessments' });
     }
     const calendar = run([go('calendar')]);
     expect(run([back], calendar)).toBe(calendar);
@@ -203,8 +202,8 @@ describe('sections', () => {
     const full = run([{ type: 'full-screen', isFull: true }], map);
     expect(full).toEqual({ ...map, screen: { name: 'map', isFull: true } });
     expect(run([{ type: 'full-screen', isFull: false }], full)).toEqual(map);
-    const today = run([]);
-    expect(run([{ type: 'full-screen', isFull: true }], today)).toBe(today);
+    const ground = run([]);
+    expect(run([{ type: 'full-screen', isFull: true }], ground)).toBe(ground);
   });
 });
 
@@ -235,7 +234,7 @@ describe('study', () => {
   });
 });
 
-describe('today, the calendar and the assessments', () => {
+describe('the assessments and the calendar', () => {
   const exam = createEntry(
     {
       subjectId: 'astronomy',
@@ -248,13 +247,6 @@ describe('today, the calendar and the assessments', () => {
     'exam-1',
     NOW,
   );
-  const check: StudyCheck = { day: localDate(NOW), taskId: 'topic:astronomy/motion' };
-  const openTask: AppAction = {
-    type: 'open-task',
-    subject: other,
-    topic: other.topics[0] as Topic,
-    check,
-  };
   const type = (text: string): AppAction => ({
     type: 'organizer',
     action: { type: 'type', text, isUnderstood: false },
@@ -268,31 +260,21 @@ describe('today, the calendar and the assessments', () => {
     const added = run([go('assessments'), ...addExam]);
     expect(added.session.saved.organizer.entries).toEqual([exam]);
     expect(added.organizer.message).toMatchObject({ type: 'added' });
-    const left = run([go('map'), { type: 'organizer-changed', change: { type: 'check', check } }]);
+    const left = run([go('map'), ...addExam]);
     expect(left.screen.name).toBe('map');
-    expect(left.session.saved.organizer.checks).toEqual([check]);
-    expect(run([go('today')], left).organizer.message).toBeNull();
+    expect(left.session.saved.organizer.entries).toEqual([exam]);
+    expect(run([go('assessments')], left).organizer.message).toBeNull();
   });
 
   it('says that a change failed on the screens that show it, and in a notice elsewhere', () => {
-    const fails: AppAction = { type: 'organizer-not-changed', change: { type: 'check', check } };
-    for (const section of ['today', 'calendar', 'assessments'] as const) {
+    const change = { type: 'remove-entry', entry: exam } as const;
+    const fails: AppAction = { type: 'organizer-not-changed', change };
+    for (const section of ['assessments', 'calendar'] as const) {
       const here = run([go(section), fails]);
       expect(here.organizer.message).toMatchObject({ type: 'not-saved' });
       expect(here.notice).toBeNull();
     }
     expect(run([go('map'), fails]).notice).toEqual({ type: 'change-not-saved' });
-  });
-
-  it('offers to tick a rated task again when only the tick failed', () => {
-    const fails: AppAction = { type: 'organizer-not-changed', change: { type: 'check', check } };
-    const rated = rate(run([openTask, fails]));
-    expect(rated.notice).toMatchObject({ type: 'reviewed' });
-    expect(rated.screen).toEqual({ name: 'today' });
-    expect(rated.organizer.message).toEqual({
-      type: 'not-saved',
-      change: { type: 'check', check },
-    });
   });
 
   it('lets nobody leave while an entry is being added', () => {
@@ -301,15 +283,10 @@ describe('today, the calendar and the assessments', () => {
     expect(run([go('data')], busy)).toBe(busy);
   });
 
-  it('shares what is typed between its screens and keeps it through a planned topic', () => {
-    const typed = run([type('stats ex'), go('calendar'), go('assessments')]);
+  it('shares what is typed between its screens and keeps it while the user is elsewhere', () => {
+    const typed = run([type('stats ex'), go('calendar')]);
     expect(typed.organizer.text).toBe('stats ex');
-    const study = run([go('today'), openTask], typed);
-    expect(study.screen).toMatchObject({ name: 'study', step: 'open', planned: check });
-    expect(study.learning).toMatchObject({ subject: other, map: { selectedId: 'root' } });
-    const back = run([{ type: 'back' }], study);
-    expect(back).toMatchObject({ screen: { name: 'today' }, organizer: { text: 'stats ex' } });
-    expect(run([go('data'), go('assessments')], study).organizer.text).toBe('stats ex');
+    expect(run([go('data'), go('assessments')], typed).organizer.text).toBe('stats ex');
   });
 
   it('forgets what happened to the last change once the user goes elsewhere', () => {
@@ -319,19 +296,10 @@ describe('today, the calendar and the assessments', () => {
     };
     const removed = run([go('assessments'), ...addExam, remove]);
     expect(removed.organizer).toMatchObject({ message: { type: 'removed' }, removed: exam });
-    expect(run([go('today')], removed).organizer).toMatchObject({ message: null, removed: null });
-  });
-
-  it('keeps the map when the task belongs to the open subject', () => {
-    const before = run([learn(other), onMap({ type: 'select', nodeId: 'motion' }), go('today')]);
-    expect(run([openTask], before).learning).toBe(before.learning);
-  });
-
-  it('returns with a message once the task is rated', () => {
-    const rated = rate(run([openTask]));
-    expect(rated.screen.name).toBe('today');
-    expect(rated.notice).toMatchObject({ type: 'reviewed' });
-    expect(run([type('s')], rated).notice).toBeNull();
+    expect(run([go('calendar')], removed).organizer).toMatchObject({
+      message: null,
+      removed: null,
+    });
   });
 
   it('reads out what was typed, then what happened to it', () => {
@@ -342,18 +310,16 @@ describe('today, the calendar and the assessments', () => {
     expect(says(run([go('calendar')], typed))).toBe('');
     const added = run([go('assessments'), ...addExam]);
     expect(says(added)).toBe('Added: Physics: Exam');
-    const ticked = run([{ type: 'organizer-changed', change: { type: 'check', check } }], added);
-    expect(says(ticked)).toBe('Done: Learn: Motion');
   });
 
-  it('have no use for the keys that rate, cover or reveal, and Escape leads to today', () => {
-    for (const section of ['today', 'calendar', 'assessments'] as const) {
+  it('have no use for the keys that rate, cover or reveal, and Escape leads to the assessments', () => {
+    for (const section of ['assessments', 'calendar'] as const) {
       const state = run([go(section)]);
       expect(openCard(state)).toBeNull();
       for (const type of ['cover', 'focus', 'reveal', 'hint'] as const) {
         expect(press(state, { type })).toBe(state);
       }
-      expect(pressEscape(state).screen).toEqual({ name: 'today' });
+      expect(pressEscape(state).screen).toEqual({ name: 'assessments' });
     }
     expect(pressEscape(opened as ReadyState)).toBe(opened);
   });
@@ -617,7 +583,7 @@ describe('keys', () => {
       expect(state.screen.name).toBe('map');
     }
     state = pressEscape(state);
-    expect(state.screen).toEqual({ name: 'today' });
+    expect(state.screen).toEqual({ name: 'assessments' });
     expect(pressEscape(state)).toBe(state);
   });
 
@@ -632,10 +598,10 @@ describe('keys', () => {
     const ready = run([go('data'), { type: 'import', state: { ...file, status: 'ready' } }]);
     const cancelled = pressEscape(ready);
     expect(cancelled.screen).toMatchObject({ name: 'data', importing: { status: 'idle' } });
-    expect(pressEscape(cancelled).screen).toEqual({ name: 'today' });
+    expect(pressEscape(cancelled).screen).toEqual({ name: 'assessments' });
   });
 
-  it('go to today with Escape from every other screen, a topic of the map too', () => {
+  it('go to the assessments with Escape from every other screen, a topic of the map too', () => {
     const screens: AppAction[] = [
       { type: 'read-topic', topic },
       { type: 'open-exercises' },
@@ -644,7 +610,7 @@ describe('keys', () => {
       go('intake'),
     ];
     for (const open of screens) {
-      expect(pressEscape(run([open])).screen).toEqual({ name: 'today' });
+      expect(pressEscape(run([open])).screen).toEqual({ name: 'assessments' });
     }
   });
 
@@ -797,15 +763,144 @@ describe('chat', () => {
   });
 });
 
+describe('the page of the Professor', () => {
+  const expand: AppAction = { type: 'open-professor' };
+  const back: AppAction = { type: 'back' };
+  const file = { fileName: 'a.json', snapshot: {} as Snapshot, preview: {} as ImportPreview };
+  /** A question in the composer, an open definition and an answer on its way. */
+  const talking: AppAction[] = [
+    openChat,
+    onTutor({ type: 'type', draft: 'Why?' }),
+    onTutor({ type: 'open-term', term: { sentAt: NOW, termId: 'speed' } }),
+    onTutor({ type: 'exchange', exchange: { step: 'asking' } }),
+  ];
+  const savingMessage = onTutor({ type: 'exchange', exchange: { step: 'saving' } });
+
+  it.each<[string, AppAction[]]>([
+    ['the assessments', []],
+    ['the map', [go('map'), onMap({ type: 'select', nodeId: 'motion' })]],
+    ['a full-screen map', [go('map'), { type: 'full-screen', isFull: true }]],
+    ['a topic', [{ type: 'read-topic', topic }]],
+    ['a review with an open card', [go('review'), { type: 'reveal' }]],
+    ['an exercise', [{ type: 'open-exercises' }, { type: 'exercise', action: { type: 'hint' } }]],
+    ['the settings', [go('data')]],
+  ])('takes over the running conversation from %s, and Back restores it', (_, open) => {
+    const before = run([...open, ...talking]);
+    const page = run([expand], before);
+    expect(page.screen.name).toBe('professor');
+    expect(page.chat).toBe(before.chat);
+    expect(page.learning).toBe(before.learning);
+    const returned = run([back], page);
+    expect(returned.screen).toEqual(before.screen);
+    expect(returned.chat).toBe(before.chat);
+  });
+
+  it('goes on with a review where it was', () => {
+    const second = rate(run([go('review'), { type: 'reveal' }]));
+    const returned = run([expand, back], second);
+    expect(returned.screen).toMatchObject({ name: 'review', done: 1, step: 'front' });
+    expect(rate(run([{ type: 'reveal' }], returned)).screen).toMatchObject({ done: 2 });
+  });
+
+  it('opens a closed chat with the question that was typed there', () => {
+    const closed = run([...talking.slice(0, 3), { type: 'close-chat' }]);
+    expect(run([expand], closed)).toMatchObject({
+      screen: { name: 'professor' },
+      chat: { isOpen: true, tutor: { view: 'chat', draft: 'Why?', term: null } },
+    });
+  });
+
+  it('keeps the provider form that is being filled in', () => {
+    const edited = run([
+      { type: 'open-chat', view: 'provider' },
+      onTutor({ type: 'edit-form', field: 'model', value: 'mine' }),
+    ]);
+    expect(run([expand], edited).chat).toBe(edited.chat);
+  });
+
+  it('is already there when it is opened again', () => {
+    const page = run([expand]);
+    expect(run([expand], page)).toBe(page);
+  });
+
+  it('closes the definition with Escape, then the chat and the page with it', () => {
+    const page = run([go('map'), ...talking, expand]);
+    const first = pressEscape(page);
+    expect(first).toMatchObject({ screen: page.screen, chat: { tutor: { term: null } } });
+    const second = pressEscape(first);
+    expect(second.screen).toEqual({ name: 'assessments' });
+    expect(second.chat).toMatchObject({ isOpen: false, tutor: { draft: 'Why?' } });
+  });
+
+  it('leads to any row of the sidebar with the chat still open', () => {
+    const page = run([go('map'), ...talking, expand]);
+    for (const place of ['assessments', 'calendar', 'intake', 'data'] as const) {
+      const left = run([{ type: 'choose-place', place, now: NOW }], page);
+      expect(left.screen.name).toBe(place);
+      expect(left.chat).toBe(page.chat);
+    }
+    expect(run([learn(subject)], page)).toMatchObject({
+      screen: { name: 'map' },
+      chat: { isOpen: true },
+    });
+  });
+
+  it('neither opens nor closes while something is being saved', () => {
+    const rating = run([{ type: 'read-topic', topic }, openChat, saving]);
+    expect(run([expand], rating)).toBe(rating);
+    const asking = run([openChat, savingMessage]);
+    expect(run([expand], asking)).toBe(asking);
+    const page = run([openChat, expand, savingMessage]);
+    expect(run([back, go('data'), { type: 'close-chat' }, learn(other)], page)).toBe(page);
+    expect(pressEscape(page)).toBe(page);
+  });
+
+  it('puts the map behind it when another subject is chosen over a screen of the first', () => {
+    const choose = (chosen: StudySubject): AppAction => ({
+      type: 'choose-chat-subject',
+      subject: chosen,
+    });
+    const page = run([{ type: 'read-topic', topic }, openChat, expand]);
+    expect(run([choose(subject)], page)).toBe(page);
+    const changed = run([choose(other)], page);
+    expect(changed).toMatchObject({ screen: { name: 'professor' }, learning: { subject: other } });
+    expect(run([back], changed).screen).toEqual({ name: 'map', isFull: false });
+    const overCalendar = run([go('calendar'), openChat, expand, choose(other), back]);
+    expect(overCalendar.screen).toEqual({ name: 'calendar' });
+  });
+
+  it('forgets a result that could no longer reach the screen behind it', () => {
+    const idle = { name: 'data', exporting: 'idle', importing: { status: 'idle' } };
+    const exporting = run([go('data'), { type: 'export', state: 'saving' }, expand]);
+    const after = run([{ type: 'export', state: 'saved' }, back], exporting);
+    expect(after.screen).toEqual(idle);
+    const chosen: AppAction = { type: 'import', state: { ...file, status: 'ready' } };
+    expect(run([go('data'), chosen, expand, back]).screen).toEqual(idle);
+    const failedToApply: AppAction = { type: 'applying', step: 'failed' };
+    expect(run([go('intake'), failedToApply, expand, back]).screen).toEqual({
+      name: 'intake',
+      applying: 'idle',
+    });
+  });
+
+  it('has no use for the keys of the screen behind it', () => {
+    const page = run([go('review'), { type: 'reveal' }, expand]);
+    expect(openCard(page)).toBeNull();
+    for (const type of ['cover', 'focus', 'reveal', 'hint'] as const) {
+      expect(press(page, { type })).toBe(page);
+    }
+  });
+});
+
 describe('data', () => {
   it('ignores an export that ends after the user left', () => {
     const state = run([
       go('data'),
       { type: 'export', state: 'saving' },
-      go('today'),
+      go('assessments'),
       { type: 'export', state: 'saved' },
     ]);
-    expect(state.screen).toEqual({ name: 'today' });
+    expect(state.screen).toEqual({ name: 'assessments' });
   });
 
   it('stays locked when the check of another file ends during an import', () => {

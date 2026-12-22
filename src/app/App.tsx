@@ -12,7 +12,7 @@ import { parseAnswer } from '../domain/exercises/answer';
 import { recordAnswer } from '../domain/exercises/attempt';
 import { drawTask } from '../domain/exercises/task';
 import { dueAt, type Rating } from '../domain/fsrs/fsrs-state';
-import { createEntry, type OrganizerChange } from '../domain/organizer/entry';
+import { createEntry } from '../domain/organizer/entry';
 import { parseQuickAdd } from '../domain/organizer/quick-add';
 import { type ProgressByCard, progressOf, recordReview } from '../domain/progress/card-progress';
 import { type Locale, type MessageKey, translate } from '../i18n/translate';
@@ -43,6 +43,7 @@ import {
 } from './app-state';
 import { Calendar } from './Calendar';
 import { ChangeFailed } from './ChangeFailed';
+import type { ChatProps } from './Chat';
 import { ChatPanel } from './ChatPanel';
 import { CourseShell } from './CourseShell';
 import { cornerClearance, DEFAULT_CHAT_SIZE } from './chat-size';
@@ -54,19 +55,19 @@ import { GlossaryScreen } from './GlossaryScreen';
 import { IntakeScreen } from './IntakeScreen';
 import { SingleKeys } from './KeyHint';
 import { MapScreen } from './MapScreen';
-import type { OrganizerAction } from './organizer-state';
-import { masteryOf, openTasksOf, viewOrganizer } from './organizer-view';
+import type { EntryChange, OrganizerAction } from './organizer-state';
+import { masteryOf, viewOrganizer } from './organizer-view';
 import { PanelBar } from './PanelBar';
 import { type PracticeTab, PracticeTabs } from './PracticeTabs';
+import { ProfessorScreen } from './ProfessorScreen';
 import { ReviewCard, ReviewDone } from './ReviewScreen';
 import { Brand, Sidebar } from './Sidebar';
 import { StudyScreen } from './StudyScreen';
-import type { CourseTab, Section } from './sections';
+import { type CourseTab, GROUND, type Section } from './sections';
 import { openSession, type Preference, readSavedData, saveLocale, saveTheme } from './session';
 import { type Shortcut, useShortcuts } from './shortcuts';
-import { TodayScreen } from './TodayScreen';
 import { useTheme } from './theme';
-import { currentThread, professorMood } from './tutor-state';
+import { currentThread, type ProfessorMood, professorMood } from './tutor-state';
 import { useIntake } from './use-intake';
 import { useTutor } from './use-tutor';
 import { formatFullDay, formatWhen, localDate, momentOf } from './when';
@@ -167,17 +168,12 @@ export function App() {
     if (state.status !== 'ready' || isWriting(state)) return false;
     const card = openCard(state);
     if (card === null) return false;
-    const { screen, session } = state;
-    const { database, saved } = session;
+    const { database, saved } = state.session;
     const previous = progressOf(saved.progress, card.subjectId).get(card.cardId) ?? null;
     const progress = recordReview(card, previous, rating, Date.now());
     dispatch({ type: 'rating', step: 'saving' });
-    const planned = screen.name === 'study' ? screen.planned : null;
     saveProgress(database, progress).then(
-      async () => {
-        if (planned !== null) await saveChange(database, { type: 'check', check: planned });
-        dispatch({ type: 'reviewed', progress });
-      },
+      () => dispatch({ type: 'reviewed', progress }),
       (error: unknown) => {
         console.error('Saving a review failed', error);
         dispatch({ type: 'rating', step: 'failed' });
@@ -186,19 +182,15 @@ export function App() {
     return true;
   }
 
-  async function saveChange(database: LocalDatabase, change: OrganizerChange): Promise<void> {
-    try {
-      await saveOrganizerChange(database, change);
-    } catch (error) {
-      console.error('Saving a change in the organizer failed', error);
-      dispatch({ type: 'organizer-not-changed', change });
-      return;
-    }
-    dispatch({ type: 'organizer-changed', change });
-  }
-
-  function changeOrganizer(change: OrganizerChange) {
-    if (state.status === 'ready') void saveChange(state.session.database, change);
+  function changeOrganizer(change: EntryChange) {
+    if (state.status !== 'ready') return;
+    saveOrganizerChange(state.session.database, change).then(
+      () => dispatch({ type: 'organizer-changed', change }),
+      (error: unknown) => {
+        console.error('Saving a change in the organizer failed', error);
+        dispatch({ type: 'organizer-not-changed', change });
+      },
+    );
   }
 
   function addEntry() {
@@ -280,38 +272,51 @@ export function App() {
     );
   }
 
+  /** The same for the panel and for the page, so the conversation goes on when it moves. */
+  function chatOf(ready: ReadyState): ChatProps {
+    const { session, learning, chat } = ready;
+    return {
+      locale,
+      subject: learning?.subject ?? null,
+      tutor: session.saved.tutor,
+      screen: chat.tutor,
+      controls: tutor,
+      onAction: (action) => dispatch({ type: 'tutor', action }),
+      onSubject: (subject) => dispatch({ type: 'choose-chat-subject', subject }),
+      onAddMaterial: () => go('intake'),
+      onClose: () => dispatch({ type: 'close-chat' }),
+      onEscape: () => runShortcut(ready, { type: 'back' }),
+    };
+  }
+
+  function moodOf({ session, learning, chat }: ReadyState): ProfessorMood {
+    const thread = learning && currentThread(session.saved.tutor, learning.subject.id);
+    return professorMood(thread, chat.tutor.exchange, tutor.status);
+  }
+
   function renderChat(ready: ReadyState): ReactNode {
-    const { session, screen, learning, chat } = ready;
-    const { subjects, tutor: threads } = session.saved;
-    const thread = learning && currentThread(threads, learning.subject.id);
-    const openTasks = view === null ? 0 : openTasksOf(view.plan);
-    const isGreeting = screen.name === 'today' && !chat.isOpen && openTasks > 0;
-    const close = () => dispatch({ type: 'close-chat' });
+    const { session, screen, chat } = ready;
+    if (screen.name === 'professor') return null;
+    const onExpand = () => dispatch({ type: 'open-professor' });
     return (
       <>
         {chat.isOpen && (
           <ChatPanel
-            locale={locale}
-            subject={learning?.subject ?? null}
-            choices={isCourseScreen(screen) ? null : subjects}
-            tutor={threads}
-            screen={chat.tutor}
-            controls={tutor}
+            chat={chatOf(ready)}
+            choices={isCourseScreen(screen) ? null : session.saved.subjects}
             size={chatSize}
-            onAction={(action) => dispatch({ type: 'tutor', action })}
-            onSubject={(subject) => dispatch({ type: 'choose-chat-subject', subject })}
             onResize={setChatSize}
-            onAddMaterial={() => go('intake')}
-            onClose={close}
-            onEscape={() => runShortcut(ready, { type: 'back' })}
+            onExpand={onExpand}
           />
         )}
         <AssistantCorner
           locale={locale}
-          mood={professorMood(thread, chat.tutor.exchange, tutor.status)}
+          mood={moodOf(ready)}
           isOpen={chat.isOpen}
-          bubble={isGreeting ? translate(locale, 'tutor.bubble', { count: openTasks }) : null}
-          onToggle={() => (chat.isOpen ? close() : dispatch({ type: 'open-chat', view: 'chat' }))}
+          onToggle={() =>
+            dispatch(chat.isOpen ? { type: 'close-chat' } : { type: 'open-chat', view: 'chat' })
+          }
+          onExpand={onExpand}
         />
       </>
     );
@@ -334,13 +339,27 @@ export function App() {
     }
     const { screen, learning } = state;
     if (isCourseScreen(screen)) return learning && renderCourse(state, learning, screen);
+    if (screen.name === 'professor') {
+      // It moves the focus itself, to the question, so it does not take the title of the page.
+      return (
+        <ProfessorScreen
+          chat={chatOf(state)}
+          subjects={state.session.saved.subjects}
+          mood={moodOf(state)}
+          onBack={() => dispatch({ type: 'back' })}
+        />
+      );
+    }
     const content = renderContent(state, screen);
     switch (screen.name) {
-      case 'today':
-        return page(translate(locale, 'nav.today'), content, formatFullDay(locale, localDate(now)));
-      case 'calendar':
       case 'assessments':
-        return page(translate(locale, `nav.${screen.name}`), content, null, true);
+        return page(
+          translate(locale, 'nav.assessments'),
+          content,
+          formatFullDay(locale, localDate(now)),
+        );
+      case 'calendar':
+        return page(translate(locale, 'nav.calendar'), content, null, true);
       case 'intake':
         return page(translate(locale, 'intake.title'), content, null, true);
       case 'data':
@@ -374,13 +393,16 @@ export function App() {
       <PanelBar
         locale={locale}
         onBack={hasBack ? () => dispatch({ type: 'back' }) : null}
-        onClose={() => go('today')}
+        onClose={() => go(GROUND)}
       />
     );
   }
 
-  function renderContent(ready: ReadyState, screen: Exclude<Screen, CourseScreen>): ReactNode {
-    const { session, notice, organizer } = ready;
+  function renderContent(
+    ready: ReadyState,
+    screen: Exclude<Screen, CourseScreen | { name: 'professor' }>,
+  ): ReactNode {
+    const { session, organizer } = ready;
     const { database, saved: data } = session;
     if (view === null) return null;
     const shared = {
@@ -392,21 +414,6 @@ export function App() {
       onChange: changeOrganizer,
     };
     switch (screen.name) {
-      case 'today':
-        return (
-          <TodayScreen
-            {...shared}
-            now={now}
-            reviewed={notice?.type === 'reviewed' ? reviewedText(notice, locale, now) : null}
-            onAdd={addEntry}
-            onOpenTask={({ id, topic, assessment: { subject } }) => {
-              if (topic === null || subject === null) return;
-              const check = { day: localDate(now), taskId: id };
-              dispatch({ type: 'open-task', subject, topic, check });
-            }}
-            onImport={() => go('intake')}
-          />
-        );
       case 'calendar':
         return (
           <>
@@ -465,7 +472,7 @@ export function App() {
         tab={tabOf(screen)}
         isFull={isFull}
         onBack={() => dispatch({ type: 'back' })}
-        onClose={() => go('today')}
+        onClose={() => go(GROUND)}
         onTab={go}
       >
         {screen.name === 'map' ? (
@@ -636,7 +643,6 @@ function nextDue(
   return dates.length === 0 ? null : formatWhen(locale, Math.min(...dates), now);
 }
 
-/** A topic belongs to the map, also when it was opened from the plan of today. */
 function tabOf({ name }: CourseScreen): CourseTab {
   switch (name) {
     case 'map':

@@ -10,7 +10,7 @@ import type { IntakeDraft } from '../domain/kb-intake/intake-draft';
 import type { StudySubject } from '../domain/kb-intake/study-set';
 import { outlineOf } from '../domain/knowledge/outline';
 import type { LocalizedText, Subject, Topic } from '../domain/knowledge/subject';
-import { applyChange, type OrganizerChange, type StudyCheck } from '../domain/organizer/entry';
+import { applyChange } from '../domain/organizer/entry';
 import { type CardProgress, progressOf } from '../domain/progress/card-progress';
 import type { ProviderSettings } from '../domain/tutor/provider';
 import type { TutorChange } from '../domain/tutor/thread';
@@ -34,6 +34,7 @@ import {
   withCoverStep,
 } from './map-state';
 import {
+  type EntryChange,
   leaveOrganizer,
   type OrganizerAction,
   type OrganizerState,
@@ -42,7 +43,7 @@ import {
   withChange,
   withFailedChange,
 } from './organizer-state';
-import { type Place, placeAt, type Section } from './sections';
+import { GROUND, type Place, placeAt, type Section, VIEWS } from './sections';
 import type { Preference, SavedData, Session } from './session';
 import type { Shortcut } from './shortcuts';
 import {
@@ -63,18 +64,12 @@ export type StudyStep = 'recall' | 'open' | 'saving' | 'failed';
 export type ApplyStep = 'idle' | 'saving' | 'failed' | 'done';
 export type ReviewStep = 'front' | 'back' | 'saving' | 'failed';
 
-export type Screen =
-  | { readonly name: 'today' }
-  | { readonly name: 'calendar' }
+/** Every screen that the Professor's page can open over. */
+type BaseScreen =
   | { readonly name: 'assessments' }
+  | { readonly name: 'calendar' }
   | { readonly name: 'map'; readonly isFull: boolean }
-  | {
-      readonly name: 'study';
-      readonly topic: Topic;
-      readonly step: StudyStep;
-      /** The task of today's plan that this is. Null when the topic was opened from the map. */
-      readonly planned: StudyCheck | null;
-    }
+  | { readonly name: 'study'; readonly topic: Topic; readonly step: StudyStep }
   | {
       readonly name: 'review';
       readonly queue: readonly Card[];
@@ -87,10 +82,15 @@ export type Screen =
   | { readonly name: 'glossary'; readonly termId: string | null }
   | { readonly name: 'data'; readonly exporting: ExportState; readonly importing: ImportState };
 
+export type Screen =
+  | BaseScreen
+  /** The chat on a page of its own. `Chat.isOpen` is true here, so the conversation stays live. */
+  | { readonly name: 'professor'; readonly behind: BaseScreen };
+
 export type Notice =
   | { readonly type: 'reviewed'; readonly name: LocalizedText; readonly progress: CardProgress }
   | { readonly type: 'setting-not-saved' }
-  /** A change of a deadline or a task failed after the user had left the screens that show it. */
+  /** A change of a deadline failed after the user had left the screens that show it. */
   | { readonly type: 'change-not-saved' };
 
 export interface Learning {
@@ -98,7 +98,7 @@ export interface Learning {
   readonly map: MapState;
 }
 
-/** Over every screen, about the subject being learned. */
+/** Over every screen or on its own page, about the subject being learned. */
 export interface Chat {
   readonly isOpen: boolean;
   readonly tutor: TutorScreen;
@@ -109,7 +109,7 @@ export interface ReadyState {
   readonly session: Session;
   readonly learning: Learning | null;
   readonly screen: Screen;
-  /** Shared by today, the calendar and the assessments. */
+  /** Shared by the assessments and the calendar. */
   readonly organizer: OrganizerState;
   readonly chat: Chat;
   readonly notice: Notice | null;
@@ -119,18 +119,13 @@ export type AppState = { readonly status: 'opening' } | { readonly status: 'erro
 
 type NavigationAction =
   | { readonly type: 'go'; readonly section: Section; readonly now: number }
-  /** A row of the sidebar or its key. The active one leads back to today. */
+  /** A row of the sidebar or its key. The active one leads back to the ground. */
   | { readonly type: 'choose-place'; readonly place: Place; readonly now: number }
   | { readonly type: 'choose-chat-subject'; readonly subject: StudySubject }
   | { readonly type: 'read-topic'; readonly topic: Topic }
-  | {
-      readonly type: 'open-task';
-      readonly subject: Subject;
-      readonly topic: Topic;
-      readonly check: StudyCheck;
-    }
   | { readonly type: 'show-term'; readonly termId: string }
   | { readonly type: 'open-exercises' }
+  | { readonly type: 'open-professor' }
   | { readonly type: 'back' };
 
 export type AppAction =
@@ -150,8 +145,8 @@ export type AppAction =
   | { readonly type: 'exercise'; readonly action: ExerciseAction }
   | { readonly type: 'answered'; readonly graded: GradedAnswer }
   | { readonly type: 'organizer'; readonly action: OrganizerAction }
-  | { readonly type: 'organizer-changed'; readonly change: OrganizerChange }
-  | { readonly type: 'organizer-not-changed'; readonly change: OrganizerChange }
+  | { readonly type: 'organizer-changed'; readonly change: EntryChange }
+  | { readonly type: 'organizer-not-changed'; readonly change: EntryChange }
   | { readonly type: 'export'; readonly state: ExportState }
   | { readonly type: 'import'; readonly state: ImportState }
   | { readonly type: 'reload'; readonly saved: SavedData }
@@ -186,7 +181,7 @@ export function updateApp(state: AppState, action: AppAction): AppState {
         status: 'ready',
         session: action.session,
         learning: startLearning(action.session.saved.subjects[0]),
-        screen: { name: 'today' },
+        screen: { name: GROUND },
         organizer: startOrganizer(),
         chat: { isOpen: false, tutor: startTutor(action.session.saved.tutor.provider) },
         notice: null,
@@ -201,12 +196,12 @@ export function updateApp(state: AppState, action: AppAction): AppState {
     case 'setting-not-saved':
       return { ...state, notice: { type: 'setting-not-saved' } };
     case 'open-chat':
-      return withTutor({ ...state, chat: { ...chat, isOpen: true } }, (tutor) =>
-        openTutor(tutor, action.view),
-      );
-    case 'close-chat':
+      return openChat(state, action.view);
+    case 'close-chat': {
       if (!chat.isOpen || chat.tutor.exchange.step === 'saving') return state;
-      return { ...state, chat: { ...chat, isOpen: false } };
+      const closed = { ...state, chat: { ...chat, isOpen: false } };
+      return screen.name === 'professor' ? showScreen(closed, { name: GROUND }) : closed;
+    }
     case 'full-screen':
       if (screen.name !== 'map' || screen.isFull === action.isFull) return state;
       return { ...state, screen: { name: 'map', isFull: action.isFull } };
@@ -330,41 +325,27 @@ function endsImport(next: ImportState): boolean {
 
 function navigate(state: ReadyState, action: NavigationAction): ReadyState {
   const { screen, learning, session } = state;
-  const show = (next: Screen): ReadyState => ({
-    ...state,
-    screen: next,
-    organizer: leaveOrganizer(state.organizer),
-    notice: null,
-  });
+  const show = (next: Screen) => showScreen(state, next);
   const learn = (subject: StudySubject): Learning | null =>
     learning?.subject.id === subject.id ? learning : startLearning(subject);
-  const study = (subject: Subject, topic: Topic, planned: StudyCheck | null): Screen => {
-    const isKnown = progressOf(session.saved.progress, subject.id).has(topicCardId(topic.id));
-    return { name: 'study', topic, step: isKnown ? 'recall' : 'open', planned };
-  };
   switch (action.type) {
     case 'choose-place': {
       const { place, now } = action;
-      if (isActive(state, place)) return navigate(state, { type: 'go', section: 'today', now });
+      if (isActive(state, place)) return navigate(state, { type: 'go', section: GROUND, now });
       if (typeof place === 'string') return navigate(state, { type: 'go', section: place, now });
       return withLearning(show({ name: 'map', isFull: false }), learn(place.subject));
     }
-    case 'choose-chat-subject':
+    case 'choose-chat-subject': {
       if (isCourseScreen(screen)) return state;
-      // The buttons under an applied set open the subject being learned, which is another one now.
-      return withLearning(
-        screen.name === 'intake' && screen.applying === 'done'
-          ? withApplyStep(state, 'idle')
-          : state,
-        learn(action.subject),
-      );
-    case 'read-topic':
-      return learning === null ? state : show(study(learning.subject, action.topic, null));
-    case 'open-task': {
-      const { topic, check } = action;
-      const subject = session.saved.subjects.find(({ id }) => id === action.subject.id);
-      if (subject === undefined) return state;
-      return withLearning(show(study(subject, topic, check)), learn(subject));
+      const chosen = learn(action.subject);
+      return chosen === learning ? state : withLearning(leaveSubject(state), chosen);
+    }
+    case 'read-topic': {
+      if (learning === null) return state;
+      const { topic } = action;
+      const progress = progressOf(session.saved.progress, learning.subject.id);
+      const step = progress.has(topicCardId(topic.id)) ? 'recall' : 'open';
+      return show({ name: 'study', topic, step });
     }
     case 'show-term':
       return show({ name: 'glossary', termId: action.termId });
@@ -374,6 +355,11 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
         name: 'exercise',
         exercise: startExercises(learning.subject, attemptsOf(state, learning.subject)),
       });
+    case 'open-professor': {
+      if (screen.name === 'professor') return state;
+      const opened = show({ name: 'professor', behind: withoutResults(screen) });
+      return state.chat.isOpen ? opened : openChat(opened, 'chat');
+    }
     case 'back': {
       const behind = screenBehind(screen);
       return behind === null ? state : show(behind);
@@ -384,9 +370,8 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
       const isFinished = screen.name === 'review' && screen.queue.length === 0;
       if (screen.name === section && !isFinished) return state;
       switch (section) {
-        case 'today':
-        case 'calendar':
         case 'assessments':
+        case 'calendar':
           return show({ name: section });
         case 'map':
           return show({ name: section, isFull: false });
@@ -401,6 +386,31 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
       }
     }
   }
+}
+
+function showScreen(state: ReadyState, screen: Screen): ReadyState {
+  return { ...state, screen, organizer: leaveOrganizer(state.organizer), notice: null };
+}
+
+/** An export or an import reports only to the screen that shows it, so none may wait on a hidden one. */
+function withoutResults(screen: BaseScreen): BaseScreen {
+  switch (screen.name) {
+    case 'intake':
+      return { ...screen, applying: 'idle' };
+    case 'data':
+      return { ...screen, exporting: 'idle', importing: { status: 'idle' } };
+    default:
+      return screen;
+  }
+}
+
+/** What belongs to the subject being learned must not wait on a screen once it is another one. */
+function leaveSubject(state: ReadyState): ReadyState {
+  const { screen } = state;
+  // The buttons under an applied set open the subject being learned.
+  if (screen.name === 'intake' && screen.applying === 'done') return withApplyStep(state, 'idle');
+  if (screen.name !== 'professor' || !isCourseScreen(screen.behind)) return state;
+  return { ...state, screen: { ...screen, behind: { name: 'map', isFull: false } } };
 }
 
 function isAvailable(state: ReadyState, section: Section): boolean {
@@ -433,14 +443,14 @@ export function isCourseScreen(screen: Screen): screen is CourseScreen {
 }
 
 export function isOrganizerScreen({ name }: Screen): boolean {
-  return name === 'today' || name === 'calendar' || name === 'assessments';
+  return VIEWS.some((view) => view === name);
 }
 
-/** Where "Back" leads. Null on the three views, which lie under everything else. */
+/** Where "Back" leads. Null on the two views, which lie under everything else. */
 export function screenBehind(screen: Screen): Screen | null {
   if (isOrganizerScreen(screen)) return null;
-  const isFromMap = screen.name === 'study' && screen.planned === null;
-  return isFromMap ? { name: 'map', isFull: false } : { name: 'today' };
+  if (screen.name === 'professor') return screen.behind;
+  return screen.name === 'study' ? { name: 'map', isFull: false } : { name: GROUND };
 }
 
 export function dueCards({ learning, session }: ReadyState, now: number): readonly Card[] {
@@ -533,7 +543,7 @@ function closeTopmost({ screen, chat, learning }: ReadyState, now: number): AppA
   if (screen.name === 'data' && screen.importing.status === 'ready') {
     return { type: 'import', state: { status: 'idle' } };
   }
-  return screen.name === 'today' ? null : { type: 'go', section: 'today', now };
+  return screen.name === GROUND ? null : { type: 'go', section: GROUND, now };
 }
 
 function cardName(card: Card): LocalizedText {
@@ -615,6 +625,10 @@ function updateOrganizerOf(
 function withTutor(state: ReadyState, change: (tutor: TutorScreen) => TutorScreen): ReadyState {
   const tutor = change(state.chat.tutor);
   return tutor === state.chat.tutor ? state : { ...state, chat: { ...state.chat, tutor } };
+}
+
+function openChat(state: ReadyState, view: TutorView): ReadyState {
+  return { ...state, chat: { isOpen: true, tutor: openTutor(state.chat.tutor, view) } };
 }
 
 /** The chat is always about the subject being learned, so both change together. */

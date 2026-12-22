@@ -4,10 +4,10 @@ import {
   createEntry,
   EMPTY_ORGANIZER,
   type Organizer,
-  type OrganizerChange,
   withCompletion,
 } from '../domain/organizer/entry';
 import {
+  type EntryChange,
   type OrganizerAction,
   type OrganizerState,
   startOrganizer,
@@ -37,7 +37,7 @@ const exam = createEntry(
   NOW,
 );
 const saved: Organizer = { entries: [exam], checks: [] };
-const saveExam: OrganizerChange = { type: 'save-entry', entry: exam };
+const saveExam: EntryChange = { type: 'save-entry', entry: exam };
 
 const run = (actions: readonly OrganizerAction[], from = startOrganizer()): OrganizerState =>
   actions.reduce(updateOrganizer, from);
@@ -102,7 +102,7 @@ describe('the quick add', () => {
 });
 
 describe('the last change', () => {
-  const messageOf = (change: OrganizerChange, before: Organizer) =>
+  const messageOf = (change: EntryChange, before: Organizer) =>
     withChange(startOrganizer(), change, before).message;
 
   it('tells a restored, a completed and a reopened entry apart', () => {
@@ -118,28 +118,26 @@ describe('the last change', () => {
     });
   });
 
-  it('names a ticked task', () => {
-    const check = { day: day('2026-12-20'), taskId: 'topic:physics/motion' };
-    expect(messageOf({ type: 'check', check }, saved)).toEqual({ type: 'checked', check });
-    expect(messageOf({ type: 'uncheck', check }, saved)).toEqual({ type: 'unchecked', check });
-  });
-
   it('can undo a deletion until the entry is back, whatever else happens meanwhile', () => {
-    const remove: OrganizerChange = { type: 'remove-entry', entry: exam };
-    const check = { day: day('2026-12-20'), taskId: 'topic:physics/motion' };
-    const removed = withChange(startOrganizer(), remove, saved);
-    const ticked = withChange(removed, { type: 'check', check }, EMPTY_ORGANIZER);
-    expect(ticked).toMatchObject({ message: { type: 'checked' }, removed: exam });
-    expect(withFailedChange(ticked, saveExam).removed).toEqual(exam);
-    expect(withChange(ticked, saveExam, EMPTY_ORGANIZER).removed).toBeNull();
+    const remove: EntryChange = { type: 'remove-entry', entry: exam };
     const other = { ...exam, id: 'exam-2' };
-    const second = withChange(ticked, { type: 'remove-entry', entry: other }, saved);
+    const removed = withChange(startOrganizer(), remove, { entries: [exam, other], checks: [] });
+    const completed = withCompletion(other, true, NOW + 1);
+    const later = withChange(
+      removed,
+      { type: 'save-entry', entry: completed },
+      { entries: [other], checks: [] },
+    );
+    expect(later).toMatchObject({ message: { type: 'completed' }, removed: exam });
+    expect(withFailedChange(later, saveExam).removed).toEqual(exam);
+    expect(withChange(later, saveExam, EMPTY_ORGANIZER).removed).toBeNull();
+    const second = withChange(later, { type: 'remove-entry', entry: other }, saved);
     expect(second.removed).toEqual(other);
   });
 
   it('leaves the typed text alone when another change is saved or fails', () => {
     const typed = run([type('stats ex')]);
-    const other: OrganizerChange = { type: 'remove-entry', entry: exam };
+    const other: EntryChange = { type: 'remove-entry', entry: exam };
     expect(withChange(typed, other, saved).text).toBe('stats ex');
     expect(withFailedChange(typed, other)).toMatchObject({
       text: 'stats ex',

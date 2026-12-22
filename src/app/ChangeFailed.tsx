@@ -1,24 +1,28 @@
 import type { Subject } from '../domain/knowledge/subject';
-import type { OrganizerChange } from '../domain/organizer/entry';
 import { type Locale, translate } from '../i18n/translate';
 import { Alert } from './Alert';
-import type { OrganizerAction, OrganizerMessage, OrganizerState } from './organizer-state';
+import type {
+  EntryChange,
+  OrganizerAction,
+  OrganizerMessage,
+  OrganizerState,
+} from './organizer-state';
 import type { OrganizerView } from './organizer-view';
 
-/** What today, the calendar and the assessments share. */
+/** What the assessments and the calendar share. */
 export interface OrganizerScreenProps {
   readonly locale: Locale;
   readonly subjects: readonly Subject[];
   readonly state: OrganizerState;
   readonly view: OrganizerView;
   readonly onAction: (action: OrganizerAction) => void;
-  readonly onChange: (change: OrganizerChange) => void;
+  readonly onChange: (change: EntryChange) => void;
 }
 
 interface ChangeFailedProps {
   readonly locale: Locale;
   readonly message: OrganizerMessage | null;
-  readonly onRetry: (change: OrganizerChange) => void;
+  readonly onRetry: (change: EntryChange) => void;
 }
 
 export function ChangeFailed({ locale, message, onRetry }: ChangeFailedProps) {

@@ -11,7 +11,6 @@ import { type ExerciseState, exerciseHints, exercisePosition } from './exercise-
 import { hintText, masteryText, queuedText, verdictText } from './exercise-text';
 import { coverPosition, isCovered, itemOf, visibleOutline } from './map-state';
 import { messageText, readingText } from './organizer-text';
-import { viewOrganizer } from './organizer-view';
 import { formatWhen, momentOf } from './when';
 
 export function announcementOf(state: ReadyState, locale: Locale, now: number): string {
@@ -43,8 +42,7 @@ function organizerText(
   // The calendar has no field, so there is nothing to read back.
   if (reading.ok && screen.name !== 'calendar')
     return readingText(reading.draft, subjects, moment.date, locale);
-  if (message === null) return '';
-  return messageText(message, viewOrganizer(saved, now).plan, subjects, locale);
+  return message === null ? '' : messageText(message, subjects, locale);
 }
 
 export function reviewedText(

@@ -5,15 +5,7 @@ import { recordReview } from '../domain/progress/card-progress';
 import { EMPTY_TUTOR } from '../domain/tutor/thread';
 import type { Locale } from '../i18n/translate';
 import { studySubject } from '../testing/sample-study-set';
-import {
-  dayLabel,
-  entryMeta,
-  entryTitle,
-  readingText,
-  statusText,
-  taskMeta,
-  taskTitle,
-} from './organizer-text';
+import { dayLabel, entryMeta, entryTitle, readingText, statusText } from './organizer-text';
 import { agendaOf, reviewsByDay, viewOrganizer } from './organizer-view';
 
 const NOW = new Date(2026, 11, 20, 12).getTime();
@@ -67,15 +59,12 @@ it('reads the typed line back with the date and the share of the grade', () => {
   );
 });
 
-it('describes an entry, its task and its day in words', () => {
+it('describes an entry and its day in words', () => {
   const view = viewOrganizer(saved, NOW);
   const [assessment] = view.assessments;
-  const [task] = view.plan;
-  if (assessment === undefined || task === undefined) throw new Error('Expected a plan');
+  if (assessment === undefined) throw new Error('Expected an entry');
   expect(entryMeta(assessment, TODAY, 'pl')).toBe('Pt 25 gru · za 5 dni · 40% oceny');
   expect(statusText(assessment, 'pl')).toBe('Krytyczne · 0% opanowane');
-  expect(taskTitle(task, subjects, 'en')).toBe('Learn: Motion');
-  expect(taskMeta(task, TODAY, 'en')).toBe('Physics · 15 min · Test, Fri 25 Dec');
   expect(dayLabel(agendaOf(draft.date, view), subjects, 'en')).toBe(
     'Friday, 25 December 2026. Physics: Test. Risk: Critical',
   );
