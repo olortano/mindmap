@@ -7,7 +7,7 @@ description: Drive the real mindmap desktop app with the network cut off and con
 
 Needs macOS 14 or newer with a logged-in desktop session, and `cargo` on PATH
 (`export PATH="$HOME/.cargo/bin:$PATH"`). It does not change the machine's network connection, ask
-for permissions or touch the real app's data. The app window opens 13 times and takes focus, so
+for permissions or touch the real app's data. The app window opens 15 times and takes focus, so
 do not type or click until the script ends. The Tutor runs save a made-up API key in the login
 keychain under `io.github.olortano.mindmap.verify`, borrow the clipboard to paste it and put the
 clipboard's text back, and delete the key at the end. The studio run does the same with a made-up
@@ -30,18 +30,21 @@ run and do not click the dialog.
    card is rated in a review session. Then an exercise: H shows hints but is only text in the answer
    field, a wrong answer stores the attempt with its flashcard and lowers the topic, the solution ends
    with the result, and an answer within the tolerance raises the topic. The script works out the result
-   and the mastery itself. Last the organizer: lines typed in Polish and English are read while they are
+   and the mastery itself. Last today, the assessments and the calendar: lines typed in Polish and English are read while they are
    typed and saved, a line that cannot be read gets an alert, Today and the risk bars match what the
    script works out from SQLite before and after a topic is rated, and the calendar follows the keys.
 2. **Restart**: choices and the state of every point are still there, and SQLite is unchanged. The
    exercise still shows that its flashcard waits, and deadlines and ticks are kept. Then an empty
-   install: Command+3 opens the Tutor, which is off with a calm card, and the organizer without
-   deadlines and the Tutor without a provider pass the layout checks.
+   install: a click on the Professor opens the Tutor, which is off with a calm card, and the views
+   without deadlines and the Tutor without a provider pass the layout checks.
 3. **Import** into an empty install: the exported file holds every row, a broken file is rejected,
    the preview writes nothing, and after confirming SQLite and a second export equal the originals.
 4. **Restart after import**, with the flashcard of the exercise moved a month back: it comes up for
    review with its solution and is rated. The same states again, cancelling the save dialog is harmless, the
-   shortcuts work and stay out of the search field, and the wheel pans and zooms the map.
+   shortcuts work and stay out of the search field, and the wheel pans and zooms the map. Then the shell:
+   the sidebar with its badges, `esc ×` and Back, the outline drawer, the full-screen map, the settings with
+   the System theme, the chat over every screen and its edges, the order of Escape, and one check for each
+   note of the design critique. Two more starts have a light and a dark system.
 5. **Layout** of every view at 960x640, 1280x800 and 1440x900, in both themes and languages:
    overflow, 44x44 targets, gaps and cut text on the map, 56px rating buttons, 8 countable segments in
    each risk bar, control borders, focus ring, bundled fonts.
@@ -60,10 +63,11 @@ run and do not click the dialog.
 7. **Tutor after a restart**: messages, the pinned topic, the quiz answers and the key status are
    kept. Then the Tutor's views pass the layout checks, with the Professor drawn in whole pixels of
    the 64x64 sprite on `bg-subtle` without a border, and Remove key deletes the keychain entry.
-8. **Material studio without a model**, on an empty install. Command+5 opens it with a calm card. A PDF
+8. **Material studio without a model**, on an empty install. The drop zone opens it with a calm card, and so does a file dropped on
+   another screen. A PDF
    is dropped and a PPTX, MD and TXT file are chosen in the open dialog, and a transcript is pasted.
    The page gets their text and names, but no path and no bytes. A set written by hand without
-   exercises passes 4 of 4 gates. F, Z and Command+5 typed in an input, a textarea, a select and
+   exercises passes 4 of 4 gates. F, Z and Command+2 typed in an input, a textarea, a select and
    editable text do nothing. With a cloud provider the notice names it, and nothing is sent.
 9. **Material studio with the mock model**. `scripts/intake-materials.ts` holds the material and the
    answers. A formula gives an exercise with a preview, a sentence copied three times blocks the set
@@ -88,9 +92,9 @@ The drag of a file and the native dialogs are not covered either.
 
 | Failure                                                                                                                 | Look at                                                                                                                        |
 | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `Timed out waiting for ... dataset.screen to be "subjects"`                                                             | The app did not open its data: `src/app/session.ts`, `src-tauri/src/database.rs`, the newest migration, the `sql:` permissions |
+| `Timed out waiting for ... dataset.screen to be "today"`                                                                | The app did not open its data: `src/app/session.ts`, `src-tauri/src/database.rs`, the newest migration, the `sql:` permissions |
 | `starter subjects ...`                                                                                                  | `src/kb/starter-subjects.ts`, `src/storage/subjects.ts`                                                                        |
-| `choosing ... changes the page`, `... is saved in SQLite`                                                               | `src/app/TopBar.tsx`, `src/i18n/`, `src/app/tokens.css`, `src/storage/settings.ts`                                             |
+| `choosing ... changes the page`, `... is saved in SQLite`                                                               | `src/app/DataScreen.tsx`, `src/app/theme.ts`, `src/i18n/`, `src/app/tokens.css`, `src/storage/settings.ts`                     |
 | `Cover keeps ...`, `the ratings of ...`, `rated points ...`, `every point pairs ...`                                    | `src/app/map-state.ts`, `src/domain/cards/`, `src/domain/progress/`, `src/storage/progress.ts`                                 |
 | `a card rated in a review session ...`, `the state of every point ...`                                                  | `src/app/app-state.ts`, `src/domain/cards/`, `src/storage/progress.ts`                                                         |
 | `practice starts ...`, `H shows ...`, `the solution ends ...`, `the verdict ...`                                        | `src/app/exercise-state.ts`, `src/app/ExerciseScreen.tsx`, `src/domain/exercises/task.ts`                                      |
@@ -104,9 +108,9 @@ The drag of a file and the native dialogs are not covered either.
 | `a broken file ...`, `the preview ...`, `the import ...`, `exporting again ...`                                         | `src/domain/snapshot/`, `src/storage/snapshot.ts`, `src/app/data-transfer.ts`                                                  |
 | `nothing overflows ...`, `every control ...`, `no control ...`, `Tab reaches ...`, `a mouse click ...`                  | `src/app/app.css`. The output names the view and the element                                                                   |
 | `points on the map keep 8px ...`                                                                                        | `src/layout/`, and the `.map-node` rules in `src/app/app.css`, which repeat its sizes                                          |
-| `Command+1 ...`, `Command+8 ...`, `the arrow keys ...`, `F shows ...`, `keys typed ...`, `... single-key shortcuts ...` | `src/app/shortcuts.ts`, and the app menu, which sees Command keys first                                                        |
+| `Command+1 ...`, `Command+3 ...`, `the arrow keys ...`, `F shows ...`, `keys typed ...`, `... single-key shortcuts ...` | `src/app/shortcuts.ts`, and the app menu, which sees Command keys first                                                        |
 | `bundled fonts cover Polish letters`                                                                                    | The `@fontsource` imports in `src/app/app.css`                                                                                 |
-| `Command+3 opens the Tutor ...`, `the thread, its topic ...`                                                            | `src/app/TutorScreen.tsx`, `src/app/tutor-state.ts`, `src/storage/tutor.ts`                                                    |
+| `a mouse click on the Professor ...`, `the thread, its topic ...`                                                       | `src/app/ChatPanel.tsx`, `src/app/Conversation.tsx`, `src/app/tutor-state.ts`, `src/storage/tutor.ts`                          |
 | `the provider chosen ...`, `a key without a known prefix ...`, `Remove key ...`, `Test connection ...`                  | `src/app/ProviderView.tsx`, `src/app/use-tutor.ts`, `src-tauri/src/keychain.rs`. The mock's request log is in memory only      |
 | `... topics ...`, `... pins that topic`, `Prościej ...`, `a term in an answer ...`                                      | `src/domain/tutor/`, `src/app/tutor-session.ts`, and `mockAnswer` in the script, which reads the prompt of `build-prompt.ts`   |
 | `... starts a quiz ...`, `a wrong quiz answer ...`, `a finished quiz ...`, `the Professor changes ...`                  | `src/domain/tutor/tutor-machine.ts`, `src/domain/tutor/quiz.ts`, `answerQuiz` in `src/app/tutor-session.ts`                    |
@@ -122,7 +126,7 @@ The drag of a file and the native dialogs are not covered either.
 | `Export JSON ...`, `the file brings the set ...`                                                                        | `studySetFile` in `src/app/intake-session.ts`, `src/domain/snapshot/`                                                          |
 | `before anything is sent ...`, `the approved sign-in ...`, `nothing that GitHub got ...`, `Disconnect ...`              | `src/app/intake-delivery.ts`, `src/app/IntakeGithub.tsx`, `src/github/`, `src/testing/fake-github.ts`                          |
 | `the link to ... may open in the browser`                                                                               | `opener:allow-open-url` in `src-tauri/capabilities/main.json`                                                                  |
-| `the Professor is drawn in whole pixels ...`                                                                            | `src/app/Professor.tsx` and the `.professor` rules in `src/app/app.css`                                                        |
+| `MM-04: one Professor is drawn 64x64 ...`                                                                               | `src/app/Professor.tsx` and the `.professor` rules in `src/app/app.css`                                                        |
 | `... went to the loopback mock ...`, `no request reached the loopback mock while offline`                               | The output names the method, host and path. Another process on port 47812 also breaks it                                       |
 | `Timed out waiting for [innerWidth, innerHeight] ...`                                                                   | `Resize` in `src-tauri/src/verify.rs`                                                                                          |
 | `no console errors`                                                                                                     | The message in the output. `CSP blocked` means the page tried to load something remote or inline                               |

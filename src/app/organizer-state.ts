@@ -45,6 +45,11 @@ export function startOrganizer(): OrganizerState {
   return { text: '', input: TYPING, day: null, view: 'month', message: null, removed: null };
 }
 
+/** What is typed stays. What was said about the last change belongs to the screen it was made on. */
+export function leaveOrganizer(state: OrganizerState): OrganizerState {
+  return { ...state, message: null, removed: null };
+}
+
 export function updateOrganizer(state: OrganizerState, action: OrganizerAction): OrganizerState {
   switch (action.type) {
     case 'choose-day':

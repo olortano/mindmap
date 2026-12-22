@@ -153,7 +153,8 @@ export function useIntake(state: AppState, dispatch: (action: AppAction) => void
     act({ type: 'replaced', by });
   }
 
-  const acceptsFile = isShown && isResting(work.run);
+  // The studio opens by itself for a file that was dropped on another screen.
+  const acceptsFile = ready !== null && isResting(work.run);
   const listeningFor = acceptsFile ? work.run : null;
   useEffect(() => {
     if (listeningFor === null) return;
@@ -170,14 +171,16 @@ export function useIntake(state: AppState, dispatch: (action: AppAction) => void
         }
         // Null is not a closed dialog here: a newer call has taken over.
         if (result === null) return;
-        if (isListening) act({ type: 'read-ended', result });
+        if (!isListening) return;
+        act({ type: 'read-ended', result });
+        dispatch({ type: 'go', section: 'intake', now: Date.now() });
       }
     };
     void listen();
     return () => {
       isListening = false;
     };
-  }, [listeningFor]);
+  }, [listeningFor, dispatch]);
 
   function chooseFile() {
     if (!isResting(work.run)) return;

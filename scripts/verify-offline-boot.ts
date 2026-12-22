@@ -1,8 +1,9 @@
 /**
  * Drives the real desktop app with the network cut off and checks what a user would see: the first
- * start, recalling a covered map, a review session, numeric exercises, the organizer, a restart,
- * moving all data to an empty install, the AI Tutor and the material studio against a local mock
- * model, a pull request against a mock GitHub, and the layout of every screen. Writes screenshots,
+ * start, recalling a covered map, a review session, numeric exercises, today's plan, the calendar and
+ * the assessments, a restart, moving all data to an empty install, the sidebar, the full-screen map
+ * and the chat in the corner, the AI Tutor and the material studio against a local mock model, a pull
+ * request against a mock GitHub, and the layout of every screen. Writes screenshots,
  * the steps of the study loop, the Tutor and the studio (walkthrough-*), the exported files and
  * report.json to artifacts/offline-boot/.
  * macOS only.
@@ -65,13 +66,13 @@ type Locale = (typeof LOCALES)[number];
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
 type Screen =
-  | 'subjects'
+  | 'today'
+  | 'calendar'
+  | 'assessments'
   | 'map'
   | 'study'
   | 'review'
   | 'exercise'
-  | 'tutor'
-  | 'organizer'
   | 'intake'
   | 'glossary'
   | 'data';
@@ -200,9 +201,9 @@ class App {
   stderr = '';
 
   /** `savePath` is what the user picks in the save dialog. With null they cancel it. */
-  constructor(savePath: string | null) {
+  constructor(savePath: string | null, args: readonly string[]) {
     const { MINDMAP_VERIFY_SAVE_PATH: _, ...env } = process.env;
-    this.process = spawn('/usr/bin/sandbox-exec', ['-p', NO_NETWORK, BINARY], {
+    this.process = spawn('/usr/bin/sandbox-exec', ['-p', NO_NETWORK, BINARY, ...args], {
       env: savePath === null ? env : { ...env, MINDMAP_VERIFY_SAVE_PATH: savePath },
     });
     this.process.stderr.on('data', (data) => {
@@ -256,21 +257,34 @@ class App {
   }
 }
 
+/**
+ * AppKit reads its defaults from the arguments too, so one start can have another system theme than
+ * the machine. It takes `Dark` for the first name, but not `Light`.
+ */
+const SYSTEM_THEME_ARGS = {
+  light: ['-NSRequiresAquaSystemAppearance', 'YES'],
+  dark: ['-AppleInterfaceStyle', 'Dark'],
+} satisfies Record<Theme, string[]>;
+/** AppKit's own remark about the first of them. */
+const FORCED_LIGHT_NOTE = /^.*\bNSRequiresAquaSystemAppearance=YES\n/m;
+
 /** Starts the app, runs `steps`, and checks that the whole run was free of errors. */
 async function runApp<T>(
   name: string,
   savePath: string | null,
   steps: (app: App) => Promise<T>,
+  args: readonly string[] = [],
 ): Promise<T> {
-  const app = new App(savePath);
+  const app = new App(savePath, args);
   try {
-    await app.waitForScreen('subjects');
+    await app.waitForScreen('today');
     const result = await steps(app);
     const errors = await app.evaluate<string[]>('window.__pageErrors');
     check(`${name}: no console errors`, errors.length === 0, JSON.stringify(errors));
     const exitCode = await app.quit();
     check(`${name}: app quits cleanly`, exitCode === 0, `exit ${exitCode}`);
-    check(`${name}: no Rust errors`, app.stderr === '', JSON.stringify(app.stderr));
+    const stderr = app.stderr.replace(FORCED_LIGHT_NOTE, '');
+    check(`${name}: no Rust errors`, stderr === '', JSON.stringify(stderr));
     return result;
   } finally {
     app.process.kill();
@@ -394,8 +408,27 @@ async function checkFirstStart(app: App): Promise<void> {
   );
 }
 
+const SYSTEM_THEME = "(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')";
+const APPLIED_THEME = 'document.documentElement.dataset.theme';
+const PRESSED_THEMES = `[...document.querySelectorAll('button[data-theme-choice][aria-pressed="true"]')]
+  .map((button) => button.dataset.themeChoice)`;
+
 /** Ends on the options the system did not suggest, so a restart can prove that they were saved. */
 async function checkChoices(app: App): Promise<void> {
+  const outside = await app.evaluate<number>(
+    "document.querySelectorAll('button[lang], button[data-theme-choice]').length",
+  );
+  await goTo(app, 'data');
+  const untouched = await app.evaluate<object>(
+    `({ pressed: ${PRESSED_THEMES}, follows: ${APPLIED_THEME} === ${SYSTEM_THEME} })`,
+  );
+  check(
+    'language and theme are chosen in the settings, and until then the theme follows the system',
+    outside === 0 &&
+      isDeepStrictEqual(untouched, { pressed: ['system'], follows: true }) &&
+      readSavedSetting('theme') === undefined,
+    `${outside} of the buttons on the first screen, ${JSON.stringify(untouched)}`,
+  );
   const texts = "document.body.innerText + getComputedStyle(document.querySelector('h1')).color";
   for (const { setting, options, button, applied } of CHOICES) {
     const suggested = await app.evaluate<string>(applied);
@@ -423,50 +456,131 @@ async function checkChoices(app: App): Promise<void> {
   }
 }
 
+/** Expects another theme than the system's to be chosen, and chooses it again at the end. */
+async function checkSystemChoice(app: App): Promise<void> {
+  await goTo(app, 'data');
+  const before = await app.evaluate<Theme>(APPLIED_THEME);
+  await choose(app, 'theme', 'system');
+  const pressed = await app.evaluate<string[]>(PRESSED_THEMES);
+  const after = await app.evaluate<Theme>(APPLIED_THEME);
+  check(
+    'System is a choice of its own, which is saved and takes the theme of the system',
+    before !== after && isDeepStrictEqual(pressed, ['system']),
+    `${before}, then ${after}, settings.theme = "${readSavedSetting('theme')}"`,
+  );
+  await choose(app, 'theme', before);
+}
+
 async function missingTexts(app: App, locale: string): Promise<string[]> {
   const catalog = readJson(join(PROJECT, `src/i18n/${locale}.json`));
   const page = await app.evaluate<string>('document.body.innerText');
   return [
-    catalog['subjects.title'],
+    ...(locale === 'pl'
+      ? ['Ustawienia', 'Dziś', 'Kalendarz', 'Zaliczenia']
+      : ['Settings', 'Today', 'Calendar']),
     catalog['theme.light'],
     catalog['theme.dark'],
+    catalog['data.exportTitle'],
     ...STARTER_SUBJECTS.map(({ title }) => (locale === 'pl' ? title.pl : title.en)),
   ].filter((text) => !page.includes(text));
 }
 
+/**
+ * Changes a setting unless it is in force already. That takes the settings screen, so this comes back
+ * to a screen with a row in the sidebar. Every other one is for the caller to open again.
+ */
 async function choose(app: App, setting: 'locale' | 'theme', option: string): Promise<void> {
   const choice = CHOICES.find((candidate) => candidate.setting === setting);
   if (choice === undefined) throw new Error(`No such choice: ${setting}`);
-  await app.click(choice.button(option));
-  await app.waitForValue(choice.applied, option);
+  const { applied, button } = choice;
+  const isInForce = `${applied} === ${option === 'system' ? SYSTEM_THEME : JSON.stringify(option)}`;
+  if (readSavedSetting(setting) === option && (await app.evaluate<boolean>(isInForce))) return;
+  const screen = await app.evaluate<Screen>(SCREEN);
+  await goTo(app, 'data');
+  await app.click(button(option));
+  await app.waitForValue(isInForce, true);
   await waitFor(
     `${setting} to be saved`,
     () => readSavedSetting(setting),
     (value) => value === option,
   );
+  if (isInSidebar(screen)) await goTo(app, screen);
 }
 
-type Section = Exclude<Screen, 'study' | 'exercise'>;
+const SCREEN = "document.querySelector('main')?.dataset.screen";
+/** The screens with a row of their own in the sidebar, and those behind the tabs of a subject. */
+const SIDEBAR_PLACES = ['today', 'calendar', 'assessments', 'intake', 'data'] as const;
+const COURSE_TABS = ['map', 'review', 'glossary'] as const;
+type SidebarPlace = (typeof SIDEBAR_PLACES)[number];
+type Place = SidebarPlace | (typeof COURSE_TABS)[number];
+const isInSidebar = (screen: Screen): screen is SidebarPlace =>
+  SIDEBAR_PLACES.some((place) => place === screen);
 
-async function goTo(app: App, section: Section): Promise<void> {
-  await app.click(`[data-action="go-${section}"]`);
-  await app.waitForScreen(section);
+/** A click on the active row closes it, so a place that is shown already is left alone. */
+async function goTo(app: App, place: Place): Promise<void> {
+  if ((await app.evaluate<Screen>(SCREEN)) === place) return;
+  await setFullScreen(app, false);
+  await app.click(
+    isInSidebar(place) ? `[data-action="go-${place}"]` : `[data-course-tab="${place}"]`,
+  );
+  await app.waitForScreen(place);
+}
+
+const FIRST_SUBJECT = 'button[data-subject-id]';
+const subjectRow = (subjectId: string) => `button[data-subject-id="${subjectId}"]`;
+
+/** Through today, because a click on the subject that is open would close it. */
+async function openSubject(app: App, subjectId?: string): Promise<void> {
+  await goTo(app, 'today');
+  await app.click(subjectId === undefined ? FIRST_SUBJECT : subjectRow(subjectId));
+  await app.waitForScreen('map');
+}
+
+const IS_FULL = "document.querySelector('main')?.dataset.full === 'true'";
+async function setFullScreen(app: App, isFull: boolean): Promise<void> {
+  if ((await app.evaluate<boolean>(IS_FULL)) === isFull) return;
+  await app.click('[data-action="full-screen"]');
+  await app.waitForValue(IS_FULL, isFull);
+}
+
+const HAS_OUTLINE = "document.querySelector('.outline-pane') !== null";
+async function setOutline(app: App, isOpen: boolean): Promise<void> {
+  if ((await app.evaluate<boolean>(HAS_OUTLINE)) === isOpen) return;
+  await app.click('[data-action="outline"]');
+  await app.waitForValue(HAS_OUTLINE, isOpen);
+}
+
+const CORNER = 'button[data-action="toggle-chat"]';
+const HAS_CHAT = "document.querySelector('[data-chat-panel]') !== null";
+async function setChat(app: App, isOpen: boolean): Promise<void> {
+  if ((await app.evaluate<boolean>(HAS_CHAT)) === isOpen) return;
+  // A chat that is writing to SQLite does not close.
+  await app.waitForValue(`${EXCHANGE} === 'saving'`, false);
+  await app.click(CORNER);
+  await app.waitForValue(HAS_CHAT, isOpen);
 }
 
 const MAP_READY = `document.querySelector('[data-canvas]')?.dataset.layout`;
 
-async function openMap(app: App): Promise<void> {
-  await goTo(app, 'subjects');
-  await app.click('button[data-subject-id]');
-  await app.waitForScreen('map');
+/** Ends on the whole map with its root selected, nothing covered and the outline closed. */
+async function openMap(app: App, subjectId?: string): Promise<void> {
+  await openSubject(app, subjectId);
   for (const toggle of ['cover', 'focus']) {
     await app.evaluate(
       `document.querySelector('[data-action="${toggle}"][aria-pressed="true"]')?.click()`,
     );
   }
+  await setOutline(app, true);
   await search(app, '');
   await app.waitForValue(MAP_READY, 'ready');
   await app.click('[role="treeitem"]');
+  await setOutline(app, false);
+}
+
+async function selectBranch(app: App): Promise<void> {
+  await setOutline(app, true);
+  await app.click('[role="treeitem"][aria-level="2"]');
+  await setOutline(app, false);
 }
 
 const search = (app: App, query: string) => typeInto(app, 'search', query);
@@ -498,7 +612,7 @@ async function openCover(app: App): Promise<void> {
 
 async function openTopic(app: App): Promise<void> {
   await openMap(app);
-  await app.click('[role="treeitem"][aria-level="2"]');
+  await selectBranch(app);
   await app.click('[data-action="read-topic"]');
   await app.waitForScreen('study');
   await app.evaluate(`document.querySelector('[data-action="reveal"]')?.click()`);
@@ -627,6 +741,7 @@ async function checkCover(app: App): Promise<ShownNode[]> {
 }
 
 async function checkNothingLeaks(app: App): Promise<void> {
+  await setOutline(app, true);
   const html = await app.evaluate<string>('document.body.innerHTML');
   const [subject] = STARTER_SUBJECTS;
   const labels = subject?.mindMap.nodes.slice(1).map(({ label }) => label.pl) ?? [];
@@ -635,6 +750,7 @@ async function checkNothingLeaks(app: App): Promise<void> {
     `${labels.length} labels`,
     labels.filter((label) => html.includes(label)),
   );
+  await setOutline(app, false);
 }
 
 async function checkReview(app: App): Promise<void> {
@@ -696,8 +812,7 @@ const ANSWER_FIELD = `document.querySelector('[data-action="answer"]')`;
 const SOLUTION_LINES = `[...document.querySelectorAll('[data-solution] li')].map((line) => line.innerText)`;
 
 async function openExercises(app: App): Promise<void> {
-  await goTo(app, 'subjects');
-  await app.click(`button[data-subject-id="${EXERCISE.subjectId}"]`);
+  await openSubject(app, EXERCISE.subjectId);
   await goTo(app, 'review');
   await app.click('[data-tab="exercise"]');
   await app.waitForScreen('exercise');
@@ -852,7 +967,9 @@ async function checkExercise(app: App): Promise<void> {
     right?.card_id === FLASHCARD && isReviewed(savedProgress(FLASHCARD), 2, startedAt),
     JSON.stringify(savedProgress(FLASHCARD)),
   );
-  const percent = await app.evaluate<string>("document.querySelector('[data-mastery]').innerText");
+  const percent = await app.evaluate<string>(
+    "document.querySelector('main [data-mastery]').innerText",
+  );
   check(
     'the page shows the saved mastery',
     percent.includes(`${Math.round((raised?.mastery ?? 0) * 100)}%`),
@@ -913,8 +1030,7 @@ function makeFlashcardDue(): void {
 
 async function checkFlashcard(app: App): Promise<void> {
   await applyLayout(app, WALKTHROUGH_LAYOUT);
-  await goTo(app, 'subjects');
-  await app.click(`button[data-subject-id="${EXERCISE.subjectId}"]`);
+  await openSubject(app, EXERCISE.subjectId);
   await goTo(app, 'review');
   const card = await app.evaluate<string>(
     "document.querySelector('[data-card-id]').dataset.cardId",
@@ -982,9 +1098,16 @@ const OPEN_ENTRY_IDS = `[...document.querySelectorAll('[data-entry-id]')]
   .filter((row) => row.closest('[data-completed]') === null).map((row) => row.dataset.entryId)`;
 const FOCUSED_DAY = 'document.activeElement?.dataset.day ?? null';
 
-async function openOrganizer(app: App): Promise<void> {
-  await goTo(app, 'subjects');
-  await goTo(app, 'organizer');
+/** What was typed and chosen before stays between the screens, so each starts from the same state. */
+async function openToday(app: App): Promise<void> {
+  await goTo(app, 'today');
+  await typeInto(app, 'quick-add', '');
+}
+
+async function openCalendar(app: App): Promise<void> {
+  await goTo(app, 'calendar');
+  await app.click('[data-calendar-view="month"]');
+  await app.click('[data-action="calendar-today"]');
 }
 
 async function addEntry(app: App, text: string, preview: string): Promise<EntryRow> {
@@ -1019,7 +1142,7 @@ async function checkQuickAdd(app: App): Promise<void> {
     `"${text}" shows "${pill}" and "${reading}"`,
   );
   check('the preview writes nothing', savedEntries().length === 0, 'no row in SQLite');
-  await photographStep(app, 'organizer-preview');
+  await photographStep(app, 'today-preview');
 
   const wrong = 'mikro kolokwium 31.02 10:00';
   await typeInto(app, 'quick-add', wrong);
@@ -1044,7 +1167,7 @@ async function checkQuickAdd(app: App): Promise<void> {
       savedEntries().length === 0,
     `"${wrong}": ${alert.text}`,
   );
-  await photographStep(app, 'organizer-error');
+  await photographStep(app, 'today-error');
 
   const before = Number(query(REVIEW_COUNT)[0]?.total);
   await typeInto(app, 'quick-add', '');
@@ -1113,6 +1236,10 @@ async function checkQuickAdd(app: App): Promise<void> {
       row: `, deadline, oddać esej, ${isoDay(inDays(120))}, , 15, 0`,
     },
   ];
+  await typeInto(app, 'quick-add', 'oddać');
+  for (const screen of ['calendar', 'assessments'] as const) await goTo(app, screen);
+  const kept = await app.evaluate<string>(`${QUICK_ADD_FIELD}.value`);
+  check('typed text goes along from today to the assessments', kept === 'oddać', `"${kept}"`);
   for (const other of others) {
     const row = await addEntry(app, other.text, other.preview);
     check(`"${other.text}" is saved in SQLite`, describeEntry(row) === other.row, other.row);
@@ -1139,7 +1266,7 @@ function topicMastery(subjectId: string | null): Map<string, number> | null {
   );
 }
 
-function expectedPlan(): { ids: string[]; described: string } {
+function expectedPlan(): { openCount: number; ids: string[]; described: string } {
   const tasks = new Map<string, { id: string; priority: number; moment: string }>();
   for (const entry of savedEntries().filter(isOpen)) {
     const mastery = topicMastery(entry.subject_id);
@@ -1169,6 +1296,7 @@ function expectedPlan(): { ids: string[]; described: string } {
   const open = ranked.filter(({ id }) => !ticked.has(id)).slice(0, 3 - done.length);
   const plan = [...open, ...done];
   return {
+    openCount: open.length,
     ids: plan.map(({ id }) => id),
     described: plan.map(({ id, priority }) => `${id} ${priority.toFixed(3)}`).join(', '),
   };
@@ -1176,7 +1304,21 @@ function expectedPlan(): { ids: string[]; described: string } {
 
 const RISK_LABELS = { high: '◆ Krytyczne', medium: '▲ Średnie', low: '✓ Niskie' } as const;
 
+/** An entry whose moment has passed carries no risk any more, only the word that it is overdue. */
+function riskOf(entry: EntryRow) {
+  const mastery = topicMastery(entry.subject_id);
+  const mean =
+    mastery && [...mastery.values()].reduce((sum, value) => sum + value, 0) / mastery.size;
+  const filled = Math.max(1, Math.ceil(8 * Math.sqrt(urgencyOf(entry) * (1 - (mean ?? 0.5)))));
+  const risk = filled > 4 ? 'high' : filled > 2 ? 'medium' : 'low';
+  return { id: entry.id, risk, filled, label: RISK_LABELS[risk], mean } as const;
+}
+
+const byMoment = (a: EntryRow, b: EntryRow) => momentOf(a).localeCompare(momentOf(b));
+
+/** Leaves the assessments open. */
 async function checkRisks(app: App): Promise<void> {
+  await goTo(app, 'assessments');
   const shown = await app.evaluate<
     { id: string; risk: string; filled: number; all: number; label: string }[]
   >(`[...document.querySelectorAll('[data-entry-id]')]
@@ -1188,17 +1330,7 @@ async function checkRisks(app: App): Promise<void> {
       all: row.querySelectorAll('[data-segment]').length,
       label: row.querySelector('[data-risk-label]').innerText,
     }))`);
-  const entries = savedEntries()
-    .filter(isOpen)
-    .sort((a, b) => momentOf(a).localeCompare(momentOf(b)));
-  const expected = entries.map((entry) => {
-    const mastery = topicMastery(entry.subject_id);
-    const mean =
-      mastery && [...mastery.values()].reduce((sum, value) => sum + value, 0) / mastery.size;
-    const filled = Math.max(1, Math.ceil(8 * Math.sqrt(urgencyOf(entry) * (1 - (mean ?? 0.5)))));
-    const risk = filled > 4 ? 'high' : filled > 2 ? 'medium' : 'low';
-    return { id: entry.id, risk, filled, label: RISK_LABELS[risk], mean } as const;
-  });
+  const expected = savedEntries().filter(isOpen).sort(byMoment).map(riskOf);
   const problems = expected.flatMap(({ id, risk, filled, label, mean }, index) => {
     const row = shown[index];
     const isRight =
@@ -1217,14 +1349,70 @@ async function checkRisks(app: App): Promise<void> {
   );
 }
 
+/** Overdue ones included. */
+const pressingEntries = () =>
+  savedEntries()
+    .filter((entry) => entry.is_completed === 0 && daysUntil(entry.due_date) <= 7)
+    .sort(byMoment);
+
+interface SubjectWarning {
+  readonly id: string;
+  readonly risk: string | null;
+  readonly glyph: string | null;
+  readonly label: string | null;
+}
+const SUBJECT_WARNINGS = `[...document.querySelectorAll('${FIRST_SUBJECT}')].map((row) => {
+  const mark = row.querySelector('[data-due-risk]');
+  return {
+    id: row.dataset.subjectId,
+    risk: mark?.dataset.dueRisk ?? null,
+    glyph: mark?.innerText.trim() ?? null,
+    label: mark?.closest('[aria-label]')?.ariaLabel ?? null,
+  };
+})`;
+
+/** Lists the subjects whose mark does not follow from what is due in SQLite. */
+function wrongWarnings(shown: readonly SubjectWarning[]): string[] {
+  const pressing = pressingEntries();
+  return shown.flatMap((row) => {
+    const due = pressing.filter(({ subject_id }) => subject_id === row.id);
+    const isHigh = due.some((entry) => isOpen(entry) && riskOf(entry).risk === 'high');
+    const risk = due.length === 0 ? null : isHigh ? 'high' : 'other';
+    const glyph = risk === null ? null : isHigh ? '◆' : '▲';
+    const isNamed = risk === null || (row.label ?? '').length > 3;
+    return row.risk === risk && row.glyph === glyph && isNamed
+      ? []
+      : [`expected ${risk} ${glyph}, got ${JSON.stringify(row)}`];
+  });
+}
+
+async function checkBadges(app: App, when: string): Promise<void> {
+  const badge = (name: string) =>
+    app.evaluate<string | null>(
+      `document.querySelector('[data-badge="${name}"]')?.innerText.match(/\\d+/)?.[0] ?? null`,
+    );
+  const shown = [await badge('today'), await badge('assessments')];
+  const expected = [expectedPlan().openCount, pressingEntries().length].map((count) =>
+    count === 0 ? null : String(count),
+  );
+  const warnings = await app.evaluate<SubjectWarning[]>(SUBJECT_WARNINGS);
+  const problems = wrongWarnings(warnings);
+  check(
+    `the sidebar counts open tasks and pressing assessments and marks their subjects ${when}`,
+    isDeepStrictEqual(shown, expected) && problems.length === 0,
+    problems.length > 0
+      ? problems.join(' | ')
+      : `${shown.join(' and ')}; ${warnings.map(({ id, glyph }) => `${id} ${glyph ?? 'unmarked'}`).join(', ')}`,
+  );
+}
+
 async function rateTopic(app: App, subjectId: string, topicId: string): Promise<void> {
   const subject = query(TABLES.subjects).find(({ id }) => id === subjectId);
   const nodes: { id: string; topicId?: string }[] = JSON.parse(String(subject?.content)).mindMap
     .nodes;
   const node = nodes.find((candidate) => candidate.topicId === topicId);
-  await goTo(app, 'subjects');
-  await app.click(`button[data-subject-id="${subjectId}"]`);
-  await app.waitForScreen('map');
+  await openSubject(app, subjectId);
+  await setOutline(app, true);
   await app.click(`[role="treeitem"][data-node-id="${node?.id}"]`);
   await app.click('[data-action="read-topic"]');
   await app.waitForScreen('study');
@@ -1236,16 +1424,18 @@ async function rateTopic(app: App, subjectId: string, topicId: string): Promise<
 
 async function checkPlan(app: App): Promise<void> {
   const first = expectedPlan();
+  await goTo(app, 'today');
   await app.waitForValue(PLAN_IDS, first.ids);
   check('Today ranks urgency times weight times need', true, first.described);
+  await photographStep(app, 'today-plan');
   await checkRisks(app);
-  await photographStep(app, 'organizer-plan');
+  await photographStep(app, 'assessments');
 
   const [, subjectId = '', topicId = ''] = /^topic:(.+)\/(.+)$/.exec(first.ids[0] ?? '') ?? [];
   const needBefore = 1 - (topicMastery(subjectId)?.get(topicId) ?? 0);
   await rateTopic(app, subjectId, topicId);
   const needAfter = 1 - (topicMastery(subjectId)?.get(topicId) ?? 0);
-  await goTo(app, 'organizer');
+  await goTo(app, 'today');
   const second = expectedPlan();
   await app.waitForValue(PLAN_IDS, second.ids);
   check(
@@ -1253,8 +1443,9 @@ async function checkPlan(app: App): Promise<void> {
     needAfter < needBefore && !isDeepStrictEqual(second.ids, first.ids),
     `need of ${topicId} ${needBefore.toFixed(3)} to ${needAfter.toFixed(3)}: ${second.described}`,
   );
+  await photographStep(app, 'today-reordered');
   await checkRisks(app);
-  await photographStep(app, 'organizer-reordered');
+  await goTo(app, 'today');
 
   const ticked = second.ids[0] ?? '';
   const box = `[data-task-id="${ticked}"] [data-action="check-task"]`;
@@ -1272,19 +1463,32 @@ async function checkPlan(app: App): Promise<void> {
     `${ticked}, with Space`,
   );
 
-  await app.send({ command: 'key', text: '7', code: 26, mod: true });
-  await app.waitForScreen('subjects');
-  await goTo(app, 'organizer');
-  check('Command+7 works while a checkbox has the focus', true, 'data-screen="subjects"');
+  await app.send(DIGITS[2]);
+  await app.waitForScreen('calendar');
+  await goTo(app, 'today');
+  check('Command+2 works while a checkbox has the focus', true, 'data-screen="calendar"');
 
   const opened = expectedPlan().ids[0] ?? '';
-  await app.click(`[data-task-id="${opened}"] [data-action="open-task"]`);
+  const openTask = `[data-task-id="${opened}"] [data-action="open-task"]`;
+  await typeInto(app, 'quick-add', 'oddać');
+  await app.click(openTask);
   await app.waitForScreen('study');
-  await photographStep(app, 'organizer-task');
+  await photographStep(app, 'today-task');
+  await app.click('[data-action="back"]');
+  await app.waitForScreen('today');
+  const kept = await app.evaluate<string>(`${QUICK_ADD_FIELD}.value`);
+  check(
+    'Back leads from a planned topic to today, where the typed text still is',
+    kept === 'oddać' && isDeepStrictEqual(expectedPlan().ids[0], opened),
+    `"${kept}", nothing ticked`,
+  );
+  await typeInto(app, 'quick-add', '');
+  await app.click(openTask);
+  await app.waitForScreen('study');
   await app.evaluate(`document.querySelector('[data-action="reveal"]')?.click()`);
   await app.waitForValue(RATINGS_SHOWN, true);
   await app.click('[data-rating="good"]');
-  await app.waitForScreen('organizer');
+  await app.waitForScreen('today');
   const third = expectedPlan();
   await app.waitForValue(PLAN_IDS, third.ids);
   const tickedIds = query(TABLES.checks).map(({ task_id }) => task_id);
@@ -1293,7 +1497,8 @@ async function checkPlan(app: App): Promise<void> {
     tickedIds.length === 2 && tickedIds.includes(opened),
     `${opened}, then ${third.described}`,
   );
-  await photographStep(app, 'organizer-ticked');
+  await checkBadges(app, 'after two ticks');
+  await photographStep(app, 'today-ticked');
 }
 
 async function checkEntryActions(app: App): Promise<void> {
@@ -1303,6 +1508,7 @@ async function checkEntryActions(app: App): Promise<void> {
   );
   if (credit === undefined || exam === undefined) throw new Error('A deadline is missing');
   const isCompleted = () => savedEntries().find(({ id }) => id === credit.id)?.is_completed;
+  await goTo(app, 'assessments');
   await app.evaluate(
     `document.querySelector('[data-entry-id="${credit.id}"] [data-action="complete-entry"]').focus()`,
   );
@@ -1310,8 +1516,10 @@ async function checkEntryActions(app: App): Promise<void> {
   await waitFor('the credit to be completed', isCompleted, (value) => value === 1);
   await app.waitForValue(`${OPEN_ENTRY_IDS}.includes('${credit.id}')`, false);
   await app.waitForValue('document.activeElement.tagName', 'H2');
+  await goTo(app, 'today');
   await app.waitForValue(PLAN_IDS, expectedPlan().ids);
   check('a completed deadline is saved and leaves the list and the plan', true, credit.id);
+  await goTo(app, 'assessments');
 
   const count = savedEntries().length;
   await app.evaluate(
@@ -1351,7 +1559,7 @@ function plusMonth(date: Date, months: number): Date {
 async function checkCalendar(app: App): Promise<void> {
   const today = inDays(0);
   const weekday = (date: Date) => (date.getDay() + 6) % 7;
-  await openOrganizer(app);
+  await openCalendar(app);
   await app.evaluate(`document.querySelector('[data-day="${isoDay(today)}"]').focus()`);
   let expected = today;
   const visited: string[] = [];
@@ -1404,7 +1612,7 @@ async function checkCalendar(app: App): Promise<void> {
       agenda.includes('Statystyka: Egzamin'),
     `${JSON.stringify(marks)} ${agenda.replace(/\s+/g, ' ')}`,
   );
-  await photographStep(app, 'organizer-calendar');
+  await photographStep(app, 'calendar');
 
   await app.click('[data-calendar-view="week"]');
   await app.waitForValue("document.querySelectorAll('[data-day]').length", 7);
@@ -1412,27 +1620,28 @@ async function checkCalendar(app: App): Promise<void> {
     "[...document.querySelectorAll('[data-day]')].map((day) => day.dataset.day)",
   );
   check('the week view shows the chosen week', week.includes(friday), week.join(', '));
-  await photographStep(app, 'organizer-week');
+  await photographStep(app, 'calendar-week');
 }
 
 async function checkOrganizer(app: App): Promise<void> {
   await applyLayout(app, WALKTHROUGH_LAYOUT);
-  await app.send({ command: 'key', text: '4', code: 21, mod: true });
-  await app.waitForScreen('organizer');
-  check('Command+4 opens the Organizer', true, 'data-screen="organizer"');
-  await photographStep(app, 'organizer-empty');
+  await goTo(app, 'today');
+  await checkBadges(app, 'without any deadline');
+  await photographStep(app, 'today-empty');
   await checkQuickAdd(app);
+  await checkBadges(app, 'after adding deadlines');
   await checkPlan(app);
   await checkEntryActions(app);
   await checkCalendar(app);
 }
 
 async function checkOrganizerAfterRestart(app: App, original: Database): Promise<void> {
-  await openOrganizer(app);
+  await goTo(app, 'today');
   await app.waitForValue(PLAN_IDS, expectedPlan().ids);
+  await photographStep(app, 'today-after-restart');
+  await checkRisks(app);
   const open = await app.evaluate<string[]>(OPEN_ENTRY_IDS);
   const saved = savedEntries().filter(isOpen);
-  await checkRisks(app);
   check(
     'deadlines, completion and ticks survive a restart',
     saved.length === 4 &&
@@ -1441,11 +1650,10 @@ async function checkOrganizerAfterRestart(app: App, original: Database): Promise
       isDeepStrictEqual(query(TABLES.checks), original.checks),
     `${saved.length} open and ${original.entries.length - saved.length} completed, plan ${expectedPlan().described}`,
   );
-  await photographStep(app, 'organizer-after-restart');
 }
 
 async function checkDueCards(app: App): Promise<void> {
-  await openOrganizer(app);
+  await openCalendar(app);
   const reviews = await app.evaluate<string>(
     `document.querySelector('[data-day="${isoDay(new Date())}"]').dataset.reviews`,
   );
@@ -1494,17 +1702,18 @@ const KEYS = {
   good: { command: 'key', text: '3', code: 20 },
   easy: { command: 'key', text: '4', code: 21 },
 } as const;
-/** In the order of the rail, starting from the second, so that every key changes the screen. */
-const SECTION_KEYS: readonly { section: Section; text: string; code: number }[] = [
-  { section: 'review', text: '2', code: 19 },
-  { section: 'tutor', text: '3', code: 20 },
-  { section: 'organizer', text: '4', code: 21 },
-  { section: 'intake', text: '5', code: 23 },
-  { section: 'glossary', text: '6', code: 22 },
-  { section: 'subjects', text: '7', code: 26 },
-  { section: 'data', text: '8', code: 28 },
-  { section: 'map', text: '1', code: 18 },
-];
+/** Command with a digit: the three views, then the first six subjects. */
+const DIGITS = {
+  1: { command: 'key', text: '1', code: 18, mod: true },
+  2: { command: 'key', text: '2', code: 19, mod: true },
+  3: { command: 'key', text: '3', code: 20, mod: true },
+  4: { command: 'key', text: '4', code: 21, mod: true },
+  5: { command: 'key', text: '5', code: 23, mod: true },
+  6: { command: 'key', text: '6', code: 22, mod: true },
+  7: { command: 'key', text: '7', code: 26, mod: true },
+  8: { command: 'key', text: '8', code: 28, mod: true },
+  9: { command: 'key', text: '9', code: 25, mod: true },
+} as const;
 
 const EXPORT_STATE = "document.querySelector('[data-export]')?.dataset.export";
 const IMPORT_STATE = "document.querySelector('[data-import]')?.dataset.import";
@@ -1635,7 +1844,7 @@ async function chooseFile(app: App, name: string, content: string): Promise<void
   await app.evaluate(`(() => {
     const transfer = new DataTransfer();
     transfer.items.add(new File([${JSON.stringify(content)}], ${JSON.stringify(name)}));
-    const input = document.querySelector('input[type="file"]');
+    const input = document.querySelector('main input[type="file"]');
     input.files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
@@ -1811,6 +2020,9 @@ const materialOf = (body: string): string => {
 /** Makes the mock think about one piece of material until it is told to go on. */
 let heldNotes: { readonly startsWith: string; readonly until: Promise<void> } | null = null;
 
+/** The same for a question to the Tutor. */
+let heldAnswer: Promise<void> | null = null;
+
 /** What a model would answer, worked out from the request alone: the same body, the same answer. */
 function mockAnswer(body: string): MockAnswer {
   if (body.includes(NOTES_TASK)) {
@@ -1882,6 +2094,7 @@ async function startMock(requests: MockRequest[]): Promise<HttpServer> {
       if (heldNotes !== null && body.includes(NOTES_TASK)) {
         if (materialOf(body).startsWith(heldNotes.startsWith)) await heldNotes.until;
       }
+      if (!body.includes(NOTES_TASK)) await heldAnswer;
       const message = { role: 'assistant', content: answer.content };
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ choices: [{ message, finish_reason: 'stop' }] }));
@@ -1996,7 +2209,6 @@ const QUESTIONS = {
     en: 'Why do prices in the shop go up in winter?',
   },
 } satisfies Record<string, LocalizedText>;
-const KEY_3 = { command: 'key', text: '3', code: 20, mod: true } as const;
 const PASTE = { command: 'key', text: 'v', code: 9, mod: true } as const;
 
 const TUTOR_STATUS = "document.querySelector('[data-tutor-status]')?.dataset.tutorStatus";
@@ -2032,20 +2244,12 @@ interface ShownMessage {
   readonly text: string;
 }
 
+/** A chat that was open keeps its view, so it is closed first. */
 async function openTutor(app: App, subjectId: string): Promise<void> {
-  await goTo(app, 'subjects');
-  await app.click(`button[data-subject-id="${subjectId}"]`);
-  await app.waitForScreen('map');
-  await goTo(app, 'tutor');
-}
-
-/** Opens the Tutor of a subject with the real Command+3. */
-async function pressTutorKey(app: App, subjectId: string): Promise<void> {
-  await goTo(app, 'subjects');
-  await app.click(`button[data-subject-id="${subjectId}"]`);
-  await app.waitForScreen('map');
-  await app.send(KEY_3);
-  await app.waitForScreen('tutor');
+  await setChat(app, false);
+  await openSubject(app, subjectId);
+  await setChat(app, true);
+  await app.waitForValue(TUTOR_VIEW, 'chat');
 }
 
 async function sendQuestion(app: App, text: string): Promise<void> {
@@ -2091,7 +2295,7 @@ async function checkTutor(
   const singleKeys = await app.evaluate<string>(
     `document.querySelector('[data-single-keys="true"]').ariaPressed`,
   );
-  await pressTutorKey(app, TUTOR_SUBJECT);
+  await openTutor(app, TUTOR_SUBJECT);
   const moods = [await app.evaluate<string>(MOOD)];
   const seeMood = async (mood: string) => {
     await app.waitForValue(MOOD, mood);
@@ -2111,9 +2315,31 @@ async function checkTutor(
   );
   await checkPastedKey(app, key, mock);
   await openTutor(app, FALLBACK_SUBJECT);
-  await askTutor(app, QUESTIONS.elsewhere.pl);
+  await checkAnswerElsewhere(app);
   await app.waitForValue(CHIP_KIND, 'fallback');
   await checkTutorExport(app, key, exportPath);
+}
+
+/** Asks on the map and leaves it before the model has answered. */
+async function checkAnswerElsewhere(app: App): Promise<void> {
+  const count = await app.evaluate<number>(MESSAGE_COUNT);
+  let release = () => {};
+  heldAnswer = new Promise((resolve) => {
+    release = resolve;
+  });
+  await sendQuestion(app, QUESTIONS.elsewhere.pl);
+  await app.waitForValue(EXCHANGE, 'asking');
+  await goTo(app, 'calendar');
+  const waiting = await app.evaluate<string>(EXCHANGE);
+  heldAnswer = null;
+  release();
+  await app.waitForValue(`${MESSAGE_COUNT} === ${count + 2} && ${EXCHANGE} === 'idle'`, true);
+  const screen = await app.evaluate<string>(SCREEN);
+  check(
+    'an answer still arrives after the student has gone to another screen',
+    waiting === 'asking' && screen === 'calendar',
+    `asked on the map, answered on ${screen}`,
+  );
 }
 
 async function checkProviderSettings(app: App, key: string, mock: MockRequest[]): Promise<void> {
@@ -2169,7 +2395,7 @@ async function checkProviderSettings(app: App, key: string, mock: MockRequest[])
   );
 }
 
-/** Bare shortcuts stay off in both text fields of the Tutor. */
+/** Bare shortcuts stay off in both text fields of the Tutor, though they act on the map below it. */
 async function checkTypingGuard(app: App, singleKeys: string): Promise<void> {
   const progress = query(TABLES.progress);
   const typed = [KEYS.again, KEYS.hard, KEYS.good, KEYS.easy, KEYS.f, KEYS.z, KEYS.h, KEYS.space];
@@ -2191,12 +2417,34 @@ async function checkTypingGuard(app: App, singleKeys: string): Promise<void> {
     await typeInto(app, action, '');
   }
   await app.waitForValue(TUTOR_STATUS, 'ready');
+  // A click with the real mouse gives the focus to no button in WebKit.
+  for (const target of ['[data-action="send-question"]', '.chat-title']) {
+    await clickAt(app, target);
+    for (const key of [KEYS.f, KEYS.z]) await pressAndSettle(app, key);
+    const isInChat = await app.evaluate<boolean>(
+      "document.activeElement.closest('[data-chat-panel]') !== null",
+    );
+    places.push(`${target} ${isInChat ? 'keeps' : 'loses'} the focus in the chat`);
+    if ((await app.evaluate<number>(COVERED_COUNT)) > 0)
+      places.push(`Z after ${target} covers the map`);
+  }
+  const covered = await app.evaluate<number>(COVERED_COUNT);
+  const isBranch = await app.evaluate<string>(
+    `document.querySelector('[data-action="focus"]').ariaPressed`,
+  );
   check(
-    'keys typed into the API key and the question are only text',
+    'keys typed into the API key, the question or a clicked chat never reach the map',
     singleKeys === 'true' &&
-      isDeepStrictEqual(places, ['tutor/provider', 'tutor/chat']) &&
+      isDeepStrictEqual(places, [
+        'map/provider',
+        'map/chat',
+        '[data-action="send-question"] keeps the focus in the chat',
+        '.chat-title keeps the focus in the chat',
+      ]) &&
+      covered === 0 &&
+      isBranch === 'false' &&
       isDeepStrictEqual(query(TABLES.progress), progress),
-    `single-key shortcuts on, "1234fzh " in both fields, ${places.join(' and ')}, 0 new reviews`,
+    `single-key shortcuts on, "1234fzh " in both fields, ${places.join(' and ')}, the map as before, 0 new reviews`,
   );
 }
 
@@ -2434,7 +2682,7 @@ async function checkTutorExport(app: App, key: string, path: string): Promise<vo
 
 async function checkTutorAfterRestart(app: App, saved: Database): Promise<void> {
   await applyLayout(app, WALKTHROUGH_LAYOUT);
-  await pressTutorKey(app, TUTOR_SUBJECT);
+  await openTutor(app, TUTOR_SUBJECT);
   await app.waitForValue(QUIZ_POSITION, 'done');
   const thread = saved.threads.find(({ subject_id }) => subject_id === TUTOR_SUBJECT);
   const expected = saved.messages
@@ -2474,7 +2722,10 @@ async function checkRemoveKey(app: App): Promise<void> {
 
 /** Without a provider the Tutor is off, and says so calmly. */
 async function checkTutorOff(app: App): Promise<void> {
-  await pressTutorKey(app, TUTOR_SUBJECT);
+  await setChat(app, false);
+  await openSubject(app, TUTOR_SUBJECT);
+  await clickAt(app, CORNER);
+  await app.waitForValue(HAS_CHAT, true);
   const shown = await app.evaluate<{
     status: string;
     card: string | null;
@@ -2489,7 +2740,7 @@ async function checkTutorOff(app: App): Promise<void> {
     canAsk: ${QUESTION_FIELD} !== null,
   })`);
   check(
-    'Command+3 opens the Tutor, which is off and calm without a provider',
+    'a mouse click on the Professor opens the Tutor, which is off and calm without a provider',
     isDeepStrictEqual(shown, {
       status: 'off',
       card: 'off',
@@ -2540,12 +2791,17 @@ const TUTOR_VIEWS: readonly View[] = [
     },
   },
   {
-    name: 'tutor-chat',
+    name: 'map-chat',
     open: async (app) => {
       await openTutor(app, TUTOR_SUBJECT);
       const locale = await app.evaluate<Locale>('document.documentElement.lang');
       await askTutor(app, QUESTIONS.matched[locale]);
       await app.waitForValue(CHIP_KIND, 'related');
+    },
+  },
+  {
+    name: 'tutor-term',
+    open: async (app) => {
       await app.click(`${LAST_MESSAGE} [data-term-chip]`);
       await app.waitForValue("document.querySelector('[data-term-popover]') !== null", true);
     },
@@ -2598,7 +2854,8 @@ const INSTALL_AUDIT = `(() => {
     [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [role="treeitem"]')]
       .map(toTarget)
       .filter(isVisible);
-  const tabStops = () => controls().filter((element) => element.tabIndex >= 0 || element.localName === 'label');
+  const tabStops = () => controls().filter((element) =>
+    (element.tabIndex >= 0 || element.localName === 'label') && !element.matches(':disabled'));
   const isOnCanvas = (element) => element.closest('[data-canvas]') !== null;
   const points = () => [...document.querySelectorAll('[data-map-node]')];
   const areTooClose = (a, b) => {
@@ -2663,22 +2920,132 @@ const INSTALL_AUDIT = `(() => {
     );
   };
   const SIDES = ['top', 'right', 'bottom', 'left'];
-  /** MM-04: whole pixels of the 64x64 sprite, on bg-subtle, framed by the sprite alone. */
-  const professorProblems = (image) => {
-    const { width, height } = image.getBoundingClientRect();
-    const scale = width / 64;
+  const isNear = (value, expected) => Math.abs(value - expected) < 0.51;
+  const hasEdge = (element, width) => {
+    const style = getComputedStyle(element);
+    const line = \`\${width}px solid \${resolveColor('--osa-border-default')}\`;
+    return SIDES.every((side) =>
+      ['width', 'style', 'color'].map((name) => style.getPropertyValue(\`border-\${side}-\${name}\`)).join(' ') === line);
+  };
+  const corner = () => document.querySelector('button[data-action="toggle-chat"]');
+  const chat = () => document.querySelector('[data-chat-panel]');
+  /** MM-04: every pixel of the 64x64 sprite as one CSS pixel, on bg-subtle, framed by nothing else. */
+  const professorProblems = () => {
+    const images = [...document.querySelectorAll('img[data-professor]')];
+    if (images.length !== 1) return [\`\${images.length} portraits instead of one\`];
+    const [image] = images;
+    const { x, y, width, height } = image.getBoundingClientRect();
     const drawn = getComputedStyle(image);
-    const frame = getComputedStyle(image.parentElement);
+    const button = image.parentElement;
+    const box = button.getBoundingClientRect();
+    const frame = getComputedStyle(button);
     return [
       image.naturalWidth === 64 && image.naturalHeight === 64 ? '' : \`natural size \${image.naturalWidth}x\${image.naturalHeight}\`,
-      width === height && scale >= 1 && Number.isInteger(scale) && Number.isInteger(scale * devicePixelRatio)
-        ? '' : \`drawn at \${width}x\${height}\`,
+      width === 64 && height === 64 ? '' : \`drawn at \${width}x\${height}\`,
+      [x, y].every((edge) => Number.isInteger(edge * devicePixelRatio)) ? '' : \`between the pixels at \${x}, \${y}\`,
       drawn.imageRendering === (CSS.supports('image-rendering', 'pixelated') ? 'pixelated' : 'crisp-edges') ? '' : \`image-rendering \${drawn.imageRendering}\`,
       drawn.display === 'block' ? '' : \`display \${drawn.display}\`,
+      button === corner() ? '' : 'not directly in the corner button',
+      box.width === 80 && box.height === 80 ? '' : \`a button of \${box.width}x\${box.height}\`,
       SIDES.every((side) => frame.getPropertyValue(\`border-\${side}-width\`) === '0px') ? '' : 'a border',
       SIDES.every((side) => frame.getPropertyValue(\`padding-\${side}\`) === '8px') ? '' : 'padding not 8px',
       frame.backgroundColor === resolveColor('--osa-bg-subtle') ? '' : \`background \${frame.backgroundColor}\`,
     ].filter(Boolean).map((problem) => \`Professor \${image.dataset.professor}: \${problem}\`);
+  };
+  const isInside = (inner, outer) =>
+    inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5 &&
+    inner.top >= outer.top - 0.5 && inner.bottom <= outer.bottom + 0.5;
+  const areOverlapping = (a, b) =>
+    a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  const isOnTop = (element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  };
+  const viewport = () => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+  const cornerProblems = () => {
+    const button = corner();
+    if (button === null || !isVisible(button)) return ['no button in the corner'];
+    const box = button.getBoundingClientRect();
+    return [
+      isInside(box, viewport()) && isOnTop(button) ? '' : 'the Professor is out of view or covered',
+      isNear(innerHeight - box.bottom, 0) && isNear(innerWidth - box.right, 22)
+        ? '' : \`the Professor is \${innerHeight - box.bottom}px from the bottom and \${innerWidth - box.right}px from the right\`,
+    ].filter(Boolean);
+  };
+  const scrollers = (panel) =>
+    [panel, ...panel.querySelectorAll('*')].filter((element) =>
+      element.localName !== 'textarea' && element.scrollHeight > element.clientHeight + 1 &&
+      ['auto', 'scroll'].includes(getComputedStyle(element).overflowY));
+  /** Ends with the newest message in view. */
+  const chatProblems = () => {
+    const panel = chat();
+    if (panel === null) return [];
+    const box = panel.getBoundingClientRect();
+    const composer = ['tutor-question', 'send-question']
+      .map((action) => panel.querySelector(\`[data-action="\${action}"]\`))
+      .filter((element) => element !== null);
+    const lost = ['start', 'end'].flatMap((place) => {
+      for (const element of scrollers(panel)) {
+        element.scrollTo({ top: place === 'end' ? element.scrollHeight : 0, behavior: 'instant' });
+      }
+      return composer
+        .filter((element) => !isInside(element.getBoundingClientRect(), box))
+        .map((element) => \`\${element.dataset.action} is out of view at the \${place} of the thread\`);
+    });
+    return [
+      ...lost,
+      isInside(box, viewport()) ? '' : 'the chat is partly out of the window',
+      isNear(innerHeight - box.bottom, 88) ? '' : \`the chat ends \${innerHeight - box.bottom}px above the bottom\`,
+      box.width <= Math.min(380, innerWidth - 32) + 0.5 && box.height <= innerHeight - 112 + 0.5
+        ? '' : \`the chat is \${box.width}x\${box.height}\`,
+      areOverlapping(box, corner().getBoundingClientRect()) ? 'the chat covers the Professor' : '',
+    ].filter(Boolean);
+  };
+  const panelProblems = () => {
+    const panel = chat();
+    if (panel === null) return [];
+    const { backgroundColor } = getComputedStyle(panel);
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    return [
+      hasEdge(panel, 1) ? '' : 'the edge is not 1px in border-default',
+      !isDark || backgroundColor === resolveColor('--osa-bg-subtle') ? '' : \`background \${backgroundColor}\`,
+    ].filter(Boolean);
+  };
+  const detailsProblems = () => {
+    if (document.querySelector('main').dataset.screen !== 'map') return [];
+    const details = document.querySelector('.details');
+    if (details === null || !isVisible(details)) return ['the map shows no details'];
+    const box = details.getBoundingClientRect();
+    return [
+      ...[corner(), chat()].filter((over) => over !== null && areOverlapping(box, over.getBoundingClientRect()))
+        .map((over) => \`the details lie under \${over === chat() ? 'the chat' : 'the Professor'}\`),
+      isInside(box, viewport()) ? '' : 'the details are partly out of the window',
+      box.width >= 240 ? '' : \`the details are \${box.width}px wide\`,
+      ...[...details.querySelectorAll('button')].filter((button) => {
+        const { left, right } = button.getBoundingClientRect();
+        return left < box.left || right > box.right;
+      }).map((button) => \`\${describe(button)} sticks out of the details\`),
+    ].filter(Boolean);
+  };
+  const hasOwnText = (element) =>
+    [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim() !== '');
+  const opacityOf = (element) =>
+    element === null ? 1 : Number(getComputedStyle(element).opacity) * opacityOf(element.parentElement);
+  const textsIn = (root) =>
+    [...root.querySelectorAll('*')].filter((element) => {
+      const { width, height } = element.getBoundingClientRect();
+      return hasOwnText(element) && isVisible(element) && width > 1 && height > 1;
+    });
+  const fadedTexts = () =>
+    textsIn(document.body)
+      .filter((element) => element.closest(':disabled, [aria-disabled="true"]') === null && opacityOf(element) < 0.999)
+      .map((element) => \`opacity \${opacityOf(element)} on \${describe(element)}\`);
+  const calendarProblems = () => {
+    const main = document.querySelector('main');
+    if (main.dataset.screen !== 'calendar' || innerWidth < 1280) return [];
+    return [main, document.documentElement]
+      .filter((element) => element.scrollHeight > element.clientHeight + 1)
+      .map((element) => \`\${element.localName} is \${element.scrollHeight - element.clientHeight}px too high\`);
   };
   const hasFocusRing = (element) => {
     const { outlineStyle, outlineWidth, outlineOffset, outlineColor } = getComputedStyle(element);
@@ -2706,12 +3073,55 @@ const INSTALL_AUDIT = `(() => {
       ],
       ratings: ratingProblems(),
       risks: riskProblems(),
-      dimmed: [...document.querySelectorAll('button[aria-disabled="true"]')]
+      dimmed: [...document.querySelectorAll('button[aria-disabled="true"], button:disabled')]
         .filter((button) => getComputedStyle(button).opacity !== '0.48')
         .map(describe),
-      professor: [...document.querySelectorAll('img[data-professor]')].flatMap(professorProblems),
-      portraits: document.querySelectorAll('img[data-professor]').length,
+      professor: professorProblems(),
+      panel: panelProblems(),
+      details: detailsProblems(),
+      faded: fadedTexts(),
+      calendar: calendarProblems(),
+      corner: [...cornerProblems(), ...chatProblems()],
     }),
+    detailsProblems,
+    chatProblems,
+    hasOverflow: () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    isShown: (selector) => [...document.querySelectorAll(selector)].some(isVisible),
+    scrolledThread: () => chat() !== null && scrollers(chat()).length > 0,
+    /** What of these the chat covers. */
+    underChat: (selectors) => {
+      const box = chat().getBoundingClientRect();
+      return selectors.filter((selector) =>
+        [...document.querySelectorAll(selector)].some((element) => areOverlapping(box, element.getBoundingClientRect())));
+    },
+    /** MM-05: each of these is on the screen and at least 44x44. */
+    targetProblems: (selectors) =>
+      selectors.flatMap((selector) => {
+        const targets = [...document.querySelectorAll(selector)].map(toTarget).filter(isVisible);
+        return targets.length === 0 ? [\`\${selector} is missing\`] : targets.filter(isTooSmall).map(describe);
+      }),
+    /** MM-01: rings that are there although nothing has the focus. */
+    restingRings: () => {
+      const ring = resolveColor('--osa-focus-ring');
+      return [...document.body.querySelectorAll('*')].filter((element) => {
+        const style = getComputedStyle(element);
+        return isVisible(element) && (style.outlineStyle !== 'none' || style.boxShadow.includes(ring) ||
+          SIDES.some((side) => style.getPropertyValue(\`border-\${side}-style\`) !== 'none' &&
+            style.getPropertyValue(\`border-\${side}-color\`) === ring));
+      }).map(describe);
+    },
+    /** Text that is done or a source: quiet by its color alone. */
+    quietTextProblems: (selector) => {
+      const rows = [...document.querySelectorAll(selector)];
+      if (rows.length === 0) return [\`no \${selector}\`];
+      const secondary = resolveColor('--osa-text-secondary');
+      return rows.flatMap((row) => [...(hasOwnText(row) ? [row] : []), ...textsIn(row)])
+        .filter((element) => element.closest('[data-reason], [data-action="remove-entry"]') === null)
+        .filter((element) => opacityOf(element) !== 1 || getComputedStyle(element).color !== secondary)
+        .map((element) => \`opacity \${opacityOf(element)} and \${getComputedStyle(element).color} on \${describe(element)}\`);
+    },
+    /** For the edges of the chat, which are thinner than a target has to be. */
+    hasRing: () => hasFocusRing(document.activeElement),
     focusedControl: () => tabStops().indexOf(toTarget(document.activeElement)),
     controlCount: () => tabStops().length,
     describeControl: (index) => describe(tabStops()[index]),
@@ -2723,44 +3133,25 @@ const INSTALL_AUDIT = `(() => {
       [...document.querySelectorAll('*')]
         .filter((element) => isVisible(element) && getComputedStyle(element).outlineStyle !== 'none')
         .map(describe),
-    /** Scrolls the screen to the newest message and lists what of the side column is out of view. */
-    sideOutOfView: (whole) => {
-      const main = document.querySelector('main');
-      main.scrollTo({ top: main.scrollHeight, behavior: 'instant' });
-      const side = document.querySelector('.tutor-side');
-      const clips = [main, side].map((element) => element.getBoundingClientRect());
-      const isInView = (element) => {
-        const { top, bottom } = element.getBoundingClientRect();
-        return clips.every((clip) => top >= clip.top - 0.5 && bottom <= clip.bottom + 0.5);
-      };
-      const pinned = document.querySelector('[data-pinned-topic]');
-      return {
-        scrolled: main.scrollTop > 0,
-        problems: [
-          isInView(document.querySelector('img[data-professor]')) ? '' : 'the Professor',
-          !whole || pinned === null || isInView(pinned) ? '' : 'the pinned topic',
-          !whole || side.scrollHeight <= side.clientHeight + 1 ? '' : 'the side column scrolls by itself',
-        ].filter(Boolean),
-      };
-    },
-    centerOf: (selector) => {
-      const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
-      return { x: x + width / 2, y: y + height / 2 };
-    },
   };
 })()`;
 
-interface PageProblems {
-  readonly overflow: string[];
-  readonly small: string[];
-  readonly faint: string[];
-  readonly map: string[];
-  readonly ratings: string[];
-  readonly risks: string[];
-  readonly dimmed: string[];
-  readonly professor: string[];
-  readonly portraits: number;
-}
+const PROBLEM_KINDS = [
+  'overflow',
+  'small',
+  'faint',
+  'map',
+  'ratings',
+  'risks',
+  'dimmed',
+  'faded',
+  'professor',
+  'corner',
+  'panel',
+  'details',
+  'calendar',
+] as const;
+type PageProblems = Record<(typeof PROBLEM_KINDS)[number], string[]>;
 
 async function openFreshExercise(app: App): Promise<void> {
   await openFirstExercise(app);
@@ -2773,24 +3164,50 @@ interface View {
 }
 
 async function typeLine(app: App, lines: Record<Locale, string>): Promise<void> {
-  await openOrganizer(app);
+  await openToday(app);
   const locale = await app.evaluate<Locale>('document.documentElement.lang');
   await typeInto(app, 'quick-add', lines[locale]);
 }
 
 const EMPTY_VIEWS: readonly View[] = [
-  { name: 'organizer-empty', open: openOrganizer },
+  { name: 'today-empty', open: openToday },
+  { name: 'calendar-empty', open: openCalendar },
+  { name: 'assessments-empty', open: (app) => goTo(app, 'assessments') },
   { name: 'tutor-off', open: (app) => openTutor(app, TUTOR_SUBJECT) },
 ];
 
 const VIEWS: readonly View[] = [
-  { name: 'subjects', open: (app) => goTo(app, 'subjects') },
-  { name: 'map', open: openMap },
+  { name: 'today', open: openToday },
+  { name: 'calendar', open: openCalendar },
+  { name: 'assessments', open: (app) => goTo(app, 'assessments') },
+  { name: 'map', open: (app) => openMap(app) },
+  {
+    name: 'map-outline',
+    open: async (app) => {
+      await openMap(app);
+      await setOutline(app, true);
+    },
+  },
+  {
+    name: 'map-full',
+    open: async (app) => {
+      await openMap(app);
+      await setFullScreen(app, true);
+    },
+  },
+  {
+    name: 'map-full-outline',
+    open: async (app) => {
+      await openMap(app);
+      await setFullScreen(app, true);
+      await setOutline(app, true);
+    },
+  },
   {
     name: 'map-branch',
     open: async (app) => {
       await openMap(app);
-      await app.click('[role="treeitem"][aria-level="2"]');
+      await selectBranch(app);
       await app.click('[data-action="focus"]');
       await app.waitForValue(MAP_READY, 'ready');
     },
@@ -2799,11 +3216,18 @@ const VIEWS: readonly View[] = [
     name: 'search',
     open: async (app) => {
       await openMap(app);
+      await setOutline(app, true);
       await search(app, 'p');
       await app.waitForValue("document.querySelector('[data-hit-node]') !== null", true);
     },
   },
-  { name: 'cover', open: openCover },
+  {
+    name: 'cover',
+    open: async (app) => {
+      await openCover(app);
+      await setOutline(app, true);
+    },
+  },
   {
     name: 'cover-rating',
     open: async (app) => {
@@ -2816,7 +3240,7 @@ const VIEWS: readonly View[] = [
   {
     name: 'review',
     open: async (app) => {
-      await goTo(app, 'subjects');
+      await openSubject(app);
       await goTo(app, 'review');
       await app.click('[data-action="reveal"]');
       await app.waitForValue(RATINGS_SHOWN, true);
@@ -2854,16 +3278,15 @@ const VIEWS: readonly View[] = [
       await sendAnswer(app, (await equilibriumPrice(app)).toFixed(2), 'correct');
     },
   },
-  { name: 'organizer', open: openOrganizer },
   {
-    name: 'organizer-preview',
+    name: 'today-preview',
     open: async (app) => {
       await typeLine(app, { pl: 'mikro kolokwium pt 10:00', en: 'stats exam Fri 14:30' });
       await app.waitForValue(`${PREVIEW} !== null`, true);
     },
   },
   {
-    name: 'organizer-error',
+    name: 'today-error',
     open: async (app) => {
       await typeLine(app, { pl: 'mikro kolokwium 31.02 10:00', en: 'stats exam 31 Feb 14:30' });
       await app.click('[data-action="add-entry"]');
@@ -2871,17 +3294,17 @@ const VIEWS: readonly View[] = [
     },
   },
   {
-    name: 'organizer-risk',
+    name: 'assessments-risk',
     open: async (app) => {
-      await openOrganizer(app);
+      await goTo(app, 'assessments');
       await app.evaluate(`[...document.querySelectorAll('[data-segments]')].at(-1)
         .scrollIntoView({ block: 'center' })`);
     },
   },
   {
-    name: 'organizer-week',
+    name: 'calendar-week',
     open: async (app) => {
-      await openOrganizer(app);
+      await openCalendar(app);
       await app.click('[data-calendar-view="week"]');
       await app.waitForValue("document.querySelectorAll('[data-day]').length", 7);
       const friday = `document.querySelector('[data-day="${isoDay(nextFriday('14:30'))}"]') !== null`;
@@ -2892,11 +3315,17 @@ const VIEWS: readonly View[] = [
       );
     },
   },
-  { name: 'glossary', open: (app) => goTo(app, 'glossary') },
+  {
+    name: 'glossary',
+    open: async (app) => {
+      await openSubject(app);
+      await goTo(app, 'glossary');
+    },
+  },
   {
     name: 'data',
     open: async (app) => {
-      await goTo(app, 'subjects');
+      await goTo(app, 'today');
       await goTo(app, 'data');
     },
   },
@@ -2908,26 +3337,54 @@ const VIEWS: readonly View[] = [
       await app.waitForValue(IMPORT_STATE, 'ready');
     },
   },
+  {
+    name: 'map-outline-chat',
+    open: async (app) => {
+      await openMap(app);
+      await setOutline(app, true);
+      await setChat(app, true);
+    },
+  },
+  {
+    name: 'map-branch-chat',
+    open: async (app) => {
+      await openMap(app);
+      await selectBranch(app);
+      await setChat(app, true);
+    },
+  },
+  {
+    name: 'today-chat',
+    open: async (app) => {
+      await openToday(app);
+      await setChat(app, true);
+    },
+  },
 ];
 
 async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''): Promise<void> {
-  const problems = {
-    overflow: [] as string[],
-    small: [] as string[],
-    faint: [] as string[],
-    map: [] as string[],
-    ratings: [] as string[],
-    risks: [] as string[],
-    dimmed: [] as string[],
-    professor: [] as string[],
-    side: [] as string[],
-    ring: [] as string[],
-    screenshots: [] as string[],
+  const problems: PageProblems = {
+    overflow: [],
+    small: [],
+    faint: [],
+    map: [],
+    ratings: [],
+    risks: [],
+    dimmed: [],
+    faded: [],
+    professor: [],
+    corner: [],
+    panel: [],
+    details: [],
+    calendar: [],
   };
+  const ring: string[] = [];
+  const wrongSizes: string[] = [];
   let screenshots = 0;
   let focusStops = 0;
-  let portraits = 0;
+  let chats = 0;
   let scrolledThreads = 0;
+  const seen = { map: 0, calendar: 0 };
   await app.evaluate(INSTALL_AUDIT);
 
   for (const layout of LAYOUTS) {
@@ -2938,36 +3395,22 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
       await settle(app);
       const name = `${view}-${width}x${height}-${theme}-${locale}`;
       const found = await app.evaluate<PageProblems>('window.__audit.findProblems()');
-      for (const kind of [
-        'overflow',
-        'small',
-        'faint',
-        'map',
-        'ratings',
-        'risks',
-        'dimmed',
-        'professor',
-      ] as const) {
+      for (const kind of PROBLEM_KINDS) {
         problems[kind].push(...found[kind].map((problem) => `${name}: ${problem}`));
       }
-      portraits += found.portraits;
-      if (found.portraits > 0) {
-        // At the minimum size the side column may scroll by itself, but the Professor stays.
-        const side = await app.evaluate<{ scrolled: boolean; problems: string[] }>(
-          `window.__audit.sideOutOfView(${width !== MIN_WIDTH})`,
-        );
-        if (side.scrolled) scrolledThreads += 1;
-        problems.side.push(...side.problems.map((problem) => `${name}: ${problem} is out of view`));
-      }
+      const screen = await app.evaluate<Screen>(SCREEN);
+      if (screen === 'map' || screen === 'calendar') seen[screen] += 1;
+      if (await app.evaluate<boolean>(HAS_CHAT)) chats += 1;
+      if (await app.evaluate<boolean>('window.__audit.scrolledThread()')) scrolledThreads += 1;
       if (width === MIN_WIDTH) continue;
 
       const size = await saveScreenshot(app, name, layout);
       screenshots += 1;
-      if (size !== `${width}x${height}`) problems.screenshots.push(`${name}: ${size}`);
+      if (size !== `${width}x${height}`) wrongSizes.push(`${name}: ${size}`);
       if (width === 1280 && locale === 'pl') {
         const focus = await tabThrough(app);
         focusStops += focus.stops;
-        problems.ring.push(...focus.problems.map((problem) => `${name}: ${problem}`));
+        ring.push(...focus.problems.map((problem) => `${name}: ${problem}`));
       }
     }
   }
@@ -2980,28 +3423,44 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
   checkAll(`rating buttons are 56px high and 8px apart${of}`, views, problems.ratings);
   checkAll(`risk bars show 8 countable segments, a glyph and words${of}`, views, problems.risks);
   checkAll(`controls that cannot be used are dimmed${of}`, views, problems.dimmed);
+  checkAll(`no other text is faded${of}`, views, problems.faded);
   checkAll(
-    `the Professor is drawn in whole pixels on bg-subtle without a border${of}`,
-    `${portraits} portraits`,
+    `MM-04: one Professor is drawn 64x64 in a borderless 80x80 button on bg-subtle${of}`,
+    views,
     problems.professor,
   );
-  if (portraits > 0) {
+  checkAll(
+    `the Professor and the question field stay in view${of}`,
+    `${views}, ${chats} with the chat open, ${scrolledThreads} of them with a thread that scrolls`,
+    problems.corner,
+  );
+  if (chats > 0) {
     checkAll(
-      `the Professor and the pinned topic stay in view at the bottom of a thread${of}`,
-      `${portraits} portraits, ${scrolledThreads} of them beside a scrolled thread`,
-      problems.side,
+      `critique 2: the chat has an edge in border-default and a background of its own in dark${of}`,
+      `${chats} views`,
+      problems.panel,
+    );
+  }
+  if (seen.map > 0) {
+    checkAll(
+      `the details of the map stay clear of the Professor and the chat${of}`,
+      `${seen.map} views`,
+      problems.details,
+    );
+  }
+  if (seen.calendar > 0) {
+    checkAll(
+      `the calendar fits the window from 1280x800 on${of}`,
+      `${seen.calendar} views, those at the minimum size may scroll`,
+      problems.calendar,
     );
   }
   checkAll(
     `Tab reaches every control and shows the focus ring${of}`,
     `${focusStops} stops in both themes`,
-    problems.ring,
+    ring,
   );
-  checkAll(
-    `screenshots have 1 pixel per CSS pixel${of}`,
-    `${screenshots} files`,
-    problems.screenshots,
-  );
+  checkAll(`screenshots have 1 pixel per CSS pixel${of}`, `${screenshots} files`, wrongSizes);
 }
 
 /** Runs after the layouts, because the pointer stays where it clicked and would show hover colors. */
@@ -3014,7 +3473,10 @@ async function checkMouse(app: App): Promise<void> {
   checkAll('a mouse click shows no focus ring', 'both themes', problems);
 }
 
+/** Also closes what lies over the screens: the chat and the full-screen map. */
 async function applyLayout(app: App, { width, height, theme, locale }: Layout): Promise<void> {
+  await setChat(app, false);
+  await setFullScreen(app, false);
   await app.send({ command: 'resize', width, height });
   await app.waitForValue('[innerWidth, innerHeight]', [width, height]);
   await choose(app, 'theme', theme);
@@ -3023,12 +3485,27 @@ async function applyLayout(app: App, { width, height, theme, locale }: Layout): 
 
 /** Waits until fonts and images are in and no transition runs, so measurements and images are final. */
 async function settle(app: App): Promise<void> {
-  await app.waitForValue(
-    `document.fonts.status === 'loaded' &&
-      [...document.images].every((image) => image.complete) &&
-      document.getAnimations().every((animation) => animation.playState !== 'running')`,
-    true,
-  );
+  const isSettled = `document.fonts.status === 'loaded' &&
+    [...document.images].every((image) => image.complete) &&
+    document.getAnimations().every((animation) => animation.playState !== 'running')`;
+  // WebKit holds transitions back in a covered window. A key press brings the window to the front, and
+  // F19 does nothing in the app.
+  if (await app.evaluate<boolean>('document.hidden')) {
+    await app.send({ command: 'key', text: '\uf716', code: 80 });
+  }
+  try {
+    await app.waitForValue(isSettled, true);
+  } catch (error) {
+    const state = await app.evaluate<object>(`({
+      visibility: document.visibilityState,
+      hasFocus: document.hasFocus(),
+      fonts: document.fonts.status,
+      images: [...document.images].filter((image) => !image.complete).length,
+      animations: document.getAnimations().map(({ playState, currentTime, effect }) =>
+        [playState, currentTime, effect.target.localName + '.' + effect.target.className]),
+    })`);
+    throw new Error(`The page does not settle: ${JSON.stringify(state)}`, { cause: error });
+  }
 }
 
 /** Returns the size of the saved image in pixels. */
@@ -3119,11 +3596,19 @@ async function waitForFocusToMove(app: App, previous: number): Promise<number> {
   return previous;
 }
 
+async function clickAt(app: App, selector: string): Promise<void> {
+  const center = await app.evaluate<object>(`(() => {
+    const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  })()`);
+  await app.send({ command: 'click', ...center });
+}
+
 /** Studies with the real mouse. The app moves focus to what each click opened, which must not show. */
 async function clickWithMouse(app: App, { theme, locale }: Layout): Promise<string[]> {
   const problems: string[] = [];
   await openMap(app);
-  await goTo(app, 'subjects');
+  await goTo(app, 'today');
   // The click has to switch the ring off again after the keyboard switched it on.
   await app.send(KEYS.tab);
   for (const { selector, opens } of [
@@ -3131,10 +3616,7 @@ async function clickWithMouse(app: App, { theme, locale }: Layout): Promise<stri
     { selector: '[data-action="cover"]', opens: '[data-action="reveal"]' },
     { selector: '[data-action="reveal"]', opens: 'button[data-rating]' },
   ]) {
-    const center = await app.evaluate<object>(
-      `window.__audit.centerOf(${JSON.stringify(selector)})`,
-    );
-    await app.send({ command: 'click', ...center });
+    await clickAt(app, selector);
     await app.waitForValue(`document.querySelector(${JSON.stringify(opens)}) !== null`, true);
     await settle(app);
     const outlined = await app.evaluate<string[]>('window.__audit.outlined()');
@@ -3145,20 +3627,13 @@ async function clickWithMouse(app: App, { theme, locale }: Layout): Promise<stri
 
 /** Presses real keys, so that the app menu or WebKit swallowing a shortcut would show. */
 async function checkShortcuts(app: App): Promise<void> {
-  for (const { section, text, code } of SECTION_KEYS) {
-    await app.send({ command: 'key', text, code, mod: true });
-    await app.waitForScreen(section);
-  }
-  check(
-    'Command+1 to Command+8 open the eight sections',
-    true,
-    SECTION_KEYS.map(({ section }) => section).join(', '),
-  );
+  await checkDigits(app);
 
   const countReviews = () => Number(query(REVIEW_COUNT)[0]?.total);
   const before = countReviews();
   await openMap(app);
   const ids = (await readNodes(app)).map(({ id }) => id);
+  await setOutline(app, true);
   await app.send(KEYS.down);
   await app.waitForValue(SELECTED, ids[1]);
   await app.send(KEYS.down);
@@ -3179,18 +3654,31 @@ async function checkShortcuts(app: App): Promise<void> {
   await app.waitForValue(pointCount, ids.length);
   check('F shows one branch and Escape the whole map', true, `${inBranch} of ${ids.length} points`);
 
-  const inOutline = "document.activeElement?.matches('[role=treeitem][aria-selected=true]')";
-  await app.evaluate(`document.querySelector('[data-map-node][aria-current]').focus()`);
-  await app.send(KEYS.f);
-  await app.waitForValue(inOutline, true);
-  await app.send(KEYS.escape);
-  await app.send(KEYS.z);
-  await app.waitForValue(`${COVERED_COUNT} > 0`, true);
-  await app.evaluate(`document.querySelector('[data-action="reveal"]').focus()`);
-  await app.send(KEYS.escape);
-  await app.waitForValue(inOutline, true);
-  check('focus moves to the outline when its control goes away', true, 'branch and Cover');
+  for (const [isOpen, place, inPlace] of [
+    [true, 'outline', "document.activeElement?.matches('[role=treeitem][aria-selected=true]')"],
+    [false, 'map', "document.activeElement?.matches('[data-map-node][aria-current=true]')"],
+  ] as const) {
+    await setOutline(app, isOpen);
+    // In the outline that is a control of the branch, on the map one that stays.
+    await app.evaluate(`document.querySelector('[data-map-node][aria-current]').focus()`);
+    await app.send(KEYS.f);
+    await app.waitForValue(inPlace, true);
+    await app.send(KEYS.escape);
+    await app.waitForValue(pointCount, ids.length);
+    await app.send(KEYS.z);
+    await app.waitForValue(`${COVERED_COUNT} > 0`, true);
+    await app.evaluate(`document.querySelector('[data-action="reveal"]').focus()`);
+    await app.send(KEYS.escape);
+    await app.waitForValue(COVERED_COUNT, 0);
+    await app.waitForValue(inPlace, true);
+    check(
+      `focus moves to the ${place} when its control goes away and the outline is ${isOpen ? 'open' : 'closed'}`,
+      true,
+      'branch and Cover',
+    );
+  }
 
+  await setOutline(app, true);
   await app.evaluate(`document.querySelector('[data-action="search"]').focus()`);
   for (const key of [KEYS.z, KEYS.f, KEYS.space, KEYS.good]) await app.send(key);
   await app.waitForValue(`document.querySelector('[data-action="search"]').value`, 'zf 3');
@@ -3224,6 +3712,10 @@ async function chooseSingleKeys(app: App, on: boolean): Promise<void> {
 async function checkSingleKeysOff(app: App): Promise<void> {
   const reviews = () => Number(query(REVIEW_COUNT)[0]?.total);
   const before = reviews();
+  // Of F and Z in the toolbar. The Command and Escape hints stay, because those keys do.
+  const hintCount = `[...document.querySelectorAll('kbd')].filter(({ innerText }) => /^[FZ]$/.test(innerText.trim())).length`;
+  await openMap(app);
+  const hintsBefore = await app.evaluate<number>(hintCount);
   await chooseSingleKeys(app, false);
   await openMap(app);
   const ids = (await readNodes(app)).map(({ id }) => id);
@@ -3247,11 +3739,16 @@ async function checkSingleKeysOff(app: App): Promise<void> {
   await app.send(KEYS.good);
   await app.send(KEYS.escape);
   await app.waitForValue(COVERED_COUNT, 0);
-  const hints = await app.evaluate<number>("document.querySelectorAll('.map-toolbar kbd').length");
+  const hints = await app.evaluate<number>(hintCount);
   check(
     'F, Z, Space and 3 do nothing with single-key shortcuts off',
-    isWholeMap && covered === 0 && revealed === 0 && reviews() === before && hints === 0,
-    `${covered} covered, ${revealed} uncovered, ${reviews() - before} new reviews, ${hints} hints`,
+    isWholeMap &&
+      covered === 0 &&
+      revealed === 0 &&
+      reviews() === before &&
+      hintsBefore === 2 &&
+      hints === 0,
+    `${covered} covered, ${revealed} uncovered, ${reviews() - before} new reviews, ${hints} of ${hintsBefore} hints`,
   );
   await openFirstExercise(app);
   await app.send(KEYS.h);
@@ -3266,9 +3763,814 @@ async function checkSingleKeysOff(app: App): Promise<void> {
     mentions === 0,
     `1 hint from the button, ${mentions} mentions`,
   );
-  await app.send({ command: 'key', text: '8', code: 28, mod: true });
-  await app.waitForScreen('data');
-  check('arrows, Escape and Command+8 work with single-key shortcuts off', true, 'all acted');
+  await app.send(DIGITS[3]);
+  await app.waitForScreen('assessments');
+  check('arrows, Escape and Command+3 work with single-key shortcuts off', true, 'all acted');
+}
+
+/** Presses a key that may do nothing, and gives the page time to do something wrong. */
+async function pressAndSettle(app: App, key: object): Promise<void> {
+  await app.send(key);
+  await sleep(150);
+  await settle(app);
+}
+
+async function checkDigits(app: App): Promise<void> {
+  const [first = '', second = ''] = await app.evaluate<string[]>(SUBJECT_IDS);
+  const active = `document.querySelector('${FIRST_SUBJECT}[aria-current="page"]')?.dataset.subjectId ?? null`;
+  await goTo(app, 'today');
+  const opened: string[] = [];
+  for (const [digit, screen, subjectId] of [
+    [2, 'calendar', null],
+    [2, 'today', null],
+    [3, 'assessments', null],
+    [2, 'calendar', null],
+    [1, 'today', null],
+    [4, 'map', first],
+    [5, 'map', second],
+    [5, 'today', null],
+  ] as const) {
+    await app.send(DIGITS[digit]);
+    await app.waitForScreen(screen);
+    await app.waitForValue(active, subjectId);
+    if (screen === 'map') {
+      await app.waitForValue('document.activeElement.localName', 'h1');
+      await app.waitForValue('document.querySelector(\'[data-layout="ready"]\') !== null', true);
+      // The next digit replaces the map together with this point.
+      await app.evaluate(`document.querySelector('[data-map-node][tabindex="0"]').focus()`);
+    }
+    opened.push(`${digit} ${subjectId ?? screen}`);
+  }
+  await pressAndSettle(app, DIGITS[1]);
+  const stays = await app.evaluate<string>(SCREEN);
+  check(
+    'Command+1 to Command+3 open the views and Command+4 on the subjects, and a second press returns to today',
+    stays === 'today',
+    `${opened.join(', ')}, and Command+1 stays on ${stays}`,
+  );
+
+  await goTo(app, 'calendar');
+  const count = (await app.evaluate<string[]>(SUBJECT_IDS)).length;
+  const strays: string[] = [];
+  for (const digit of [4, 5, 6, 7, 8, 9] as const) {
+    if (digit - 3 <= count) continue;
+    await pressAndSettle(app, DIGITS[digit]);
+    const screen = await app.evaluate<string>(SCREEN);
+    if (screen !== 'calendar') strays.push(`Command+${digit} opened ${screen}`);
+  }
+  checkAll(
+    'Command with a digit beyond the last subject does nothing',
+    `${count} subjects`,
+    strays,
+  );
+}
+
+const SUBJECT_IDS = `[...document.querySelectorAll('${FIRST_SUBJECT}')].map((row) => row.dataset.subjectId)`;
+const SIDEBAR_ROWS = `[...document.querySelectorAll('[data-action^="go-"], ${FIRST_SUBJECT}')]
+  .filter((row) => row.closest('main') === null)`;
+const ACTIVE_ROWS = `${SIDEBAR_ROWS}.filter((row) => row.getAttribute('aria-current') === 'page')
+  .map((row) => row.dataset.subjectId ?? row.dataset.action)`;
+
+async function checkSidebar(app: App): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openToday(app);
+  const rows = await app.evaluate<
+    { name: string; mastery: string | null; top: number; right: number; text: string }[]
+  >(`${SIDEBAR_ROWS}.map((row) => {
+    const { top, right } = row.getBoundingClientRect();
+    const { subjectId, action, mastery } = row.dataset;
+    return { name: subjectId ?? action, mastery: mastery ?? null, top, right, text: row.innerText };
+  })`);
+  const subjects = query(TABLES.subjects).map(({ id }) => String(id));
+  check(
+    'the sidebar lists the three views, the subjects, the drop zone and the settings from top to bottom',
+    isDeepStrictEqual(
+      rows.map(({ name }) => name),
+      ['go-today', 'go-calendar', 'go-assessments', ...subjects, 'go-intake', 'go-data'],
+    ) &&
+      rows.every(({ top }, index) => top > (rows[index - 1]?.top ?? -1)) &&
+      rows.every(({ right }) => right <= 232),
+    rows.map(({ name, top }) => `${name} at ${Math.round(top)}`).join(', '),
+  );
+  await checkBadges(app, 'after an import');
+
+  const problems: string[] = [];
+  const shown: string[] = [];
+  for (const { name, mastery, text } of rows.filter((row) => row.mastery !== null)) {
+    await openSubject(app, name);
+    const readiness = await app.evaluate<string>(
+      "document.querySelector('main [data-readiness]').dataset.readiness",
+    );
+    shown.push(`${name} ${mastery}%`);
+    if (readiness !== mastery || !text.includes(`${mastery}%`)) {
+      problems.push(`${name}: "${text}", data-mastery ${mastery}, data-readiness ${readiness}`);
+    }
+  }
+  // The walkthrough has mastered a point of the first subject.
+  if (Number(rows.find((row) => row.mastery !== null)?.mastery) <= 0) problems.push('nothing yet');
+  checkAll(
+    'a subject shows the same mastery beside its name and above its map',
+    shown.join(', '),
+    problems,
+  );
+}
+
+interface Panel {
+  readonly screen: Screen;
+  /** The row of the sidebar that is active meanwhile. */
+  readonly row: string;
+  readonly open: (app: App) => Promise<void>;
+}
+
+/** Every screen but today, which is the ground they close to. */
+function everyPanel(first: string): readonly Panel[] {
+  const inSidebar = SIDEBAR_PLACES.filter((place) => place !== 'today').map((place) => ({
+    screen: place,
+    row: `go-${place}`,
+    open: (app: App) => goTo(app, place),
+  }));
+  const ofSubject = COURSE_TABS.map((tab) => ({
+    screen: tab,
+    row: first,
+    open: async (app: App) => {
+      await openSubject(app, first);
+      await goTo(app, tab);
+    },
+  }));
+  return [
+    ...inSidebar,
+    ...ofSubject,
+    { screen: 'study', row: first, open: openTopic },
+    { screen: 'exercise', row: EXERCISE.subjectId, open: openExercises },
+  ];
+}
+
+async function checkClosing(app: App): Promise<void> {
+  // Escape would close an open chat first.
+  await setChat(app, false);
+  const [first = ''] = await app.evaluate<string[]>(SUBJECT_IDS);
+  const problems: string[] = [];
+  const panels = everyPanel(first);
+  const has = (action: string) =>
+    app.evaluate<boolean>(`document.querySelector('[data-action="${action}"]') !== null`);
+  for (const { screen, row, open } of panels) {
+    const target = row.startsWith('go-') ? `[data-action="${row}"]` : subjectRow(row);
+    await open(app);
+    const active = await app.evaluate<string[]>(ACTIVE_ROWS);
+    if (!isDeepStrictEqual(active, [row])) problems.push(`${screen}: active is ${active}`);
+    if (!(await has('close-panel'))) problems.push(`${screen}: no esc ×`);
+    const hasBack = await has('back');
+    if (screen === 'study' && !hasBack) problems.push('study: no Back');
+    for (const [how, close] of [
+      [
+        'esc ×',
+        () => app.evaluate(`document.querySelector('[data-action="close-panel"]')?.click()`),
+      ],
+      ['Escape', () => app.send(KEYS.escape)],
+      ['its active row', () => app.click(target)],
+      // From a topic it leads to the map, which is checked below.
+      ...(hasBack && screen !== 'study'
+        ? [['Back', () => app.click('[data-action="back"]')] as const]
+        : []),
+    ] as const) {
+      await open(app);
+      await close();
+      await sleep(150);
+      const after = await app.evaluate<string>(SCREEN);
+      if (after !== 'today') problems.push(`${how} leads from ${screen} to ${after}`);
+    }
+  }
+  await goTo(app, 'today');
+  await pressAndSettle(app, KEYS.escape);
+  await app.click('[data-action="go-today"]');
+  await settle(app);
+  const ground = {
+    screen: await app.evaluate<string>(SCREEN),
+    active: await app.evaluate<string[]>(ACTIVE_ROWS),
+    bar: (await has('back')) || (await has('close-panel')),
+  };
+  if (!isDeepStrictEqual(ground, { screen: 'today', active: ['go-today'], bar: false })) {
+    problems.push(`today: ${JSON.stringify(ground)}`);
+  }
+  checkAll(
+    'esc ×, Escape and the active row lead from every screen to today, which stays',
+    panels.map(({ screen }) => screen).join(', '),
+    problems,
+  );
+
+  await openTopic(app);
+  await app.click('[data-action="back"]');
+  await app.waitForScreen('map');
+  check('Back leads from a topic to the map it was opened from', true, 'data-screen="map"');
+}
+
+interface CameraState {
+  readonly scale: number;
+  /** The point of the drawing in the middle of the canvas. */
+  readonly middle: readonly number[];
+  readonly width: number;
+  readonly isSame: boolean;
+}
+const CAMERA = `(() => {
+  const canvas = document.querySelector('[data-canvas]');
+  window.__canvas ??= canvas;
+  const { transform } = canvas.querySelector('svg').parentElement.style;
+  const [x, y, scale] = transform.match(/-?[\\d.]+(?:e-?\\d+)?/g).map(Number);
+  const { clientWidth: width, clientHeight: height } = canvas;
+  return {
+    scale, width, isSame: window.__canvas === canvas,
+    middle: [(width / 2 - x) / scale, (height / 2 - y) / scale],
+  };
+})()`;
+
+async function checkFullScreen(app: App): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openMap(app);
+  await settle(app);
+  await app.evaluate('delete window.__canvas');
+  const { scale: fitted } = await app.evaluate<CameraState>(CAMERA);
+  await app.click('[data-action="zoom-in"]');
+  await settle(app);
+  const before = await app.evaluate<CameraState>(CAMERA);
+  await setFullScreen(app, true);
+  await settle(app);
+  const full = await app.evaluate<CameraState>(CAMERA);
+  const shown = await app.evaluate<object>(`({
+    sidebar: window.__audit.isShown('[data-action="go-today"], ${FIRST_SUBJECT}'),
+    bar: window.__audit.isShown('[data-action="close-panel"], [data-course-tab]'),
+    corner: window.__audit.isShown('${CORNER}'),
+    pressed: document.querySelector('[data-action="full-screen"]').ariaPressed,
+  })`);
+  const title = await app.evaluate<string>("document.querySelector('h1').innerText");
+  await photographStep(app, 'map-full');
+  await app.send(KEYS.escape);
+  await app.waitForValue(IS_FULL, false);
+  await settle(app);
+  const after = await app.evaluate<CameraState>(CAMERA);
+  const screen = await app.evaluate<string>(SCREEN);
+  check(
+    'the full-screen map takes the window, names its subject and keeps the Professor',
+    isDeepStrictEqual(shown, { sidebar: false, bar: false, corner: true, pressed: 'true' }) &&
+      title.endsWith(' · Mapa myśli') &&
+      full.width > before.width + 200,
+    `"${title}", the canvas grows from ${before.width}px to ${full.width}px`,
+  );
+  const isKept = ({ scale, middle, isSame }: CameraState) =>
+    isSame &&
+    scale === before.scale &&
+    middle.every((value, axis) => Math.abs(value - (before.middle[axis] ?? Number.NaN)) <= 1);
+  check(
+    'the camera of the map survives full screen and the way back',
+    before.scale > fitted && isKept(full) && isKept(after) && screen === 'map',
+    [before, full, after]
+      .map(({ scale, middle }) => `${scale} around ${middle.map(Math.round).join(', ')}`)
+      .join(', then '),
+  );
+}
+
+/** For a subject that nobody has opened yet. */
+async function checkDrawer(app: App): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openSubject(app);
+  await app.waitForValue(MAP_READY, 'ready');
+  const read = () =>
+    app.evaluate<object>(`({
+      expanded: document.querySelector('[data-action="outline"]').ariaExpanded,
+      pane: ${HAS_OUTLINE},
+      search: document.querySelector('.outline-pane [data-action="search"]') !== null,
+      items: document.querySelectorAll('.outline-pane [role="treeitem"]').length,
+    })`);
+  const closed = { expanded: 'false', pane: false, search: false, items: 0 };
+  const items = await app.evaluate<number>("document.querySelectorAll('[data-map-node]').length");
+  const atFirst = await read();
+  await setOutline(app, true);
+  const opened = await read();
+  await photographStep(app, 'map-outline');
+  await setFullScreen(app, true);
+  const inFull = await read();
+  await setFullScreen(app, false);
+  await setOutline(app, false);
+  const open = { expanded: 'true', pane: true, search: true, items };
+  check(
+    'the outline and the search are in a drawer, which is closed at first and stays open in full screen',
+    isDeepStrictEqual([atFirst, opened, inFull, await read()], [closed, open, open, closed]) &&
+      items > 1,
+    `${JSON.stringify(atFirst)}, then ${JSON.stringify(opened)}`,
+  );
+}
+
+async function checkSettings(app: App, file: ExportFile): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await goTo(app, 'data');
+  const title = await app.evaluate<string>("document.querySelector('h1').innerText");
+  await app.click('[data-action="open-provider"]');
+  await app.waitForValue(HAS_CHAT, true);
+  const [view, screen] = await app.evaluate<string[]>(`[${TUTOR_VIEW}, ${SCREEN}]`);
+  check(
+    'the settings open the provider in the chat and stay behind it',
+    title === 'Ustawienia' && view === 'provider' && screen === 'data',
+    `"${title}", the ${view} view over ${screen}`,
+  );
+  await setChat(app, false);
+
+  await chooseFile(app, 'mindmap-backup.json', JSON.stringify(file));
+  await app.waitForValue(IMPORT_STATE, 'ready');
+  const steps: string[] = [];
+  for (let press = 0; press < 2; press += 1) {
+    await pressAndSettle(app, KEYS.escape);
+    steps.push(await app.evaluate<string>(`${SCREEN} + ' ' + (${IMPORT_STATE} ?? 'closed')`));
+  }
+  check(
+    'Escape first calls off an import that waits for a yes, then closes the settings',
+    isDeepStrictEqual(steps, ['data idle', 'today closed']),
+    steps.join(', then '),
+  );
+}
+
+/** For a run that was started with `system` as the theme of the system. */
+async function checkSystemTheme(app: App, system: Theme): Promise<void> {
+  const shown = await app.evaluate<string[]>(`[${SYSTEM_THEME}, ${APPLIED_THEME}]`);
+  await goTo(app, 'data');
+  const pressed = await app.evaluate<string[]>(PRESSED_THEMES);
+  check(
+    `the saved choice System follows a ${system} system after a restart`,
+    isDeepStrictEqual(shown, [system, system]) &&
+      isDeepStrictEqual(pressed, ['system']) &&
+      readSavedSetting('theme') === 'system',
+    `the system is ${shown[0]}, the page ${shown[1]}, settings.theme = "${readSavedSetting('theme')}"`,
+  );
+}
+
+/**
+ * The native commands press and release at one point, so a drag is made of pointer events. Each goes
+ * in alone, the way React sees those of a real mouse.
+ */
+async function dragHandle(app: App, handle: string, dx: number, dy: number): Promise<void> {
+  const from = await app.evaluate<{ x: number; y: number }>(`(() => {
+    const { x, y, width, height } = document.querySelector('[data-resize="${handle}"]').getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  })()`);
+  for (const [type, part, buttons] of [
+    ['pointerdown', 0, 1],
+    ['pointermove', 0.5, 1],
+    ['pointermove', 1, 1],
+    ['pointerup', 1, 0],
+  ] as const) {
+    await app.evaluate(`document.querySelector('[data-resize="${handle}"]').dispatchEvent(
+      new PointerEvent('${type}', {
+        bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true,
+        button: ${type === 'pointermove' ? -1 : 0}, buttons: ${buttons},
+        clientX: ${from.x + dx * part}, clientY: ${from.y + dy * part},
+      }))`);
+    await settle(app);
+  }
+}
+
+const CHAT_SIZE = `(() => {
+  const { width, height } = document.querySelector('[data-chat-panel]').getBoundingClientRect();
+  return [width, height];
+})()`;
+
+async function checkChatSize(app: App): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openMap(app);
+  await setChat(app, true);
+  const highest = WALKTHROUGH_LAYOUT.height - 112;
+  const problems: string[] = [];
+  const sizes: string[] = [];
+  const expectSize = async (what: string, width: number, height: number) => {
+    await settle(app);
+    const [shownWidth = 0, shownHeight = 0] = await app.evaluate<number[]>(CHAT_SIZE);
+    sizes.push(`${what} ${Math.round(shownWidth)}x${Math.round(shownHeight)}`);
+    if (Math.abs(shownWidth - width) > 1 || Math.abs(shownHeight - height) > 1) {
+      problems.push(`${what}: ${shownWidth}x${shownHeight}, not ${width}x${height}`);
+    }
+    const under = await app.evaluate<string[]>(
+      '[...window.__audit.detailsProblems(), ...window.__audit.chatProblems()]',
+    );
+    problems.push(...under.map((problem) => `${what}: ${problem}`));
+  };
+  await expectSize('at first', 380, 500);
+  for (const [handle, dx, dy, width, height] of [
+    ['left', 30, 0, 350, 500],
+    ['top', 0, -60, 350, 560],
+    ['corner', 10, 20, 340, 540],
+    ['corner', 900, 900, 320, 340],
+    ['corner', -900, -900, 380, highest],
+    ['top', 0, highest - 500, 380, 500],
+  ] as const) {
+    await dragHandle(app, handle, dx, dy);
+    await expectSize(`${handle} by ${dx}, ${dy}`, width, height);
+  }
+  checkAll(
+    'dragging the edges resizes the chat between 320x340 and 380 by the window less 112px, clear of the map details',
+    sizes.join(', '),
+    problems,
+  );
+
+  const selected = await app.evaluate<string>(SELECTED);
+  const widthAndHeight = () => app.evaluate<number[]>(CHAT_SIZE);
+  const start = await widthAndHeight();
+  const moved: number[][] = [];
+  const rings: boolean[] = [];
+  for (const [handle, key] of [
+    ['left', KEYS.right],
+    ['left', KEYS.left],
+    ['top', KEYS.up],
+    ['top', KEYS.down],
+  ] as const) {
+    // WebKit shows a ring after a scripted focus only when a key was the last thing used.
+    await app.send(KEYS.tab);
+    await app.evaluate(`document.querySelector('[data-resize="${handle}"]').focus()`);
+    await pressAndSettle(app, key);
+    moved.push(await widthAndHeight());
+    rings.push(await app.evaluate<boolean>('window.__audit.hasRing()'));
+  }
+  // An <hr> is a separator without a role attribute.
+  const separators = await app.evaluate<number>(
+    `document.querySelectorAll('hr[data-resize="left"]:not([role]), hr[data-resize="top"]:not([role])').length`,
+  );
+  const [narrow, wide, high, low] = moved;
+  const [width = 0, height = 0] = start;
+  check(
+    'the arrow keys move the left and the top edge of the chat and leave the map alone',
+    separators === 2 &&
+      (narrow?.[0] ?? width) < width &&
+      isDeepStrictEqual(wide, start) &&
+      (high?.[1] ?? height) > height &&
+      isDeepStrictEqual(low, start) &&
+      rings.every(Boolean) &&
+      (await app.evaluate<string>(SELECTED)) === selected,
+    [start, ...moved].map((size) => size.map(Math.round).join('x')).join(', '),
+  );
+
+  await app.click('[data-action="close-chat"]');
+  await app.waitForValue(HAS_CHAT, false);
+  await settle(app);
+  const isBack = await app.evaluate<boolean>(
+    `document.activeElement === document.querySelector('${CORNER}')`,
+  );
+  const collapsed = await app.evaluate<string>(`document.querySelector('${CORNER}').ariaExpanded`);
+  await setChat(app, true);
+  await settle(app);
+  const isIn = await app.evaluate<boolean>(
+    "document.querySelector('[data-chat-panel]').contains(document.activeElement)",
+  );
+  check(
+    'opening the chat moves the focus into it, and closing it gives the focus back to the Professor',
+    isIn && isBack && collapsed === 'false',
+    `aria-expanded="${collapsed}" when closed`,
+  );
+  await setChat(app, false);
+}
+
+/** What the critique of the first design asked for, by its rule in the design system or its note. */
+async function checkCritique(app: App): Promise<void> {
+  await checkTargets(app);
+  await checkQuietTexts(app);
+  await checkGlyphs(app);
+  await checkSmallWindow(app);
+}
+
+async function checkTargets(app: App): Promise<void> {
+  const problems: string[] = [];
+  const rings: string[] = [];
+  const toolbar = ['outline', 'focus', 'cover', 'zoom-out', 'zoom-in', 'zoom-fit', 'full-screen'];
+  const actions = (names: readonly string[]) => names.map((name) => `[data-action="${name}"]`);
+  const bar = actions(['close-panel']);
+  const places: readonly { name: string; open: () => Promise<void>; targets: string[] }[] = [
+    {
+      name: 'today',
+      open: () => openToday(app),
+      targets: [
+        ...SIDEBAR_PLACES.map((place) => `[data-action="go-${place}"]`),
+        FIRST_SUBJECT,
+        ...actions(['quick-add', 'add-entry', 'import-material', 'toggle-chat']),
+      ],
+    },
+    {
+      name: 'map',
+      open: async () => {
+        await openMap(app);
+        await setOutline(app, true);
+      },
+      targets: [
+        ...bar,
+        '[data-course-tab]',
+        '[role="treeitem"]',
+        ...actions([...toolbar, 'search']),
+      ],
+    },
+    {
+      name: 'full-screen map',
+      open: () => setFullScreen(app, true),
+      targets: ['[role="treeitem"]', ...actions([...toolbar, 'search', 'toggle-chat'])],
+    },
+    { name: 'topic', open: () => openTopic(app), targets: [...bar, ...actions(['back'])] },
+    {
+      name: 'chat',
+      open: () => setChat(app, true),
+      targets: actions(['close-chat', 'tutor-question', 'send-question']),
+    },
+  ];
+  for (const theme of THEMES) {
+    await applyLayout(app, { ...WALKTHROUGH_LAYOUT, theme });
+    for (const { name, open, targets } of places) {
+      await open();
+      await app.evaluate('document.activeElement.blur()');
+      await settle(app);
+      const small = await app.evaluate<string[]>(
+        `window.__audit.targetProblems(${JSON.stringify(targets)})`,
+      );
+      const resting = await app.evaluate<string[]>('window.__audit.restingRings()');
+      problems.push(...small.map((problem) => `${name}, ${theme}: ${problem}`));
+      rings.push(...resting.map((problem) => `${name}, ${theme}: ${problem}`));
+    }
+  }
+  checkAll(
+    'MM-05: the rows, tabs, bars and buttons that the pictures draw smaller are at least 44x44',
+    places.map(({ name, targets }) => `${name} ${targets.length}`).join(', '),
+    problems,
+  );
+
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openToday(app);
+  await app.evaluate(`${QUICK_ADD_FIELD}.focus()`);
+  await pressAndSettle(app, KEYS.tab);
+  const reached = await app.evaluate<string>('document.activeElement.dataset.action ?? null');
+  if (reached !== 'add-entry') rings.push(`Tab leads from the field to ${reached}`);
+  if (!(await app.evaluate<boolean>('window.__audit.focusHasRing()'))) {
+    rings.push('no ring on the button after Tab');
+  }
+  checkAll('MM-01: a focus ring shows only on what the keyboard reached', 'both themes', rings);
+}
+
+async function checkQuietTexts(app: App): Promise<void> {
+  const problems: string[] = [];
+  for (const theme of THEMES) {
+    await applyLayout(app, { ...WALKTHROUGH_LAYOUT, theme });
+    for (const [place, selector] of [
+      ['today', '[data-task-id][data-done="true"]'],
+      ['assessments', '[data-completed] [data-entry-id][data-done="true"]'],
+      ['data', '.attribution'],
+    ] as const) {
+      await goTo(app, place);
+      await app.evaluate(
+        "document.querySelector('details[data-completed]')?.setAttribute('open', '')",
+      );
+      await settle(app);
+      const found = await app.evaluate<string[]>(
+        `window.__audit.quietTextProblems(${JSON.stringify(selector)})`,
+      );
+      problems.push(...found.map((problem) => `${place}, ${theme}: ${problem}`));
+    }
+  }
+  checkAll(
+    'critique 4: ticked rows and the named source are in text-secondary at opacity 1',
+    'ticked tasks, completed deadlines and the attribution in both themes',
+    problems,
+  );
+}
+
+async function checkGlyphs(app: App): Promise<void> {
+  const problems: string[] = [];
+  const pressing = pressingEntries();
+  const expected = pressing.map((entry) => ({
+    id: entry.id,
+    filled: isOpen(entry) ? riskOf(entry).filled : 0,
+    all: isOpen(entry) ? 8 : 0,
+  }));
+  let warnings: SubjectWarning[] = [];
+  for (const theme of THEMES) {
+    await applyLayout(app, { ...WALKTHROUGH_LAYOUT, theme });
+    await openToday(app);
+    await settle(app);
+    const urgent = await app.evaluate<object[]>(
+      `[...document.querySelectorAll('[data-urgent] [data-urgent-id]')].map((row) => ({
+        id: row.dataset.urgentId,
+        filled: row.querySelectorAll('[data-segment="filled"]').length,
+        all: row.querySelectorAll('[data-segment]').length,
+      }))`,
+    );
+    const { risks } = await app.evaluate<PageProblems>('window.__audit.findProblems()');
+    warnings = await app.evaluate<SubjectWarning[]>(SUBJECT_WARNINGS);
+    if (!isDeepStrictEqual(urgent, expected)) {
+      problems.push(`${theme}: ${JSON.stringify(urgent)}, not ${JSON.stringify(expected)}`);
+    }
+    problems.push(...[...risks, ...wrongWarnings(warnings)].map((text) => `${theme}: ${text}`));
+  }
+  if (!warnings.some(({ risk }) => risk !== null)) problems.push('no subject is marked');
+  checkAll(
+    'MM-14: urgent assessments show 8 outlined segments, and a subject is marked by a glyph and a name',
+    `${pressing.length} urgent, ${warnings.map(({ glyph, label }) => `${glyph} "${label}"`).join(', ')}`,
+    problems,
+  );
+}
+
+async function checkSmallWindow(app: App): Promise<void> {
+  const problems: string[] = [];
+  const sizes: string[] = [];
+  for (const layout of LAYOUTS.filter(({ width }) => width === 1280)) {
+    await applyLayout(app, layout);
+    await openMap(app);
+    await setChat(app, true);
+    await settle(app);
+    const name = `${layout.theme}, ${layout.locale}`;
+    const covered = await app.evaluate<string[]>(
+      `window.__audit.underChat(['[data-action="close-panel"]', '[data-course-tab]', '${CORNER}'])`,
+    );
+    problems.push(...covered.map((selector) => `${name}: the chat covers ${selector}`));
+    await dragHandle(app, 'corner', -900, -900);
+    const [width = 0, height = 0] = await app.evaluate<number[]>(CHAT_SIZE);
+    sizes.push(`${width}x${height}`);
+    if (width > 380 || height > layout.height - 112) problems.push(`${name}: ${width}x${height}`);
+    const found = await app.evaluate<string[]>('window.__audit.chatProblems()');
+    problems.push(...found.map((problem) => `${name}: ${problem}`));
+    if (await app.evaluate<boolean>('window.__audit.hasOverflow()')) {
+      problems.push(`${name}: the page scrolls sideways`);
+    }
+    await dragHandle(app, 'top', 0, height - 500);
+  }
+  checkAll(
+    'critique 7: at 1280x800 the chat stays within 380x688, and in its first size off the bar and the tabs',
+    `at most ${[...new Set(sizes)].join(', ')}`,
+    problems,
+  );
+}
+
+const LAYERS = `({
+  definition: document.querySelector('[data-term-popover]') !== null,
+  chat: ${HAS_CHAT},
+  cover: ${COVERED_COUNT} > 0,
+  branch: document.querySelector('[data-action="focus"]')?.ariaPressed === 'true',
+  full: ${IS_FULL},
+  screen: ${SCREEN},
+})`;
+const TERM_CHIP = '[data-chat-panel] [data-term-chip]';
+
+/** Needs an answer with a term in the chat of the subject. */
+async function checkEscapeOrder(app: App, singleKeys: boolean): Promise<void> {
+  await setChat(app, false);
+  await chooseSingleKeys(app, singleKeys);
+  await openMap(app, TUTOR_SUBJECT);
+  await selectBranch(app);
+  await app.click('[data-action="focus"]');
+  await app.click('[data-action="cover"]');
+  await setFullScreen(app, true);
+  await setChat(app, true);
+  await app.click(TERM_CHIP);
+  await settle(app);
+  const all = {
+    definition: true,
+    chat: true,
+    cover: true,
+    branch: true,
+    full: true,
+    screen: 'map',
+  };
+  const expected = [
+    all,
+    { ...all, definition: false },
+    { ...all, definition: false, chat: false },
+    { ...all, definition: false, chat: false, cover: false },
+    { ...all, definition: false, chat: false, cover: false, branch: false },
+    { ...all, definition: false, chat: false, cover: false, branch: false, full: false },
+    {
+      definition: false,
+      chat: false,
+      cover: false,
+      branch: false,
+      full: false,
+      screen: 'today',
+    },
+  ];
+  const shown = [await app.evaluate<object>(LAYERS)];
+  while (shown.length < expected.length) {
+    await pressAndSettle(app, KEYS.escape);
+    shown.push(await app.evaluate<object>(LAYERS));
+  }
+  checkAll(
+    `MM-07: Escape closes the definition, the chat, Cover, the branch, full screen and the map in turn with single keys ${singleKeys ? 'on' : 'off'}`,
+    `${expected.length - 1} presses`,
+    expected.flatMap((layers, press) =>
+      isDeepStrictEqual(shown[press], layers)
+        ? []
+        : [`after ${press}: ${JSON.stringify(shown[press])}`],
+    ),
+  );
+}
+
+async function checkEscapeInFields(app: App): Promise<void> {
+  const problems: string[] = [];
+  for (const screen of ['today', 'assessments'] as const) {
+    await goTo(app, screen);
+    await typeInto(app, 'quick-add', 'szkic');
+    await app.evaluate(`${QUICK_ADD_FIELD}.focus()`);
+    await pressAndSettle(app, KEYS.escape);
+    const after = await app.evaluate<string[]>(`[${SCREEN}, ${QUICK_ADD_FIELD}?.value ?? null]`);
+    if (!isDeepStrictEqual(after, [screen, 'szkic'])) problems.push(`${screen}: ${after}`);
+  }
+  await typeInto(app, 'quick-add', '');
+  const hint = await app.evaluate<string>(
+    `document.querySelector('[data-action="go-today"]').innerText`,
+  );
+  if (!hint.includes('⌘1')) problems.push(`no ⌘1 beside today: ${hint}`);
+  checkAll(
+    'MM-07: Escape typed in the quick add does nothing, and the sidebar names the Command key',
+    'on today and the assessments',
+    problems,
+  );
+
+  await openTutor(app, TUTOR_SUBJECT);
+  await goTo(app, 'calendar');
+  await typeInto(app, 'tutor-question', 'szkic');
+  await app.click(TERM_CHIP);
+  await settle(app);
+  const steps: object[] = [];
+  for (let press = 0; press < 2; press += 1) {
+    await app.evaluate(`${QUESTION_FIELD}.focus()`);
+    await pressAndSettle(app, KEYS.escape);
+    steps.push(await app.evaluate<object>(LAYERS));
+  }
+  await setChat(app, true);
+  const draft = await app.evaluate<string>(`${QUESTION_FIELD}.value`);
+  await typeInto(app, 'tutor-question', '');
+  const rest = { cover: false, branch: false, full: false, screen: 'calendar' };
+  check(
+    'MM-07: Escape in the question closes the definition, then the chat, and keeps the draft and the screen',
+    isDeepStrictEqual(steps, [
+      { definition: false, chat: true, ...rest },
+      { definition: false, chat: false, ...rest },
+    ]) && draft === 'szkic',
+    `${steps.map((step) => JSON.stringify(step)).join(', then ')}, "${draft}"`,
+  );
+}
+
+async function checkChatStays(app: App): Promise<void> {
+  await openTutor(app, TUTOR_SUBJECT);
+  await typeInto(app, 'tutor-question', 'szkic');
+  await app.evaluate("window.__panel = document.querySelector('[data-chat-panel]')");
+  const visited: string[] = [];
+  const problems: string[] = [];
+  const see = async (where: string) => {
+    await settle(app);
+    visited.push(where);
+    const isSame = await app.evaluate<boolean>(
+      `document.querySelector('[data-chat-panel]') === window.__panel && ${QUESTION_FIELD}?.value === 'szkic'`,
+    );
+    if (!isSame) problems.push(`lost on ${where}`);
+  };
+  await setFullScreen(app, true);
+  await see('the full-screen map');
+  await setFullScreen(app, false);
+  for (const place of [...COURSE_TABS, ...SIDEBAR_PLACES]) {
+    await goTo(app, place);
+    await see(place);
+  }
+  await typeInto(app, 'tutor-question', '');
+  checkAll('the chat stays open with its draft on every screen', visited.join(', '), problems);
+}
+
+const PICKER = `document.querySelector('[data-chat-panel] select[data-action="chat-subject"]')`;
+
+async function checkSubjectPicker(app: App): Promise<void> {
+  await openTutor(app, TUTOR_SUBJECT);
+  const problems: string[] = [];
+  for (const place of [...COURSE_TABS, ...SIDEBAR_PLACES]) {
+    await goTo(app, place);
+    const isOffered = await app.evaluate<boolean>(`${PICKER} !== null`);
+    if (isOffered !== isInSidebar(place)) {
+      problems.push(`${isOffered ? 'offered' : 'missing'} on ${place}`);
+    }
+  }
+  await goTo(app, 'calendar');
+  const ids = await app.evaluate<string[]>(SUBJECT_IDS);
+  const options = await app.evaluate<string[]>(`[...${PICKER}.options].map(({ value }) => value)`);
+  if (!isDeepStrictEqual(options, ids)) problems.push(`offers ${options}, not ${ids}`);
+  const chosen: string[] = [];
+  for (const subjectId of [FALLBACK_SUBJECT, TUTOR_SUBJECT]) {
+    await app.evaluate(`(() => {
+      const picker = ${PICKER};
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(picker, '${subjectId}');
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await settle(app);
+    const expected = messagesOf(subjectId).map(({ sent_at }) => sent_at);
+    const shown = (await app.evaluate<ShownMessage[]>(SHOWN_MESSAGES)).map(({ sentAt }) => sentAt);
+    const [screen, value] = await app.evaluate<string[]>(`[${SCREEN}, ${PICKER}.value]`);
+    chosen.push(`${value} with ${shown.length} messages`);
+    if (screen !== 'calendar' || value !== subjectId || !isDeepStrictEqual(shown, expected)) {
+      problems.push(
+        `${subjectId}: ${value} on ${screen}, ${shown.length} of ${expected.length} messages`,
+      );
+    }
+  }
+  checkAll(
+    'the chat changes its subject on the screens without one of their own, and the screen stays',
+    chosen.join(', then '),
+    problems,
+  );
+  await setChat(app, false);
 }
 
 /** Wheel events are scripted, because AppKit offers no way to make a pinch. */
@@ -3385,7 +4687,6 @@ function writeMaterials(): void {
   for (const { format, path } of MATERIAL_FILES) writeFileSync(path, contents[format]);
 }
 
-const KEY_5 = { command: 'key', text: '5', code: 23, mod: true } as const;
 const dataOf = (name: string) => {
   const attribute = name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
   return `(document.querySelector('[data-${attribute}]')?.dataset.${name} ?? null)`;
@@ -3458,27 +4759,29 @@ async function press(app: App, selector: string, lost: string[]): Promise<void> 
   if (await app.evaluate<boolean>('document.activeElement === document.body')) lost.push(selector);
 }
 
-/** Before the screen opens, because it starts to wait for a dropped file at once. */
+/**
+ * Every screen waits for a dropped file from the first moment on, so the request that the first drop
+ * answers has left before any script of this check can run. Its reply is still to be read, though,
+ * and Tauri reads a JSON reply with `json`.
+ */
 const RECORD_FILE_REPLIES = `(() => {
-  const original = window.fetch;
+  const original = Response.prototype.json;
   window.__fileReplies = [];
-  window.fetch = async (input, init) => {
-    const response = await original(input, init);
-    if (/plugin(?:%3A|:)files/.test(String(input))) {
-      const reply = await response.clone().text();
+  Response.prototype.json = async function () {
+    if (/plugin(?:%3A|:)files/.test(this.url)) {
+      const reply = await this.clone().text();
       if (reply !== 'null') window.__fileReplies.push(reply);
     }
-    return response;
+    return original.call(this);
   };
 })()`;
 
+const dropFile = (app: App, path: string) =>
+  waitFor('the page to take a dropped file', () => app.send({ command: 'drop', path }), Boolean);
+
 async function giveFile(app: App, { path, by, format }: MaterialFile): Promise<void> {
   if (by === 'drop') {
-    await waitFor(
-      'the page to take a dropped file',
-      () => app.send({ command: 'drop', path }),
-      Boolean,
-    );
+    await dropFile(app, path);
   } else {
     await app.send({ command: 'choose', path });
     await app.click('[data-action="choose-file"]');
@@ -3531,9 +4834,12 @@ function checkNothingStored(when: string): void {
 
 async function checkWithoutProvider(app: App): Promise<void> {
   await applyLayout(app, WALKTHROUGH_LAYOUT);
-  await openMap(app);
   await app.evaluate(RECORD_FILE_REPLIES);
-  await app.send(KEY_5);
+  await goTo(app, 'today');
+  await app.click('[data-action="import-material"]');
+  await app.waitForScreen('intake');
+  await openMap(app);
+  await app.click('[data-action="go-intake"]');
   await app.waitForScreen('intake');
   const shown = await app.evaluate<object>(`({
     provider: ${dataOf('providerPlace')},
@@ -3543,7 +4849,7 @@ async function checkWithoutProvider(app: App): Promise<void> {
     blocked: ${BLOCKED_ACTIONS},
   })`);
   check(
-    'Command+5 opens the material studio, which is calm without a provider and offers one way on',
+    'today and the drop zone open the material studio, which is calm without a provider and offers one way on',
     isDeepStrictEqual(shown, {
       provider: 'none',
       primary: ['start-blank'],
@@ -3556,13 +4862,33 @@ async function checkWithoutProvider(app: App): Promise<void> {
   await photographStep(app, 'intake-no-provider');
 }
 
+/** A file is dropped on the map and on the calendar. The first one is the lecture that follows. */
 async function checkFileIntake(app: App): Promise<void> {
+  const picture = join(MATERIAL_FOLDER, 'tablica.png');
+  writeFileSync(picture, '');
+  await goTo(app, 'calendar');
+  await dropFile(app, picture);
+  await app.waitForScreen('intake');
+  await app.waitForValue('window.__fileReplies.length', 1);
+  await app.waitForValue(`${dataOf('refusal')} !== null`, true);
+  const refusal = await app.evaluate<string>(dataOf('refusal'));
+  await openMap(app);
   for (const file of MATERIAL_FILES) {
     const { format, name, by } = file;
+    if (by === 'choose') await goTo(app, 'intake');
+    const from = await app.evaluate<string>(SCREEN);
     const replies = await app.evaluate<number>('window.__fileReplies.length');
     await giveFile(app, file);
     await app.waitForValue('window.__fileReplies.length', replies + 1);
     const reply = JSON.parse(await app.evaluate<string>('window.__fileReplies.at(-1)'));
+    if (by === 'drop') {
+      const screen = await app.evaluate<string>(SCREEN);
+      check(
+        'a file dropped on another screen opens the material studio, and so does one it refuses',
+        from === 'map' && screen === 'intake',
+        `${name} on the ${from} opens ${screen}, a picture on the calendar is refused as ${refusal}`,
+      );
+    }
     const { pages, ...rest } = reply;
     const isTextOnly = pages.every((page: object) =>
       isDeepStrictEqual(Object.keys(page).sort(), ['number', 'text']),
@@ -3693,7 +5019,7 @@ async function checkTypingShortcuts(app: App): Promise<void> {
   for (const field of ['input', 'textarea', 'select', '[contenteditable]']) {
     await app.evaluate(`document.querySelector('#guard ${field}').focus()`);
     await app.waitForValue(`document.activeElement.matches('#guard ${field}')`, true);
-    for (const key of [KEYS.f, KEYS.z, KEY_5]) await app.send(key);
+    for (const key of [KEYS.f, KEYS.z, DIGITS[2]]) await app.send(key);
     await settle(app);
     const screen = await app.evaluate<string>("document.querySelector('main').dataset.screen");
     const covered = await app.evaluate<number>(COVERED_COUNT);
@@ -3705,11 +5031,11 @@ async function checkTypingShortcuts(app: App): Promise<void> {
   await app.waitForValue(`${COVERED_COUNT} > 0`, true);
   await app.send(KEYS.escape);
   await app.waitForValue(COVERED_COUNT, 0);
-  await app.send(KEY_5);
-  await app.waitForScreen('intake');
+  await app.send(DIGITS[2]);
+  await app.waitForScreen('calendar');
   checkAll(
-    'typing F, Z and Command+5 in INPUT, TEXTAREA, SELECT and [contenteditable] triggers nothing',
-    'and outside of them Z covers the map and Command+5 opens the studio',
+    'typing F, Z and Command+2 in INPUT, TEXTAREA, SELECT and [contenteditable] triggers nothing',
+    'and outside of them Z covers the map and Command+2 opens the calendar',
     leaks,
   );
 }
@@ -4013,6 +5339,7 @@ async function checkApplied(app: App): Promise<void> {
   await app.click('[data-action="open-applied-map"]');
   await app.waitForScreen('map');
   await app.waitForValue(MAP_READY, 'ready');
+  await setOutline(app, true);
   const tree = await app.evaluate<string[]>(
     `[...document.querySelectorAll('[role="treeitem"]')].map((item) => item.ariaLevel + ' ' + item.dataset.nodeId)`,
   );
@@ -4033,8 +5360,7 @@ async function checkApplied(app: App): Promise<void> {
 /** Studies the first flashcard and returns the id of its card. */
 async function checkFlashcardReview(app: App): Promise<string> {
   const startedAt = Date.now();
-  await app.send({ command: 'key', text: '2', code: 19, mod: true });
-  await app.waitForScreen('review');
+  await goTo(app, 'review');
   const [first] = flashcardRows();
   const cardId = `flashcard:${first?.id}`;
   await app.waitForValue(CARD_ID, cardId);
@@ -4099,9 +5425,7 @@ async function checkSetOfFriend(app: App, file: ExportFile): Promise<void> {
   const database = readDatabase();
   const sets = database.studySubjects.map((row) => toStudySet(row, database));
   const [subject] = database.studySubjects;
-  await goTo(app, 'subjects');
-  await app.click(`button[data-subject-id="${subject?.id}"]`);
-  await app.waitForScreen('map');
+  await openSubject(app, String(subject?.id));
   await goTo(app, 'review');
   const [first] = flashcardRows();
   await app.waitForValue(CARD_ID, `flashcard:${first?.id}`);
@@ -4115,8 +5439,7 @@ async function checkSetOfFriend(app: App, file: ExportFile): Promise<void> {
 
 async function checkIntakeAfterRestart(app: App, saved: Database, cardId: string): Promise<void> {
   const subjectId = String(saved.studySubjects[0]?.id);
-  await app.click(`button[data-subject-id="${subjectId}"]`);
-  await app.waitForScreen('map');
+  await openSubject(app, subjectId);
   await app.waitForValue(MAP_READY, 'ready');
   await goTo(app, 'review');
   const next = `flashcard:${saved.flashcards[1]?.id}`;
@@ -4182,7 +5505,7 @@ const FLASHCARD_VIEWS: readonly View[] = [
   {
     name: 'review-flashcard',
     open: async (app) => {
-      await goTo(app, 'subjects');
+      await openSubject(app, String(query(TABLES.studySubjects)[0]?.id));
       await goTo(app, 'review');
       await app.waitForValue(`${CARD_ID}?.startsWith('flashcard:')`, true);
     },
@@ -4371,11 +5694,7 @@ async function checkPullRequest(
   const clipboard = spawnSync('/usr/bin/pbpaste').stdout;
   let copied = '';
   try {
-    await app.evaluate(INSTALL_AUDIT);
-    const center = await app.evaluate<object>(
-      `window.__audit.centerOf('[data-action="copy-code"]')`,
-    );
-    await app.send({ command: 'click', ...center });
+    await clickAt(app, '[data-action="copy-code"]');
     await app.waitForValue(dataOf('copy'), 'copied');
     copied = spawnSync('/usr/bin/pbpaste', { encoding: 'utf8' }).stdout;
   } finally {
@@ -4501,7 +5820,7 @@ const DELIVERY_VIEWS: readonly View[] = [
   {
     name: 'intake-device-code',
     open: async (app) => {
-      await goTo(app, 'subjects');
+      await goTo(app, 'today');
       await goTo(app, 'intake');
       await openConfirmation(app);
       await app.click('[data-action="send-publicly"]');
@@ -4615,7 +5934,9 @@ async function main(): Promise<void> {
     const { exported, nodes } = await runApp('first start', exportPath, async (app) => {
       await checkFirstStart(app);
       await checkChoices(app);
+      await checkSystemChoice(app);
       const chosen = query(TABLES.settings);
+      await checkDrawer(app);
       await checkCover(app);
       await checkReview(app);
       await checkExercise(app);
@@ -4647,8 +5968,8 @@ async function main(): Promise<void> {
 
     rmSync(APP_DATA, { recursive: true });
     await runApp('empty install', null, async (app) => {
-      await checkTutorOff(app);
       await checkLayouts(app, exported, EMPTY_VIEWS, ' on an empty install');
+      await checkTutorOff(app);
     });
 
     rmSync(APP_DATA, { recursive: true });
@@ -4670,13 +5991,28 @@ async function main(): Promise<void> {
       await checkRestart(app, original, nodes);
       await chooseSingleKeys(app, true);
       await checkCancelledExport(app);
+      await checkSidebar(app);
       await checkLayouts(app, exported);
+      await checkClosing(app);
+      await checkFullScreen(app);
+      await checkChatSize(app);
+      await checkCritique(app);
+      await checkSettings(app, exported);
       await checkMouse(app);
       await checkShortcuts(app);
       await checkZoom(app);
       await checkFonts(app);
       await checkCanary(app, requests);
+      await choose(app, 'theme', 'system');
     });
+    for (const theme of THEMES) {
+      await runApp(
+        `${theme} system`,
+        null,
+        (app) => checkSystemTheme(app, theme),
+        SYSTEM_THEME_ARGS[theme],
+      );
+    }
     check(
       'no request reached the loopback mock while offline',
       mock.length === 0,
@@ -4695,6 +6031,11 @@ async function main(): Promise<void> {
     await runApp('Tutor after a restart', null, async (app) => {
       await checkTutorAfterRestart(app, tutorSaved);
       await checkLayouts(app, exported, TUTOR_VIEWS, ' in the Tutor');
+      await applyLayout(app, WALKTHROUGH_LAYOUT);
+      await checkChatStays(app);
+      await checkSubjectPicker(app);
+      await checkEscapeInFields(app);
+      for (const singleKeys of [false, true]) await checkEscapeOrder(app, singleKeys);
       await checkRemoveKey(app);
     });
     checkMockTraffic('the Tutor', mock, requests.slice(trapped));

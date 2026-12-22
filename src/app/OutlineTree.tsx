@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { Outline } from '../domain/knowledge/outline';
 import type { KnowledgeState } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
@@ -24,16 +24,6 @@ export function OutlineTree({ locale, outline, map, states, onMap }: OutlineTree
     if (tree.current?.contains(document.activeElement)) item?.focus();
     else item?.scrollIntoView({ block: 'nearest' });
   }, [selectedId]);
-
-  // Switching a mode can remove the focused control together with the Cover panel or the drawing.
-  const mode = `${map.cover !== null} ${map.focusId}`;
-  const shownMode = useRef(mode);
-  useEffect(() => {
-    if (shownMode.current === mode) return;
-    shownMode.current = mode;
-    if (document.activeElement !== document.body) return;
-    tree.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
-  }, [mode]);
 
   const siblings = new Map(outline.map(({ node, childIds }) => [node.id, childIds]));
   return (

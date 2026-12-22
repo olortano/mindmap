@@ -147,3 +147,10 @@ it('lists the points above a point from the top', () => {
   expect(pathTo(outline, 'a2').map((item) => item.node.id)).toEqual(['root', 'a']);
   expect(pathTo(outline, 'root')).toEqual([]);
 });
+
+it('keeps the outline closed at first, and leaves it alone when the map moves', () => {
+  expect(startMap(outline).isOutlineOpen).toBe(false);
+  const opened = run([{ type: 'toggle-outline' }, select('b'), focus, leave]);
+  expect(opened.isOutlineOpen).toBe(true);
+  expect(run([{ type: 'toggle-outline' }], opened).isOutlineOpen).toBe(false);
+});

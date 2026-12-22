@@ -1,25 +1,21 @@
-import { type FormEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef } from 'react';
+import { type FormEvent, type KeyboardEvent, useEffect, useRef } from 'react';
 import type { GlossaryTerm, Subject } from '../domain/knowledge/subject';
 import { findTerms } from '../domain/tutor/glossary-terms';
 import type { ProviderSettings } from '../domain/tutor/provider';
 import { quizExercise } from '../domain/tutor/quiz';
-import type { TutorData, TutorMessage, TutorThread } from '../domain/tutor/thread';
+import type { TutorMessage, TutorThread } from '../domain/tutor/thread';
 import { pinnedTopic } from '../domain/tutor/topics';
 import { type Locale, type MessageKey, translate } from '../i18n/translate';
 import { Alert } from './Alert';
-import { Professor } from './Professor';
-import { ProviderView, providerLabel } from './ProviderView';
+import { Icon } from './Icon';
+import { providerLabel } from './ProviderView';
 import {
-  currentThread,
-  formAccount,
-  keyStatusOf,
   type OpenTerm,
   pendingMessage,
-  professorMood,
   type QuizView,
   quizOf,
   type TutorAction,
-  type TutorScreen as TutorScreenState,
+  type TutorScreen,
   type TutorStatus,
   topicChips,
 } from './tutor-state';
@@ -34,156 +30,18 @@ const STATUS_CARDS = {
   offline: { title: 'tutor.offline.title', text: 'tutor.offline.text' },
 } satisfies Record<Exclude<TutorStatus, 'ready'>, Record<'title' | 'text', MessageKey>>;
 
-interface TutorScreenProps {
-  readonly locale: Locale;
-  readonly subject: Subject;
-  readonly tutor: TutorData;
-  readonly screen: TutorScreenState;
-  readonly controls: TutorControls;
-  readonly onAction: (action: TutorAction) => void;
-}
-
-export function TutorScreen({
-  locale,
-  subject,
-  tutor,
-  screen,
-  controls,
-  onAction,
-}: TutorScreenProps) {
-  const thread = currentThread(tutor, subject.id);
-  const { status } = controls;
-  const { view, exchange } = screen;
-  const isBusy = exchange.step === 'asking' || exchange.step === 'saving';
-  const pinned = thread === null ? null : pinnedTopic(subject, thread);
-  const chips = topicChips(subject, thread, locale);
-  const t = (key: MessageKey, values?: Record<string, string | number>) =>
-    translate(locale, key, values);
-
-  const root = useRef<HTMLDivElement>(null);
-  const shownView = useRef(view);
-  useLayoutEffect(() => {
-    if (shownView.current === view) return;
-    shownView.current = view;
-    root.current?.querySelector<HTMLElement>('[data-view-title]')?.focus();
-  }, [view]);
-
-  const show = (next: 'chat' | 'provider') => () => onAction({ type: 'show', view: next });
-
-  return (
-    <div
-      ref={root}
-      className="tutor"
-      data-tutor-status={status}
-      data-tutor-view={view}
-      data-exchange={exchange.step}
-    >
-      <aside className="tutor-side" aria-label={t('tutor.side.title')}>
-        <Professor locale={locale} mood={professorMood(thread, exchange, status)} />
-        <div className="tutor-heading">
-          <h2>{t('tutor.side.title')}</h2>
-          <p className="hint">{t('tutor.side.text')}</p>
-        </div>
-        <section className="side-section" aria-labelledby="pinned-title">
-          <h3 id="pinned-title" className="side-label">
-            {t('tutor.pinned')}
-          </h3>
-          {pinned === null ? (
-            <p className="hint">{t('tutor.noTopic')}</p>
-          ) : (
-            <p className="pinned-topic" data-pinned-topic={pinned.id}>
-              <span className="pin" aria-hidden="true" />
-              {pinned.title[locale]}
-            </p>
-          )}
-        </section>
-        {chips !== null && (
-          <section className="side-section" aria-labelledby="chips-title">
-            <h3 id="chips-title" className="side-label">
-              {t(`tutor.chips.${chips.kind}`)}
-            </h3>
-            <ul className="topic-chips" data-chips={chips.kind}>
-              {chips.topicIds.map((topicId) => (
-                <li key={topicId}>
-                  <button
-                    type="button"
-                    className="topic-chip"
-                    data-topic-chip={topicId}
-                    disabled={isBusy}
-                    onClick={() => controls.chooseTopic(topicId)}
-                  >
-                    <span aria-hidden="true">→ </span>
-                    {subject.topics.find(({ id }) => id === topicId)?.title[locale]}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <div className="side-section">
-          {view === 'chat' ? (
-            <button
-              type="button"
-              className="side-button"
-              data-action="tutor-provider"
-              onClick={show('provider')}
-            >
-              {t('tutor.openProvider')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="side-button"
-              data-action="tutor-chat"
-              onClick={show('chat')}
-            >
-              {t('tutor.backToChat')}
-            </button>
-          )}
-          {tutor.provider !== null && (
-            <p className="hint" data-provider-name={tutor.provider.provider}>
-              {providerLabel(tutor.provider.provider, locale)} · {tutor.provider.model}
-            </p>
-          )}
-        </div>
-      </aside>
-      {view === 'provider' ? (
-        <ProviderView
-          locale={locale}
-          screen={screen}
-          saved={tutor.provider}
-          keyStatus={keyStatusOf(screen, formAccount(screen.form))}
-          controls={controls}
-          onAction={onAction}
-        />
-      ) : (
-        <Chat
-          locale={locale}
-          subject={subject}
-          thread={thread}
-          provider={tutor.provider}
-          screen={screen}
-          controls={controls}
-          onAction={onAction}
-          onOpenProvider={show('provider')}
-        />
-      )}
-    </div>
-  );
-}
-
-interface ChatProps {
+interface ConversationProps {
   readonly locale: Locale;
   readonly subject: Subject;
   readonly thread: TutorThread | null;
   readonly provider: ProviderSettings | null;
-  readonly screen: TutorScreenState;
+  readonly screen: TutorScreen;
   readonly controls: TutorControls;
   readonly onAction: (action: TutorAction) => void;
   readonly onOpenProvider: () => void;
 }
 
-function Chat({
+export function Conversation({
   locale,
   subject,
   thread,
@@ -192,7 +50,7 @@ function Chat({
   controls,
   onAction,
   onOpenProvider,
-}: ChatProps) {
+}: ConversationProps) {
   const { status } = controls;
   const { exchange, draft, term } = screen;
   const isBusy = exchange.step === 'asking' || exchange.step === 'saving';
@@ -201,6 +59,7 @@ function Chat({
   const quiz = quizOf(thread);
   const hasReply = messages.some(({ role }) => role === 'tutor');
   const pinned = thread === null ? null : pinnedTopic(subject, thread);
+  const chips = topicChips(subject, thread, locale);
   const t = (key: MessageKey, values?: Record<string, string | number>) =>
     translate(locale, key, values);
 
@@ -257,8 +116,15 @@ function Chat({
           </button>
         </div>
       )}
+      {pinned !== null && (
+        <p className="pinned-topic" data-pinned-topic={pinned.id}>
+          <span className="pin" aria-hidden="true" />
+          <span className="visually-hidden">{t('tutor.pinned')}: </span>
+          {pinned.title[locale]}
+        </p>
+      )}
       {messages.length === 0 && status === 'ready' && (
-        <p className="lead">{t('tutor.empty', { subject: subject.title[locale] })}</p>
+        <p className="hint">{t('tutor.empty', { subject: subject.title[locale] })}</p>
       )}
       {messages.length > 0 && (
         <ol className="messages">
@@ -308,31 +174,57 @@ function Chat({
           </button>
         </div>
       )}
-      {status === 'ready' && (
-        <div className="tutor-compose">
-          <fieldset className="chip-row">
-            <legend className="visually-hidden">{t('tutor.pedagogy')}</legend>
-            {BUTTON_REQUESTS.map((request) => (
-              <button
-                key={request}
-                type="button"
-                data-action={`ask-${request}`}
-                disabled={!hasReply || isBusy}
-                onClick={() => controls.ask(request, '')}
-              >
-                {t(`tutor.${request}`)}
-              </button>
+      {chips !== null && (
+        <section className="chat-chips" aria-labelledby="chips-title">
+          <h3 id="chips-title" className="side-label">
+            {t(`tutor.chips.${chips.kind}`)}
+          </h3>
+          <ul className="topic-chips" data-chips={chips.kind}>
+            {chips.topicIds.map((topicId) => (
+              <li key={topicId}>
+                <button
+                  type="button"
+                  className="topic-chip"
+                  data-topic-chip={topicId}
+                  disabled={isBusy}
+                  onClick={() => controls.chooseTopic(topicId)}
+                >
+                  <span aria-hidden="true">→ </span>
+                  {subject.topics.find(({ id }) => id === topicId)?.title[locale]}
+                </button>
+              </li>
             ))}
-          </fieldset>
-          <form className="composer" onSubmit={submit}>
-            <label htmlFor="tutor-question" className="visually-hidden">
-              {t('tutor.question')}
-            </label>
+          </ul>
+        </section>
+      )}
+      {status === 'ready' && (
+        <fieldset className="chip-row">
+          <legend className="visually-hidden">{t('tutor.pedagogy')}</legend>
+          {BUTTON_REQUESTS.map((request) => (
+            <button
+              key={request}
+              type="button"
+              data-action={`ask-${request}`}
+              disabled={!hasReply || isBusy}
+              onClick={() => controls.ask(request, '')}
+            >
+              {t(`tutor.${request}`)}
+            </button>
+          ))}
+        </fieldset>
+      )}
+      <div ref={end} />
+      {status === 'ready' && (
+        <form className="composer" onSubmit={submit}>
+          <label htmlFor="tutor-question" className="visually-hidden">
+            {t('tutor.question')}
+          </label>
+          <div className="composer-row">
             <textarea
               id="tutor-question"
               className="composer-field"
               data-action="tutor-question"
-              rows={2}
+              rows={1}
               maxLength={MAX_QUESTION_LENGTH}
               placeholder={
                 pinned === null
@@ -345,20 +237,23 @@ function Chat({
               onChange={({ currentTarget: { value } }) => onAction({ type: 'type', draft: value })}
               onKeyDown={sendOnEnter}
             />
-            <button type="submit" className="primary" data-action="send-question" disabled={isBusy}>
-              {t('tutor.send')}
+            <button
+              type="submit"
+              className="primary send"
+              data-action="send-question"
+              aria-label={t('tutor.send')}
+              disabled={isBusy}
+            >
+              <Icon name="send" />
             </button>
-            <p id="composer-hint" className="hint">
-              {t(
-                quiz !== null && quiz.position !== 'done'
-                  ? 'tutor.quiz.leave'
-                  : 'tutor.composerHint',
-              )}
-            </p>
-          </form>
-        </div>
+          </div>
+          <p id="composer-hint" className="hint">
+            {t(
+              quiz !== null && quiz.position !== 'done' ? 'tutor.quiz.leave' : 'tutor.composerHint',
+            )}
+          </p>
+        </form>
       )}
-      <div ref={end} />
     </section>
   );
 }
@@ -435,7 +330,7 @@ interface TermPopoverProps {
   readonly onClose: () => void;
 }
 
-/** Not modal: the conversation stays usable. Escape closes it through the app's shortcuts. */
+/** Not modal: the conversation stays usable. Escape closes it before the chat. */
 function TermPopover({ id, locale, term, onClose }: TermPopoverProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {

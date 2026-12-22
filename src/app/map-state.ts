@@ -20,6 +20,7 @@ export interface MapState {
   readonly focusId: string | null;
   readonly query: string;
   readonly cover: Cover | null;
+  readonly isOutlineOpen: boolean;
 }
 
 export type MapAction =
@@ -29,11 +30,18 @@ export type MapAction =
   | { readonly type: 'reveal' }
   | { readonly type: 'toggle-focus' }
   | { readonly type: 'toggle-cover' }
+  | { readonly type: 'toggle-outline' }
   | { readonly type: 'leave' }
   | { readonly type: 'search'; readonly query: string };
 
 export function startMap(outline: Outline): MapState {
-  return { selectedId: rootIdOf(outline), focusId: null, query: '', cover: null };
+  return {
+    selectedId: rootIdOf(outline),
+    focusId: null,
+    query: '',
+    cover: null,
+    isOutlineOpen: false,
+  };
 }
 
 export function updateMap(map: MapState, action: MapAction, outline: Outline): MapState {
@@ -58,6 +66,8 @@ export function updateMap(map: MapState, action: MapAction, outline: Outline): M
       const selectedId = rootIdOf(visible);
       return selectNextCovered({ ...map, selectedId, query: '', cover }, visible);
     }
+    case 'toggle-outline':
+      return { ...map, isOutlineOpen: !map.isOutlineOpen };
     case 'leave':
       if (map.cover !== null) return { ...map, cover: null };
       return map.focusId === null ? map : { ...map, focusId: null };

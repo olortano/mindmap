@@ -1,4 +1,4 @@
-import { memo, type ReactNode, useLayoutEffect, useRef } from 'react';
+import { memo, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Outline } from '../domain/knowledge/outline';
 import type { KnowledgeState } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
@@ -16,19 +16,43 @@ interface MindMapProps {
   readonly map: MapState;
   readonly states: ReadonlyMap<string, KnowledgeState>;
   readonly onMap: (action: MapAction) => void;
-  readonly children: ReactNode;
+  /** The toolbar has one part before the zoom and one after it. */
+  readonly tools: ReactNode;
+  readonly endTools: ReactNode;
+  /** The outline beside the drawing, or null while it is closed. */
+  readonly drawer: ReactNode;
 }
 
-export function MindMap({ locale, outline, map, states, onMap, children }: MindMapProps) {
+export function MindMap(props: MindMapProps) {
+  const { locale, outline, map, states, onMap, tools, endTools, drawer } = props;
   const layout = useMapLayout(outline, locale);
   const drawn = typeof layout === 'string' ? null : layout;
   const canvas = useRef<HTMLElement>(null);
   const { view, isSmooth, zoomIn, zoomOut, zoomToFit } = useCamera(canvas, drawn, map.selectedId);
 
+  // Switching a mode can remove the focused control together with the Cover panel or the drawing.
+  // The focus goes to the outline, or to the map once that is drawn again.
+  const mode = `${map.cover !== null} ${map.focusId}`;
+  const shownMode = useRef(mode);
+  const { selectedId, isOutlineOpen } = map;
+  useEffect(() => {
+    if (shownMode.current === mode) return;
+    if (document.activeElement !== document.body) {
+      shownMode.current = mode;
+      return;
+    }
+    const target = canvas.current?.parentElement?.querySelector<HTMLElement>(
+      isOutlineOpen ? '[role="treeitem"][aria-selected="true"]' : `[data-map-node="${selectedId}"]`,
+    );
+    if (target == null) return;
+    shownMode.current = mode;
+    target.focus({ preventScroll: true });
+  });
+
   return (
     <>
       <div className="map-toolbar">
-        {children}
+        {tools}
         <fieldset className="zoom">
           <legend className="visually-hidden">{translate(locale, 'zoom.label')}</legend>
           <button
@@ -56,7 +80,9 @@ export function MindMap({ locale, outline, map, states, onMap, children }: MindM
             {translate(locale, 'zoom.fit')}
           </button>
         </fieldset>
+        {endTools}
       </div>
+      {drawer}
       <section
         ref={canvas}
         className="canvas"
@@ -94,7 +120,7 @@ export function MindMap({ locale, outline, map, states, onMap, children }: MindM
   );
 }
 
-interface DrawingProps extends Omit<MindMapProps, 'children'> {
+interface DrawingProps extends Omit<MindMapProps, 'tools' | 'endTools' | 'drawer'> {
   readonly layout: MapLayout;
 }
 
@@ -125,7 +151,7 @@ const Drawing = memo(({ locale, layout, outline, map, states, onMap }: DrawingPr
             <button
               key={node.id}
               type="button"
-              tabIndex={-1}
+              tabIndex={node.id === selectedId ? 0 : -1}
               className="map-node"
               data-map-node={node.id}
               data-knowledge-state={state}

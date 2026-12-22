@@ -13,7 +13,7 @@ import {
 } from '../secrets/keychain';
 import type { LocalDatabase } from '../storage/database';
 import { saveProvider } from '../storage/tutor';
-import type { AppAction, AppState } from './app-state';
+import { type AppAction, type AppState, isWriting, type ReadyState } from './app-state';
 import { useOnline } from './online';
 import {
   answerQuiz,
@@ -59,15 +59,18 @@ export function useTutor(
 ): TutorControls {
   const isOnline = useOnline();
   const ready = state.status === 'ready' ? state : null;
-  const screen: TutorScreen | null = ready?.screen.name === 'tutor' ? ready.screen.tutor : null;
+  const screen: TutorScreen | null = ready?.chat.isOpen ? ready.chat.tutor : null;
   const provider = ready?.session.saved.tutor.provider ?? null;
 
-  // An answer that arrives after the student has left would wait where nobody looks.
+  // An answer that arrives after the student has left the conversation would wait where nobody
+  // looks. One that arrives while the app reads its data again would be missing from what it read.
   const request = useRef<AbortController | null>(null);
-  const isOpen = screen !== null;
+  const isLive = screen !== null && ready !== null && !isReloading(ready);
+  const conversation = isLive ? (ready.learning?.subject.id ?? null) : null;
   useEffect(() => {
-    if (!isOpen) request.current?.abort();
-  }, [isOpen]);
+    if (conversation === null) return;
+    return () => request.current?.abort();
+  }, [conversation]);
 
   const unchecked = uncheckedAccounts(screen, provider).join('\n');
   useEffect(() => {
@@ -109,7 +112,7 @@ export function useTutor(
     const current = turn();
     const step = screen?.exchange.step;
     if (ready === null || current === null || step === 'asking' || step === 'saving') return;
-    if (isBusy.current) return;
+    if (isBusy.current || isWriting(ready)) return;
     isBusy.current = true;
     void run(current, ioOf(ready.session.database)).finally(() => {
       isBusy.current = false;
@@ -160,6 +163,14 @@ export function useTutor(
       return testConnection(settings, typed, { readKey: getApiKey, isOnline: isOnlineNow }, signal);
     },
   };
+}
+
+/** An import and an applied study set both end with a fresh copy of everything that is saved. */
+function isReloading({ screen }: ReadyState): boolean {
+  return (
+    (screen.name === 'data' && screen.importing.status === 'importing') ||
+    (screen.name === 'intake' && screen.applying === 'saving')
+  );
 }
 
 /** The saved provider's account, and the one in the form while the student edits it. */

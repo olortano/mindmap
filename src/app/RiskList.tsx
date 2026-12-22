@@ -3,13 +3,13 @@ import type { CivilDate } from '../domain/calendar/civil-date';
 import type { Subject } from '../domain/knowledge/subject';
 import type { OrganizerEntry } from '../domain/organizer/entry';
 import type { Assessment } from '../domain/organizer/plan';
-import { RISK_SEGMENTS, type Risk } from '../domain/organizer/risk';
 import { type Locale, translate } from '../i18n/translate';
 import { CheckBox } from './CheckBox';
 import { Glyph } from './Glyph';
 import type { OrganizerMessage } from './organizer-state';
-import { entryMeta, entryTitle, riskBarText, riskGlyph, statusText } from './organizer-text';
+import { entryMeta, entryTitle, riskGlyph, statusText } from './organizer-text';
 import type { OrganizerView } from './organizer-view';
+import { RiskBar } from './RiskBar';
 
 interface RiskListProps {
   readonly locale: Locale;
@@ -136,15 +136,5 @@ function EntryRow(props: EntryRowProps) {
       </button>
       {risk !== null && <RiskBar locale={locale} risk={risk} />}
     </li>
-  );
-}
-
-function RiskBar({ locale, risk }: { readonly locale: Locale; readonly risk: Risk }) {
-  return (
-    <div className="risk-bar" role="img" aria-label={riskBarText(risk, locale)}>
-      {Array.from({ length: RISK_SEGMENTS }, (_, index) => index + 1).map((segment) => (
-        <span key={segment} data-segment={segment <= risk.segments ? 'filled' : 'empty'} />
-      ))}
-    </div>
   );
 }

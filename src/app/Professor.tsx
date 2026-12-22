@@ -13,7 +13,7 @@ export const PORTRAITS: Readonly<Record<ProfessorMood, string>> = {
   quiz_challenging: quizChallenging,
 };
 
-/** The sprite's own size. The stylesheet scales it by a whole number to fit the window. */
+/** The sprite's own size. Any other would blur the pixel art. */
 const SPRITE_SIZE = 64;
 
 interface ProfessorProps {
@@ -23,14 +23,12 @@ interface ProfessorProps {
 
 export function Professor({ locale, mood }: ProfessorProps) {
   return (
-    <div className="professor">
-      <img
-        src={PORTRAITS[mood]}
-        width={SPRITE_SIZE}
-        height={SPRITE_SIZE}
-        alt={translate(locale, `tutor.professor.${mood}`)}
-        data-professor={mood}
-      />
-    </div>
+    <img
+      src={PORTRAITS[mood]}
+      width={SPRITE_SIZE}
+      height={SPRITE_SIZE}
+      alt={translate(locale, `tutor.professor.${mood}`)}
+      data-professor={mood}
+    />
   );
 }

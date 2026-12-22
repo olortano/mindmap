@@ -73,7 +73,8 @@ export function QuickAdd({ locale, subjects, state, now, onAction, onAdd }: Quic
           {reading.ok && <Preview locale={locale} draft={reading.draft} today={moment.date} />}
         </label>
         <button type="submit" className="primary" data-action="add-entry">
-          {translate(locale, 'quickAdd.add')}
+          <span className="visually-hidden">{translate(locale, 'quickAdd.add')}</span>
+          <span aria-hidden="true">Enter ↵</span>
         </button>
       </div>
       {input.name === 'failed' && <Alert>{translate(locale, 'quickAdd.saveFailed')}</Alert>}

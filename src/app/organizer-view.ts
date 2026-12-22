@@ -1,5 +1,5 @@
 import type { CivilDate } from '../domain/calendar/civil-date';
-import { reviewCardsOf } from '../domain/cards/cards';
+import { cardsOf, reviewCardsOf } from '../domain/cards/cards';
 import { dueAt } from '../domain/fsrs/fsrs-state';
 import type { StudySubject } from '../domain/kb-intake/study-set';
 import {
@@ -11,7 +11,7 @@ import {
   type StudyTask,
 } from '../domain/organizer/plan';
 import type { Risk } from '../domain/organizer/risk';
-import { type CardProgress, progressOf } from '../domain/progress/card-progress';
+import { type CardProgress, knowledgeState, progressOf } from '../domain/progress/card-progress';
 import type { SavedData } from './session';
 import { localDate, momentOf } from './when';
 
@@ -76,4 +76,34 @@ export function highestRisk(assessments: readonly Assessment[]): Risk | null {
       risk !== null && risk.segments > (highest?.segments ?? 0) ? risk : highest,
     null,
   );
+}
+
+const DUE_SOON_DAYS = 7;
+
+/** Still to pass and due within a week, or already late. */
+export function urgentOf(assessments: readonly Assessment[]): readonly Assessment[] {
+  return assessments.filter(
+    ({ entry, daysLeft }) => !entry.isCompleted && daysLeft <= DUE_SOON_DAYS,
+  );
+}
+
+export type DueRisk = 'high' | 'other';
+
+/** Null when nothing of the subject is urgent. */
+export function dueRiskOf(assessments: readonly Assessment[], subjectId: string): DueRisk | null {
+  const urgent = urgentOf(assessments).filter(({ subject }) => subject?.id === subjectId);
+  if (urgent.length === 0) return null;
+  return urgent.some(({ risk }) => risk?.tier === 'high') ? 'high' : 'other';
+}
+
+export function openTasksOf(plan: readonly StudyTask[]): number {
+  return plan.filter(({ isDone }) => !isDone).length;
+}
+
+/** The mastered part of all cards of the subject, from 0 to 1. */
+export function masteryOf(progress: readonly CardProgress[], subject: StudySubject): number {
+  const byCard = progressOf(progress, subject.id);
+  const cards = cardsOf(subject);
+  const mastered = cards.filter(({ id }) => knowledgeState(byCard.get(id) ?? null) === 'mastered');
+  return cards.length === 0 ? 0 : mastered.length / cards.length;
 }

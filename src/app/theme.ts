@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
 
-export const THEMES = ['light', 'dark'] as const;
-export type Theme = (typeof THEMES)[number];
+export const THEME_CHOICES = ['light', 'dark', 'system'] as const;
+export type ThemeChoice = (typeof THEME_CHOICES)[number];
+export type Theme = Exclude<ThemeChoice, 'system'>;
 
-export function isTheme(value: unknown): value is Theme {
-  return THEMES.some((theme) => theme === value);
+export function isThemeChoice(value: unknown): value is ThemeChoice {
+  return THEME_CHOICES.some((choice) => choice === value);
 }
 
 const systemDark = () => matchMedia('(prefers-color-scheme: dark)');
@@ -15,6 +16,9 @@ function onSystemChange(notify: () => void): () => void {
   return () => query.removeEventListener('change', notify);
 }
 
-export function useSystemTheme(): Theme {
-  return useSyncExternalStore(onSystemChange, () => (systemDark().matches ? 'dark' : 'light'));
+export function useTheme(choice: ThemeChoice): Theme {
+  const system = useSyncExternalStore(onSystemChange, () =>
+    systemDark().matches ? 'dark' : 'light',
+  );
+  return choice === 'system' ? system : choice;
 }

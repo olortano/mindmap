@@ -71,8 +71,8 @@ and fails if the app sends a request.
 
 ## Set up the AI Tutor
 
-The Tutor is off until you choose a provider. Open **AI Tutor** (Command or Ctrl + 3), then **Provider
-settings**.
+The Tutor is off until you choose a provider. Open **Settings** at the bottom of the
+sidebar, then **Provider settings**. The Professor in the corner of every screen opens the chat.
 
 ### Ollama, on your computer
 
@@ -95,7 +95,7 @@ The provider bills you for the requests. **Custom URL** connects any other OpenA
 ## Privacy
 
 - The app has no telemetry, analytics, or crash reports, and no server of its own.
-- Your data is in a SQLite database on your computer. **Data** saves a copy as a JSON file.
+- Your data is in a SQLite database on your computer. **Settings** saves a copy as a JSON file.
 - API keys and the GitHub token are only in the system keychain. They are never in the database or in
   an export.
 - The app connects to the internet in two cases: when you use a cloud AI provider, and when you send a
@@ -106,14 +106,14 @@ The provider bills you for the requests. **Custom URL** connects any other OpenA
 
 ## Material studio
 
-The fifth screen (Command or Ctrl + 5) turns a lecture into a study set: a mind map, Q&A flashcards, a
+**Add material** in the sidebar turns a lecture into a study set: a mind map, Q&A flashcards, a
 glossary, and optional numeric exercises. Drop a PDF, PPTX, MD, or TXT file on the window, paste a
 transcript, or write everything by hand. The file is read on this device. Only its cleaned text goes
 to the AI provider chosen in the Tutor, and only after **Prepare notes**.
 
 A set that passes the four gates can be studied at once, exported as JSON for a friend, or sent as a
 pull request to [mindmap-kb](https://github.com/olortano/mindmap-kb). A friend loads the JSON file on
-the **Data** screen. The flashcards are never part of a pull request.
+the **Settings** screen. The flashcards are never part of a pull request.
 
 ### Turn on sending to GitHub
 

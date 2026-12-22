@@ -1,4 +1,12 @@
-import { type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { reviewCardsOf } from '../domain/cards/cards';
 import { parseAnswer } from '../domain/exercises/answer';
 import { recordAnswer } from '../domain/exercises/attempt';
@@ -15,22 +23,29 @@ import { saveProgress } from '../storage/progress';
 import { saveSingleKeys } from '../storage/settings';
 import { importSnapshot } from '../storage/snapshot';
 import { Alert } from './Alert';
+import { AssessmentsScreen } from './AssessmentsScreen';
+import { AssistantCorner } from './AssistantCorner';
 import { announcementOf, reviewedText } from './announcement';
 import {
-  type AppState,
   actionFor,
+  type CourseScreen,
   dueCards,
-  isAvailable,
+  isCourseScreen,
+  isOrganizerScreen,
   isWriting,
   type Learning,
   type Notice,
   openCard,
-  parentOf,
   type ReadyState,
   type Screen,
-  sectionOf,
+  screenBehind,
   updateApp,
 } from './app-state';
+import { Calendar } from './Calendar';
+import { ChangeFailed } from './ChangeFailed';
+import { ChatPanel } from './ChatPanel';
+import { CourseShell } from './CourseShell';
+import { cornerClearance, DEFAULT_CHAT_SIZE } from './chat-size';
 import { DataScreen } from './DataScreen';
 import { checkImport, exportData, type ImportState } from './data-transfer';
 import { ExerciseScreen } from './ExerciseScreen';
@@ -39,20 +54,22 @@ import { GlossaryScreen } from './GlossaryScreen';
 import { IntakeScreen } from './IntakeScreen';
 import { SingleKeys } from './KeyHint';
 import { MapScreen } from './MapScreen';
-import { NavRail } from './NavRail';
-import { OrganizerScreen } from './OrganizerScreen';
+import type { OrganizerAction } from './organizer-state';
+import { masteryOf, openTasksOf, viewOrganizer } from './organizer-view';
+import { PanelBar } from './PanelBar';
 import { type PracticeTab, PracticeTabs } from './PracticeTabs';
 import { ReviewCard, ReviewDone } from './ReviewScreen';
+import { Brand, Sidebar } from './Sidebar';
 import { StudyScreen } from './StudyScreen';
-import { SubjectsScreen } from './SubjectsScreen';
+import type { CourseTab, Section } from './sections';
 import { openSession, type Preference, readSavedData, saveLocale, saveTheme } from './session';
 import { type Shortcut, useShortcuts } from './shortcuts';
-import { TopBar } from './TopBar';
-import { TutorScreen } from './TutorScreen';
-import { useSystemTheme } from './theme';
+import { TodayScreen } from './TodayScreen';
+import { useTheme } from './theme';
+import { currentThread, professorMood } from './tutor-state';
 import { useIntake } from './use-intake';
 import { useTutor } from './use-tutor';
-import { formatWhen, localDate, momentOf } from './when';
+import { formatFullDay, formatWhen, localDate, momentOf } from './when';
 
 const WARNINGS = {
   'setting-not-saved': 'notice.settingNotSaved',
@@ -64,13 +81,17 @@ const SYSTEM_LOCALE: Locale = navigator.language.startsWith('pl') ? 'pl' : 'en';
 export function App() {
   const [state, dispatch] = useReducer(updateApp, { status: 'opening' });
   const now = useNow();
-  const systemTheme = useSystemTheme();
+  const [chatSize, setChatSize] = useState(DEFAULT_CHAT_SIZE);
 
   const saved = state.status === 'ready' ? state.session.saved : null;
   const locale = saved?.locale ?? SYSTEM_LOCALE;
-  const theme = saved?.theme ?? systemTheme;
+  const themeChoice = saved?.theme ?? 'system';
+  const theme = useTheme(themeChoice);
   const singleKeys = saved?.singleKeys ?? true;
   const screenName = state.status === 'ready' ? state.screen.name : state.status;
+  const isFull = state.status === 'ready' && state.screen.name === 'map' && state.screen.isFull;
+  // The sidebar shows its numbers on every screen, and typing must not count them all again.
+  const view = useMemo(() => saved && viewOrganizer(saved, now), [saved, now]);
 
   useEffect(() => {
     if (state.status !== 'opening') return;
@@ -96,21 +117,29 @@ export function App() {
 
   const title = useRef<HTMLHeadingElement>(null);
   const main = useRef<HTMLElement>(null);
-  const previousScreen = useRef(screenName);
+  const shownSubjectId =
+    state.status === 'ready' && isCourseScreen(state.screen)
+      ? (state.learning?.subject.id ?? null)
+      : null;
+  const previousPlace = useRef({ screenName, shownSubjectId });
   useLayoutEffect(() => {
-    const previous = previousScreen.current;
-    previousScreen.current = screenName;
+    const previous = previousPlace.current;
+    previousPlace.current = { screenName, shownSubjectId };
+    const isSameSubject = previous.shownSubjectId === shownSubjectId;
     // At launch the user has not gone anywhere yet, so there is no focus to move.
-    if (previous === screenName || (previous === 'opening' && screenName !== 'error')) return;
+    if (previous.screenName === screenName && isSameSubject) return;
+    if (previous.screenName === 'opening' && screenName !== 'error') return;
     main.current?.scrollTo(0, 0);
     // The tabs stay in place while they change the screen below them, so the focus stays too.
-    if (document.activeElement?.closest('[data-tab]') != null) return;
+    if (isSameSubject && document.activeElement?.closest('[data-tab]') != null) return;
     title.current?.focus({ preventScroll: true });
-  }, [screenName]);
+  }, [screenName, shownSubjectId]);
 
   useShortcuts(singleKeys, (shortcut) => state.status === 'ready' && runShortcut(state, shortcut));
   const tutor = useTutor(state, locale, dispatch);
   const intake = useIntake(state, dispatch);
+
+  const go = (section: Section) => dispatch({ type: 'go', section, now: Date.now() });
 
   function runShortcut(ready: ReadyState, shortcut: Shortcut): boolean {
     if (shortcut.type === 'rate') return rate(shortcut.rating);
@@ -146,7 +175,7 @@ export function App() {
     const planned = screen.name === 'study' ? screen.planned : null;
     saveProgress(database, progress).then(
       async () => {
-        if (planned !== null) await saveChange(database, { type: 'check', check: planned.check });
+        if (planned !== null) await saveChange(database, { type: 'check', check: planned });
         dispatch({ type: 'reviewed', progress });
       },
       (error: unknown) => {
@@ -173,8 +202,8 @@ export function App() {
   }
 
   function addEntry() {
-    if (state.status !== 'ready' || state.screen.name !== 'organizer' || isWriting(state)) return;
-    const { text } = state.screen.organizer;
+    if (state.status !== 'ready' || !isOrganizerScreen(state.screen) || isWriting(state)) return;
+    const { text } = state.organizer;
     // The same clock as the preview, so what is saved is what the student saw.
     const reading = parseQuickAdd(text, state.session.saved.subjects, momentOf(now));
     if (!reading.ok) {
@@ -217,34 +246,25 @@ export function App() {
 
   return (
     <SingleKeys value={singleKeys}>
-      <NavRail
-        locale={locale}
-        current={state.status === 'ready' ? sectionOf(state.screen) : null}
-        isAvailable={(section) => state.status === 'ready' && isAvailable(state, section)}
-        onGo={(section) => dispatch({ type: 'go', section, now: Date.now() })}
-      />
+      {state.status === 'ready' && view !== null
+        ? !isFull && (
+            <Sidebar
+              locale={locale}
+              state={state}
+              view={view}
+              onChoose={(place) => dispatch({ type: 'choose-place', place, now: Date.now() })}
+            />
+          )
+        : renderBrand()}
       <div className="workspace">
-        <TopBar
-          locale={locale}
-          title={titleOf(state, locale)}
-          titleRef={title}
-          controls={
-            state.status === 'ready'
-              ? {
-                  theme,
-                  onBack: parentOf(state.screen) && (() => dispatch({ type: 'back' })),
-                  onChoose: choose,
-                }
-              : null
-          }
-        />
         {state.status === 'ready' && state.notice !== null && state.notice.type !== 'reviewed' && (
           <Alert>{translate(locale, WARNINGS[state.notice.type])}</Alert>
         )}
-        <main ref={main} data-screen={screenName}>
-          {screenName === 'map' ? renderScreen() : <div className="page">{renderScreen()}</div>}
+        <main ref={main} data-screen={screenName} data-full={isFull}>
+          {renderScreen()}
         </main>
       </div>
+      {state.status === 'ready' && renderChat(state)}
       {/* Stays in place while the screens change, because a new region is not read out. */}
       <p role="status" aria-live="polite" className="visually-hidden">
         {state.status === 'ready' && announcementOf(state, locale, now)}
@@ -252,28 +272,157 @@ export function App() {
     </SingleKeys>
   );
 
+  function renderBrand(): ReactNode {
+    return (
+      <div className="sidebar">
+        <Brand />
+      </div>
+    );
+  }
+
+  function renderChat(ready: ReadyState): ReactNode {
+    const { session, screen, learning, chat } = ready;
+    const { subjects, tutor: threads } = session.saved;
+    const thread = learning && currentThread(threads, learning.subject.id);
+    const openTasks = view === null ? 0 : openTasksOf(view.plan);
+    const isGreeting = screen.name === 'today' && !chat.isOpen && openTasks > 0;
+    const close = () => dispatch({ type: 'close-chat' });
+    return (
+      <>
+        {chat.isOpen && (
+          <ChatPanel
+            locale={locale}
+            subject={learning?.subject ?? null}
+            choices={isCourseScreen(screen) ? null : subjects}
+            tutor={threads}
+            screen={chat.tutor}
+            controls={tutor}
+            size={chatSize}
+            onAction={(action) => dispatch({ type: 'tutor', action })}
+            onSubject={(subject) => dispatch({ type: 'choose-chat-subject', subject })}
+            onResize={setChatSize}
+            onAddMaterial={() => go('intake')}
+            onClose={close}
+            onEscape={() => runShortcut(ready, { type: 'back' })}
+          />
+        )}
+        <AssistantCorner
+          locale={locale}
+          mood={professorMood(thread, chat.tutor.exchange, tutor.status)}
+          isOpen={chat.isOpen}
+          bubble={isGreeting ? translate(locale, 'tutor.bubble', { count: openTasks }) : null}
+          onToggle={() => (chat.isOpen ? close() : dispatch({ type: 'open-chat', view: 'chat' }))}
+        />
+      </>
+    );
+  }
+
   function renderScreen(): ReactNode {
     if (state.status === 'opening') {
-      return <p className="lead">{translate(locale, 'opening.text')}</p>;
+      return page('MindMap', <p className="lead">{translate(locale, 'opening.text')}</p>);
     }
     if (state.status === 'error') {
-      return (
+      return page(
+        translate(locale, 'error.title'),
         <>
           <Alert>{translate(locale, 'error.text')}</Alert>
           <button type="button" className="primary" onClick={() => dispatch({ type: 'open' })}>
             {translate(locale, 'error.retry')}
           </button>
-        </>
+        </>,
       );
     }
-    const { session, screen, learning, notice } = state;
+    const { screen, learning } = state;
+    if (isCourseScreen(screen)) return learning && renderCourse(state, learning, screen);
+    const content = renderContent(state, screen);
     switch (screen.name) {
-      case 'subjects':
+      case 'today':
+        return page(translate(locale, 'nav.today'), content, formatFullDay(locale, localDate(now)));
+      case 'calendar':
+      case 'assessments':
+        return page(translate(locale, `nav.${screen.name}`), content, null, true);
+      case 'intake':
+        return page(translate(locale, 'intake.title'), content, null, true);
+      case 'data':
+        return page(translate(locale, 'nav.settings'), content, null, true);
+    }
+  }
+
+  function page(
+    heading: string,
+    content: ReactNode,
+    subheading: string | null = null,
+    canClose = false,
+  ): ReactNode {
+    return (
+      <div className="page">
+        {canClose && renderPanelBar()}
+        <header>
+          <h1 ref={title} tabIndex={-1}>
+            {heading}
+          </h1>
+          {subheading !== null && <p className="hint">{subheading}</p>}
+        </header>
+        {content}
+      </div>
+    );
+  }
+
+  function renderPanelBar(): ReactNode {
+    const hasBack = state.status === 'ready' && screenBehind(state.screen) !== null;
+    return (
+      <PanelBar
+        locale={locale}
+        onBack={hasBack ? () => dispatch({ type: 'back' }) : null}
+        onClose={() => go('today')}
+      />
+    );
+  }
+
+  function renderContent(ready: ReadyState, screen: Exclude<Screen, CourseScreen>): ReactNode {
+    const { session, notice, organizer } = ready;
+    const { database, saved: data } = session;
+    if (view === null) return null;
+    const shared = {
+      locale,
+      subjects: data.subjects,
+      state: organizer,
+      view,
+      onAction: (action: OrganizerAction) => dispatch({ type: 'organizer', action }),
+      onChange: changeOrganizer,
+    };
+    switch (screen.name) {
+      case 'today':
         return (
-          <SubjectsScreen
+          <TodayScreen
+            {...shared}
+            now={now}
+            reviewed={notice?.type === 'reviewed' ? reviewedText(notice, locale, now) : null}
+            onAdd={addEntry}
+            onOpenTask={({ id, topic, assessment: { subject } }) => {
+              if (topic === null || subject === null) return;
+              const check = { day: localDate(now), taskId: id };
+              dispatch({ type: 'open-task', subject, topic, check });
+            }}
+            onImport={() => go('intake')}
+          />
+        );
+      case 'calendar':
+        return (
+          <>
+            <ChangeFailed locale={locale} message={organizer.message} onRetry={changeOrganizer} />
+            <Calendar {...shared} />
+          </>
+        );
+      case 'assessments':
+        return <AssessmentsScreen {...shared} now={now} onAdd={addEntry} />;
+      case 'intake':
+        return (
+          <IntakeScreen
             locale={locale}
-            saved={session.saved}
-            onOpen={(subject) => dispatch({ type: 'open-subject', subject })}
+            intake={intake}
+            onOpenProvider={() => dispatch({ type: 'open-chat', view: 'provider' })}
+            onGo={go}
           />
         );
       case 'data':
@@ -283,128 +432,104 @@ export function App() {
             exporting={screen.exporting}
             importing={screen.importing}
             singleKeys={singleKeys}
+            theme={themeChoice}
             onChoose={choose}
-            onExport={() => exportFile(session.database, screen)}
-            onChooseFile={(file) => checkFile(session.database, file)}
-            onConfirm={() => importFile(session.database, screen)}
+            onExport={() => exportFile(database, screen)}
+            onChooseFile={(file) => checkFile(database, file)}
+            onConfirm={() => importFile(database, screen)}
             onCancel={() => {
               if (screen.importing.status === 'ready') {
                 dispatch({ type: 'import', state: { status: 'idle' } });
               }
             }}
+            onOpenProvider={() => dispatch({ type: 'open-chat', view: 'provider' })}
           />
         );
-      case 'intake':
-        return (
-          <IntakeScreen
-            locale={locale}
-            intake={intake}
-            onOpenProvider={() => {
-              dispatch({ type: 'go', section: 'tutor', now: Date.now() });
-              dispatch({ type: 'tutor', action: { type: 'show', view: 'provider' } });
-            }}
-            onGo={(section) => dispatch({ type: 'go', section, now: Date.now() })}
-          />
-        );
-      case 'organizer':
-        return (
-          <OrganizerScreen
-            locale={locale}
-            saved={session.saved}
-            state={screen.organizer}
-            now={now}
-            reviewed={notice?.type === 'reviewed' ? reviewedText(notice, locale, now) : null}
-            onAction={(action) => dispatch({ type: 'organizer', action })}
-            onAdd={addEntry}
-            onChange={changeOrganizer}
-            onOpenTask={({ id, topic, assessment: { subject } }) => {
-              if (topic === null || subject === null) return;
-              const check = { day: localDate(now), taskId: id };
-              dispatch({ type: 'open-task', subject, topic, check });
-            }}
-          />
-        );
-      default:
-        return learning && renderLearning(state, learning, screen);
     }
   }
 
-  function renderLearning(
-    ready: ReadyState,
-    learning: Learning,
-    screen: Exclude<Screen, { name: 'subjects' | 'organizer' | 'intake' | 'data' }>,
-  ): ReactNode {
+  function renderCourse(ready: ReadyState, learning: Learning, screen: CourseScreen): ReactNode {
     const { subject } = learning;
     const progress = progressOf(ready.session.saved.progress, subject.id);
     const { notice } = ready;
     const message = notice?.type === 'reviewed' ? reviewedText(notice, locale, now) : null;
     const openProgress = progress.get(openCard(ready)?.cardId ?? '') ?? null;
-    const go = (section: 'map' | 'review') => () =>
-      dispatch({ type: 'go', section, now: Date.now() });
     const openTab = (tab: PracticeTab) =>
-      tab === 'review' ? go('review')() : dispatch({ type: 'open-exercises' });
-    switch (screen.name) {
-      case 'map':
-        return (
+      tab === 'review' ? go('review') : dispatch({ type: 'open-exercises' });
+    return (
+      <CourseShell
+        locale={locale}
+        title={subject.title[locale]}
+        titleRef={screen.name === 'study' ? null : title}
+        mastery={masteryOf(ready.session.saved.progress, subject)}
+        tab={tabOf(screen)}
+        isFull={isFull}
+        onBack={() => dispatch({ type: 'back' })}
+        onClose={() => go('today')}
+        onTab={go}
+      >
+        {screen.name === 'map' ? (
           <MapScreen
             locale={locale}
             learning={learning}
             progress={progress}
             now={now}
             message={message}
+            isFull={screen.isFull}
+            titleRef={title}
+            clearance={cornerClearance(ready.chat.isOpen, chatSize)}
+            onFullScreen={() => dispatch({ type: 'full-screen', isFull: !screen.isFull })}
             onMap={(action) => dispatch({ type: 'map', action })}
             onRate={rate}
             onReadTopic={(topic) => dispatch({ type: 'read-topic', topic })}
             onShowTerm={(termId) => dispatch({ type: 'show-term', termId })}
           />
-        );
-      case 'study':
-        return (
-          <StudyScreen
-            locale={locale}
-            subject={subject}
-            topic={screen.topic}
-            step={screen.step}
-            progress={openProgress}
-            now={now}
-            onReveal={() => dispatch({ type: 'reveal' })}
-            onRate={rate}
-          />
-        );
-      case 'tutor':
-        return (
-          <TutorScreen
-            locale={locale}
-            subject={subject}
-            tutor={ready.session.saved.tutor}
-            screen={screen.tutor}
-            controls={tutor}
-            onAction={(action) => dispatch({ type: 'tutor', action })}
-          />
-        );
-      case 'glossary':
-        return (
-          <GlossaryScreen
-            locale={locale}
-            subject={subject}
-            progress={progress}
-            termId={screen.termId}
-          />
-        );
-      case 'exercise':
-      case 'review': {
-        const queue = screen.name === 'review' ? screen.queue : dueCards(ready, now);
-        return (
-          <>
-            <PracticeTabs
+        ) : (
+          <div className="course-content">{renderTab(screen)}</div>
+        )}
+      </CourseShell>
+    );
+
+    function renderTab(open: Exclude<CourseScreen, { name: 'map' }>): ReactNode {
+      switch (open.name) {
+        case 'study':
+          return (
+            <StudyScreen
               locale={locale}
-              current={screen.name}
-              counts={{ review: queue.length, exercise: subject.exercises.length }}
-              onOpen={openTab}
+              subject={subject}
+              topic={open.topic}
+              titleRef={title}
+              step={open.step}
+              progress={openProgress}
+              now={now}
+              onReveal={() => dispatch({ type: 'reveal' })}
+              onRate={rate}
             />
-            {screen.name === 'review' ? renderReview(screen) : renderExercise(screen)}
-          </>
-        );
+          );
+        case 'glossary':
+          return (
+            <GlossaryScreen
+              locale={locale}
+              subject={subject}
+              progress={progress}
+              termId={open.termId}
+            />
+          );
+        case 'exercise':
+        case 'review': {
+          const queue = open.name === 'review' ? open.queue : dueCards(ready, now);
+          return (
+            <>
+              <PracticeTabs
+                locale={locale}
+                current={open.name}
+                counts={{ review: queue.length, exercise: subject.exercises.length }}
+                onOpen={openTab}
+              />
+              {open.name === 'review' ? renderReview(open) : renderExercise(open)}
+            </>
+          );
+        }
       }
     }
 
@@ -432,8 +557,8 @@ export function App() {
             done={review.done}
             hasMore={dueCards(ready, now).length > 0}
             nextDue={nextDue(learning, progress, locale, now)}
-            onMore={go('review')}
-            onMap={go('map')}
+            onMore={() => go('review')}
+            onMap={() => go('map')}
           />
         );
       }
@@ -511,31 +636,17 @@ function nextDue(
   return dates.length === 0 ? null : formatWhen(locale, Math.min(...dates), now);
 }
 
-function titleOf(state: AppState, locale: Locale): string {
-  if (state.status === 'opening') return 'MindMap';
-  if (state.status === 'error') return translate(locale, 'error.title');
-  const { screen, learning } = state;
-  const subject = learning?.subject.title[locale] ?? '';
-  switch (screen.name) {
-    case 'subjects':
-      return translate(locale, 'subjects.title');
+/** A topic belongs to the map, also when it was opened from the plan of today. */
+function tabOf({ name }: CourseScreen): CourseTab {
+  switch (name) {
     case 'map':
-      return subject;
     case 'study':
-      return screen.topic.title[locale];
+      return 'map';
     case 'review':
     case 'exercise':
-      return translate(locale, 'review.title', { subject });
+      return 'review';
     case 'glossary':
-      return translate(locale, 'glossary.title', { subject });
-    case 'tutor':
-      return translate(locale, 'tutor.title', { subject });
-    case 'organizer':
-      return translate(locale, 'organizer.title');
-    case 'intake':
-      return translate(locale, 'intake.title');
-    case 'data':
-      return translate(locale, 'data.title');
+      return 'glossary';
   }
 }
 
