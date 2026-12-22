@@ -27,6 +27,7 @@ import type { AppAction, ApplyStep, AppState } from './app-state';
 import type { ExportState } from './data-transfer';
 import {
   type Account,
+  canCancel,
   type Delivery,
   disconnect,
   isRunning,
@@ -278,14 +279,16 @@ export function useIntake(state: AppState, dispatch: (action: AppAction) => void
     );
   }
 
-  const sending = useRef<AbortController | null>(null);
+  /** `at` is newer than the state, which a click can come before. */
+  const sending = useRef<{ readonly controller: AbortController; at: Delivery } | null>(null);
 
   function send() {
     // A double click comes before the first click has rendered.
     if (obstacle !== null || sending.current !== null) return;
     const controller = new AbortController();
-    sending.current = controller;
-    const isCurrent = () => sending.current === controller;
+    const run = { controller, at: delivery };
+    sending.current = run;
+    const isCurrent = () => sending.current === run;
     const confirmed = generationNow.current;
     proposeOnGithub(
       {
@@ -300,7 +303,9 @@ export function useIntake(state: AppState, dispatch: (action: AppAction) => void
         },
         signal: controller.signal,
         onDelivery: (next) => {
-          if (isCurrent()) setDelivery(next);
+          if (!isCurrent()) return;
+          run.at = next;
+          setDelivery(next);
         },
         onAccount: setAccount,
       },
@@ -317,7 +322,8 @@ export function useIntake(state: AppState, dispatch: (action: AppAction) => void
   }
 
   function cancelDelivery() {
-    sending.current?.abort();
+    if (!canCancel(sending.current?.at ?? delivery)) return;
+    sending.current?.controller.abort();
     sending.current = null;
     setDelivery({ step: 'idle' });
   }

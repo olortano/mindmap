@@ -1,0 +1,67 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { reviewIntake } from '../domain/kb-intake/review-intake';
+import { draftOf } from '../testing/sample-intake-draft';
+import { appealReply } from '../testing/sample-study-set';
+import { IntakeGithub } from './IntakeGithub';
+import type { Delivery } from './intake-delivery';
+import { NO_WORK } from './intake-run';
+import type { Intake } from './use-intake';
+
+const draft = draftOf(appealReply);
+const nothing = () => undefined;
+const intake: Intake = {
+  draft,
+  review: reviewIntake(draft),
+  work: NO_WORK,
+  provider: null,
+  isOnline: true,
+  generation: 0,
+  save: 'idle',
+  applying: 'idle',
+  exporting: 'idle',
+  isGithubConfigured: true,
+  account: 'signed-in',
+  delivery: { step: 'idle' },
+  obstacle: null,
+  chooseFile: nothing,
+  paste: () => false,
+  closePaste: nothing,
+  prepareNotes: nothing,
+  startBlank: nothing,
+  replace: nothing,
+  keep: nothing,
+  cancelNotes: nothing,
+  edit: () => null,
+  saveAgain: nothing,
+  apply: nothing,
+  exportFile: nothing,
+  propose: nothing,
+  send: nothing,
+  cancelDelivery: nothing,
+  checkAccount: nothing,
+  disconnect: nothing,
+};
+
+/** The opening tag of the first element with this attribute. */
+const tagWith = (html: string, attribute: string) =>
+  html.match(/<[^>]+>/g)?.find((tag) => tag.includes(attribute)) ?? '';
+
+describe('the card of GitHub', () => {
+  const show = (delivery: Delivery) =>
+    renderToStaticMarkup(
+      createElement(IntakeGithub, { locale: 'pl', intake: { ...intake, delivery } }),
+    );
+  const cancel = 'data-action="cancel-delivery"';
+
+  it('offers to cancel until the set is being published, and then says why not', () => {
+    const early = show({ step: 'sending', at: 'branch' });
+    expect(tagWith(early, cancel)).toContain('aria-disabled="false"');
+    for (const at of ['commit', 'pull-request'] as const) {
+      const late = show({ step: 'sending', at });
+      expect(tagWith(late, cancel)).toMatch(/aria-disabled="true".*"github-publishing"/);
+      expect(late).toMatch(/id="github-publishing"[^>]*>Zestaw jest właśnie publikowany/);
+    }
+  });
+});

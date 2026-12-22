@@ -241,6 +241,7 @@
   "intake.github.failure.unreachable": "GitHub could not be reached. Try again.",
   "intake.github.openPage": "Open github.com/login/device",
   "intake.github.public": "A PR is public and shows your GitHub login. The content gets the CC BY-SA 4.0 license. The Q&A flashcards stay on this computer.",
+  "intake.github.publishing": "The set is being published now, so this can no longer be stopped.",
   "intake.github.retry": "Try again",
   "intake.github.selected": "The code is selected. Copy it with the keyboard.",
   "intake.github.send": "Send publicly",

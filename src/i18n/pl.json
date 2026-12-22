@@ -241,6 +241,7 @@
   "intake.github.failure.unreachable": "Nie udało się połączyć z GitHubem. Spróbuj ponownie.",
   "intake.github.openPage": "Otwórz github.com/login/device",
   "intake.github.public": "PR jest publiczny i pokazuje Twój login z GitHuba. Treść dostaje licencję CC BY-SA 4.0. Fiszki Q&A zostają na tym komputerze.",
+  "intake.github.publishing": "Zestaw jest właśnie publikowany, więc nie można już tego przerwać.",
   "intake.github.retry": "Spróbuj ponownie",
   "intake.github.selected": "Kod jest zaznaczony. Skopiuj go z klawiatury.",
   "intake.github.send": "Wyślij publicznie",

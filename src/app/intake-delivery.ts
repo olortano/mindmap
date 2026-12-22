@@ -3,7 +3,7 @@ import type { ClientId } from '../github/client-id';
 import type { GithubEnvironment } from '../github/environment';
 import type { GithubFailureCode } from '../github/failure';
 import { type SignInCode, type SignInResult, signIn, signOut } from '../github/sign-in';
-import { type SubmitStep, submitContribution } from '../github/submit-contribution';
+import { SUBMIT_STEPS, type SubmitStep, submitContribution } from '../github/submit-contribution';
 import { readGithubToken } from '../secrets/github-token';
 
 export type Account = 'checking' | 'signed-out' | 'signed-in' | 'unavailable';
@@ -43,6 +43,12 @@ export interface DeliveryRequest {
 
 export function isRunning({ step }: Delivery): boolean {
   return step === 'asking-for-code' || step === 'waiting-for-approval' || step === 'sending';
+}
+
+/** From the step `commit` on the set reaches GitHub, and an aborted request may still arrive there. */
+export function canCancel(delivery: Delivery): boolean {
+  if (delivery.step !== 'sending') return delivery.step === 'confirming' || isRunning(delivery);
+  return SUBMIT_STEPS.indexOf(delivery.at) < SUBMIT_STEPS.indexOf('commit');
 }
 
 export async function readAccount(): Promise<Account> {

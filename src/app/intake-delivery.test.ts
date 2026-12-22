@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { githubClientId } from '../github/client-id';
 import type { GithubEnvironment } from '../github/environment';
+import { SUBMIT_STEPS } from '../github/submit-contribution';
 import { FakeGithub } from '../testing/fake-github';
 import { GITHUB_TOKEN, githubHarness, piecesIn } from '../testing/github-harness';
 import { starterFiles } from '../testing/kb-defects';
@@ -10,6 +11,7 @@ import { finishedSet } from '../testing/sample-intake-draft';
 import { appealReply } from '../testing/sample-study-set';
 import {
   type Account,
+  canCancel,
   type Delivery,
   type DeliveryRequest,
   disconnect,
@@ -118,6 +120,24 @@ it('keeps nothing when the student declines or cancels', async () => {
   expect((await propose()).last).toEqual({ step: 'failed', code: 'denied' });
   expect((await propose({ signal: AbortSignal.abort() })).last).toEqual({ step: 'idle' });
   expect([...keychain.keys]).toEqual([]);
+});
+
+it('can be cancelled only until the set starts to reach GitHub', async () => {
+  const cancellable = SUBMIT_STEPS.filter((at) => canCancel({ step: 'sending', at }));
+  expect(cancellable).toEqual(['account', 'read-subject', 'check', 'fork', 'branch']);
+  expect(canCancel({ step: 'confirming' })).toBe(true);
+  expect(canCancel({ step: 'asking-for-code' })).toBe(true);
+  expect(canCancel({ step: 'sent', url: 'https://a', number: 1 })).toBe(false);
+
+  const student = new AbortController();
+  await propose({
+    signal: student.signal,
+    onDelivery: (delivery) => {
+      if (delivery.step === 'sending' && delivery.at === cancellable.at(-1)) student.abort();
+    },
+  });
+  expect(github.everything()).not.toContain(set.subject.title.pl);
+  expect(github.pullRequests).toEqual([]);
 });
 
 it('forgets a token that GitHub no longer accepts', async () => {

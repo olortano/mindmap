@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { SignInCode } from '../github/sign-in';
 import { type Locale, type MessageKey, translate } from '../i18n/translate';
 import { Alert } from './Alert';
-import { isRunning } from './intake-delivery';
+import { canCancel, isRunning } from './intake-delivery';
 import { deliveryFailureText, deliveryText } from './intake-text';
 import type { Intake } from './use-intake';
 
@@ -15,6 +15,7 @@ export function IntakeGithub({ locale, intake }: IntakeGithubProps) {
   const { account, delivery, draft, obstacle } = intake;
   const t = (key: MessageKey) => translate(locale, key);
   const isUnderWay = isRunning(delivery) || delivery.step === 'confirming';
+  const isPublishing = isRunning(delivery) && !canCancel(delivery);
   const isUnavailable = obstacle === 'not-configured' || obstacle === 'offline';
   return (
     <section
@@ -90,10 +91,21 @@ export function IntakeGithub({ locale, intake }: IntakeGithubProps) {
       )}
       {isRunning(delivery) && (
         <div className="intake-buttons">
-          <button type="button" data-action="cancel-delivery" onClick={intake.cancelDelivery}>
+          <button
+            type="button"
+            data-action="cancel-delivery"
+            aria-disabled={isPublishing}
+            aria-describedby={isPublishing ? 'github-publishing' : undefined}
+            onClick={intake.cancelDelivery}
+          >
             {t('intake.github.cancel')}
           </button>
         </div>
+      )}
+      {isPublishing && (
+        <p id="github-publishing" className="hint">
+          {t('intake.github.publishing')}
+        </p>
       )}
       {intake.isGithubConfigured && !isUnavailable && !isUnderWay && (
         <p className="hint">{t(`intake.account.${account}`)}</p>
