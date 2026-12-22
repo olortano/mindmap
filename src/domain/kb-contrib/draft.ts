@@ -59,61 +59,69 @@ export interface KbDraft {
   readonly updatedAt: number;
 }
 
-// Only the shape is checked here. `buildContribution` applies the rules for published content.
+// Only the shape is checked here. The gates apply the rules for published content.
 const text = string();
-const localized = object<LocalizedText>({ pl: text, en: text });
+export const unfinishedText = object<LocalizedText>({ pl: text, en: text });
 const unfinishedNumber = nullable(number());
-const sourceRef = object<SourceRef>({
+export const unfinishedSource = object<SourceRef>({
   type: oneOf(['own-words', 'textbook-citation', 'public-spec']),
   note: text,
   url: optional(text),
 });
 
-const topicDraft = object<TopicDraft>({
-  kind: oneOf(['topic']),
-  node: object<TopicDraft['node']>({ id: text, label: localized, parentId: nullable(text) }),
-  topic: object<TopicDraft['topic']>({
-    id: text,
-    title: localized,
-    summary: localized,
-    body: localized,
-    glossaryIds: list(text),
-    sourceRef,
-  }),
+export const unfinishedTopic = object<Unfinished<Topic>>({
+  id: text,
+  title: unfinishedText,
+  summary: unfinishedText,
+  body: unfinishedText,
+  glossaryIds: list(text),
+  sourceRef: unfinishedSource,
 });
 
-const termDraft = object<TermDraft>({
-  kind: oneOf(['term']),
-  term: object<TermDraft['term']>({ id: text, term: localized, definition: localized, sourceRef }),
+export const unfinishedTerm = object<Unfinished<GlossaryTerm>>({
+  id: text,
+  term: unfinishedText,
+  definition: unfinishedText,
+  sourceRef: unfinishedSource,
 });
+
+export const unfinishedExercise = object<Unfinished<Exercise>>({
+  id: text,
+  topicId: text,
+  title: unfinishedText,
+  prompt: unfinishedText,
+  parameters: list(
+    object<Unfinished<ExerciseParameter>>({
+      name: text,
+      type: oneOf(['int', 'float']),
+      min: unfinishedNumber,
+      max: unfinishedNumber,
+      step: unfinishedNumber,
+      unit: text,
+    }),
+  ),
+  answer: object<Unfinished<Exercise['answer']>>({
+    formula: text,
+    unit: text,
+    tolerance: object<Unfinished<Exercise['answer']['tolerance']>>({
+      type: oneOf(['absolute', 'relative']),
+      value: unfinishedNumber,
+    }),
+  }),
+  sourceRef: unfinishedSource,
+});
+
+const topicDraft = object<TopicDraft>({
+  kind: oneOf(['topic']),
+  node: object<TopicDraft['node']>({ id: text, label: unfinishedText, parentId: nullable(text) }),
+  topic: unfinishedTopic,
+});
+
+const termDraft = object<TermDraft>({ kind: oneOf(['term']), term: unfinishedTerm });
 
 const exerciseDraft = object<ExerciseDraft>({
   kind: oneOf(['exercise']),
-  exercise: object<ExerciseDraft['exercise']>({
-    id: text,
-    topicId: text,
-    title: localized,
-    prompt: localized,
-    parameters: list(
-      object<Unfinished<ExerciseParameter>>({
-        name: text,
-        type: oneOf(['int', 'float']),
-        min: unfinishedNumber,
-        max: unfinishedNumber,
-        step: unfinishedNumber,
-        unit: text,
-      }),
-    ),
-    answer: object<ExerciseDraft['exercise']['answer']>({
-      formula: text,
-      unit: text,
-      tolerance: object<ExerciseDraft['exercise']['answer']['tolerance']>({
-        type: oneOf(['absolute', 'relative']),
-        value: unfinishedNumber,
-      }),
-    }),
-    sourceRef,
-  }),
+  exercise: unfinishedExercise,
 });
 
 const DECODERS: Readonly<Record<KbDraftContent['kind'], Decoder<KbDraftContent>>> = {

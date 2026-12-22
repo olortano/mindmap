@@ -1,7 +1,7 @@
 import { copyKnownFields, isRecord } from '../decoding/decoder';
 import { parseJson } from '../decoding/json';
 import type { Subject } from '../knowledge/subject';
-import { type KbDraft, kbDraft } from './draft';
+import { type KbDraft, kbDraft, type Unfinished } from './draft';
 import type { Finding } from './finding';
 import { checkKbFiles } from './gates';
 import { formatKbJson, KB_SCHEMA_VERSION, type KbFile, subjectFolder } from './kb-file';
@@ -47,11 +47,12 @@ export function buildContribution(
   return findings.length === 0 ? { ok: true, files: changed } : { ok: false, findings };
 }
 
-export function subjectFiles(subject: Subject): readonly KbFile[] {
-  const { topics, glossary, exercises, ...map } = subject;
-  const folder = subjectFolder(subject.id);
+/** Names every field of the subject file, because a subject in the app may carry private flashcards. */
+export function subjectFiles(subject: Unfinished<Subject>): readonly KbFile[] {
+  const { id, title, description, mindMap, topics, glossary, exercises } = subject;
+  const folder = subjectFolder(id);
   return [
-    documentFile(`${folder}subject.json`, map),
+    documentFile(`${folder}subject.json`, { id, title, description, mindMap }),
     ...(glossary.length === 0 ? [] : [documentFile(`${folder}glossary.json`, { terms: glossary })]),
     ...topics.map((topic) => documentFile(`${folder}topics/${topic.id}.json`, topic)),
     ...exercises.map((exercise) =>

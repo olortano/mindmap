@@ -14,7 +14,7 @@ export type Outline = readonly OutlineItem[];
 
 export type Step = 'previous' | 'next' | 'parent' | 'child' | 'first' | 'last';
 
-export function outlineOf({ mindMap }: Subject): Outline {
+export function outlineOf({ mindMap }: Pick<Subject, 'mindMap'>): Outline {
   const childrenOf = childrenByParent(mindMap.nodes);
   const outline: OutlineItem[] = [];
   const waiting = (childrenOf.get(null) ?? []).map((node) => ({ node, depth: 0 }));

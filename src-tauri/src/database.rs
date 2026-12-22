@@ -53,6 +53,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0008_study_sets.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 9,
+            description: "keep the study set in progress",
+            sql: include_str!("../migrations/0009_intake_draft.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -82,7 +88,7 @@ mod tests {
         last: &'static str,
     }
 
-    const UPGRADES: [Upgrade; 3] = [
+    const UPGRADES: [Upgrade; 4] = [
         Upgrade {
             version: 6,
             adds: &[
@@ -112,11 +118,17 @@ mod tests {
             helpers: &["applied_study_sets", "apply_study_set"],
             last: "applied_study_sets",
         },
+        Upgrade {
+            version: 9,
+            adds: &["intake_draft"],
+            helpers: &[],
+            last: "intake_draft",
+        },
     ];
 
     /// One row in every table that a version has added, version 5 with all before it. The values are
     /// ones that a careless copy would change.
-    const ROWS: [(i64, &str); 4] = [
+    const ROWS: [(i64, &str); 5] = [
         (
             5,
             r#"
@@ -159,6 +171,13 @@ mod tests {
                    "answer": {"pl": "!", "en": "!"}, "sourceRef": {"type": "own-words"}}]',
                 1760000000007
             );
+            "#,
+        ),
+        (
+            9,
+            r#"
+            INSERT INTO intake_draft VALUES
+                (1, '{"subject":  {"title": {"pl": "Żółć ½", "en": ""}}}', '["raz  dwa"]', NULL, 1760000000008);
             "#,
         ),
     ];
@@ -335,6 +354,19 @@ mod tests {
                 texts(&mut database, left.to_owned()).await,
                 ["topic mirror"]
             );
+        });
+    }
+
+    #[test]
+    fn there_is_one_study_set_in_progress_at_most() {
+        block_on(async {
+            let mut database = database_of_version(9).await;
+            for id in [1, 2] {
+                let another =
+                    format!("INSERT INTO intake_draft VALUES ({id}, '{{}}', '[]', NULL, 9)");
+                let refused = raw_sql(AssertSqlSafe(another)).execute(&mut database).await;
+                assert!(refused.is_err(), "{id}");
+            }
         });
     }
 
