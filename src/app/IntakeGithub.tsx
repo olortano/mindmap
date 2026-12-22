@@ -14,13 +14,16 @@ interface IntakeGithubProps {
 export function IntakeGithub({ locale, intake }: IntakeGithubProps) {
   const { account, delivery, draft, obstacle } = intake;
   const t = (key: MessageKey) => translate(locale, key);
-  const isUnderWay = isRunning(delivery) || delivery.step === 'confirming';
+  const isConfirming = delivery.step === 'confirming';
+  const isUnderWay = isRunning(delivery) || isConfirming;
   const isPublishing = isRunning(delivery) && !canCancel(delivery);
   const isUnavailable = obstacle === 'not-configured' || obstacle === 'offline';
   return (
     <section
       className="intake-card"
-      aria-labelledby="github-title"
+      // While it asks, the card takes the focus, so its name has to be the question.
+      aria-labelledby={isConfirming ? 'github-confirm' : 'github-title'}
+      aria-describedby={isConfirming ? 'github-what github-public' : undefined}
       tabIndex={-1}
       data-delivery={delivery.step}
       data-account={account}
@@ -52,16 +55,16 @@ export function IntakeGithub({ locale, intake }: IntakeGithubProps) {
           <Alert>{deliveryFailureText(delivery.code, draft?.appliedAt != null, locale)}</Alert>
         </div>
       )}
-      {delivery.step === 'confirming' && (
+      {isConfirming && (
         <>
-          <h3>{t('intake.github.confirm')}</h3>
-          <p>{t('intake.github.what')}</p>
+          <h3 id="github-confirm">{t('intake.github.confirm')}</h3>
+          <p id="github-what">{t('intake.github.what')}</p>
         </>
       )}
-      <p className={delivery.step === 'confirming' ? undefined : 'hint'}>
+      <p id="github-public" className={isConfirming ? undefined : 'hint'}>
         {t('intake.github.public')}
       </p>
-      {delivery.step === 'confirming' && (
+      {isConfirming && (
         <div className="intake-buttons">
           <button
             type="button"

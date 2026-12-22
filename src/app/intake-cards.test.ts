@@ -55,6 +55,17 @@ describe('the card of GitHub', () => {
     );
   const cancel = 'data-action="cancel-delivery"';
 
+  it('is named by its question while it asks, and described by what becomes public', () => {
+    const asking = show({ step: 'confirming' });
+    const card = tagWith(asking, 'data-delivery="confirming"');
+    expect(card).toContain('aria-labelledby="github-confirm"');
+    expect(card).toContain('aria-describedby="github-what github-public"');
+    expect(asking).toMatch(/id="github-confirm">Wysłać zestaw publicznie\?/);
+    expect(asking).toMatch(/id="github-what">Do mindmap-kb trafią/);
+    expect(asking).toMatch(/id="github-public">PR jest publiczny/);
+    expect(tagWith(show({ step: 'idle' }), 'data-delivery')).toContain('"github-title"');
+  });
+
   it('offers to cancel until the set is being published, and then says why not', () => {
     const early = show({ step: 'sending', at: 'branch' });
     expect(tagWith(early, cancel)).toContain('aria-disabled="false"');
