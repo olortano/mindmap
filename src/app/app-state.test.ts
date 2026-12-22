@@ -767,7 +767,6 @@ describe('the page of the Professor', () => {
   const expand: AppAction = { type: 'open-professor' };
   const back: AppAction = { type: 'back' };
   const file = { fileName: 'a.json', snapshot: {} as Snapshot, preview: {} as ImportPreview };
-  /** A question in the composer, an open definition and an answer on its way. */
   const talking: AppAction[] = [
     openChat,
     onTutor({ type: 'type', draft: 'Why?' }),

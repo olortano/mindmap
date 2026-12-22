@@ -72,7 +72,9 @@ and fails if the app sends a request.
 ## Set up the AI Tutor
 
 The Tutor is off until you choose a provider. Open **Settings** at the bottom of the
-sidebar, then **Provider settings**. The Professor in the corner of every screen opens the chat.
+sidebar, then **Provider settings**. The Professor in the corner of every screen opens the chat. A
+double-click on the Professor, or the ⤢ button in the chat, opens the same conversation on a page of
+its own.
 
 ### Ollama, on your computer
 

@@ -2407,7 +2407,6 @@ img[data-professor] {
   font-size: var(--osa-text-xs);
 }
 
-/* The page of the Professor. Only the conversation scrolls. */
 main[data-screen="professor"] {
   overflow: hidden;
 }

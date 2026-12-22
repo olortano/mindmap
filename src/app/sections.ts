@@ -26,7 +26,6 @@ export function placeAt(position: number, subjects: readonly StudySubject[]): Pl
 
 export interface SubjectRow {
   readonly subject: StudySubject;
-  /** Opens the subject with `Mod`, or null once the digits run out. */
   readonly digit: string | null;
 }
 

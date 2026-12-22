@@ -272,7 +272,6 @@ export function App() {
     );
   }
 
-  /** The same for the panel and for the page, so the conversation goes on when it moves. */
   function chatOf(ready: ReadyState): ChatProps {
     const { session, learning, chat } = ready;
     return {

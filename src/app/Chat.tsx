@@ -16,7 +16,6 @@ import {
 } from './tutor-state';
 import type { TutorControls } from './use-tutor';
 
-/** The one conversation, for the panel over a screen and for the page of its own. */
 export interface ChatProps {
   readonly locale: Locale;
   /** Null when the app has no subject at all. */
@@ -37,7 +36,6 @@ interface ChatRoot {
   readonly onKeyDown: (event: KeyboardEvent) => void;
 }
 
-/** For the element around all of the chat: where the focus goes and what the keys do there. */
 export function useChatRoot({ screen: { view }, controls, onEscape }: ChatProps): ChatRoot {
   const { status } = controls;
   const root = useRef<HTMLDivElement>(null);
@@ -50,7 +48,6 @@ export function useChatRoot({ screen: { view }, controls, onEscape }: ChatProps)
     shownView.current = view;
     const question = isOpening ? root.current?.querySelector('textarea') : null;
     (question ?? root.current?.querySelector<HTMLElement>('[data-view-title]'))?.focus();
-    // A question that was half typed goes on at its end.
     question?.setSelectionRange(question.value.length, question.value.length);
   }, [view, status]);
 
@@ -95,11 +92,9 @@ const TOGGLES = {
 } as const;
 
 interface ViewToggleProps extends Pick<ChatProps, 'locale' | 'screen' | 'onAction'> {
-  /** The panel has no room for the name beside the icon. */
   readonly showsName: boolean;
 }
 
-/** Leads from the conversation to the provider and back. */
 export function ViewToggle({ locale, screen: { view }, onAction, showsName }: ViewToggleProps) {
   const { action, next, icon, name } = TOGGLES[view];
   const label = translate(locale, name);
@@ -148,7 +143,6 @@ export function SubjectSelect({ locale, subject, choices, onSubject }: SubjectSe
 
 interface ChatBodyProps {
   readonly chat: ChatProps;
-  /** Scrolls away with the messages. */
   readonly children?: ReactNode;
 }
 

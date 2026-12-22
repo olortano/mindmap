@@ -30,13 +30,15 @@ run and do not click the dialog.
    card is rated in a review session. Then an exercise: H shows hints but is only text in the answer
    field, a wrong answer stores the attempt with its flashcard and lowers the topic, the solution ends
    with the result, and an answer within the tolerance raises the topic. The script works out the result
-   and the mastery itself. Last today, the assessments and the calendar: lines typed in Polish and English are read while they are
-   typed and saved, a line that cannot be read gets an alert, Today and the risk bars match what the
-   script works out from SQLite before and after a topic is rated, and the calendar follows the keys.
+   and the mastery itself. Last the assessments, which the app opens on, and the calendar: lines typed in
+   Polish and English are read while they are typed and saved, a line that cannot be read gets an alert,
+   the risk bars and the badge match what the script works out from SQLite before and after a topic is
+   rated, and the calendar follows the keys. Nothing in the UI ticks a task of a day any more, so the
+   script puts two ticks into SQLite itself to see them through the restart, the export and the import.
 2. **Restart**: choices and the state of every point are still there, and SQLite is unchanged. The
    exercise still shows that its flashcard waits, and deadlines and ticks are kept. Then an empty
-   install: a click on the Professor opens the Tutor, which is off with a calm card, and the views
-   without deadlines and the Tutor without a provider pass the layout checks.
+   install: a click on the Professor opens the Tutor, which is off with a calm card, also on its page,
+   and the views without deadlines and the Tutor without a provider pass the layout checks.
 3. **Import** into an empty install: the exported file holds every row, a broken file is rejected,
    the preview writes nothing, and after confirming SQLite and a second export equal the originals.
 4. **Restart after import**, with the flashcard of the exercise moved a month back: it comes up for
@@ -47,7 +49,8 @@ run and do not click the dialog.
    note of the design critique. Two more starts have a light and a dark system.
 5. **Layout** of every view at 960x640, 1280x800 and 1440x900, in both themes and languages:
    overflow, 44x44 targets, gaps and cut text on the map, 56px rating buttons, 8 countable segments in
-   each risk bar, control borders, focus ring, bundled fonts.
+   each risk bar, control borders, focus ring, bundled fonts. On the page of the Professor only the
+   conversation may scroll, and the portrait, the bar and the question field stay in view.
 6. **Tutor with a mock model**, on an empty install. A local server on `127.0.0.1:47812` answers
    like an OpenAI-compatible model, the same answer for the same request. The provider is set up in
    the UI and saved in SQLite. A made-up key without a known prefix is pasted into the masked field,
@@ -59,10 +62,16 @@ run and do not click the dialog.
    the focus. The same question again starts a quiz without a request, a wrong answer is an Again
    review of the term's card, and the Professor goes from neutral to explaining, quiz_challenging and
    encouraging. A pasted key, alone or in a sentence, is blocked: no request, no message, nothing in
-   SQLite. The export holds the provider and the threads and no piece of the key.
+   SQLite. Then the conversation moves from the floating chat to the page of the Professor and back while
+   the model still thinks: the messages, the subject, the draft and the provider form go along, and each
+   answer arrives with one request. A double click on the Professor over an open chat does not stop it
+   either. The export holds the provider and the threads and no piece of the key.
 7. **Tutor after a restart**: messages, the pinned topic, the quiz answers and the key status are
    kept. Then the Tutor's views pass the layout checks, with the Professor drawn in whole pixels of
-   the 64x64 sprite on `bg-subtle` without a border, and Remove key deletes the keychain entry.
+   the 64x64 sprite, in the corner on `bg-subtle` without a border. One click on the Professor toggles the
+   floating chat, and a double click or Enter on ⤢ opens the page. Back leads to the screen behind as it
+   was, or to the map of the subject chosen on the page. Escape closes a definition, then the page with
+   the chat. Last, Remove key deletes the keychain entry.
 8. **Material studio without a model**, on an empty install. The drop zone opens it with a calm card, and so does a file dropped on
    another screen. A PDF
    is dropped and a PPTX, MD and TXT file are chosen in the open dialog, and a transcript is pasted.
@@ -79,60 +88,67 @@ run and do not click the dialog.
     the map shows the tree and a flashcard is reviewed as `flashcard:<id>`. Export JSON saves the set
     alone. Then a pull request to a mock GitHub on `127.0.0.1:47813`: the public note, the device code,
     the token in the keychain only, the files without flashcards, the link and Disconnect. Another
-    restart keeps the subject and the rating, and an empty install imports the set of a friend.
+    restart keeps the subject and the rating, and an empty install imports the set of a friend. There the
+    filter of the sidebar is tried on copies of the set with Polish letters in their titles: accents both
+    ways, English titles, the Command digit of a filtered row, keys that are only text, the clear button,
+    Escape and the hint without a match.
 
 Every start also checks for console errors, Rust errors and a clean exit. The offline runs must send
 no network request, the loopback mock included. The runs of the Tutor and the studio must send every
 request to the mocks and none to the trap.
 
 The mock GitHub stands in front of the Rust HTTP plugin, so neither that plugin nor GitHub is covered.
-The drag of a file and the native dialogs are not covered either.
+The drag of a file and the native dialogs are not covered either. The double click on the Professor is
+made of page events, because the native click has no click count.
 
 ## When it fails
 
-| Failure                                                                                                                 | Look at                                                                                                                        |
-| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `Timed out waiting for ... dataset.screen to be "today"`                                                                | The app did not open its data: `src/app/session.ts`, `src-tauri/src/database.rs`, the newest migration, the `sql:` permissions |
-| `starter subjects ...`                                                                                                  | `src/kb/starter-subjects.ts`, `src/storage/subjects.ts`                                                                        |
-| `choosing ... changes the page`, `... is saved in SQLite`                                                               | `src/app/DataScreen.tsx`, `src/app/theme.ts`, `src/i18n/`, `src/app/tokens.css`, `src/storage/settings.ts`                     |
-| `Cover keeps ...`, `the ratings of ...`, `rated points ...`, `every point pairs ...`                                    | `src/app/map-state.ts`, `src/domain/cards/`, `src/domain/progress/`, `src/storage/progress.ts`                                 |
-| `a card rated in a review session ...`, `the state of every point ...`                                                  | `src/app/app-state.ts`, `src/domain/cards/`, `src/storage/progress.ts`                                                         |
-| `practice starts ...`, `H shows ...`, `the solution ends ...`, `the verdict ...`                                        | `src/app/exercise-state.ts`, `src/app/ExerciseScreen.tsx`, `src/domain/exercises/task.ts`                                      |
-| `a wrong answer ...`, `a correct answer ...`, `attempts and the flashcard ...`                                          | `src/domain/exercises/attempt.ts`, `src/storage/attempts.ts`, migration 0004                                                   |
-| `a due exercise ...`, `the flashcard of an exercise ...`                                                                | `src/domain/cards/cards.ts`, `src/app/ReviewScreen.tsx`                                                                        |
-| `the typed line ...`, `a line that cannot be read ...`, `"..." is saved in SQLite`                                      | `src/domain/organizer/quick-add.ts`, `src/app/QuickAdd.tsx`, `src/storage/organizer.ts`, migration 0005                        |
-| `Today ...`, `every deadline shows its risk ...`, `a ticked task ...`, `rating a topic opened ...`                      | `src/domain/organizer/plan.ts`, `src/domain/organizer/risk.ts`, `src/app/app-state.ts`                                         |
-| `the calendar ...`, `days with deadlines ...`, `the week view ...`                                                      | `src/app/Calendar.tsx`, `src/domain/calendar/civil-date.ts`                                                                    |
-| `risk bars show ...`                                                                                                    | `src/app/RiskList.tsx`, the risk rules in `src/app/app.css`                                                                    |
-| `export holds every row`, or a timeout on `dataset.export`                                                              | `src/storage/snapshot.ts`, `src-tauri/src/files.rs`, the `files:` permission                                                   |
-| `a broken file ...`, `the preview ...`, `the import ...`, `exporting again ...`                                         | `src/domain/snapshot/`, `src/storage/snapshot.ts`, `src/app/data-transfer.ts`                                                  |
-| `nothing overflows ...`, `every control ...`, `no control ...`, `Tab reaches ...`, `a mouse click ...`                  | `src/app/app.css`. The output names the view and the element                                                                   |
-| `points on the map keep 8px ...`                                                                                        | `src/layout/`, and the `.map-node` rules in `src/app/app.css`, which repeat its sizes                                          |
-| `Command+1 ...`, `Command+3 ...`, `the arrow keys ...`, `F shows ...`, `keys typed ...`, `... single-key shortcuts ...` | `src/app/shortcuts.ts`, and the app menu, which sees Command keys first                                                        |
-| `bundled fonts cover Polish letters`                                                                                    | The `@fontsource` imports in `src/app/app.css`                                                                                 |
-| `a mouse click on the Professor ...`, `the thread, its topic ...`                                                       | `src/app/ChatPanel.tsx`, `src/app/Conversation.tsx`, `src/app/tutor-state.ts`, `src/storage/tutor.ts`                          |
-| `the provider chosen ...`, `a key without a known prefix ...`, `Remove key ...`, `Test connection ...`                  | `src/app/ProviderView.tsx`, `src/app/use-tutor.ts`, `src-tauri/src/keychain.rs`. The mock's request log is in memory only      |
-| `... topics ...`, `... pins that topic`, `Prościej ...`, `a term in an answer ...`                                      | `src/domain/tutor/`, `src/app/tutor-session.ts`, and `mockAnswer` in the script, which reads the prompt of `build-prompt.ts`   |
-| `... starts a quiz ...`, `a wrong quiz answer ...`, `a finished quiz ...`, `the Professor changes ...`                  | `src/domain/tutor/tutor-machine.ts`, `src/domain/tutor/quiz.ts`, `answerQuiz` in `src/app/tutor-session.ts`                    |
-| `a pasted API key ...`                                                                                                  | `keyIn` in `src/app/tutor-session.ts`, `src/secrets/api-key-secret.ts`. Command+V needs the app's Edit menu                    |
-| `the material studio ...`, `one click opens manual mode ...`, `the focus stays ...`                                     | `src/app/IntakeScreen.tsx`, `src/app/IntakeSource.tsx`, `src/app/intake-focus.ts`, `src/domain/kb-intake/edit-intake.ts`       |
-| `the text of a .pdf file ...`, `no path and no bytes ...`                                                               | `src-tauri/src/files.rs`, `src-tauri/src/documents/`, `src/files/extract-document.ts`                                          |
-| `no text, bytes, name or folder ...`                                                                                    | The output names the trace and the table. `src/storage/intake-draft.ts`, `src/domain/kb-intake/build-study-set.ts`             |
-| `a cloud provider is named ...`, `the studio sent nothing ...`                                                          | `src/app/IntakeSource.tsx`, `isOnDevice` in `src/domain/tutor/provider.ts`, `src/app/use-intake.ts`                            |
-| `progress is told ...`, `another try asks only ...`, `material with a formula ...`, `descriptive material ...`          | `src/ai/distill.ts`, `src/app/intake-run.ts`, `scripts/intake-materials.ts`, and `NOTES_TASK` in the script                    |
-| `a sentence that the model copies ...`, `an email address ...`, `studying, the export and the PR ...`                   | `src/domain/kb-intake/review-intake.ts`, `src/app/IntakeGates.tsx`, `src/app/IntakeSteps.tsx`                                  |
-| `the study set in progress is back ...`                                                                                 | `src/storage/intake-draft.ts`, `src/app/intake-saves.ts`, migration 0009                                                       |
-| `Study locally ...`, `the applied ...`, `a flashcard asks ...`, `the rating of a flashcard ...`                         | `src/app/intake-session.ts`, `src/app/app-state.ts`, `src/storage/study-sets.ts`, `src/domain/cards/cards.ts`                  |
-| `Export JSON ...`, `the file brings the set ...`                                                                        | `studySetFile` in `src/app/intake-session.ts`, `src/domain/snapshot/`                                                          |
-| `before anything is sent ...`, `the approved sign-in ...`, `nothing that GitHub got ...`, `Disconnect ...`              | `src/app/intake-delivery.ts`, `src/app/IntakeGithub.tsx`, `src/github/`, `src/testing/fake-github.ts`                          |
-| `the link to ... may open in the browser`                                                                               | `opener:allow-open-url` in `src-tauri/capabilities/main.json`                                                                  |
-| `MM-04: one Professor is drawn 64x64 ...`                                                                               | `src/app/Professor.tsx` and the `.professor` rules in `src/app/app.css`                                                        |
-| `... went to the loopback mock ...`, `no request reached the loopback mock while offline`                               | The output names the method, host and path. Another process on port 47812 also breaks it                                       |
-| `Timed out waiting for [innerWidth, innerHeight] ...`                                                                   | `Resize` in `src-tauri/src/verify.rs`                                                                                          |
-| `no console errors`                                                                                                     | The message in the output. `CSP blocked` means the page tried to load something remote or inline                               |
-| `no network requests`                                                                                                   | The offline build contacted a host. Find the call and remove it                                                                |
-| `trap sees WebKit traffic` times out                                                                                    | The proxy setting no longer reaches WebKit, so `no network requests` proves nothing until this is fixed                        |
-| `EADDRINUSE`                                                                                                            | Another run is still using port 47811 to 47813                                                                                 |
+| Failure                                                                                                                              | Look at                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `Timed out waiting for ... dataset.screen to be "assessments"`                                                                       | The app did not open its data: `src/app/session.ts`, `src-tauri/src/database.rs`, the newest migration, the `sql:` permissions |
+| `starter subjects ...`                                                                                                               | `src/kb/starter-subjects.ts`, `src/storage/subjects.ts`                                                                        |
+| `choosing ... changes the page`, `... is saved in SQLite`                                                                            | `src/app/DataScreen.tsx`, `src/app/theme.ts`, `src/i18n/`, `src/app/tokens.css`, `src/storage/settings.ts`                     |
+| `Cover keeps ...`, `the ratings of ...`, `rated points ...`, `every point pairs ...`                                                 | `src/app/map-state.ts`, `src/domain/cards/`, `src/domain/progress/`, `src/storage/progress.ts`                                 |
+| `a card rated in a review session ...`, `the state of every point ...`                                                               | `src/app/app-state.ts`, `src/domain/cards/`, `src/storage/progress.ts`                                                         |
+| `practice starts ...`, `H shows ...`, `the solution ends ...`, `the verdict ...`                                                     | `src/app/exercise-state.ts`, `src/app/ExerciseScreen.tsx`, `src/domain/exercises/task.ts`                                      |
+| `a wrong answer ...`, `a correct answer ...`, `attempts and the flashcard ...`                                                       | `src/domain/exercises/attempt.ts`, `src/storage/attempts.ts`, migration 0004                                                   |
+| `a due exercise ...`, `the flashcard of an exercise ...`                                                                             | `src/domain/cards/cards.ts`, `src/app/ReviewScreen.tsx`                                                                        |
+| `the typed line ...`, `a line that cannot be read ...`, `"..." is saved in SQLite`                                                   | `src/domain/organizer/quick-add.ts`, `src/app/QuickAdd.tsx`, `src/storage/organizer.ts`, migration 0005                        |
+| `every deadline shows its risk ...`, `rating a topic raises ...`                                                                     | `src/domain/organizer/risk.ts`, `src/app/organizer-view.ts`, `src/app/app-state.ts`                                            |
+| `the calendar ...`, `days with deadlines ...`, `the week view ...`                                                                   | `src/app/Calendar.tsx`, `src/domain/calendar/civil-date.ts`                                                                    |
+| `risk bars show ...`                                                                                                                 | `src/app/RiskList.tsx`, the risk rules in `src/app/app.css`                                                                    |
+| `export holds every row`, or a timeout on `dataset.export`                                                                           | `src/storage/snapshot.ts`, `src-tauri/src/files.rs`, the `files:` permission                                                   |
+| `a broken file ...`, `the preview ...`, `the import ...`, `exporting again ...`                                                      | `src/domain/snapshot/`, `src/storage/snapshot.ts`, `src/app/data-transfer.ts`                                                  |
+| `nothing overflows ...`, `every control ...`, `no control ...`, `Tab reaches ...`, `a mouse click ...`                               | `src/app/app.css`. The output names the view and the element                                                                   |
+| `points on the map keep 8px ...`                                                                                                     | `src/layout/`, and the `.map-node` rules in `src/app/app.css`, which repeat its sizes                                          |
+| `Command+1 ...`, `Command+2 ...`, `the arrow keys ...`, `F shows ...`, `keys typed ...`, `... single-key shortcuts ...`              | `src/app/shortcuts.ts`, `src/app/sections.ts`, and the app menu, which sees Command keys first                                 |
+| `typing into the filter ...`, `the filter ignores ...`, `a filtered row ...`, `a filter without a match ...`, `the clear button ...` | `subjectRows` in `src/app/sections.ts`, `src/app/Sidebar.tsx`                                                                  |
+| `bundled fonts cover Polish letters`                                                                                                 | The `@fontsource` imports in `src/app/app.css`                                                                                 |
+| `a mouse click on the Professor ...`, `the thread, its topic ...`                                                                    | `src/app/ChatPanel.tsx`, `src/app/Conversation.tsx`, `src/app/tutor-state.ts`, `src/storage/tutor.ts`                          |
+| `one click on the Professor ...`, `a double click on the Professor ...`                                                              | `src/app/AssistantCorner.tsx`                                                                                                  |
+| `... page of the Professor ...`, `Back leads from the page ...`, `a question asked before a switch ...`                              | `src/app/ProfessorScreen.tsx`, `src/app/Chat.tsx`, `open-professor` in `src/app/app-state.ts`                                  |
+| `the provider chosen ...`, `a key without a known prefix ...`, `Remove key ...`, `Test connection ...`                               | `src/app/ProviderView.tsx`, `src/app/use-tutor.ts`, `src-tauri/src/keychain.rs`. The mock's request log is in memory only      |
+| `... topics ...`, `... pins that topic`, `Prościej ...`, `a term in an answer ...`                                                   | `src/domain/tutor/`, `src/app/tutor-session.ts`, and `mockAnswer` in the script, which reads the prompt of `build-prompt.ts`   |
+| `... starts a quiz ...`, `a wrong quiz answer ...`, `a finished quiz ...`, `the Professor changes ...`                               | `src/domain/tutor/tutor-machine.ts`, `src/domain/tutor/quiz.ts`, `answerQuiz` in `src/app/tutor-session.ts`                    |
+| `a pasted API key ...`                                                                                                               | `keyIn` in `src/app/tutor-session.ts`, `src/secrets/api-key-secret.ts`. Command+V needs the app's Edit menu                    |
+| `the material studio ...`, `one click opens manual mode ...`, `the focus stays ...`                                                  | `src/app/IntakeScreen.tsx`, `src/app/IntakeSource.tsx`, `src/app/intake-focus.ts`, `src/domain/kb-intake/edit-intake.ts`       |
+| `the text of a .pdf file ...`, `no path and no bytes ...`                                                                            | `src-tauri/src/files.rs`, `src-tauri/src/documents/`, `src/files/extract-document.ts`                                          |
+| `no text, bytes, name or folder ...`                                                                                                 | The output names the trace and the table. `src/storage/intake-draft.ts`, `src/domain/kb-intake/build-study-set.ts`             |
+| `a cloud provider is named ...`, `the studio sent nothing ...`                                                                       | `src/app/IntakeSource.tsx`, `isOnDevice` in `src/domain/tutor/provider.ts`, `src/app/use-intake.ts`                            |
+| `progress is told ...`, `another try asks only ...`, `material with a formula ...`, `descriptive material ...`                       | `src/ai/distill.ts`, `src/app/intake-run.ts`, `scripts/intake-materials.ts`, and `NOTES_TASK` in the script                    |
+| `a sentence that the model copies ...`, `an email address ...`, `studying, the export and the PR ...`                                | `src/domain/kb-intake/review-intake.ts`, `src/app/IntakeGates.tsx`, `src/app/IntakeSteps.tsx`                                  |
+| `the study set in progress is back ...`                                                                                              | `src/storage/intake-draft.ts`, `src/app/intake-saves.ts`, migration 0009                                                       |
+| `Study locally ...`, `the applied ...`, `a flashcard asks ...`, `the rating of a flashcard ...`                                      | `src/app/intake-session.ts`, `src/app/app-state.ts`, `src/storage/study-sets.ts`, `src/domain/cards/cards.ts`                  |
+| `Export JSON ...`, `the file brings the set ...`                                                                                     | `studySetFile` in `src/app/intake-session.ts`, `src/domain/snapshot/`                                                          |
+| `before anything is sent ...`, `the approved sign-in ...`, `nothing that GitHub got ...`, `Disconnect ...`                           | `src/app/intake-delivery.ts`, `src/app/IntakeGithub.tsx`, `src/github/`, `src/testing/fake-github.ts`                          |
+| `the link to ... may open in the browser`                                                                                            | `opener:allow-open-url` in `src-tauri/capabilities/main.json`                                                                  |
+| `MM-04: one Professor is drawn 64x64 ...`                                                                                            | `src/app/Professor.tsx`, and the `.professor` and `.professor-header` rules in `src/app/app.css`                               |
+| `... went to the loopback mock ...`, `no request reached the loopback mock while offline`                                            | The output names the method, host and path. Another process on port 47812 also breaks it                                       |
+| `Timed out waiting for [innerWidth, innerHeight] ...`                                                                                | `Resize` in `src-tauri/src/verify.rs`                                                                                          |
+| `no console errors`                                                                                                                  | The message in the output. `CSP blocked` means the page tried to load something remote or inline                               |
+| `no network requests`                                                                                                                | The offline build contacted a host. Find the call and remove it                                                                |
+| `trap sees WebKit traffic` times out                                                                                                 | The proxy setting no longer reaches WebKit, so `no network requests` proves nothing until this is fixed                        |
+| `EADDRINUSE`                                                                                                                         | Another run is still using port 47811 to 47813                                                                                 |
 
 ## Checking something new
 

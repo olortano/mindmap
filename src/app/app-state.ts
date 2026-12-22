@@ -64,7 +64,6 @@ export type StudyStep = 'recall' | 'open' | 'saving' | 'failed';
 export type ApplyStep = 'idle' | 'saving' | 'failed' | 'done';
 export type ReviewStep = 'front' | 'back' | 'saving' | 'failed';
 
-/** Every screen that the Professor's page can open over. */
 type BaseScreen =
   | { readonly name: 'assessments' }
   | { readonly name: 'calendar' }
