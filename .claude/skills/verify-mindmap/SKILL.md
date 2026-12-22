@@ -116,6 +116,10 @@ with `--features verify`:
 - `{"command":"resize","width":1280,"height":800}` sets the size of the page.
 - `{"command":"click","x":10,"y":10}` and `{"command":"key","text":"3","code":20,"mod":true}` send real
   mouse and keyboard input. `code` is the macOS virtual key code and `mod` holds Command.
+- `{"command":"choose","path":"/abs/lecture.pdf"}` decides what the next open dialog picks. It counts
+  for one dialog, and without it, or with `null`, the dialog counts as cancelled.
+- `{"command":"drop","path":"/abs/lecture.pdf"}` drops a file on the window and returns whether the
+  page was waiting for one. The drag itself is not simulated.
 - `{"command":"snapshot","path":"/abs/file.png"}` saves the page as an image.
 
 The save dialog cannot be clicked in a check. In these builds the path comes from
