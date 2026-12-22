@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AiFailureCode } from '../ai/ask-model';
 import { SCHEMA_CODES } from '../domain/kb-contrib/finding';
+import { addTopic } from '../domain/kb-intake/edit-intake';
 import type { IntakeProblem } from '../domain/kb-intake/review-intake';
 import { reviewIntake } from '../domain/kb-intake/review-intake';
 import {
@@ -11,8 +12,9 @@ import {
 import { SUBMIT_STEPS } from '../github/submit-contribution';
 import { LOCALES } from '../i18n/translate';
 import { draftOf } from '../testing/sample-intake-draft';
-import { elasticityReply } from '../testing/sample-study-set';
+import { appealReply, elasticityReply } from '../testing/sample-study-set';
 import type { DeliveryFailure } from './intake-delivery';
+import { topicsInOutline } from './intake-places';
 import type { DistillFailure } from './intake-run';
 import {
   deliveryFailureText,
@@ -112,6 +114,21 @@ it('names the place of a problem the way the editor labels it', () => {
     'The whole set, Title (EN)',
   );
   expect(fieldText('something.new', 'en')).toBe('The whole entry');
+});
+
+it('counts topics from top to bottom of the map, and not in the order they were added', () => {
+  const { content } = draftOf(appealReply);
+  const added = addTopic(
+    addTopic(content, null, () => 'last'),
+    'appeal',
+    () => 'inside',
+  );
+  const numberOf = (itemId: string) =>
+    placeText({ tab: 'map', itemId, field: 'title.pl' }, added, 'pl');
+  const ids = topicsInOutline(added.subject).map(({ id }) => id);
+  expect(ids).toEqual(['appeal', 'appeal-deadline', 'inside', 'last']);
+  expect(ids).not.toEqual(added.subject.topics.map(({ id }) => id));
+  expect(ids.map(numberOf)).toEqual([1, 2, 3, 4].map((number) => `Temat ${number}, Tytuł (PL)`));
 });
 
 it('does not promise that a text pasted by the student was compared with the material', () => {

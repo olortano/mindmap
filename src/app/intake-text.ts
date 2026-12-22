@@ -10,7 +10,7 @@ import type { LocalizedText } from '../domain/knowledge/subject';
 import type { ProviderSettings } from '../domain/tutor/provider';
 import { type Locale, type MessageKey, translate } from '../i18n/translate';
 import type { Delivery, DeliveryFailure } from './intake-delivery';
-import { positionOf } from './intake-places';
+import { positionOf, topicsInOutline } from './intake-places';
 import type { DistillFailure, StopReason } from './intake-run';
 import { providerLabel } from './ProviderView';
 
@@ -146,8 +146,8 @@ export function placeText(place: IntakePlace, set: UnfinishedSet, locale: Locale
   if (tab === 'subject') {
     return `${translate(locale, 'intake.place.subject')}, ${fieldText(field, locale)}`;
   }
-  const { topics, glossary, exercises } = set.subject;
-  const items = { map: topics, flashcards: set.flashcards, glossary, exercises }[tab];
+  const { flashcards, subject } = set;
+  const items = tab === 'map' ? topicsInOutline(subject) : { flashcards, ...subject }[tab];
   const number = positionOf(items, itemId) + 1;
   return `${translate(locale, `intake.place.${tab}`, { number })}, ${fieldText(field, locale)}`;
 }

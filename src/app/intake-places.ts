@@ -1,4 +1,7 @@
+import type { UnfinishedSet } from '../domain/kb-intake/intake-draft';
 import type { IntakePlace, IntakeTab } from '../domain/kb-intake/review-intake';
+import { outlineOf } from '../domain/knowledge/outline';
+import type { Topic } from '../domain/knowledge/subject';
 
 export const INTAKE_TABS = [
   'map',
@@ -25,6 +28,13 @@ export function withItem(selection: Selection, tab: IntakeTab, itemId: string | 
 
 export function openPlace(selection: Selection, { tab, itemId }: IntakePlace): Selection {
   return tab === 'subject' ? withItem(selection, 'map', null) : withItem(selection, tab, itemId);
+}
+
+/** From top to bottom of the outline, which is the order that the student sees and counts. */
+export function topicsInOutline({ mindMap, topics }: UnfinishedSet['subject']): readonly Topic[] {
+  return outlineOf({ mindMap }).flatMap(
+    ({ node }) => topics.find(({ id }) => id === node.topicId) ?? [],
+  );
 }
 
 /** The position of the item, or of the first one when it is gone. -1 when there is none. */

@@ -36,6 +36,7 @@ import {
   positionOf,
   type Selection,
   tabAfter,
+  topicsInOutline,
   withItem,
 } from './intake-places';
 import type { SaveState } from './intake-saves';
@@ -93,10 +94,7 @@ export function IntakeEditor(props: IntakeEditorProps) {
     translate(locale, key, values);
 
   const outline = outlineOf(subject);
-  // In the order of the outline beside the form.
-  const topics = outline.flatMap(
-    ({ node }) => subject.topics.find(({ id }) => id === node.topicId) ?? [],
-  );
+  const topics = topicsInOutline(subject);
   const lists = {
     map: topics,
     flashcards,
