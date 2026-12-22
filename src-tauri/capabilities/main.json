@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Everything the UI may ask the Rust shell to do. The UI reads and writes only the kb/ folder, which never contains the database. Anywhere else it can only hand over text to save, or receive the name and text of a document, and the user picks the file in a native dialog or drops it on the window. It never sees a path or the bytes of that document. Requests through Rust reach only the GitHub API and the two addresses of its device sign-in.",
+  "description": "Everything the UI may ask the Rust shell to do. The UI reads and writes only the kb/ folder, which never contains the database. Anywhere else it can only hand over text to save, or receive the name and text of a document, and the user picks the file in a native dialog or drops it on the window. It never sees a path or the bytes of that document. Requests through Rust reach only the GitHub API and the two addresses of its device sign-in. In the browser it can open only the sign-in page and the pull requests of mindmap-kb.",
   "windows": ["main"],
   "permissions": [
     "sql:allow-load",
@@ -35,6 +35,13 @@
         { "url": "https://github.com/login/device/code" },
         { "url": "https://github.com/login/oauth/access_token" },
         { "url": "https://api.github.com/*" }
+      ]
+    },
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://github.com/login/device" },
+        { "url": "https://github.com/olortano/mindmap-kb/pull/*" }
       ]
     }
   ]
