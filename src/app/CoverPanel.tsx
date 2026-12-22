@@ -19,6 +19,8 @@ interface CoverPanelProps {
   readonly topic: Topic | null;
   readonly progress: CardProgress | null;
   readonly now: number;
+  /** What to leave free at the end, in pixels. */
+  readonly clearance: number;
   readonly message: string | null;
   readonly onReveal: () => void;
   readonly onRate: (rating: Rating) => void;
@@ -27,7 +29,7 @@ interface CoverPanelProps {
 
 export function CoverPanel(props: CoverPanelProps) {
   const { locale, outline, map, step, node, topic, progress, now } = props;
-  const { message, onReveal, onRate, onLeave } = props;
+  const { clearance, message, onReveal, onRate, onLeave } = props;
   const singleKey = useSingleKeyShortcut();
   const covered = isCovered(map, outline, node.id);
   const isRated = map.cover?.rated.has(node.id) ?? false;
@@ -60,6 +62,7 @@ export function CoverPanel(props: CoverPanelProps) {
       ref={panel}
       className="details"
       aria-label={translate(locale, 'details.label')}
+      style={{ marginInlineEnd: clearance }}
       onFocus={() => {
         hadFocus.current = true;
       }}

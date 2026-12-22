@@ -6,14 +6,12 @@ import type { Subject } from '../domain/knowledge/subject';
 import { parseQuickAdd } from '../domain/organizer/quick-add';
 import { type ProgressByCard, progressOf } from '../domain/progress/card-progress';
 import { type Locale, translate } from '../i18n/translate';
-import type { Learning, Notice, ReadyState } from './app-state';
+import { isOrganizerScreen, type Learning, type Notice, type ReadyState } from './app-state';
 import { type ExerciseState, exerciseHints, exercisePosition } from './exercise-state';
 import { hintText, masteryText, queuedText, verdictText } from './exercise-text';
 import { coverPosition, isCovered, itemOf, visibleOutline } from './map-state';
-import type { OrganizerState } from './organizer-state';
 import { messageText, readingText } from './organizer-text';
 import { viewOrganizer } from './organizer-view';
-import type { SavedData } from './session';
 import { formatWhen, momentOf } from './when';
 
 export function announcementOf(state: ReadyState, locale: Locale, now: number): string {
@@ -30,22 +28,21 @@ export function announcementOf(state: ReadyState, locale: Locale, now: number): 
     const progress = progressOf(state.session.saved.progress, learning.subject.id);
     parts.push(...exerciseTexts(screen.exercise, learning.subject, progress, locale, now));
   }
-  if (screen.name === 'organizer') {
-    parts.push(organizerText(screen.organizer, state.session.saved, locale, now));
-  }
+  if (isOrganizerScreen(screen)) parts.push(organizerText(state, locale, now));
   return parts.filter((part) => part !== '').join(' ');
 }
 
 function organizerText(
-  { text, message }: OrganizerState,
-  saved: SavedData,
+  { screen, organizer: { text, message }, session: { saved } }: ReadyState,
   locale: Locale,
   now: number,
 ): string {
   const { subjects } = saved;
   const moment = momentOf(now);
   const reading = parseQuickAdd(text, subjects, moment);
-  if (reading.ok) return readingText(reading.draft, subjects, moment.date, locale);
+  // The calendar has no field, so there is nothing to read back.
+  if (reading.ok && screen.name !== 'calendar')
+    return readingText(reading.draft, subjects, moment.date, locale);
   if (message === null) return '';
   return messageText(message, viewOrganizer(saved, now).plan, subjects, locale);
 }

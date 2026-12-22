@@ -368,8 +368,8 @@ const VIOLATIONS: readonly Violation[] = [
     name: 'missing pl key',
     tool: 'i18n',
     file: 'src/i18n/pl.json',
-    content: withCatalog((catalog) => delete catalog['app.tagline']),
-    expected: ['Missing key "app.tagline" in pl.json', 'Fix: add its Polish text'],
+    content: withCatalog((catalog) => delete catalog['nav.settings']),
+    expected: ['Missing key "nav.settings" in pl.json', 'Fix: add its Polish text'],
   },
   {
     name: 'extra pl key',
@@ -385,21 +385,18 @@ const VIOLATIONS: readonly Violation[] = [
     tool: 'i18n',
     file: 'src/i18n/pl.json',
     content: withCatalog((catalog) => {
-      catalog['app.tagline'] = ' ';
+      catalog['nav.settings'] = ' ';
     }),
-    expected: ['Empty or non-text value for "app.tagline" in pl.json', 'Fix: write the message'],
+    expected: ['Empty or non-text value for "nav.settings" in pl.json', 'Fix: write the message'],
   },
   {
     name: 'placeholder mismatch',
     tool: 'i18n',
     file: 'src/i18n/pl.json',
     content: withCatalog((catalog) => {
-      catalog['subjects.mastered'] = 'Opanowane: {{ile}}';
+      catalog['cover.position'] = 'Opanowane: {{ile}}';
     }),
-    expected: [
-      'Placeholder mismatch for "subjects.mastered"',
-      'Fix: use the same {{placeholders}}',
-    ],
+    expected: ['Placeholder mismatch for "cover.position"', 'Fix: use the same {{placeholders}}'],
   },
   {
     name: 'hex color in src/app/app.css',

@@ -18,13 +18,20 @@ interface NodeDetailsProps {
   readonly state: KnowledgeState;
   readonly progress: CardProgress | null;
   readonly now: number;
+  /** What to leave free at the end, in pixels. */
+  readonly clearance: number;
   readonly onReadTopic: (topic: Topic) => void;
 }
 
 export function NodeDetails(props: NodeDetailsProps) {
-  const { locale, outline, map, node, topic, summary, state, progress, now, onReadTopic } = props;
+  const { locale, outline, map, node, topic, summary, state, progress, now } = props;
+  const { clearance, onReadTopic } = props;
   return (
-    <section className="details" aria-label={translate(locale, 'details.label')}>
+    <section
+      className="details"
+      aria-label={translate(locale, 'details.label')}
+      style={{ marginInlineEnd: clearance }}
+    >
       <div className="details-text">
         <NodePath locale={locale} outline={outline} map={map} />
         <h2>{node.label[locale]}</h2>

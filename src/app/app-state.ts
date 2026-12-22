@@ -34,6 +34,7 @@ import {
   withCoverStep,
 } from './map-state';
 import {
+  leaveOrganizer,
   type OrganizerAction,
   type OrganizerState,
   startOrganizer,
@@ -41,14 +42,18 @@ import {
   withChange,
   withFailedChange,
 } from './organizer-state';
-import type { Section } from './sections';
+import { type Place, placeAt, type Section } from './sections';
 import type { Preference, SavedData, Session } from './session';
 import type { Shortcut } from './shortcuts';
 import {
+  changeTutorSubject,
+  openTutor,
   startTutor,
   type TutorAction,
   type TutorScreen,
+  type TutorView,
   updateTutor,
+  withImportedProvider,
   withTutorChanges,
 } from './tutor-state';
 
@@ -58,20 +63,17 @@ export type StudyStep = 'recall' | 'open' | 'saving' | 'failed';
 export type ApplyStep = 'idle' | 'saving' | 'failed' | 'done';
 export type ReviewStep = 'front' | 'back' | 'saving' | 'failed';
 
-export interface PlannedStudy {
-  readonly check: StudyCheck;
-  readonly organizer: OrganizerState;
-}
-
 export type Screen =
-  | { readonly name: 'subjects' }
-  | { readonly name: 'map' }
+  | { readonly name: 'today' }
+  | { readonly name: 'calendar' }
+  | { readonly name: 'assessments' }
+  | { readonly name: 'map'; readonly isFull: boolean }
   | {
       readonly name: 'study';
       readonly topic: Topic;
       readonly step: StudyStep;
-      /** Null when the topic was opened from the map. */
-      readonly planned: PlannedStudy | null;
+      /** The task of today's plan that this is. Null when the topic was opened from the map. */
+      readonly planned: StudyCheck | null;
     }
   | {
       readonly name: 'review';
@@ -81,16 +83,14 @@ export type Screen =
     }
   /** Null when the subject has no exercises. */
   | { readonly name: 'exercise'; readonly exercise: ExerciseState | null }
-  | { readonly name: 'organizer'; readonly organizer: OrganizerState }
   | { readonly name: 'intake'; readonly applying: ApplyStep }
   | { readonly name: 'glossary'; readonly termId: string | null }
-  | { readonly name: 'tutor'; readonly tutor: TutorScreen }
   | { readonly name: 'data'; readonly exporting: ExportState; readonly importing: ImportState };
 
 export type Notice =
   | { readonly type: 'reviewed'; readonly name: LocalizedText; readonly progress: CardProgress }
   | { readonly type: 'setting-not-saved' }
-  /** A change in the Organizer failed after the user had left it. */
+  /** A change of a deadline or a task failed after the user had left the screens that show it. */
   | { readonly type: 'change-not-saved' };
 
 export interface Learning {
@@ -98,11 +98,20 @@ export interface Learning {
   readonly map: MapState;
 }
 
+/** Over every screen, about the subject being learned. */
+export interface Chat {
+  readonly isOpen: boolean;
+  readonly tutor: TutorScreen;
+}
+
 export interface ReadyState {
   readonly status: 'ready';
   readonly session: Session;
   readonly learning: Learning | null;
   readonly screen: Screen;
+  /** Shared by today, the calendar and the assessments. */
+  readonly organizer: OrganizerState;
+  readonly chat: Chat;
   readonly notice: Notice | null;
 }
 
@@ -110,7 +119,9 @@ export type AppState = { readonly status: 'opening' } | { readonly status: 'erro
 
 type NavigationAction =
   | { readonly type: 'go'; readonly section: Section; readonly now: number }
-  | { readonly type: 'open-subject'; readonly subject: StudySubject }
+  /** A row of the sidebar or its key. The active one leads back to today. */
+  | { readonly type: 'choose-place'; readonly place: Place; readonly now: number }
+  | { readonly type: 'choose-chat-subject'; readonly subject: StudySubject }
   | { readonly type: 'read-topic'; readonly topic: Topic }
   | {
       readonly type: 'open-task';
@@ -129,6 +140,9 @@ export type AppAction =
   | { readonly type: 'choose'; readonly preference: Preference }
   | { readonly type: 'setting-not-saved' }
   | NavigationAction
+  | { readonly type: 'open-chat'; readonly view: TutorView }
+  | { readonly type: 'close-chat' }
+  | { readonly type: 'full-screen'; readonly isFull: boolean }
   | { readonly type: 'map'; readonly action: MapAction }
   | { readonly type: 'reveal' }
   | { readonly type: 'rating'; readonly step: 'saving' | 'failed' }
@@ -153,7 +167,7 @@ export type AppAction =
   | TutorUpdate
   | { readonly type: 'provider-saved'; readonly provider: ProviderSettings };
 
-/** What the Tutor's requests report back, also after the student has left the screen. */
+/** What the Tutor's requests report back, also after the student has closed the chat. */
 export type TutorUpdate =
   | { readonly type: 'tutor'; readonly action: TutorAction }
   /** Saved in SQLite, in this order. */
@@ -172,21 +186,34 @@ export function updateApp(state: AppState, action: AppAction): AppState {
         status: 'ready',
         session: action.session,
         learning: startLearning(action.session.saved.subjects[0]),
-        screen: { name: 'subjects' },
+        screen: { name: 'today' },
+        organizer: startOrganizer(),
+        chat: { isOpen: false, tutor: startTutor(action.session.saved.tutor.provider) },
         notice: null,
       };
   }
   if (state.status !== 'ready') return state;
-  const { session, screen, learning } = state;
+  const { session, screen, learning, chat } = state;
 
   switch (action.type) {
     case 'choose':
       return withSaved(state, { ...session.saved, ...action.preference });
     case 'setting-not-saved':
       return { ...state, notice: { type: 'setting-not-saved' } };
-    case 'reload':
-      return {
-        ...withSaved(state, {
+    case 'open-chat':
+      return withTutor({ ...state, chat: { ...chat, isOpen: true } }, (tutor) =>
+        openTutor(tutor, action.view),
+      );
+    case 'close-chat':
+      if (!chat.isOpen || chat.tutor.exchange.step === 'saving') return state;
+      return { ...state, chat: { ...chat, isOpen: false } };
+    case 'full-screen':
+      if (screen.name !== 'map' || screen.isFull === action.isFull) return state;
+      return { ...state, screen: { name: 'map', isFull: action.isFull } };
+    case 'reload': {
+      const before = session.saved.tutor.provider;
+      const reloaded = withLearning(
+        withSaved(state, {
           ...action.saved,
           locale: session.saved.locale ?? action.saved.locale,
           theme: session.saved.theme ?? action.saved.theme,
@@ -194,8 +221,12 @@ export function updateApp(state: AppState, action: AppAction): AppState {
           // An import has no draft in it, and the last edit may still be on its way to the database.
           intakeDraft: session.saved.intakeDraft,
         }),
-        learning: refresh(learning, action.saved.subjects),
-      };
+        refresh(learning, action.saved.subjects),
+      );
+      return withTutor(reloaded, (tutor) =>
+        withImportedProvider(tutor, before, action.saved.tutor.provider),
+      );
+    }
     case 'intake-draft-changed':
       return withApplyStep(
         withSaved(state, { ...session.saved, intakeDraft: action.draft }),
@@ -213,7 +244,7 @@ export function updateApp(state: AppState, action: AppAction): AppState {
       const applied = saved.subjects.find(({ id }) => id === subjectId);
       const isOpen = learning?.subject.id === subjectId;
       return withApplyStep(
-        isOpen ? reloaded : { ...reloaded, learning: startLearning(applied) },
+        isOpen ? reloaded : withLearning(reloaded, startLearning(applied)),
         'done',
       );
     }
@@ -262,11 +293,10 @@ export function updateApp(state: AppState, action: AppAction): AppState {
     }
     case 'organizer-not-changed': {
       const next = updateOrganizerOf(state, (shown) => withFailedChange(shown, action.change));
-      return screen.name === 'organizer' ? next : { ...next, notice: { type: 'change-not-saved' } };
+      return isOrganizerScreen(screen) ? next : { ...next, notice: { type: 'change-not-saved' } };
     }
     case 'tutor':
-      if (screen.name !== 'tutor') return state;
-      return { ...state, screen: { ...screen, tutor: updateTutor(screen.tutor, action.action) } };
+      return withTutor(state, (tutor) => updateTutor(tutor, action.action));
     case 'tutor-changed':
       return withSaved(state, {
         ...session.saved,
@@ -300,27 +330,41 @@ function endsImport(next: ImportState): boolean {
 
 function navigate(state: ReadyState, action: NavigationAction): ReadyState {
   const { screen, learning, session } = state;
-  const show = (next: Screen): ReadyState => ({ ...state, screen: next, notice: null });
+  const show = (next: Screen): ReadyState => ({
+    ...state,
+    screen: next,
+    organizer: leaveOrganizer(state.organizer),
+    notice: null,
+  });
   const learn = (subject: StudySubject): Learning | null =>
     learning?.subject.id === subject.id ? learning : startLearning(subject);
-  const study = (subject: Subject, topic: Topic, planned: PlannedStudy | null): Screen => {
+  const study = (subject: Subject, topic: Topic, planned: StudyCheck | null): Screen => {
     const isKnown = progressOf(session.saved.progress, subject.id).has(topicCardId(topic.id));
     return { name: 'study', topic, step: isKnown ? 'recall' : 'open', planned };
   };
   switch (action.type) {
-    case 'open-subject':
-      return {
-        ...show({ name: 'map' }),
-        learning: learn(action.subject),
-      };
+    case 'choose-place': {
+      const { place, now } = action;
+      if (isActive(state, place)) return navigate(state, { type: 'go', section: 'today', now });
+      if (typeof place === 'string') return navigate(state, { type: 'go', section: place, now });
+      return withLearning(show({ name: 'map', isFull: false }), learn(place.subject));
+    }
+    case 'choose-chat-subject':
+      if (isCourseScreen(screen)) return state;
+      // The buttons under an applied set open the subject being learned, which is another one now.
+      return withLearning(
+        screen.name === 'intake' && screen.applying === 'done'
+          ? withApplyStep(state, 'idle')
+          : state,
+        learn(action.subject),
+      );
     case 'read-topic':
       return learning === null ? state : show(study(learning.subject, action.topic, null));
     case 'open-task': {
       const { topic, check } = action;
       const subject = session.saved.subjects.find(({ id }) => id === action.subject.id);
-      if (screen.name !== 'organizer' || subject === undefined) return state;
-      const organizer = { ...screen.organizer, message: null };
-      return { ...show(study(subject, topic, { check, organizer })), learning: learn(subject) };
+      if (subject === undefined) return state;
+      return withLearning(show(study(subject, topic, check)), learn(subject));
     }
     case 'show-term':
       return show({ name: 'glossary', termId: action.termId });
@@ -330,27 +374,26 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
         name: 'exercise',
         exercise: startExercises(learning.subject, attemptsOf(state, learning.subject)),
       });
-    case 'back':
-      return screen.name === 'study' ? show(behind(screen)) : state;
+    case 'back': {
+      const behind = screenBehind(screen);
+      return behind === null ? state : show(behind);
+    }
     case 'go': {
       const { section, now } = action;
       if (!isAvailable(state, section)) return state;
       const isFinished = screen.name === 'review' && screen.queue.length === 0;
       if (screen.name === section && !isFinished) return state;
       switch (section) {
-        case 'subjects':
-        case 'map':
+        case 'today':
+        case 'calendar':
+        case 'assessments':
           return show({ name: section });
+        case 'map':
+          return show({ name: section, isFull: false });
         case 'intake':
           return show({ name: section, applying: 'idle' });
-        case 'organizer': {
-          const planned = screen.name === 'study' ? screen.planned : null;
-          return show({ name: section, organizer: planned?.organizer ?? startOrganizer() });
-        }
         case 'glossary':
           return show({ name: 'glossary', termId: null });
-        case 'tutor':
-          return show({ name: 'tutor', tutor: startTutor(session.saved.tutor.provider) });
         case 'data':
           return show({ name: 'data', exporting: 'idle', importing: { status: 'idle' } });
         case 'review':
@@ -360,25 +403,44 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
   }
 }
 
-export function isAvailable(state: ReadyState, section: Section): boolean {
-  const needsSubject =
-    section === 'map' || section === 'review' || section === 'glossary' || section === 'tutor';
+function isAvailable(state: ReadyState, section: Section): boolean {
+  const needsSubject = section === 'map' || section === 'review' || section === 'glossary';
   return !needsSubject || state.learning !== null;
 }
 
-export function sectionOf(screen: Screen): Section {
-  if (screen.name === 'study') return behind(screen).name;
-  return screen.name === 'exercise' ? 'review' : screen.name;
+/** Whether this row of the sidebar leads to what is on the screen now. */
+export function isActive({ screen, learning }: ReadyState, place: Place): boolean {
+  if (typeof place === 'string') return screen.name === place;
+  return isCourseScreen(screen) && learning?.subject.id === place.subject.id;
 }
 
-export function parentOf(screen: Screen): Section | null {
-  return screen.name === 'study' ? behind(screen).name : null;
+export type CourseScreen = Extract<
+  Screen,
+  { name: 'map' | 'study' | 'review' | 'exercise' | 'glossary' }
+>;
+
+export function isCourseScreen(screen: Screen): screen is CourseScreen {
+  switch (screen.name) {
+    case 'map':
+    case 'study':
+    case 'review':
+    case 'exercise':
+    case 'glossary':
+      return true;
+    default:
+      return false;
+  }
 }
 
-function behind({
-  planned,
-}: Extract<Screen, { name: 'study' }>): Extract<Screen, { name: 'map' | 'organizer' }> {
-  return planned === null ? { name: 'map' } : { name: 'organizer', organizer: planned.organizer };
+export function isOrganizerScreen({ name }: Screen): boolean {
+  return name === 'today' || name === 'calendar' || name === 'assessments';
+}
+
+/** Where "Back" leads. Null on the three views, which lie under everything else. */
+export function screenBehind(screen: Screen): Screen | null {
+  if (isOrganizerScreen(screen)) return null;
+  const isFromMap = screen.name === 'study' && screen.planned === null;
+  return isFromMap ? { name: 'map', isFull: false } : { name: 'today' };
 }
 
 export function dueCards({ learning, session }: ReadyState, now: number): readonly Card[] {
@@ -416,14 +478,14 @@ export function openCard({ learning, screen }: ReadyState): OpenCard | null {
   return cardId === null ? null : { subjectId: subject.id, cardId, name: item.node.label };
 }
 
-export function isWriting({ screen, learning }: ReadyState): boolean {
+export function isWriting({ screen, learning, organizer, chat }: ReadyState): boolean {
   return (
     ((screen.name === 'study' || screen.name === 'review') && screen.step === 'saving') ||
     (screen.name === 'exercise' && screen.exercise?.input === 'saving') ||
-    (screen.name === 'organizer' && screen.organizer.input.name === 'saving') ||
+    organizer.input.name === 'saving' ||
     (screen.name === 'intake' && screen.applying === 'saving') ||
     (screen.name === 'data' && screen.importing.status === 'importing') ||
-    (screen.name === 'tutor' && screen.tutor.exchange.step === 'saving') ||
+    chat.tutor.exchange.step === 'saving' ||
     learning?.map.cover?.step === 'saving'
   );
 }
@@ -437,8 +499,10 @@ export function actionFor(
   const onMap = (action: MapAction): AppAction | null =>
     screen.name === 'map' ? { type: 'map', action } : null;
   switch (shortcut.type) {
-    case 'go':
-      return { type: 'go', section: shortcut.section, now };
+    case 'place': {
+      const place = placeAt(shortcut.position, state.session.saved.subjects);
+      return place && { type: 'choose-place', place, now };
+    }
     case 'reveal':
       return { type: 'reveal' };
     case 'focus':
@@ -450,20 +514,26 @@ export function actionFor(
     case 'step':
       return onMap({ type: 'step', step: shortcut.step });
     case 'back':
-      if (screen.name === 'data') {
-        return screen.importing.status === 'ready'
-          ? { type: 'import', state: { status: 'idle' } }
-          : null;
-      }
-      if (screen.name === 'tutor') return tutorBack(screen.tutor);
-      return onMap({ type: 'leave' }) ?? { type: 'back' };
+      return closeTopmost(state, now);
   }
 }
 
-/** Escape closes the open definition first, then the provider view. */
-function tutorBack({ term, view }: TutorScreen): AppAction | null {
-  if (term !== null) return { type: 'tutor', action: { type: 'close-term' } };
-  return view === 'provider' ? { type: 'tutor', action: { type: 'show', view: 'chat' } } : null;
+/** Escape closes one layer at a time, from the top. */
+function closeTopmost({ screen, chat, learning }: ReadyState, now: number): AppAction | null {
+  if (chat.isOpen) {
+    if (chat.tutor.term !== null) return { type: 'tutor', action: { type: 'close-term' } };
+    return { type: 'close-chat' };
+  }
+  if (screen.name === 'map') {
+    if (learning?.map.cover != null || learning?.map.focusId != null) {
+      return { type: 'map', action: { type: 'leave' } };
+    }
+    if (screen.isFull) return { type: 'full-screen', isFull: false };
+  }
+  if (screen.name === 'data' && screen.importing.status === 'ready') {
+    return { type: 'import', state: { status: 'idle' } };
+  }
+  return screen.name === 'today' ? null : { type: 'go', section: 'today', now };
 }
 
 function cardName(card: Card): LocalizedText {
@@ -491,7 +561,7 @@ function afterReview(state: ReadyState, progress: CardProgress): ReadyState {
   };
   switch (screen.name) {
     case 'study':
-      return { ...reviewed, screen: behind(screen) };
+      return { ...reviewed, screen: screenBehind(screen) ?? screen };
     case 'review':
       return {
         ...reviewed,
@@ -536,15 +606,23 @@ function updateOrganizerOf(
   state: ReadyState,
   change: (organizer: OrganizerState) => OrganizerState,
 ): ReadyState {
-  const { screen } = state;
-  if (screen.name === 'study' && screen.planned !== null) {
-    const planned = { ...screen.planned, organizer: change(screen.planned.organizer) };
-    return { ...state, screen: { ...screen, planned } };
-  }
-  if (screen.name !== 'organizer') return state;
-  const organizer = change(screen.organizer);
-  if (organizer === screen.organizer) return state;
-  return withoutReviewNotice({ ...state, screen: { ...screen, organizer } });
+  const organizer = change(state.organizer);
+  if (organizer === state.organizer) return state;
+  const next = { ...state, organizer };
+  return isOrganizerScreen(state.screen) ? withoutReviewNotice(next) : next;
+}
+
+function withTutor(state: ReadyState, change: (tutor: TutorScreen) => TutorScreen): ReadyState {
+  const tutor = change(state.chat.tutor);
+  return tutor === state.chat.tutor ? state : { ...state, chat: { ...state.chat, tutor } };
+}
+
+/** The chat is always about the subject being learned, so both change together. */
+function withLearning(state: ReadyState, learning: Learning | null): ReadyState {
+  if (learning === state.learning) return state;
+  const next = { ...state, learning };
+  const isSame = learning?.subject.id === state.learning?.subject.id;
+  return isSame ? next : withTutor(next, changeTutorSubject);
 }
 
 type ChangeMap = (map: MapState, subject: Subject) => MapState;

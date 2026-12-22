@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent } from 'react';
 import { RATINGS, type Rating } from '../domain/fsrs/fsrs-state';
 import type { Step } from '../domain/knowledge/outline';
-import { SECTIONS, type Section } from './sections';
 
 export type Shortcut =
-  | { readonly type: 'go'; readonly section: Section }
+  /** The place with this number in the sidebar, from 1. */
+  | { readonly type: 'place'; readonly position: number }
   | { readonly type: 'back' }
   | { readonly type: 'rate'; readonly rating: Rating }
   | { readonly type: 'focus' }
@@ -62,8 +62,8 @@ export function matchShortcut(
 
 function matchWithMod(press: KeyPress, mac: boolean): Shortcut | null {
   if (press.metaKey !== mac || press.ctrlKey === mac) return null;
-  const section = SECTIONS[digitOf(press) - 1];
-  return section === undefined ? null : { type: 'go', section };
+  const position = digitOf(press);
+  return position === 0 ? null : { type: 'place', position };
 }
 
 function matchBare(press: KeyPress, singleKeys: boolean): Shortcut | null {

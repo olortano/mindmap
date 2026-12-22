@@ -35,7 +35,7 @@ export type TutorView = 'chat' | 'provider';
 
 export type TutorFailure = AiFailureCode | 'pasted-key' | 'not-saved';
 
-/** `saving` writes to SQLite and holds the screen; `asking` waits for the model and can be left. */
+/** `saving` writes to SQLite and holds the app where it is; `asking` waits for the model and can be left. */
 export type Exchange =
   | { readonly step: 'idle' | 'asking' | 'saving' }
   | { readonly step: 'failed'; readonly failure: TutorFailure };
@@ -69,7 +69,7 @@ export interface TutorScreen {
   readonly draft: string;
   readonly exchange: Exchange;
   readonly term: OpenTerm | null;
-  /** Read once per account while the screen is open, so the keychain stays shut until then. */
+  /** Read once per account while the chat is open, so the keychain stays shut until then. */
   readonly keys: ReadonlyMap<string, KeyCheck>;
   readonly form: ProviderForm;
 }
@@ -103,6 +103,32 @@ export function startTutor(saved: ProviderSettings | null): TutorScreen {
     keys: new Map(),
     form: formOf(saved),
   };
+}
+
+/** What the student typed is still there. The keychain may have changed since the last time. */
+export function openTutor(screen: TutorScreen, view: TutorView): TutorScreen {
+  return { ...screen, view, term: null, keys: new Map() };
+}
+
+/** What is open or went wrong in one subject's conversation means nothing in another. */
+export function changeTutorSubject(screen: TutorScreen): TutorScreen {
+  const { exchange } = screen;
+  // A pasted key is about the text in the composer, which stays.
+  const isOver = exchange.step === 'failed' && exchange.failure !== 'pasted-key';
+  return { ...screen, term: null, exchange: isOver ? IDLE : exchange };
+}
+
+/** The form follows an imported provider, unless the student has started to change it. */
+export function withImportedProvider(
+  screen: TutorScreen,
+  before: ProviderSettings | null,
+  after: ProviderSettings | null,
+): TutorScreen {
+  const old = formOf(before);
+  const isUntouched = (['provider', 'model', 'baseUrl'] as const).every(
+    (field) => screen.form[field] === old[field],
+  );
+  return isUntouched ? { ...screen, form: formOf(after) } : screen;
 }
 
 export function updateTutor(screen: TutorScreen, action: TutorAction): TutorScreen {

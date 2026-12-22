@@ -16,7 +16,7 @@ import { readSetting, readSingleKeys, saveSetting } from '../storage/settings';
 import { readStudySets } from '../storage/study-sets';
 import { readSubjects, saveStarterSubjects } from '../storage/subjects';
 import { readTutor } from '../storage/tutor';
-import { isTheme, type Theme } from './theme';
+import { isThemeChoice, type ThemeChoice } from './theme';
 
 const LOCALE_SETTING = 'locale';
 const THEME_SETTING = 'theme';
@@ -33,8 +33,8 @@ export interface SavedData {
   readonly intakeDraft: IntakeDraft | null;
   /** Null follows the system. */
   readonly locale: Locale | null;
-  /** Null follows the system. */
-  readonly theme: Theme | null;
+  /** Null was never chosen, and follows the system too. */
+  readonly theme: ThemeChoice | null;
   /** Null means on. */
   readonly singleKeys: boolean | null;
 }
@@ -84,7 +84,7 @@ export async function readSavedData(database: LocalDatabase): Promise<SavedData>
     tutor,
     intakeDraft,
     locale: isLocale(locale) ? locale : null,
-    theme: isTheme(theme) ? theme : null,
+    theme: isThemeChoice(theme) ? theme : null,
     singleKeys,
   };
 }
@@ -105,6 +105,6 @@ export function saveLocale(database: LocalDatabase, locale: Locale): Promise<voi
   return saveSetting(database, LOCALE_SETTING, locale);
 }
 
-export function saveTheme(database: LocalDatabase, theme: Theme): Promise<void> {
+export function saveTheme(database: LocalDatabase, theme: ThemeChoice): Promise<void> {
   return saveSetting(database, THEME_SETTING, theme);
 }

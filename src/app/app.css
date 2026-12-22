@@ -93,23 +93,27 @@ kbd {
 }
 
 #root {
-  display: grid;
-  grid-template-columns: 176px minmax(0, 1fr);
+  display: flex;
   height: 100vh;
   overflow: hidden;
 }
 
-.rail {
+.sidebar {
   display: flex;
+  flex: 0 0 232px;
   flex-direction: column;
-  gap: var(--osa-space-6);
-  padding: var(--osa-space-5) var(--osa-space-3);
+  gap: var(--osa-space-3);
+  min-height: 0;
+  padding: var(--osa-space-4) var(--osa-space-3);
   background-color: var(--osa-bg-subtle);
   border-inline-end: 1px solid var(--osa-border-subtle);
 }
 
 .brand {
-  padding-inline: var(--osa-space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--osa-space-2);
+  padding-inline: 10px;
   color: var(--osa-accent-primary);
   font-family: var(--osa-font-reading);
   font-size: var(--osa-text-xl);
@@ -117,38 +121,45 @@ kbd {
   line-height: 1.45;
 }
 
-.rail nav {
+.brand::before {
+  content: "";
+  border: 5px solid var(--osa-accent-primary);
+  border-radius: var(--osa-radius-pill);
+}
+
+.side-list {
   display: grid;
-  gap: var(--osa-space-1);
+}
+
+.side-heading {
+  padding: var(--osa-space-2) 10px 0;
+  color: var(--osa-text-secondary);
+  font-size: var(--osa-text-xs);
+  font-weight: var(--osa-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Only the subjects scroll. The negative margins leave room for the focus ring. */
+.side-subjects {
+  flex: 1;
+  min-height: 0;
+  margin: calc(-1 * var(--osa-space-1));
+  padding: var(--osa-space-1);
+  overflow-y: auto;
+}
+
+.side-hint {
+  padding: 0 10px var(--osa-space-2);
+  font-size: var(--osa-text-sm);
 }
 
 .workspace {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-}
-
-.top-bar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--osa-space-4);
-  min-height: 72px;
-  padding: var(--osa-space-2) var(--osa-space-4) var(--osa-space-2) var(--osa-space-6);
-}
-
-.top-bar h1 {
-  min-width: 0;
-  border-radius: var(--osa-radius-sm);
-  font-size: var(--osa-text-xl);
-}
-
-.top-bar-controls {
-  display: flex;
-  flex-shrink: 0;
-  margin-inline-start: auto;
-  gap: var(--osa-space-3);
 }
 
 /* Positioned, so that visually hidden text scrolls along and cannot lengthen the page. */
@@ -160,35 +171,115 @@ main,
   overflow-y: auto;
 }
 
+h1 {
+  width: fit-content;
+  border-radius: var(--osa-radius-sm);
+  font-size: var(--osa-text-2xl);
+}
+
+/* The space at the end keeps the last line clear of the Professor in the corner. */
 .page {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--osa-space-8);
-  max-width: 47rem;
-  margin-inline: auto;
-  padding: var(--osa-space-8) var(--osa-space-8) var(--osa-space-16);
+  gap: 18px;
+  max-width: calc(780px + 2 * var(--osa-space-8));
+  padding: 26px var(--osa-space-8) 90px;
 }
 
-main[data-screen="subjects"] .page {
-  max-width: 68rem;
+/* The focus ring of the title stays clear of the date. */
+.page > header {
+  display: grid;
+  gap: var(--osa-space-1);
 }
 
-/* Keeps what gets the focus above the composer that stays at the bottom. */
-main[data-screen="tutor"] {
-  scroll-padding-block-end: 12rem;
+.page:has(> .panel-bar) {
+  padding-top: var(--osa-space-2);
 }
 
-main[data-screen="tutor"] .page {
-  max-width: 84rem;
-  padding: var(--osa-space-4) var(--osa-space-6) 0;
-}
-
-main[data-screen="organizer"] .page,
 main[data-screen="intake"] .page {
-  gap: var(--osa-space-5);
   max-width: 84rem;
-  padding: var(--osa-space-4) var(--osa-space-6) var(--osa-space-12);
+}
+
+main[data-screen="calendar"] .page {
+  align-items: stretch;
+  max-width: none;
+}
+
+.panel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: var(--osa-space-4);
+  margin-inline-start: calc(-1 * var(--osa-space-3));
+}
+
+.close-panel {
+  margin-inline-start: auto;
+  padding-inline: var(--osa-space-3);
+  font-weight: var(--osa-weight-medium);
+}
+
+.close-panel kbd {
+  margin: 0;
+}
+
+.course {
+  display: flex;
+  flex-direction: column;
+  gap: var(--osa-space-4);
+  min-height: 100%;
+  padding: var(--osa-space-2) var(--osa-space-8) 90px;
+}
+
+.course-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--osa-space-1) var(--osa-space-6);
+}
+
+.course-title h1 {
+  min-width: 0;
+  font-size: 1.5rem;
+}
+
+.readiness {
+  display: flex;
+  align-items: center;
+  gap: var(--osa-space-3);
+  color: var(--osa-text-secondary);
+  font-family: var(--osa-font-mono);
+  font-size: var(--osa-text-xs);
+}
+
+.readiness-track {
+  width: 180px;
+  height: 8px;
+  overflow: hidden;
+  background-color: var(--osa-bg-subtle);
+  border: 1px solid var(--osa-border-default);
+  border-radius: var(--osa-radius-pill);
+}
+
+.readiness-track > div {
+  border-top: 6px solid var(--osa-accent-primary);
+}
+
+.course-tabs {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--osa-border-subtle);
+}
+
+.course-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  max-width: 780px;
 }
 
 /* Controls */
@@ -243,12 +334,12 @@ button[aria-pressed="true"]:hover,
   border-color: var(--osa-text-primary);
 }
 
-.rail-item {
+.side-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--osa-space-2);
   width: 100%;
-  padding-inline: var(--osa-space-3);
+  padding-inline: 10px;
   background-color: transparent;
   border-color: transparent;
   font-size: var(--osa-text-sm);
@@ -256,29 +347,127 @@ button[aria-pressed="true"]:hover,
   text-align: start;
 }
 
-.rail-item kbd {
+.side-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-row kbd {
+  margin: 0;
   color: var(--osa-text-secondary);
 }
 
-.rail-item:hover {
-  background-color: var(--osa-bg-surface);
-  border-color: var(--osa-border-default);
+.side-row:hover {
+  background-color: var(--osa-bg-canvas);
+  border-color: transparent;
 }
 
-.rail-item[aria-current="page"] {
-  color: var(--osa-accent-primary);
+.side-row[aria-current="page"] {
   background-color: var(--osa-bg-surface);
-  border-color: var(--osa-accent-primary);
+  border-color: var(--osa-border-default);
   font-weight: var(--osa-weight-semibold);
 }
 
-.rail-item[aria-current="page"]:hover {
-  background-color: var(--osa-bg-canvas);
+.side-row[aria-current="page"]:hover {
   border-color: var(--osa-text-primary);
 }
 
-.top-bar > button {
+.side-percent,
+.count-badge {
+  font-family: var(--osa-font-mono);
+  font-size: var(--osa-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.side-percent {
+  color: var(--osa-text-secondary);
+}
+
+.count-badge {
+  min-width: 20px;
+  padding: 1px 6px;
+  color: var(--osa-state-untouched-fg);
+  background-color: var(--osa-state-untouched-bg);
+  border-radius: var(--osa-radius-pill);
+  font-weight: var(--osa-weight-semibold);
+  text-align: center;
+}
+
+.count-badge[data-badge="assessments"] {
+  color: var(--osa-state-weak-fg);
+  background-color: var(--osa-state-weak-bg);
+}
+
+.due-risk {
+  color: var(--osa-risk-med);
+  font-size: var(--osa-text-xs);
+}
+
+.due-risk[data-due-risk="high"] {
+  color: var(--osa-risk-high);
+}
+
+.drop-zone {
+  display: grid;
   flex-shrink: 0;
+  justify-items: center;
+  width: 100%;
+  padding: var(--osa-space-3) 10px;
+  border-style: dashed;
+  font-size: var(--osa-text-sm);
+}
+
+.drop-zone[aria-current="page"] {
+  border-style: solid;
+}
+
+.drop-zone-text {
+  color: var(--osa-text-secondary);
+  font-size: var(--osa-text-xs);
+  font-weight: var(--osa-weight-regular);
+}
+
+.quiet-button {
+  padding-inline: var(--osa-space-3);
+  background-color: transparent;
+  border-color: transparent;
+  font-size: var(--osa-text-sm);
+  font-weight: var(--osa-weight-medium);
+}
+
+.course-tab {
+  padding-inline: 0;
+  color: var(--osa-text-secondary);
+  background-color: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-weight: var(--osa-weight-medium);
+}
+
+.course-tab:hover {
+  color: var(--osa-text-primary);
+  background-color: transparent;
+}
+
+.course-tab[aria-current="page"] {
+  color: var(--osa-text-primary);
+  border-bottom-color: var(--osa-accent-primary);
+  font-weight: var(--osa-weight-semibold);
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 button:disabled,
@@ -314,12 +503,12 @@ button[aria-disabled="true"] {
   font-size: var(--osa-text-sm);
 }
 
-.toggle > :first-of-type {
+.toggle > :not(:last-of-type) {
   border-start-end-radius: 0;
   border-end-end-radius: 0;
 }
 
-.toggle > :last-of-type {
+.toggle > :not(:first-of-type) {
   margin-inline-start: -1px;
   border-start-start-radius: 0;
   border-end-start-radius: 0;
@@ -470,58 +659,41 @@ button[aria-disabled="true"] {
   white-space: nowrap;
 }
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--osa-space-6);
-  width: 100%;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--osa-space-2);
-  width: 100%;
-  height: 100%;
-  padding: var(--osa-space-6);
-  border-radius: var(--osa-radius-lg);
-  font-weight: var(--osa-weight-regular);
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-
-.card-title {
-  font-family: var(--osa-font-reading);
-  font-size: var(--osa-text-xl);
-  font-weight: var(--osa-weight-semibold);
-  line-height: 1.25;
-}
-
-.card-text {
-  color: var(--osa-text-secondary);
-}
-
-.card-meta {
-  margin-top: auto;
-  padding-top: var(--osa-space-3);
-  color: var(--osa-text-secondary);
-  font-size: var(--osa-text-sm);
-  font-weight: var(--osa-weight-semibold);
-}
-
+/* The map takes the height that is left, so it never scrolls the page. */
 main[data-screen="map"] {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-columns: 280px minmax(0, 1fr);
   overflow: hidden;
-  border-top: 1px solid var(--osa-border-subtle);
+}
+
+main[data-screen="map"] .course {
+  height: 100%;
+  padding-bottom: var(--osa-space-4);
+}
+
+main[data-full="true"] .course {
+  padding: var(--osa-space-4) var(--osa-space-6);
+}
+
+.map-surface {
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-border-subtle);
+  border-radius: var(--osa-radius-md);
+  container: map / inline-size;
 }
 
 .outline-pane {
   display: flex;
   flex-direction: column;
+  grid-row: 2 / span 2;
+  grid-column: 1;
+  width: 280px;
   min-height: 0;
+  background-color: var(--osa-bg-subtle);
   border-inline-end: 1px solid var(--osa-border-subtle);
 }
 
@@ -582,7 +754,7 @@ main[data-screen="map"] {
 }
 
 .outline-item:hover {
-  background-color: var(--osa-bg-subtle);
+  background-color: var(--osa-bg-canvas);
   border-color: var(--osa-border-default);
 }
 
@@ -624,6 +796,7 @@ main[data-screen="map"] {
 }
 
 .hit:hover {
+  background-color: var(--osa-bg-canvas);
   border-color: var(--osa-border-default);
 }
 
@@ -643,25 +816,40 @@ main[data-screen="map"] {
   color: var(--osa-text-secondary);
 }
 
-.map-pane {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
 .map-toolbar {
   display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
+  grid-column: 1 / -1;
   align-items: center;
   gap: var(--osa-space-2);
-  padding: var(--osa-space-3) var(--osa-space-4);
+  padding: var(--osa-space-2) var(--osa-space-3);
+  border-bottom: 1px solid var(--osa-border-subtle);
+}
+
+.map-title {
+  min-width: 0;
+  margin-inline: var(--osa-space-1) var(--osa-space-2);
+  overflow: hidden;
+  font-size: var(--osa-text-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .map-toolbar button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--osa-space-1);
   padding-inline: var(--osa-space-3);
   font-size: var(--osa-text-sm);
+  white-space: nowrap;
+}
+
+/* The buttons keep their names for a screen reader. */
+@container map (max-width: 60rem) {
+  .tool-text {
+    display: none;
+  }
 }
 
 .map-toolbar .icon-button {
@@ -686,10 +874,10 @@ main[data-screen="map"] {
 
 .canvas {
   position: relative;
-  flex: 1;
+  grid-row: 2;
+  grid-column: 2;
   min-height: 0;
   overflow: hidden;
-  border-block: 1px solid var(--osa-border-subtle);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -773,17 +961,54 @@ main[data-screen="map"] {
   box-shadow: 0 0 0 1px var(--osa-accent-primary);
 }
 
+/* Its margin at the end is set in place: it depends on the size of the chat. */
 .details {
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
+  grid-row: 3;
+  grid-column: 2;
   gap: var(--osa-space-2);
   height: 216px;
-  margin: var(--osa-space-4);
-  padding: var(--osa-space-4);
-  background-color: var(--osa-bg-surface);
+  margin: 0 var(--osa-space-3) var(--osa-space-3);
+  padding: var(--osa-space-3) var(--osa-space-4);
+  background-color: var(--osa-bg-canvas);
   border: 1px solid var(--osa-border-subtle);
   border-radius: var(--osa-radius-lg);
+}
+
+@media (max-height: 760px) {
+  .details {
+    height: 184px;
+  }
+}
+
+/* Beside an open chat there is no room for four ratings in a row. */
+.details:has(.ratings) {
+  container: details / inline-size;
+}
+
+@container details (max-width: 30rem) {
+  .ratings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Two rows of ratings must leave room for the answer above them. */
+@media (max-width: 1100px) {
+  #root:has(.chat-panel) .details:has(.ratings) {
+    height: 256px;
+  }
+}
+
+/* Between an open outline and an open chat the details would be too narrow to read. */
+@media (max-width: 1250px) {
+  #root:has(.chat-panel) .outline-pane {
+    grid-row: 2;
+  }
+
+  #root:has(.chat-panel) .details {
+    grid-column: 1 / -1;
+  }
 }
 
 /* The margin and padding cancel out; they leave room for the focus ring of the heading. */
@@ -816,9 +1041,10 @@ main[data-screen="map"] {
 
 .details-footer {
   display: flex;
+  flex-wrap: wrap;
   flex-shrink: 0;
   align-items: center;
-  gap: var(--osa-space-3);
+  gap: var(--osa-space-1) var(--osa-space-3);
   min-height: var(--osa-target-size);
   line-height: 1.35;
 }
@@ -838,7 +1064,8 @@ main[data-screen="map"] {
   padding-block: var(--osa-space-8);
 }
 
-.recall h2 {
+.recall h2,
+.topic-title {
   font-size: var(--osa-text-2xl);
 }
 
@@ -1322,30 +1549,12 @@ tr > :last-child {
   overflow-wrap: anywhere;
 }
 
-.organizer {
-  display: grid;
-  gap: var(--osa-space-6);
-  width: 100%;
-}
-
-@media (min-width: 1100px) {
-  .organizer {
-    grid-template-columns: minmax(0, 3fr) minmax(24.5rem, 2fr);
-    align-items: start;
-  }
-}
-
-.organizer-column {
-  display: grid;
-  gap: var(--osa-space-5);
-  min-width: 0;
-}
-
 .organizer-card {
   display: grid;
   gap: var(--osa-space-3);
+  width: 100%;
   min-width: 0;
-  padding: var(--osa-space-5);
+  padding: var(--osa-space-4);
   background-color: var(--osa-bg-surface);
   border: 1px solid var(--osa-border-subtle);
   border-radius: var(--osa-radius-lg);
@@ -1363,9 +1572,23 @@ tr > :last-child {
   font-size: var(--osa-text-sm);
 }
 
+.card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--osa-space-4);
+}
+
+.card-count,
+.urgent-when {
+  color: var(--osa-text-secondary);
+  font-family: var(--osa-font-mono);
+  font-size: var(--osa-text-xs);
+}
+
 .rows {
   display: grid;
-  gap: var(--osa-space-2);
 }
 
 .row {
@@ -1373,10 +1596,23 @@ tr > :last-child {
   align-items: center;
   gap: 0 var(--osa-space-1);
   min-width: 0;
-  padding: var(--osa-space-1) var(--osa-space-3) var(--osa-space-1) 0;
-  background-color: var(--osa-bg-canvas);
-  border: 1px solid var(--osa-border-subtle);
-  border-radius: var(--osa-radius-sm);
+  padding-block: var(--osa-space-2);
+}
+
+.row:not(:last-child) {
+  border-bottom: 1px solid var(--osa-border-subtle);
+}
+
+.urgent {
+  grid-template-columns: minmax(0, 1fr) 9rem auto 5.5rem;
+  gap: 0 var(--osa-space-4);
+  min-height: 48px;
+  overflow-wrap: anywhere;
+}
+
+.urgent-when {
+  grid-column: -2 / -1;
+  text-align: end;
 }
 
 .task {
@@ -1385,8 +1621,6 @@ tr > :last-child {
 
 .entry {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
-  padding-block-end: var(--osa-space-3);
-  padding-inline-end: var(--osa-space-1);
 }
 
 .check {
@@ -1505,6 +1739,12 @@ button.task-name:hover {
   padding-inline: var(--osa-space-3) var(--osa-space-2);
 }
 
+.urgent > .risk-bar {
+  grid-column: auto;
+  gap: 3px;
+  padding: 0;
+}
+
 [data-segment] {
   height: 10px;
   border: 1px solid var(--osa-border-default);
@@ -1589,6 +1829,25 @@ button.task-name:hover {
   font-size: var(--osa-text-sm);
 }
 
+@media (min-width: 1200px) {
+  [data-calendar] {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    align-items: start;
+    gap: var(--osa-space-3) var(--osa-space-6);
+  }
+
+  .calendar-heading {
+    grid-column: 1 / -1;
+  }
+
+  [data-calendar] .agenda {
+    max-height: calc(100vh - 260px);
+    padding-top: 0;
+    overflow-y: auto;
+    border-top: 0;
+  }
+}
+
 /* The spacing around the outer cells would make every day narrower. */
 .calendar {
   width: calc(100% + 2 * var(--osa-space-1));
@@ -1611,13 +1870,14 @@ button.task-name:hover {
   font-weight: var(--osa-weight-regular);
 }
 
+/* A month of six weeks fills the window: 360px is all of the screen that is not a day. */
 .day {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 48px;
+  height: clamp(48px, calc((100vh - 360px) / 6), 120px);
   padding: 0;
   background-color: var(--osa-bg-canvas);
   border-radius: var(--osa-radius-sm);
@@ -1701,65 +1961,32 @@ button.task-name:hover {
   color: var(--osa-text-secondary);
 }
 
-/* Tutor */
-
-.tutor {
-  display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
-  align-items: start;
-  gap: var(--osa-space-6);
-  width: 100%;
+.corner {
+  position: fixed;
+  right: 22px;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--osa-space-3);
 }
 
-@media (min-width: 1200px) {
-  .tutor {
-    grid-template-columns: 18rem minmax(0, 1fr);
-    gap: var(--osa-space-8);
-  }
-}
-
-/* Measures the visible part of the screen, which the side column must not outgrow. */
-main[data-screen="tutor"] {
-  container-type: size;
-}
-
-/* Stays beside the newest message, and scrolls by itself only where it does not fit. */
-.tutor-side {
-  position: sticky;
-  top: var(--osa-space-4);
-  display: grid;
-  gap: var(--osa-space-4);
-  align-self: start;
-  max-height: calc(100cqb - var(--osa-space-4));
-  overflow-y: auto;
-  padding-bottom: var(--osa-space-8);
-}
-
-.tutor-side > * {
-  min-width: 0;
-}
-
-/* The sprite brings its own bronze frame, so the slot around it has none. */
+/* The sprite brings its own bronze frame, so the button around it has none. */
 .professor {
-  justify-self: center;
+  width: 80px;
+  height: 80px;
   padding: var(--osa-space-2);
   background-color: var(--osa-bg-subtle);
+  border: 0;
   border-radius: var(--osa-radius-sm);
 }
 
-/* Whole multiples of the 64px sprite only: a fractional scale would blur the pixel art. */
+/* Exactly the size of the sprite: any other scale would blur the pixel art. */
 .professor img {
-  width: 128px;
-  height: 128px;
-  image-rendering: pixelated;
   display: block;
-}
-
-@media (min-height: 880px) {
-  .professor img {
-    width: 192px;
-    height: 192px;
-  }
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
 }
 
 /* Only a fallback, so pixelated wins wherever it is known. */
@@ -1769,13 +1996,130 @@ main[data-screen="tutor"] {
   }
 }
 
+.bubble {
+  max-width: 240px;
+  margin-bottom: var(--osa-space-4);
+  padding: var(--osa-space-2) var(--osa-space-4);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-border-default);
+  border-radius: 12px 12px 3px 12px;
+  font-size: var(--osa-text-sm);
+}
+
+/* Beside the text column there is room for it only from here on. */
+@media (max-width: 1399px) {
+  .bubble {
+    display: none;
+  }
+}
+
+/* The same limits are in chat-size.ts, for the handles. */
+.chat-panel {
+  position: fixed;
+  right: 22px;
+  bottom: 88px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
+  max-width: min(380px, calc(100vw - 32px));
+  min-height: min(340px, calc(100vh - 112px));
+  max-height: calc(100vh - 112px);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-border-default);
+  border-radius: 12px;
+  box-shadow: var(--osa-shadow-panel);
+}
+
+.chat-resize {
+  position: absolute;
+  z-index: 1;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  border-radius: var(--osa-radius-sm);
+  touch-action: none;
+}
+
+.chat-resize[data-resize="left"] {
+  inset: 18px auto 0 -5px;
+  width: 10px;
+  cursor: ew-resize;
+}
+
+.chat-resize[data-resize="top"] {
+  inset: -5px 0 auto 18px;
+  height: 10px;
+  cursor: ns-resize;
+}
+
+.chat-resize[data-resize="corner"] {
+  inset: -5px auto auto -5px;
+  width: 23px;
+  height: 23px;
+  cursor: nwse-resize;
+}
+
+.chat-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--osa-space-2);
+  padding: var(--osa-space-2) var(--osa-space-2) var(--osa-space-2) var(--osa-space-4);
+  border-bottom: 1px solid var(--osa-border-subtle);
+}
+
+.chat-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--osa-text-xs);
+  line-height: 1.35;
+}
+
+.chat-title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-title .hint {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.chat-title h2 {
+  font-size: var(--osa-text-md);
+}
+
+.chat-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  padding: 0;
+  font-size: var(--osa-text-lg);
+}
+
+/* What gets the focus must stay above the composer, which covers the end. */
+.tutor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--osa-space-3);
+  min-height: 0;
+  padding: var(--osa-space-3) var(--osa-space-3) 0;
+  overflow-y: auto;
+  border-radius: 0 0 11px 11px;
+  scroll-padding-block-end: 6rem;
+}
+
+.tutor-provider {
+  padding-bottom: var(--osa-space-4);
+}
+
 .tutor-heading {
   display: grid;
   gap: var(--osa-space-1);
-}
-
-.tutor-side .tutor-heading {
-  text-align: center;
 }
 
 .tutor-heading h2 {
@@ -1784,22 +2128,6 @@ main[data-screen="tutor"] {
 
 .tutor-heading .hint {
   font-size: var(--osa-text-sm);
-}
-
-.side-section {
-  display: grid;
-  gap: var(--osa-space-2);
-  padding-top: var(--osa-space-4);
-  border-top: 1px solid var(--osa-border-subtle);
-}
-
-.side-button {
-  width: 100%;
-}
-
-.side-section .hint {
-  font-size: var(--osa-text-sm);
-  overflow-wrap: anywhere;
 }
 
 .side-label,
@@ -1848,9 +2176,22 @@ main[data-screen="tutor"] {
 
 .tutor-chat,
 .tutor-provider {
-  display: grid;
-  gap: var(--osa-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--osa-space-3);
   min-width: 0;
+}
+
+/* As wide as the panel, so the composer can cover the full width of its end. */
+.tutor-chat {
+  flex: 1;
+  margin-inline: calc(-1 * var(--osa-space-3));
+  padding-inline: var(--osa-space-3);
+}
+
+.chat-chips {
+  display: grid;
+  gap: var(--osa-space-2);
 }
 
 .tutor-chat > *,
@@ -1885,15 +2226,16 @@ main[data-screen="tutor"] {
 .message {
   display: grid;
   gap: var(--osa-space-2);
-  padding: var(--osa-space-4) var(--osa-space-5);
+  padding: var(--osa-space-3) var(--osa-space-4);
   background-color: var(--osa-bg-surface);
   border: 1px solid var(--osa-border-subtle);
-  border-radius: var(--osa-radius-lg);
+  border-radius: var(--osa-radius-md);
+  font-size: var(--osa-text-sm);
   overflow-wrap: anywhere;
 }
 
 .message[data-role="student"] {
-  background-color: var(--osa-bg-subtle);
+  background-color: var(--osa-bg-canvas);
 }
 
 .message-meta {
@@ -2057,47 +2399,64 @@ main[data-screen="tutor"] {
 }
 
 /* Stays at the bottom of a long conversation, so a question can always be typed. */
-.tutor-compose {
+.composer {
   position: sticky;
   bottom: 0;
   display: grid;
-  gap: var(--osa-space-3);
-  padding-block: var(--osa-space-3) var(--osa-space-4);
-  background-color: var(--osa-bg-canvas);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--osa-space-1);
+  margin: auto calc(-1 * var(--osa-space-3)) 0;
+  padding: var(--osa-space-2) var(--osa-space-3);
+  background-color: var(--osa-bg-surface);
+  border-top: 1px solid var(--osa-border-subtle);
 }
 
-.composer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--osa-space-1) var(--osa-space-3);
-  padding: var(--osa-space-2);
-  background-color: var(--osa-bg-surface);
+/* In the dark, a fill lighter than the page and the cards sets the panel apart from both. */
+:root[data-theme="dark"] :is(.chat-panel, .composer) {
+  background-color: var(--osa-bg-subtle);
+}
+
+.composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--osa-space-1);
+  padding: 3px;
+  background-color: var(--osa-bg-canvas);
   border: 1px solid var(--osa-border-default);
-  border-radius: var(--osa-radius-lg);
+  border-radius: var(--osa-radius-md);
+}
+
+.composer .send {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  padding: 0;
 }
 
 .composer-field {
+  flex: 1;
+  min-width: 0;
   min-height: var(--osa-target-size);
-  max-height: 12rem;
-  padding: var(--osa-space-2) var(--osa-space-3);
+  max-height: 7rem;
+  padding: 10px var(--osa-space-3);
   color: var(--osa-text-primary);
   background: none;
   border: 0;
   border-radius: var(--osa-radius-md);
   font: inherit;
-  resize: vertical;
+  resize: none;
   field-sizing: content;
 }
 
 .composer-field::placeholder {
+  overflow: hidden;
   color: var(--osa-text-secondary);
   opacity: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .composer .hint {
-  grid-column: 1 / -1;
-  padding-inline: var(--osa-space-3);
   font-size: var(--osa-text-xs);
 }
 
@@ -2233,7 +2592,7 @@ main[data-screen="intake"] {
   container-type: size;
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1256px) {
   .intake-columns {
     grid-template-columns: minmax(0, 1fr) 21.5rem;
   }
@@ -2243,9 +2602,10 @@ main[data-screen="intake"] {
     position: sticky;
     top: var(--osa-space-4);
     align-self: start;
-    max-height: calc(100cqb - var(--osa-space-4));
+    /* Ends above the Professor in the corner. */
+    max-height: calc(100cqb - var(--osa-space-4) - 88px);
     overflow-y: auto;
-    padding-bottom: var(--osa-space-4);
+    padding-bottom: 90px;
   }
 }
 
@@ -2510,7 +2870,7 @@ main[data-screen="intake"] {
 
 .field-pair {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   align-items: start;
   gap: var(--osa-space-4);
 }

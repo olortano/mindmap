@@ -1,9 +1,12 @@
 import { type ChangeEvent, type ReactNode, useEffect, useRef } from 'react';
 import type { ImportPreview, Problem } from '../domain/snapshot/snapshot';
-import { type Locale, type MessageKey, translate } from '../i18n/translate';
+import { LOCALES, type Locale, type MessageKey, translate } from '../i18n/translate';
 import { Alert } from './Alert';
 import type { ExportState, ImportState } from './data-transfer';
 import type { Preference } from './session';
+import { THEME_CHOICES, type ThemeChoice } from './theme';
+
+const LANGUAGE_NAMES = { pl: 'Polski', en: 'English' } satisfies Record<Locale, string>;
 
 const PROBLEMS_SHOWN = 20;
 
@@ -19,16 +22,18 @@ interface DataScreenProps {
   readonly exporting: ExportState;
   readonly importing: ImportState;
   readonly singleKeys: boolean;
+  readonly theme: ThemeChoice;
   readonly onChoose: (preference: Preference) => void;
   readonly onExport: () => void;
   readonly onChooseFile: (file: File) => void;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
+  readonly onOpenProvider: () => void;
 }
 
 export function DataScreen(props: DataScreenProps) {
   const { locale, exporting, importing, onExport, onChooseFile, onConfirm, onCancel } = props;
-  const { singleKeys, onChoose } = props;
+  const { singleKeys, theme, onChoose, onOpenProvider } = props;
   const exportMessage = EXPORT_MESSAGES[exporting];
   const fileInput = useRef<HTMLInputElement>(null);
   const result = useRef<HTMLElement>(null);
@@ -55,6 +60,46 @@ export function DataScreen(props: DataScreenProps) {
 
   return (
     <>
+      <section className="organizer-card">
+        <h2>{translate(locale, 'settings.look')}</h2>
+        <div className="actions">
+          <fieldset className="toggle">
+            <legend className="visually-hidden">{translate(locale, 'theme.label')}</legend>
+            {THEME_CHOICES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                data-theme-choice={option}
+                aria-pressed={option === theme}
+                onClick={() => onChoose({ theme: option })}
+              >
+                {translate(locale, `theme.${option}`)}
+              </button>
+            ))}
+          </fieldset>
+          <fieldset className="toggle">
+            <legend className="visually-hidden">{translate(locale, 'language.label')}</legend>
+            {LOCALES.toReversed().map((option) => (
+              <button
+                key={option}
+                type="button"
+                lang={option}
+                aria-pressed={option === locale}
+                onClick={() => onChoose({ locale: option })}
+              >
+                {LANGUAGE_NAMES[option]}
+              </button>
+            ))}
+          </fieldset>
+        </div>
+      </section>
+      <section className="panel">
+        <h2>{translate(locale, 'settings.provider')}</h2>
+        <p>{translate(locale, 'settings.providerText')}</p>
+        <button type="button" data-action="open-provider" onClick={onOpenProvider}>
+          {translate(locale, 'tutor.openProvider')}
+        </button>
+      </section>
       <section className="panel" data-export={exporting}>
         <h2>{translate(locale, 'data.exportTitle')}</h2>
         <p>{translate(locale, 'data.exportText')}</p>

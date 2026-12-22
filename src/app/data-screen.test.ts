@@ -20,11 +20,13 @@ const show = (importing: ImportState, locale: Locale) =>
       importing,
       exporting: 'idle',
       singleKeys: true,
+      theme: 'system',
       onChoose: () => undefined,
       onExport: () => undefined,
       onChooseFile: () => undefined,
       onConfirm: () => undefined,
       onCancel: () => undefined,
+      onOpenProvider: () => undefined,
     }),
   );
 
@@ -46,4 +48,13 @@ it('names the sets that a file replaces before the student confirms', async () =
 
 it('says nothing about replacing when the sets here are later', async () => {
   expect(show(await preview(NOW - 1), 'pl')).not.toContain('data-replaced-sets');
+});
+
+it('shows which look is chosen, the system one too', () => {
+  const html = show({ status: 'idle' }, 'pl');
+  expect(html).toMatch(
+    /aria-pressed="true"[^>]*data-theme-choice="system"|data-theme-choice="system"[^>]*aria-pressed="true"/,
+  );
+  expect(html.match(/data-theme-choice/g)).toHaveLength(3);
+  expect(html).toContain('data-action="open-provider"');
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import type { Rating } from '../domain/fsrs/fsrs-state';
 import type { Subject, Topic } from '../domain/knowledge/subject';
 import type { CardProgress } from '../domain/progress/card-progress';
@@ -13,6 +13,7 @@ interface StudyScreenProps {
   readonly locale: Locale;
   readonly subject: Subject;
   readonly topic: Topic;
+  readonly titleRef: RefObject<HTMLHeadingElement | null>;
   readonly step: StudyStep;
   readonly progress: CardProgress | null;
   readonly now: number;
@@ -21,7 +22,7 @@ interface StudyScreenProps {
 }
 
 export function StudyScreen(props: StudyScreenProps) {
-  const { locale, subject, topic, step, progress, now, onReveal, onRate } = props;
+  const { locale, subject, topic, titleRef, step, progress, now, onReveal, onRate } = props;
   const singleKey = useSingleKeyShortcut();
   const isOpen = step !== 'recall';
   const explanation = useRef<HTMLHeadingElement>(null);
@@ -33,10 +34,16 @@ export function StudyScreen(props: StudyScreenProps) {
     wasOpen.current = isOpen;
   }, [isOpen]);
 
+  const title = (
+    <h2 ref={titleRef} tabIndex={-1} className="topic-title">
+      {topic.title[locale]}
+    </h2>
+  );
   if (!isOpen) {
     return (
       <section className="recall">
-        <h2>{translate(locale, 'study.recallTitle')}</h2>
+        {title}
+        <h3>{translate(locale, 'study.recallTitle')}</h3>
         <p className="reading">{translate(locale, 'study.recallText')}</p>
         <button
           type="button"
@@ -59,6 +66,7 @@ export function StudyScreen(props: StudyScreenProps) {
   );
   return (
     <>
+      {title}
       <p className="lead">{topic.summary[locale]}</p>
       <section className="reading">
         <h2 ref={explanation} tabIndex={-1}>

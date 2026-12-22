@@ -23,31 +23,23 @@ const inside = (...tags: string[]): KeyTarget => ({
 const onPage = (key: string, extra?: Partial<KeyPress>) =>
   matchShortcut(press(key, extra), inside('div', 'body'), true, true);
 
-it('opens a section with Command on macOS and Control elsewhere', () => {
-  const map = { type: 'go', section: 'map' };
+it('opens a place with Command on macOS and Control elsewhere', () => {
+  const first = { type: 'place', position: 1 };
   const onNothing = (extra: Partial<KeyPress>, mac: boolean) =>
     matchShortcut(press('1', extra), null, mac, true);
-  expect(onNothing({ metaKey: true }, true)).toEqual(map);
-  expect(onNothing({ ctrlKey: true }, false)).toEqual(map);
+  expect(onNothing({ metaKey: true }, true)).toEqual(first);
+  expect(onNothing({ ctrlKey: true }, false)).toEqual(first);
   expect(onNothing({ ctrlKey: true }, true)).toBeNull();
   expect(onNothing({ metaKey: true }, false)).toBeNull();
   expect(onNothing({ metaKey: true, ctrlKey: true }, true)).toBeNull();
   expect([modHint('1', true), modHint('1', false)]).toEqual(['⌘1', 'Ctrl+1']);
 });
 
-it('numbers the sections in the order of the rail', () => {
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
-  expect(keys.map((key) => onPage(key, { metaKey: true }))).toEqual([
-    { type: 'go', section: 'map' },
-    { type: 'go', section: 'review' },
-    { type: 'go', section: 'tutor' },
-    { type: 'go', section: 'organizer' },
-    { type: 'go', section: 'intake' },
-    { type: 'go', section: 'glossary' },
-    { type: 'go', section: 'subjects' },
-    { type: 'go', section: 'data' },
-    null,
-  ]);
+it('numbers the places in the order of the sidebar, up to 9', () => {
+  for (const position of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+    expect(onPage(String(position), { metaKey: true })).toEqual({ type: 'place', position });
+  }
+  expect(onPage('0', { metaKey: true })).toBeNull();
 });
 
 it('rates with 1 to 4 and uses bare keys for the map and for hints', () => {
@@ -79,8 +71,8 @@ it('moves with the arrows, Home and End', () => {
 it('reads the digit row on layouts where it types symbols', () => {
   expect(onPage('&', { code: 'Digit1' })).toEqual({ type: 'rate', rating: 'again' });
   expect(onPage('é', { code: 'Digit2', metaKey: true })).toEqual({
-    type: 'go',
-    section: 'review',
+    type: 'place',
+    position: 2,
   });
   expect(onPage('End', { code: 'Numpad1' })).toEqual({ type: 'step', step: 'last' });
 });
@@ -97,14 +89,14 @@ describe('with single-key shortcuts turned off', () => {
     expect(off('&', { code: 'Digit1' })).toBeNull();
   });
 
-  it('keeps Escape, the arrows, Home, End and the section keys', () => {
+  it('keeps Escape, the arrows, Home, End and the keys of the sidebar', () => {
     const keys = ['Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
     for (const key of keys) {
       expect(off(key)).not.toBeNull();
       expect(off(key)).toEqual(onPage(key));
     }
-    for (const key of ['1', '2', '3', '4', '5', '6', '7', '8']) {
-      expect(off(key, { metaKey: true })).toMatchObject({ type: 'go' });
+    for (const key of ['1', '2', '3', '4', '5', '6', '7', '8', '9']) {
+      expect(off(key, { metaKey: true })).toMatchObject({ type: 'place' });
     }
   });
 });

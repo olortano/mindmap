@@ -28,6 +28,9 @@
   --osa-risk-med: light-dark(#9a4a05, #f4b06a);
   --osa-risk-high: light-dark(#a82424, #f28080);
 
+  /* Over the page. In the dark the border and the fill do most of the work. */
+  --osa-shadow-panel: 0 8px 28px light-dark(#1f1d1a38, #000000a6);
+
   --osa-font-reading: "Source Serif 4", Georgia, serif;
   --osa-font-ui: "IBM Plex Sans", system-ui, sans-serif;
   --osa-font-mono: "IBM Plex Mono", ui-monospace, monospace;

@@ -1,14 +1,13 @@
 import { useEffect, useRef } from 'react';
 import type { Subject } from '../domain/knowledge/subject';
 import type { StudyCheck } from '../domain/organizer/entry';
-import type { StudyTask } from '../domain/organizer/plan';
+import { MINUTES_PER_TASK, type StudyTask } from '../domain/organizer/plan';
 import { type Locale, translate } from '../i18n/translate';
 import { CheckBox } from './CheckBox';
 import { Glyph } from './Glyph';
 import type { OrganizerMessage } from './organizer-state';
 import { REASONS, taskMeta, taskTitle } from './organizer-text';
 import type { OrganizerView } from './organizer-view';
-import { formatFullDay } from './when';
 
 interface TodayPlanProps {
   readonly locale: Locale;
@@ -39,9 +38,16 @@ export function TodayPlan(props: TodayPlanProps) {
 
   return (
     <section className="organizer-card">
-      <div>
+      <div className="card-heading">
         <h2>{translate(locale, 'plan.title')}</h2>
-        <p className="hint">{formatFullDay(locale, today)}</p>
+        {plan.length > 0 && (
+          <p className="card-count">
+            {translate(locale, 'plan.total', {
+              count: plan.length,
+              minutes: plan.length * MINUTES_PER_TASK,
+            })}
+          </p>
+        )}
       </div>
       {reviewed !== null && <p>{reviewed}</p>}
       {plan.length === 0 ? (
