@@ -19,8 +19,9 @@ interface IntakeSourceProps {
 }
 
 export function IntakeSource({ locale, intake, onOpenProvider }: IntakeSourceProps) {
-  const { work, draft, provider, isOnline } = intake;
+  const { work, draft, isOnline } = intake;
   const { run, refusal, question } = work;
+  const provider = run.step === 'distilling' ? run.provider : intake.provider;
   const document = documentOf(run);
   const isBusy = !isResting(run);
   const [isPasting, setIsPasting] = useState(false);

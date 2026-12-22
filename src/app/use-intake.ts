@@ -200,7 +200,7 @@ export function useIntake(state: AppState, dispatch: (action: AppAction) => void
     const chunks = chunkDocument(document, chunkCharacters(provider));
     const done = reusable(work.run, chunks);
     const replaced = versionOf(latest.current.draft);
-    act({ type: 'start', done, total: chunks.length });
+    act({ type: 'start', provider, done, total: chunks.length });
     distill(
       {
         settings: provider,

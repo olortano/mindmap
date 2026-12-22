@@ -5,8 +5,9 @@ import { reviewIntake } from '../domain/kb-intake/review-intake';
 import { draftOf } from '../testing/sample-intake-draft';
 import { appealReply } from '../testing/sample-study-set';
 import { IntakeGithub } from './IntakeGithub';
+import { IntakeSource } from './IntakeSource';
 import type { Delivery } from './intake-delivery';
-import { NO_WORK } from './intake-run';
+import { type IntakeWorkAction, NO_WORK, updateWork } from './intake-run';
 import type { Intake } from './use-intake';
 
 const draft = draftOf(appealReply);
@@ -47,6 +48,35 @@ const intake: Intake = {
 /** The opening tag of the first element with this attribute. */
 const tagWith = (html: string, attribute: string) =>
   html.match(/<[^>]+>/g)?.find((tag) => tag.includes(attribute)) ?? '';
+
+describe('the card of the material', () => {
+  const show = (actions: readonly IntakeWorkAction[], changes: Partial<Intake> = {}) =>
+    renderToStaticMarkup(
+      createElement(IntakeSource, {
+        locale: 'pl',
+        intake: { ...intake, ...changes, work: actions.reduce(updateWork, NO_WORK) },
+        onOpenProvider: nothing,
+      }),
+    );
+  const cloud = { provider: 'openai', model: 'm', baseUrl: null } as const;
+  const local = { provider: 'custom', model: 'm', baseUrl: 'http://localhost:1234/v1' } as const;
+  const read: IntakeWorkAction = {
+    type: 'read-ended',
+    result: {
+      ok: true,
+      document: { name: 'w1.txt', format: 'text', pages: [{ number: 1, text: 'material' }] },
+    },
+  };
+  const start: IntakeWorkAction = { type: 'start', provider: cloud, done: [], total: 2 };
+
+  it.each([null, local])('names who has the material while the model works', (provider) => {
+    const working = show([read, start], { provider, draft: null });
+    expect(tagWith(working, 'data-provider-place')).toContain('"cloud"');
+    expect(working).toMatch(/OpenAI · w chmurze/);
+    expect(working).not.toContain('data-no-provider');
+    expect(tagWith(show([read], { provider: local }), 'data-provider-place')).toContain('"device"');
+  });
+});
 
 describe('the card of GitHub', () => {
   const show = (delivery: Delivery) =>

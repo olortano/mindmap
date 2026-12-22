@@ -30,7 +30,8 @@ const read = (result: SourceDocument): IntakeWorkAction => ({
   type: 'read-ended',
   result: { ok: true, document: result },
 });
-const start: IntakeWorkAction = { type: 'start', done: [], total: 3 };
+const provider = { provider: 'openai', model: 'm', baseUrl: null } as const;
+const start: IntakeWorkAction = { type: 'start', provider, done: [], total: 3 };
 const arrive: IntakeWorkAction = { type: 'arrive', draft, done };
 
 describe('reading material', () => {

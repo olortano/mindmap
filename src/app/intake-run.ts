@@ -7,6 +7,7 @@ import type {
   SourceFailure,
   SourceResult,
 } from '../domain/kb-intake/source-document';
+import type { ProviderSettings } from '../domain/tutor/provider';
 
 export type DistillFailure = Exclude<DistillResult, { readonly status: 'ok' }>;
 
@@ -34,6 +35,8 @@ export type IntakeRun =
   | { readonly step: 'reading'; readonly before: RestingRun }
   | ({
       readonly step: 'distilling';
+      /** Who gets the material, also when the student chooses another provider meanwhile. */
+      readonly provider: ProviderSettings;
       readonly finished: number;
       readonly total: number;
     } & WithDocument)
@@ -54,7 +57,12 @@ export type IntakeWorkAction =
   | { readonly type: 'read-ended'; readonly result: SourceResult | null }
   | { readonly type: 'ask'; readonly question: 'notes' | 'blank' }
   | { readonly type: 'keep' }
-  | { readonly type: 'start'; readonly done: readonly FinishedChunk[]; readonly total: number }
+  | {
+      readonly type: 'start';
+      readonly provider: ProviderSettings;
+      readonly done: readonly FinishedChunk[];
+      readonly total: number;
+    }
   | { readonly type: 'progress'; readonly finished: number; readonly total: number }
   | {
       readonly type: 'stop';
@@ -94,8 +102,8 @@ export function updateWork(work: IntakeWork, action: IntakeWorkAction): IntakeWo
     case 'start': {
       const document = documentOf(run);
       if (document === null || !isResting(run)) return work;
-      const { done, total } = action;
-      return show({ step: 'distilling', document, done, finished: done.length, total });
+      const { provider, done, total } = action;
+      return show({ step: 'distilling', document, provider, done, finished: done.length, total });
     }
     case 'progress':
       if (run.step !== 'distilling') return work;
