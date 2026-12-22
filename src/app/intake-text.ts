@@ -1,3 +1,4 @@
+import type { AiFailureCode } from '../ai/ask-model';
 import type { UnfinishedSet } from '../domain/kb-intake/intake-draft';
 import type {
   IntakeGate,
@@ -11,7 +12,7 @@ import type { ProviderSettings } from '../domain/tutor/provider';
 import { type Locale, type MessageKey, translate } from '../i18n/translate';
 import type { Delivery, DeliveryFailure } from './intake-delivery';
 import { positionOf, topicsInOutline } from './intake-places';
-import type { DistillFailure, StopReason } from './intake-run';
+import type { DistillFailure, StoppedRun, StopReason } from './intake-run';
 import { providerLabel } from './ProviderView';
 
 /** For a file that was refused and for a pasted transcript. */
@@ -20,13 +21,24 @@ export function sourceFailureText({ code, limit }: SourceFailure, locale: Locale
   return translate(locale, `intake.failure.${code}`, values);
 }
 
+/** The texts of the Tutor for these speak of a question, and nobody asked one here. */
+const NOTES_FAILURES: Partial<Record<AiFailureCode, MessageKey>> = {
+  'bad-response': 'intake.failure.bad-response',
+  cancelled: 'intake.failure.cancelled',
+  offline: 'intake.failure.offline',
+  'provider-error': 'intake.failure.provider-error',
+  'rate-limited': 'intake.failure.rate-limited',
+  refused: 'intake.failure.refused',
+  'rejected-request': 'intake.failure.rejected-request',
+  timeout: 'intake.failure.timeout',
+};
+
 export function distillFailureText(failure: DistillFailure, locale: Locale): string {
   switch (failure.status) {
-    case 'ai':
-      return translate(
-        locale,
-        failure.code === 'cancelled' ? 'intake.failure.cancelled' : `tutor.failure.${failure.code}`,
-      );
+    case 'ai': {
+      const { code } = failure;
+      return translate(locale, NOTES_FAILURES[code] ?? `tutor.failure.${code}`);
+    }
     case 'unusable-reply': {
       const isCutOff = failure.problems.some(({ code }) => code === 'cut-off');
       return translate(
@@ -44,11 +56,15 @@ export function isCancelled(reason: StopReason): boolean {
   return reason.status === 'ai' && reason.code === 'cancelled';
 }
 
-export function stopText(reason: StopReason, locale: Locale): string {
-  if (reason.status === 'unexpected') return translate(locale, 'intake.failure.unexpected');
-  return isCancelled(reason) && reason.done.length === 0
-    ? translate(locale, 'intake.failure.cancelled-early')
-    : distillFailureText(reason, locale);
+export function stopText(
+  { failure, done }: Pick<StoppedRun, 'failure' | 'done'>,
+  locale: Locale,
+): string {
+  const text =
+    failure.status === 'unexpected'
+      ? translate(locale, 'intake.failure.unexpected')
+      : distillFailureText(failure, locale);
+  return done.length === 0 ? text : `${text} ${translate(locale, 'intake.failure.parts-kept')}`;
 }
 
 export function documentText({ name, format, pages }: SourceDocument, locale: Locale): string {

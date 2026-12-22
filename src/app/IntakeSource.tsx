@@ -153,9 +153,9 @@ export function IntakeSource({ locale, intake, onOpenProvider }: IntakeSourcePro
       {run.step === 'stopped' && (
         <div data-stopped={run.failure.status === 'ai' ? run.failure.code : run.failure.status}>
           {isCancelled(run.failure) ? (
-            <p role="status">{stopText(run.failure, locale)}</p>
+            <p role="status">{stopText(run, locale)}</p>
           ) : (
-            <Alert>{stopText(run.failure, locale)}</Alert>
+            <Alert>{stopText(run, locale)}</Alert>
           )}
         </div>
       )}

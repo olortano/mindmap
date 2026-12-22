@@ -21,11 +21,16 @@ interface WithDocument {
   readonly done: readonly FinishedChunk[];
 }
 
+export interface StoppedRun extends WithDocument {
+  readonly step: 'stopped';
+  readonly failure: StopReason;
+}
+
 /** The text of the material is only here, in memory. */
 export type RestingRun =
   | { readonly step: 'idle' }
   | ({ readonly step: 'ready' } & WithDocument)
-  | ({ readonly step: 'stopped'; readonly failure: StopReason } & WithDocument)
+  | StoppedRun
   /** The notes are in the draft. */
   | { readonly step: 'finished'; readonly document: SourceDocument };
 

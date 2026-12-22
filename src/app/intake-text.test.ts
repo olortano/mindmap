@@ -15,7 +15,7 @@ import { draftOf } from '../testing/sample-intake-draft';
 import { appealReply, elasticityReply } from '../testing/sample-study-set';
 import type { DeliveryFailure } from './intake-delivery';
 import { topicsInOutline } from './intake-places';
-import type { DistillFailure } from './intake-run';
+import type { DistillFailure, StopReason } from './intake-run';
 import {
   deliveryFailureText,
   deliveryText,
@@ -92,6 +92,8 @@ describe.each(LOCALES)('in %s', (locale) => {
     const texts = failures.map((failure) => distillFailureText(failure, locale));
     expect(new Set(texts).size).toBe(17);
     expect(texts.every((text) => text.length > 20 && !text.includes('{{'))).toBe(true);
+    // The student asked for notes and not a question.
+    expect(texts.join(' ')).not.toMatch(/pyta|\bask\b|question/i);
   });
 });
 
@@ -152,11 +154,20 @@ it('shows the values that break a formula, but no ids', () => {
 });
 
 it('promises to keep finished parts only when there are any', () => {
-  const cancelled = { status: 'ai', code: 'cancelled', httpStatus: null, done: [] } as const;
   const chunk = { text: 'material', firstPage: 1, lastPage: 1 };
   const done = [{ chunk, content: elasticityReply, copied: [] }];
-  expect(stopText(cancelled, 'en')).not.toMatch(/parts/);
-  expect(stopText({ ...cancelled, done }, 'en')).toMatch(/parts/);
+  const reasons: StopReason[] = [
+    { status: 'ai', code: 'cancelled', httpStatus: null, done },
+    { status: 'ai', code: 'timeout', httpStatus: null, done },
+    { status: 'ai', code: 'missing-key', httpStatus: null, done },
+    { status: 'unusable-reply', problems: [], done },
+    { status: 'unexpected' },
+  ];
+  for (const failure of reasons) {
+    expect(stopText({ failure, done: [] }, 'pl')).not.toMatch(/części/);
+    expect(stopText({ failure, done }, 'pl')).toMatch(/\. Gotowe części są zachowane\.$/);
+    expect(stopText({ failure, done }, 'en')).toMatch(/\. The finished parts are kept\.$/);
+  }
 });
 
 it('describes a document and who receives its text', () => {
@@ -244,7 +255,9 @@ describe.each(LOCALES)('in %s', (locale) => {
     expect(new Set([...failures, ...steps]).size).toBe(codes.length + SUBMIT_STEPS.length);
     expect(deliveryText({ step: 'sent', url: 'https://a', number: 7 }, locale)).toContain('7');
     expect(deliveryText({ step: 'idle' }, locale)).toBe('');
-    expect(stopText({ status: 'unexpected' }, locale).length).toBeGreaterThan(20);
+    expect(
+      stopText({ failure: { status: 'unexpected' }, done: [] }, locale).length,
+    ).toBeGreaterThan(20);
   });
 
   it('every gate explains itself, or its problems do', () => {
