@@ -54,6 +54,18 @@ Code that you contribute is published under the [MIT license](LICENSE).
 `pnpm tauri build` builds the installers for the system you run it on, in
 `src-tauri/target/release/bundle/`.
 
+On macOS, `pnpm tauri build` controls Finder to arrange the `.dmg` window. If macOS blocks that, build the
+app alone and package it with [uv](https://docs.astral.sh/uv/) and `dmgbuild`, which do not use Finder:
+
+```sh
+pnpm tauri build --bundles app
+uvx --from dmgbuild==2.0.0 --with ds_store==1.3.4 --with mac_alias==2.2.4 \
+  dmgbuild -s src-tauri/dmg/settings.py mindmap mindmap.dmg
+```
+
+Run both commands from the repository root. The window size, icon positions, and background come from
+`bundle.macOS.dmg` in `src-tauri/tauri.conf.json`.
+
 The [Release workflow](.github/workflows/release.yml) builds them for all systems. Started by hand, it
 keeps the files and `SHA256SUMS.txt` as a workflow artifact. A pushed `v*` tag that matches the version
 in `src-tauri/tauri.conf.json` also creates a draft release. A maintainer reviews and publishes the
