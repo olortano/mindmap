@@ -49,6 +49,11 @@ const EMAIL = new RegExp(
   'giu',
 );
 
+// The gates run on every key press, and a search with a lookbehind for letters is slow in WebKit.
+// Every match needs one of these, and most texts have none.
+const AT_SIGN = /@|[[({]\s{0,3}(?:at|małpa)/i;
+const LONG_NUMBER = /\d[\d ()./-]{5,}\d/;
+
 const MOBILE = '(?:45|50|51|53|57|60|66|69|72|73|78|79|88)';
 const LANDLINE =
   '(?:1[2-8]|2[2-5]|29|3[2-4]|4[1-4]|46|48|52|5[4-6]|5[89]|6[1-35]|6[78]|71|7[4-7]|8[1-79]|9[145])';
@@ -81,7 +86,9 @@ export const TITLE_WORDS = ['profesor', 'professor', 'prof', 'dr', 'hab', 'mgr',
 const TITLE = `${oneOf(TITLE_WORDS)}${GAP}`;
 const TITLE_FILLER = `${oneOf(['nadzw', 'zw', 'uczelni', 'med', 'arch', 'n'])}${GAP}`;
 const TITLES = `${TITLE}(?:${TITLE}|${TITLE_FILLER}){0,8}`;
-const ROLE = `(?:${oneOf(['prowadząc', 'wykładowc'])}\\p{L}*|${oneOf(['lecturer', 'instructor'])})`;
+const ROLE_STEMS = ['prowadząc', 'wykładowc'];
+const ROLE_WORDS = ['lecturer', 'instructor'];
+const ROLE = `(?:${oneOf(ROLE_STEMS)}\\p{L}*|${oneOf(ROLE_WORDS)})`;
 const NAME_WORD = '\\p{Lu}(?:\\p{L}+|\\.)';
 const NAME = `${NAME_WORD}(?:(?:\\s*-\\s*|\\s+|(?<=\\.))(?:(?:von|van|de|der|di)\\s+)*${NAME_WORD})*`;
 // Only the titles ignore case. A name must start with a capital, so there is no `i` flag.
@@ -89,6 +96,8 @@ const LECTURER = new RegExp(
   `(?<![\\p{L}\\d_])(?:(?<role>${ROLE}(?:(?:\\s+\\p{Ll}+){0,3}\\s*[:–—-]\\s*|\\s+))(?<roleTitles>${TITLES})?|(?<titles>${TITLES}))(?<name>${NAME})`,
   'gu',
 );
+
+const TITLE_OR_ROLE = new RegExp([...TITLE_WORDS, ...ROLE_STEMS, ...ROLE_WORDS].join('|'), 'i');
 
 /** Folds look-alikes such as a full-width @, and drops invisible characters that split a match. */
 export function normalize(text: string): string {
@@ -101,12 +110,14 @@ export function findPersonalData(raw: string): readonly PersonalData[] {
 }
 
 function findEmails(text: string): PersonalData[] {
+  if (!AT_SIGN.test(text)) return [];
   return [...text.matchAll(EMAIL)].map(([match]) => ({ rule: 'email', match }));
 }
 
 function findPhones(text: string): PersonalData[] {
   // Digits inside a link belong to a DOI or an ISBN.
   const withoutLinks = text.replace(/https?:\/\/[^\s"'<>]+/g, (link) => ' '.repeat(link.length));
+  if (!LONG_NUMBER.test(withoutLinks)) return [];
   const found: { readonly match: string; readonly from: number; readonly to: number }[] = [];
   for (const pattern of PHONES) {
     for (const { 0: match, index: from } of withoutLinks.matchAll(pattern)) {
@@ -130,6 +141,7 @@ function isPhone(match: string): boolean {
 }
 
 function findLecturers(text: string): PersonalData[] {
+  if (!TITLE_OR_ROLE.test(text)) return [];
   return [...text.matchAll(LECTURER)].flatMap((found): PersonalData[] => {
     const { role, roleTitles, titles, name = '' } = found.groups ?? {};
     const words = name

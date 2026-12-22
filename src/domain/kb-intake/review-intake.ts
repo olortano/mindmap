@@ -133,15 +133,13 @@ function withoutRepeats(problems: readonly IntakeProblem[]): IntakeProblem[] {
 }
 
 function copiedIn({ content, copied }: IntakeDraft): readonly IntakeProblem[] {
-  const texts = jsonStrings(content);
-  return copied.flatMap((passage) =>
-    copiedPassages(passage, texts).map(({ path, text }) => ({
-      gate: 1 as const,
-      code: 'copied' as const,
-      detail: text,
-      place: placeInSet(withoutSubject(path), content),
-    })),
-  );
+  if (copied.length === 0) return [];
+  return copiedPassages(copied, jsonStrings(content)).map(({ path, text }) => ({
+    gate: 1,
+    code: 'copied',
+    detail: text,
+    place: placeInSet(withoutSubject(path), content),
+  }));
 }
 
 /** The files come from `subjectFiles`, and those of the flashcards from `checkStudySet`. */

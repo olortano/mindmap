@@ -152,7 +152,7 @@ async function distillChunk(
 }
 
 function finish(chunk: Chunk, content: ChunkContent): FinishedChunk {
-  return { chunk, content, copied: copiedPassages(chunk.text, jsonStrings(content)) };
+  return { chunk, content, copied: copiedPassages([chunk.text], jsonStrings(content)) };
 }
 
 /** What the gates say about this chunk alone, and not about a mistake that an earlier one left. */
