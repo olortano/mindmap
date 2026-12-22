@@ -196,7 +196,7 @@
   "intake.field.unit": "Unit",
   "intake.finished": "The notes are ready. Check and correct them below.",
   "intake.gate.1": "Fields and own words",
-  "intake.gate.1.passed": "All fields are filled in, and no text repeats the material word for word.",
+  "intake.gate.1.passed": "The fields are filled in, and none of them holds a long passage that the model copied from the material. Text that you paste in is not compared with it, so check that yourself.",
   "intake.gate.2": "Formula dry-run",
   "intake.gate.2.not-required": "The set has no numeric exercises, so there is nothing to calculate.",
   "intake.gate.2.optional": "Formula dry-run (optional) — N/A",

@@ -114,6 +114,13 @@ it('names the place of a problem the way the editor labels it', () => {
   expect(fieldText('something.new', 'en')).toBe('The whole entry');
 });
 
+it('does not promise that a text pasted by the student was compared with the material', () => {
+  const [first] = reviewIntake(draftOf(elasticityReply)).gates;
+  if (first === undefined) throw new Error('expected a gate');
+  expect(gateText(first, true, 'pl')).toMatch(/model przepisał.*wklejasz, nie porównujemy/);
+  expect(gateText(first, true, 'en')).toMatch(/model copied.*you paste in is not compared/);
+});
+
 it('quotes only the start of a long copied passage beside the gates', () => {
   const copied = problem({ code: 'copied', detail: 'a b c d e f g h i j' });
   expect(problemText(copied, 'short', 'pl')).toContain('„a b c d e f g h…”');
