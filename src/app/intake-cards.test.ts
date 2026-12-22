@@ -27,8 +27,9 @@ const intake: Intake = {
   delivery: { step: 'idle' },
   obstacle: null,
   chooseFile: nothing,
-  paste: () => false,
-  closePaste: nothing,
+  writeTranscript: nothing,
+  takeTranscript: () => false,
+  dropTranscript: nothing,
   prepareNotes: nothing,
   startBlank: nothing,
   replace: nothing,
@@ -75,6 +76,18 @@ describe('the card of the material', () => {
     expect(working).toMatch(/OpenAI · w chmurze/);
     expect(working).not.toContain('data-no-provider');
     expect(tagWith(show([read], { provider: local }), 'data-provider-place')).toContain('"device"');
+  });
+
+  it('opens with the transcript that was not used yet, which waits for the model', () => {
+    const write: IntakeWorkAction = { type: 'write-transcript', text: 'Dzień dobry.' };
+    const use = 'data-action="use-transcript"';
+    const resting = show([read, write]);
+    expect(resting).toContain('>Dzień dobry.</textarea>');
+    expect(tagWith(resting, use)).toContain('aria-disabled="false"');
+    const working = show([read, write, start]);
+    expect(working).toContain('>Dzień dobry.</textarea>');
+    expect(tagWith(working, use)).toMatch(/aria-disabled="true".*"transcript-waits"/);
+    expect(show([read])).not.toContain('<textarea');
   });
 });
 

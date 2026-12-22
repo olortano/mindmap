@@ -44,7 +44,7 @@ describe('reading material', () => {
       [{ type: 'read' }, { type: 'read-ended', result: { ok: false, failure: refusal } }],
       ready,
     );
-    expect(refused).toEqual({ run: ready.run, refusal, question: null });
+    expect(refused).toEqual({ ...NO_WORK, run: ready.run, refusal });
     expect(run([read(other)], refused).refusal).toBeNull();
   });
 
@@ -54,6 +54,45 @@ describe('reading material', () => {
     expect(run([{ type: 'read' }, read(other)], working)).toBe(working);
     const waiting = run([arrive], working);
     expect(run([read(other)], waiting)).toBe(waiting);
+  });
+});
+
+describe('a pasted transcript', () => {
+  const write: IntakeWorkAction = { type: 'write-transcript', text: 'Dzień dobry.' };
+  const use: IntakeWorkAction = { type: 'use-transcript', result: { ok: true, document: other } };
+
+  it('takes the place of the material and leaves the field', () => {
+    const used = run([read(document), write, use]);
+    expect(used).toEqual({ ...NO_WORK, run: { step: 'ready', document: other, done: [] } });
+  });
+
+  it('stays in the field while something else is being read or prepared', () => {
+    const busy: IntakeWorkAction[][] = [[{ type: 'read' }], [start], [start, arrive]];
+    for (const actions of busy) {
+      const waiting = run([read(document), write, ...actions]);
+      expect(run([use], waiting)).toBe(waiting);
+      expect(waiting.transcript).toBe('Dzień dobry.');
+    }
+    const later = run(
+      [write, start, { type: 'stop', failure, done }, write],
+      run([read(document)]),
+    );
+    expect(run([use], later)).toMatchObject({ run: { document: other }, transcript: '' });
+  });
+
+  it('stays in the field when it is refused, until the student drops it', () => {
+    const refusal = { code: 'no-text', limit: null } as const;
+    const refused = run([
+      write,
+      { type: 'use-transcript', result: { ok: false, failure: refusal } },
+    ]);
+    expect(refused).toMatchObject({ refusal, transcript: 'Dzień dobry.' });
+    expect(run([{ type: 'drop-transcript' }], refused)).toEqual(NO_WORK);
+  });
+
+  it('does not end the reading of a file when it is dropped', () => {
+    const reading = run([write, { type: 'read' }, { type: 'drop-transcript' }]);
+    expect(reading).toMatchObject({ run: { step: 'reading' }, transcript: '' });
   });
 });
 

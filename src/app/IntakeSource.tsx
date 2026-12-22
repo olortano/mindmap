@@ -24,7 +24,7 @@ export function IntakeSource({ locale, intake, onOpenProvider }: IntakeSourcePro
   const provider = run.step === 'distilling' ? run.provider : intake.provider;
   const document = documentOf(run);
   const isBusy = !isResting(run);
-  const [isPasting, setIsPasting] = useState(false);
+  const [isPasting, setIsPasting] = useState(work.transcript !== '');
   const t = (key: MessageKey, values?: Record<string, string | number>) =>
     translate(locale, key, values);
 
@@ -89,12 +89,7 @@ export function IntakeSource({ locale, intake, onOpenProvider }: IntakeSourcePro
         </div>
       </div>
       {isPasting && (
-        <Transcript
-          locale={locale}
-          onUse={intake.paste}
-          onCancel={intake.closePaste}
-          onClose={() => setIsPasting(false)}
-        />
+        <Transcript locale={locale} intake={intake} onClose={() => setIsPasting(false)} />
       )}
       {refusal !== null && (
         <div data-refusal={refusal.code}>
@@ -265,13 +260,13 @@ function Question({ locale, intake }: { readonly locale: Locale; readonly intake
 
 interface TranscriptProps {
   readonly locale: Locale;
-  readonly onUse: (text: string) => boolean;
-  readonly onCancel: () => void;
+  readonly intake: Intake;
   readonly onClose: () => void;
 }
 
-function Transcript({ locale, onUse, onCancel, onClose }: TranscriptProps) {
-  const [text, setText] = useState('');
+function Transcript({ locale, intake, onClose }: TranscriptProps) {
+  const { transcript, run } = intake.work;
+  const hasToWait = !isResting(run);
   const field = useRef<HTMLDivElement>(null);
   const t = (key: MessageKey) => translate(locale, key);
 
@@ -291,18 +286,25 @@ function Transcript({ locale, onUse, onCancel, onClose }: TranscriptProps) {
         data-action="transcript"
         rows={6}
         aria-describedby="transcript-hint"
-        value={text}
-        onChange={({ currentTarget }) => setText(currentTarget.value)}
+        value={transcript}
+        onChange={({ currentTarget }) => intake.writeTranscript(currentTarget.value)}
       />
       <p id="transcript-hint" className="hint">
         {t('intake.source.pasteHint')}
       </p>
+      {hasToWait && (
+        <p id="transcript-waits" className="hint">
+          {t('intake.source.pasteWaits')}
+        </p>
+      )}
       <div className="intake-buttons">
         <button
           type="button"
           data-action="use-transcript"
+          aria-disabled={hasToWait}
+          aria-describedby={hasToWait ? 'transcript-waits' : undefined}
           onClick={() => {
-            if (onUse(text)) close();
+            if (intake.takeTranscript()) close();
           }}
         >
           {t('intake.source.usePasted')}
@@ -312,7 +314,7 @@ function Transcript({ locale, onUse, onCancel, onClose }: TranscriptProps) {
           className="quiet"
           data-action="cancel-transcript"
           onClick={() => {
-            onCancel();
+            intake.dropTranscript();
             close();
           }}
         >

@@ -66,9 +66,10 @@ export interface Intake {
   readonly delivery: Delivery;
   readonly obstacle: IntakeObstacle | null;
   readonly chooseFile: () => void;
-  /** Returns whether the text can be used. */
-  readonly paste: (text: string) => boolean;
-  readonly closePaste: () => void;
+  readonly writeTranscript: (text: string) => void;
+  /** Returns whether the text is in use now. Otherwise it stays in the field. */
+  readonly takeTranscript: () => boolean;
+  readonly dropTranscript: () => void;
   /** Asks first when there is a set to lose. */
   readonly prepareNotes: () => void;
   readonly startBlank: () => void;
@@ -352,12 +353,14 @@ export function useIntake(state: AppState, dispatch: (action: AppAction) => void
     delivery,
     obstacle,
     chooseFile,
-    paste: (text) => {
-      const result = pastedTranscript(text);
-      act({ type: 'read-ended', result });
+    writeTranscript: (text) => act({ type: 'write-transcript', text }),
+    takeTranscript: () => {
+      if (!isResting(work.run)) return false;
+      const result = pastedTranscript(work.transcript);
+      act({ type: 'use-transcript', result });
       return result.ok;
     },
-    closePaste: () => act({ type: 'read-ended', result: null }),
+    dropTranscript: () => act({ type: 'drop-transcript' }),
     prepareNotes: () => {
       if (isBlocked) return;
       if (draft === null) startNotes();

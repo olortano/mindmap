@@ -389,6 +389,7 @@
   "intake.source.paste": "Paste a transcript",
   "intake.source.pasteHint": "Time marks are removed for you. The text stays in memory while the app is open.",
   "intake.source.pasteLabel": "Lecture transcript",
+  "intake.source.pasteWaits": "You can use this text once the work on the current material is done. It stays here until then.",
   "intake.source.reading": "Reading the file on this computer…",
   "intake.source.slides": "Slides: {{count}}",
   "intake.source.title": "Material",

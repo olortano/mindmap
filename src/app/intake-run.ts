@@ -49,12 +49,17 @@ export interface IntakeWork {
   readonly refusal: SourceFailure | null;
   /** What the student wants to put in the place of the draft and has not confirmed yet. */
   readonly question: 'notes' | 'blank' | null;
+  /** What is in the field for a transcript and not in use yet. Only here, in memory. */
+  readonly transcript: string;
 }
 
 export type IntakeWorkAction =
   | { readonly type: 'read' }
-  /** Null when the student closed the dialog or the field for a transcript. */
+  /** Null when the student closed the dialog. */
   | { readonly type: 'read-ended'; readonly result: SourceResult | null }
+  | { readonly type: 'write-transcript'; readonly text: string }
+  | { readonly type: 'use-transcript'; readonly result: SourceResult }
+  | { readonly type: 'drop-transcript' }
   | { readonly type: 'ask'; readonly question: 'notes' | 'blank' }
   | { readonly type: 'keep' }
   | {
@@ -77,11 +82,21 @@ export type IntakeWorkAction =
   /** The draft was replaced: with the notes of this run, or with a blank one. */
   | { readonly type: 'replaced'; readonly by: 'notes' | 'blank' };
 
-export const NO_WORK: IntakeWork = { run: { step: 'idle' }, refusal: null, question: null };
+export const NO_WORK: IntakeWork = {
+  run: { step: 'idle' },
+  refusal: null,
+  question: null,
+  transcript: '',
+};
 
 export function updateWork(work: IntakeWork, action: IntakeWorkAction): IntakeWork {
-  const { run } = work;
-  const show = (next: IntakeRun): IntakeWork => ({ run: next, refusal: null, question: null });
+  const { run, transcript } = work;
+  const show = (next: IntakeRun): IntakeWork => ({
+    run: next,
+    refusal: null,
+    question: null,
+    transcript,
+  });
   switch (action.type) {
     case 'read':
       return isResting(run) ? show({ step: 'reading', before: run }) : work;
@@ -94,6 +109,16 @@ export function updateWork(work: IntakeWork, action: IntakeWorkAction): IntakeWo
       if (!result.ok) return { ...show(before), refusal: result.failure };
       return show({ step: 'ready', document: result.document, done: [] });
     }
+    case 'write-transcript':
+      return { ...work, transcript: action.text };
+    case 'use-transcript': {
+      const { result } = action;
+      if (!isResting(run)) return work;
+      const next = updateWork(work, { type: 'read-ended', result });
+      return result.ok ? { ...next, transcript: '' } : next;
+    }
+    case 'drop-transcript':
+      return { ...work, refusal: null, transcript: '' };
     case 'ask':
       return { ...work, refusal: null, question: action.question };
     case 'keep':

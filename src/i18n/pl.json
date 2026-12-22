@@ -389,6 +389,7 @@
   "intake.source.paste": "Wklej transkrypcję",
   "intake.source.pasteHint": "Znaczniki czasu usuniemy same. Tekst zostaje w pamięci, dopóki aplikacja jest otwarta.",
   "intake.source.pasteLabel": "Transkrypcja wykładu",
+  "intake.source.pasteWaits": "Tego tekstu użyjesz, gdy skończy się praca nad obecnym materiałem. Do tego czasu zostanie tutaj.",
   "intake.source.reading": "Czytam plik na tym komputerze…",
   "intake.source.slides": "Slajdy: {{count}}",
   "intake.source.title": "Materiał",
