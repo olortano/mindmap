@@ -149,6 +149,7 @@ describe('the element that has the focus', () => {
     ['the Tutor question', 'textarea', ''],
     ['the API key', 'input', 'password'],
     ['the model name', 'input', 'text'],
+    ['the name of a subject to find', 'input', 'text'],
   ])('keeps every key while typing %s', (_, tag, type) => {
     for (const key of ['1', '3', 'z', 'h', ' ', 'Escape', 'ArrowDown']) {
       expect(matchShortcut(press(key), field(tag, type), true, true)).toBeNull();

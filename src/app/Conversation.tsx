@@ -70,12 +70,20 @@ export function Conversation({
     end.current?.scrollIntoView({ block: 'nearest' });
   }, [messages.length, quiz?.quiz.askedAt, answered, exchange.step]);
 
-  // Closing a definition gives the focus back to the term that opened it.
-  const opener = useRef<HTMLButtonElement | null>(null);
-  const hadTerm = useRef(term !== null);
+  // A definition takes the focus when it opens, and closing it gives the focus back to its term. One
+  // that was open before the chat moved to another place on the screen leaves the focus alone.
+  const chat = useRef<HTMLElement>(null);
+  const shownTerm = useRef(term);
   useEffect(() => {
-    if (hadTerm.current && term === null && opener.current?.isConnected) opener.current.focus();
-    hadTerm.current = term !== null;
+    const changed = term ?? shownTerm.current;
+    if (term === shownTerm.current || changed === null) return;
+    shownTerm.current = term;
+    const { sentAt, termId } = changed;
+    const target = term === null ? `[data-term-chip="${termId}"]` : '[data-term-popover]';
+    chat.current
+      ?.querySelector<HTMLElement>(`[data-sent-at="${sentAt}"]`)
+      ?.querySelector<HTMLElement>(target)
+      ?.focus();
   }, [term]);
 
   function send() {
@@ -94,7 +102,7 @@ export function Conversation({
   }
 
   return (
-    <section className="tutor-chat" aria-labelledby="chat-title">
+    <section ref={chat} className="tutor-chat" aria-labelledby="chat-title">
       <h2 id="chat-title" className="visually-hidden" tabIndex={-1} data-view-title>
         {t('tutor.chat')}
       </h2>
@@ -135,10 +143,7 @@ export function Conversation({
               message={message}
               glossary={subject.glossary}
               term={term?.sentAt === message.sentAt ? term : null}
-              onTerm={(opened, button) => {
-                opener.current = button;
-                onAction({ type: 'open-term', term: opened });
-              }}
+              onTerm={(opened) => onAction({ type: 'open-term', term: opened })}
               onCloseTerm={() => onAction({ type: 'close-term' })}
             />
           ))}
@@ -263,7 +268,7 @@ interface MessageProps {
   readonly message: TutorMessage;
   readonly glossary: readonly GlossaryTerm[];
   readonly term: OpenTerm | null;
-  readonly onTerm: (term: OpenTerm, button: HTMLButtonElement) => void;
+  readonly onTerm: (term: OpenTerm) => void;
   readonly onCloseTerm: () => void;
 }
 
@@ -308,7 +313,7 @@ function Message({ locale, message, glossary, term, onTerm, onCloseTerm }: Messa
                 data-term-chip={id}
                 aria-expanded={open?.id === id}
                 aria-controls={open?.id === id ? popoverId(id) : undefined}
-                onClick={({ currentTarget }) => onTerm({ sentAt, termId: id }, currentTarget)}
+                onClick={() => onTerm({ sentAt, termId: id })}
               >
                 {name[locale]}
               </button>
@@ -332,13 +337,8 @@ interface TermPopoverProps {
 
 /** Not modal: the conversation stays usable. Escape closes it before the chat. */
 function TermPopover({ id, locale, term, onClose }: TermPopoverProps) {
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    box.current?.focus();
-  }, [term.id]);
   return (
     <div
-      ref={box}
       id={id}
       className="term-popover"
       role="dialog"

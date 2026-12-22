@@ -1,13 +1,11 @@
 import type { CivilDate } from '../domain/calendar/civil-date';
-import type {
-  Organizer,
-  OrganizerChange,
-  OrganizerEntry,
-  StudyCheck,
-} from '../domain/organizer/entry';
+import type { Organizer, OrganizerChange, OrganizerEntry } from '../domain/organizer/entry';
 
 export const CALENDAR_VIEWS = ['month', 'week'] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
+
+/** No screen ticks the tasks of a day. The ticks that are saved still go into an export. */
+export type EntryChange = Exclude<OrganizerChange, { readonly type: 'check' | 'uncheck' }>;
 
 /** `rejected` is text that was sent but has no meaning yet. `failed` could not be saved. */
 export type QuickAddInput =
@@ -18,8 +16,7 @@ export type EntryEvent = 'added' | 'removed' | 'restored' | 'completed' | 'reope
 
 export type OrganizerMessage =
   | { readonly type: EntryEvent; readonly entry: OrganizerEntry }
-  | { readonly type: 'checked' | 'unchecked'; readonly check: StudyCheck }
-  | { readonly type: 'not-saved'; readonly change: OrganizerChange };
+  | { readonly type: 'not-saved'; readonly change: EntryChange };
 
 export interface OrganizerState {
   readonly text: string;
@@ -78,7 +75,7 @@ export function updateOrganizer(state: OrganizerState, action: OrganizerAction):
 
 export function withChange(
   state: OrganizerState,
-  change: OrganizerChange,
+  change: EntryChange,
   before: Organizer,
 ): OrganizerState {
   const message = messageOf(state, change, before);
@@ -86,15 +83,12 @@ export function withChange(
   return message.type === 'added' ? { ...next, text: '', input: TYPING } : next;
 }
 
-function removedAfter(
-  change: OrganizerChange,
-  removed: OrganizerEntry | null,
-): OrganizerEntry | null {
+function removedAfter(change: EntryChange, removed: OrganizerEntry | null): OrganizerEntry | null {
   if (change.type === 'remove-entry') return change.entry;
-  return change.type === 'save-entry' && change.entry.id === removed?.id ? null : removed;
+  return change.entry.id === removed?.id ? null : removed;
 }
 
-export function withFailedChange(state: OrganizerState, change: OrganizerChange): OrganizerState {
+export function withFailedChange(state: OrganizerState, change: EntryChange): OrganizerState {
   return isBeingAdded(state, change)
     ? { ...state, input: { name: 'failed' } }
     : { ...state, message: { type: 'not-saved', change } };
@@ -102,14 +96,10 @@ export function withFailedChange(state: OrganizerState, change: OrganizerChange)
 
 function messageOf(
   state: OrganizerState,
-  change: OrganizerChange,
+  change: EntryChange,
   { entries }: Organizer,
 ): Exclude<OrganizerMessage, { type: 'not-saved' }> {
   switch (change.type) {
-    case 'check':
-      return { type: 'checked', check: change.check };
-    case 'uncheck':
-      return { type: 'unchecked', check: change.check };
     case 'remove-entry':
       return { type: 'removed', entry: change.entry };
     case 'save-entry': {
@@ -121,7 +111,7 @@ function messageOf(
   }
 }
 
-function isBeingAdded({ input }: OrganizerState, change: OrganizerChange): boolean {
+function isBeingAdded({ input }: OrganizerState, change: EntryChange): boolean {
   return (
     change.type === 'save-entry' && input.name === 'saving' && input.entryId === change.entry.id
   );

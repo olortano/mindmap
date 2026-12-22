@@ -1,11 +1,12 @@
+import { type KeyboardEvent, useRef, useState } from 'react';
 import { type Locale, translate } from '../i18n/translate';
 import { isActive, type ReadyState } from './app-state';
 import { Glyph } from './Glyph';
 import { Icon } from './Icon';
 import { KeyHint } from './KeyHint';
 import { percentOf } from './organizer-text';
-import { dueRiskOf, masteryOf, type OrganizerView, openTasksOf, urgentOf } from './organizer-view';
-import { type Place, subjectDigit, VIEWS, type View } from './sections';
+import { dueRiskOf, masteryOf, type OrganizerView, urgentOf } from './organizer-view';
+import { type Place, subjectRows, VIEWS } from './sections';
 import { ariaModShortcut, IS_MAC, modHint } from './shortcuts';
 
 const DUE_GLYPHS = { high: '◆', other: '▲' } as const;
@@ -19,10 +20,8 @@ interface SidebarProps {
 
 export function Sidebar({ locale, state, view, onChoose }: SidebarProps) {
   const { subjects, progress } = state.session.saved;
-  const counts: Partial<Record<View, number>> = {
-    today: openTasksOf(view.plan),
-    assessments: urgentOf(view.assessments).length,
-  };
+  const [query, setQuery] = useState('');
+  const rows = subjectRows(subjects, query);
   const current = (place: Place) => (isActive(state, place) ? 'page' : undefined);
 
   return (
@@ -40,8 +39,8 @@ export function Sidebar({ locale, state, view, onChoose }: SidebarProps) {
               onClick={() => onChoose(name)}
             >
               <span className="side-name">{translate(locale, `nav.${name}`)}</span>
-              {name !== 'calendar' && (
-                <CountBadge locale={locale} view={name} count={counts[name] ?? 0} />
+              {name === 'assessments' && (
+                <UrgentBadge locale={locale} count={urgentOf(view.assessments).length} />
               )}
               <KeyHint>{modHint(String(index + 1), IS_MAC)}</KeyHint>
             </button>
@@ -51,7 +50,16 @@ export function Sidebar({ locale, state, view, onChoose }: SidebarProps) {
       <p id="subjects-heading" className="side-heading">
         {translate(locale, 'nav.subjects')}
       </p>
+      {subjects.length > 0 && <SubjectFilter locale={locale} query={query} onChange={setQuery} />}
       <div className="side-subjects">
+        {/* Stays in place, because a new region is not read out. */}
+        <div role="status">
+          {subjects.length > 0 && rows.length === 0 && (
+            <p className="hint side-hint" data-filter-empty>
+              {translate(locale, 'nav.filterEmpty')}
+            </p>
+          )}
+        </div>
         {subjects.length === 0 ? (
           <>
             <p className="hint side-hint">{translate(locale, 'nav.noSubjects')}</p>
@@ -61,8 +69,7 @@ export function Sidebar({ locale, state, view, onChoose }: SidebarProps) {
           </>
         ) : (
           <ul className="side-list" aria-labelledby="subjects-heading">
-            {subjects.map((subject, index) => {
-              const digit = subjectDigit(index);
+            {rows.map(({ subject, digit }) => {
               const title = subject.title[locale];
               const percent = percentOf(masteryOf(progress, subject));
               const risk = dueRiskOf(view.assessments, subject.id);
@@ -130,18 +137,61 @@ export function Brand() {
   return <p className="brand">MindMap</p>;
 }
 
-interface CountBadgeProps {
+interface SubjectFilterProps {
   readonly locale: Locale;
-  readonly view: Exclude<View, 'calendar'>;
-  readonly count: number;
+  readonly query: string;
+  readonly onChange: (query: string) => void;
 }
 
-function CountBadge({ locale, view, count }: CountBadgeProps) {
+function SubjectFilter({ locale, query, onChange }: SubjectFilterProps) {
+  const field = useRef<HTMLInputElement>(null);
+
+  function clearOnEscape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.nativeEvent.isComposing || query === '') return;
+    event.preventDefault();
+    onChange('');
+  }
+
+  return (
+    <div className="side-filter">
+      <input
+        ref={field}
+        type="text"
+        className="text-field"
+        data-action="filter-subjects"
+        aria-label={translate(locale, 'nav.filter')}
+        placeholder={translate(locale, 'nav.filter')}
+        autoComplete="off"
+        spellCheck={false}
+        value={query}
+        onChange={({ currentTarget: { value } }) => onChange(value)}
+        onKeyDown={clearOnEscape}
+      />
+      {query !== '' && (
+        <button
+          type="button"
+          data-action="clear-subject-filter"
+          aria-label={translate(locale, 'nav.filterClear')}
+          onClick={() => {
+            onChange('');
+            field.current?.focus();
+          }}
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+function UrgentBadge({ locale, count }: { readonly locale: Locale; readonly count: number }) {
   if (count === 0) return null;
   return (
-    <span className="count-badge" data-badge={view}>
+    <span className="count-badge" data-badge="assessments">
       <span aria-hidden="true">{count}</span>
-      <span className="visually-hidden">{translate(locale, `nav.${view}Badge`, { count })}</span>
+      <span className="visually-hidden">
+        {translate(locale, 'nav.assessmentsBadge', { count })}
+      </span>
     </span>
   );
 }

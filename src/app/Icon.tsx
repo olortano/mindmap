@@ -4,6 +4,7 @@ const PATHS = {
   shrink: 'M13 7H9V3M9 7l4.5-4.5M3 9h4v4M7 9l-4.5 4.5',
   settings:
     'M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6M10 3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM6 10a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
+  chat: 'M2.5 3h11v8H7l-3 2.5V11H2.5z',
   send: 'M8 13V3M4 7l4-4 4 4',
 } as const;
 

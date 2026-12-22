@@ -8,7 +8,6 @@ import {
   type Outlook,
   outlookOf,
   planDay,
-  type StudyTask,
 } from '../domain/organizer/plan';
 import type { Risk } from '../domain/organizer/risk';
 import { type CardProgress, knowledgeState, progressOf } from '../domain/progress/card-progress';
@@ -18,7 +17,6 @@ import { localDate, momentOf } from './when';
 export interface OrganizerView {
   readonly today: CivilDate;
   readonly assessments: readonly Assessment[];
-  readonly plan: readonly StudyTask[];
   readonly outlook: Outlook | null;
   readonly reviews: ReadonlyMap<CivilDate, number>;
 }
@@ -31,7 +29,6 @@ export function viewOrganizer(saved: SavedData, now: number): OrganizerView {
   return {
     today: moment.date,
     assessments,
-    plan,
     outlook: outlookOf(plan, progress),
     reviews: reviewsByDay(subjects, progress, now),
   };
@@ -94,10 +91,6 @@ export function dueRiskOf(assessments: readonly Assessment[], subjectId: string)
   const urgent = urgentOf(assessments).filter(({ subject }) => subject?.id === subjectId);
   if (urgent.length === 0) return null;
   return urgent.some(({ risk }) => risk?.tier === 'high') ? 'high' : 'other';
-}
-
-export function openTasksOf(plan: readonly StudyTask[]): number {
-  return plan.filter(({ isDone }) => !isDone).length;
 }
 
 /** The mastered part of all cards of the subject, from 0 to 1. */

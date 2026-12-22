@@ -1,9 +1,10 @@
 /**
  * Drives the real desktop app with the network cut off and checks what a user would see: the first
- * start, recalling a covered map, a review session, numeric exercises, today's plan, the calendar and
- * the assessments, a restart, moving all data to an empty install, the sidebar, the full-screen map
- * and the chat in the corner, the AI Tutor and the material studio against a local mock model, a pull
- * request against a mock GitHub, and the layout of every screen. Writes screenshots,
+ * start, recalling a covered map, a review session, numeric exercises, the assessments and the
+ * calendar, a restart, moving all data to an empty install, the sidebar and its filter, the full-screen
+ * map, the Professor's chat in the corner and on its own page, the AI Tutor and the material studio
+ * against a local mock model, a pull request against a mock GitHub, and the layout of every screen.
+ * Writes screenshots,
  * the steps of the study loop, the Tutor and the studio (walkthrough-*), the exported files and
  * report.json to artifacts/offline-boot/.
  * macOS only.
@@ -66,16 +67,16 @@ type Locale = (typeof LOCALES)[number];
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
 type Screen =
-  | 'today'
-  | 'calendar'
   | 'assessments'
+  | 'calendar'
   | 'map'
   | 'study'
   | 'review'
   | 'exercise'
   | 'intake'
   | 'glossary'
-  | 'data';
+  | 'data'
+  | 'professor';
 
 interface Layout {
   readonly width: number;
@@ -277,7 +278,7 @@ async function runApp<T>(
 ): Promise<T> {
   const app = new App(savePath, args);
   try {
-    await app.waitForScreen('today');
+    await app.waitForScreen(GROUND);
     const result = await steps(app);
     const errors = await app.evaluate<string[]>('window.__pageErrors');
     check(`${name}: no console errors`, errors.length === 0, JSON.stringify(errors));
@@ -476,8 +477,8 @@ async function missingTexts(app: App, locale: string): Promise<string[]> {
   const page = await app.evaluate<string>('document.body.innerText');
   return [
     ...(locale === 'pl'
-      ? ['Ustawienia', 'Dziś', 'Kalendarz', 'Zaliczenia']
-      : ['Settings', 'Today', 'Calendar']),
+      ? ['Ustawienia', 'Zaliczenia', 'Kalendarz']
+      : ['Settings', 'Assessments', 'Calendar']),
     catalog['theme.light'],
     catalog['theme.dark'],
     catalog['data.exportTitle'],
@@ -508,8 +509,9 @@ async function choose(app: App, setting: 'locale' | 'theme', option: string): Pr
 }
 
 const SCREEN = "document.querySelector('main')?.dataset.screen";
+const GROUND = 'assessments';
 /** The screens with a row of their own in the sidebar, and those behind the tabs of a subject. */
-const SIDEBAR_PLACES = ['today', 'calendar', 'assessments', 'intake', 'data'] as const;
+const SIDEBAR_PLACES = [GROUND, 'calendar', 'intake', 'data'] as const;
 const COURSE_TABS = ['map', 'review', 'glossary'] as const;
 type SidebarPlace = (typeof SIDEBAR_PLACES)[number];
 type Place = SidebarPlace | (typeof COURSE_TABS)[number];
@@ -529,11 +531,20 @@ async function goTo(app: App, place: Place): Promise<void> {
 const FIRST_SUBJECT = 'button[data-subject-id]';
 const subjectRow = (subjectId: string) => `button[data-subject-id="${subjectId}"]`;
 
-/** Through today, because a click on the subject that is open would close it. */
+/** Through the assessments, because a click on the subject that is open would close it. */
 async function openSubject(app: App, subjectId?: string): Promise<void> {
-  await goTo(app, 'today');
+  await goTo(app, GROUND);
+  await clearFilter(app);
   await app.click(subjectId === undefined ? FIRST_SUBJECT : subjectRow(subjectId));
   await app.waitForScreen('map');
+}
+
+const FILTER_FIELD = `document.querySelector('[data-action="filter-subjects"]')`;
+const CLEAR_FILTER = '[data-action="clear-subject-filter"]';
+/** The filter outlives a change of the screen, and would hide the row to open next. */
+async function clearFilter(app: App): Promise<void> {
+  await app.evaluate(`document.querySelector('${CLEAR_FILTER}')?.click()`);
+  await app.waitForValue(`${FILTER_FIELD}?.value ?? ''`, '');
 }
 
 const IS_FULL = "document.querySelector('main')?.dataset.full === 'true'";
@@ -552,12 +563,28 @@ async function setOutline(app: App, isOpen: boolean): Promise<void> {
 
 const CORNER = 'button[data-action="toggle-chat"]';
 const HAS_CHAT = "document.querySelector('[data-chat-panel]') !== null";
+/** The chat stays open behind the page of the Professor, so that page is closed first. */
 async function setChat(app: App, isOpen: boolean): Promise<void> {
-  if ((await app.evaluate<boolean>(HAS_CHAT)) === isOpen) return;
   // A chat that is writing to SQLite does not close.
   await app.waitForValue(`${EXCHANGE} === 'saving'`, false);
+  if ((await app.evaluate<Screen>(SCREEN)) === 'professor') {
+    await app.click('[data-action="close-panel"]');
+    await app.waitForScreen(GROUND);
+  }
+  if ((await app.evaluate<boolean>(HAS_CHAT)) === isOpen) return;
   await app.click(CORNER);
   await app.waitForValue(HAS_CHAT, isOpen);
+}
+
+async function expandChat(app: App): Promise<void> {
+  await app.click('[data-action="expand-chat"]');
+  await app.waitForScreen('professor');
+}
+
+async function leavePage(app: App, behind: Screen): Promise<void> {
+  await app.click('[data-action="back"]');
+  await app.waitForScreen(behind);
+  await app.waitForValue(HAS_CHAT, true);
 }
 
 const MAP_READY = `document.querySelector('[data-canvas]')?.dataset.layout`;
@@ -1015,6 +1042,19 @@ function saveConversation(): void {
   }
 }
 
+/** No screen ticks the tasks of a day any more, but SQLite and the exports keep the ticks they hold. */
+function saveTicks(): void {
+  const sqlite = new DatabaseSync(join(APP_DATA, 'mindmap.db'), { timeout: 5000 });
+  try {
+    sqlite.exec(`
+      INSERT INTO study_checks (day, task_id) VALUES
+        ('2026-03-02', 'topic:microeconomics/price-elasticity'),
+        ('2026-03-03', 'entry:0b8f6a52-93d1-4c7e-8f25-d6a1e4c3907b')`);
+  } finally {
+    sqlite.close();
+  }
+}
+
 /** Stands in for waiting a month. Only while the app is closed. */
 function makeFlashcardDue(): void {
   const sqlite = new DatabaseSync(join(APP_DATA, 'mindmap.db'));
@@ -1093,14 +1133,13 @@ const fridayPill = (date: Date, clock: string, locale: Locale) =>
 const PREVIEW = "(document.querySelector('[data-preview]')?.dataset.preview ?? null)";
 const QUICK_ADD = "document.querySelector('[data-quick-add]')?.dataset.quickAdd";
 const QUICK_ADD_FIELD = `document.querySelector('[data-action="quick-add"]')`;
-const PLAN_IDS = `[...document.querySelectorAll('[data-plan] [data-task-id]')].map((row) => row.dataset.taskId)`;
 const OPEN_ENTRY_IDS = `[...document.querySelectorAll('[data-entry-id]')]
   .filter((row) => row.closest('[data-completed]') === null).map((row) => row.dataset.entryId)`;
 const FOCUSED_DAY = 'document.activeElement?.dataset.day ?? null';
 
 /** What was typed and chosen before stays between the screens, so each starts from the same state. */
-async function openToday(app: App): Promise<void> {
-  await goTo(app, 'today');
+async function openAssessments(app: App): Promise<void> {
+  await goTo(app, GROUND);
   await typeInto(app, 'quick-add', '');
 }
 
@@ -1142,7 +1181,7 @@ async function checkQuickAdd(app: App): Promise<void> {
     `"${text}" shows "${pill}" and "${reading}"`,
   );
   check('the preview writes nothing', savedEntries().length === 0, 'no row in SQLite');
-  await photographStep(app, 'today-preview');
+  await photographStep(app, 'assessments-preview');
 
   const wrong = 'mikro kolokwium 31.02 10:00';
   await typeInto(app, 'quick-add', wrong);
@@ -1167,7 +1206,7 @@ async function checkQuickAdd(app: App): Promise<void> {
       savedEntries().length === 0,
     `"${wrong}": ${alert.text}`,
   );
-  await photographStep(app, 'today-error');
+  await photographStep(app, 'assessments-error');
 
   const before = Number(query(REVIEW_COUNT)[0]?.total);
   await typeInto(app, 'quick-add', '');
@@ -1237,9 +1276,15 @@ async function checkQuickAdd(app: App): Promise<void> {
     },
   ];
   await typeInto(app, 'quick-add', 'oddać');
-  for (const screen of ['calendar', 'assessments'] as const) await goTo(app, screen);
+  await goTo(app, 'calendar');
+  await openTopic(app);
+  await goTo(app, 'assessments');
   const kept = await app.evaluate<string>(`${QUICK_ADD_FIELD}.value`);
-  check('typed text goes along from today to the assessments', kept === 'oddać', `"${kept}"`);
+  check(
+    'text typed into the quick add is still there after the calendar, a map and a topic',
+    kept === 'oddać',
+    `"${kept}"`,
+  );
   for (const other of others) {
     const row = await addEntry(app, other.text, other.preview);
     check(`"${other.text}" is saved in SQLite`, describeEntry(row) === other.row, other.row);
@@ -1266,42 +1311,6 @@ function topicMastery(subjectId: string | null): Map<string, number> | null {
   );
 }
 
-function expectedPlan(): { openCount: number; ids: string[]; described: string } {
-  const tasks = new Map<string, { id: string; priority: number; moment: string }>();
-  for (const entry of savedEntries().filter(isOpen)) {
-    const mastery = topicMastery(entry.subject_id);
-    const needs: [string, number][] =
-      mastery === null
-        ? [[`entry:${entry.id}`, 0.5]]
-        : [...mastery].map(([topicId, known]) => [
-            `topic:${entry.subject_id}/${topicId}`,
-            1 - known,
-          ]);
-    for (const [id, need] of needs) {
-      const priority = urgencyOf(entry) * (entry.weight / 100) * need;
-      if (priority > (tasks.get(id)?.priority ?? -1)) {
-        tasks.set(id, { id, priority, moment: momentOf(entry) });
-      }
-    }
-  }
-  const ranked = [...tasks.values()].sort(
-    (a, b) => b.priority - a.priority || a.moment.localeCompare(b.moment),
-  );
-  const ticked = new Set(
-    query(TABLES.checks)
-      .filter(({ day }) => day === isoDay(new Date()))
-      .map(({ task_id }) => task_id),
-  );
-  const done = ranked.filter(({ id }) => ticked.has(id)).slice(0, 3);
-  const open = ranked.filter(({ id }) => !ticked.has(id)).slice(0, 3 - done.length);
-  const plan = [...open, ...done];
-  return {
-    openCount: open.length,
-    ids: plan.map(({ id }) => id),
-    described: plan.map(({ id, priority }) => `${id} ${priority.toFixed(3)}`).join(', '),
-  };
-}
-
 const RISK_LABELS = { high: '◆ Krytyczne', medium: '▲ Średnie', low: '✓ Niskie' } as const;
 
 /** An entry whose moment has passed carries no risk any more, only the word that it is overdue. */
@@ -1317,7 +1326,7 @@ function riskOf(entry: EntryRow) {
 const byMoment = (a: EntryRow, b: EntryRow) => momentOf(a).localeCompare(momentOf(b));
 
 /** Leaves the assessments open. */
-async function checkRisks(app: App): Promise<void> {
+async function checkRisks(app: App, when: string): Promise<void> {
   await goTo(app, 'assessments');
   const shown = await app.evaluate<
     { id: string; risk: string; filled: number; all: number; label: string }[]
@@ -1343,7 +1352,7 @@ async function checkRisks(app: App): Promise<void> {
     return isRight ? [] : [`expected ${risk} ${filled}/8, got ${JSON.stringify(row)}`];
   });
   checkAll(
-    'every deadline shows its risk in 8 segments with a glyph, words and the mastery',
+    `every deadline shows its risk in 8 segments with a glyph, words and the mastery ${when}`,
     shown.map(({ filled, label }) => `${label} (${filled} of 8)`).join(', '),
     shown.length === expected.length ? problems : [`${shown.length} rows, not ${expected.length}`],
   );
@@ -1387,22 +1396,20 @@ function wrongWarnings(shown: readonly SubjectWarning[]): string[] {
 }
 
 async function checkBadges(app: App, when: string): Promise<void> {
-  const badge = (name: string) =>
-    app.evaluate<string | null>(
-      `document.querySelector('[data-badge="${name}"]')?.innerText.match(/\\d+/)?.[0] ?? null`,
-    );
-  const shown = [await badge('today'), await badge('assessments')];
-  const expected = [expectedPlan().openCount, pressingEntries().length].map((count) =>
-    count === 0 ? null : String(count),
+  const shown = await app.evaluate<string[]>(
+    `[...document.querySelectorAll('[data-badge]')]
+      .map((badge) => badge.dataset.badge + ' ' + badge.innerText.match(/\\d+/)?.[0])`,
   );
+  const count = pressingEntries().length;
+  const expected = count === 0 ? [] : [`assessments ${count}`];
   const warnings = await app.evaluate<SubjectWarning[]>(SUBJECT_WARNINGS);
   const problems = wrongWarnings(warnings);
   check(
-    `the sidebar counts open tasks and pressing assessments and marks their subjects ${when}`,
+    `the sidebar counts the pressing assessments alone and marks their subjects ${when}`,
     isDeepStrictEqual(shown, expected) && problems.length === 0,
     problems.length > 0
       ? problems.join(' | ')
-      : `${shown.join(' and ')}; ${warnings.map(({ id, glyph }) => `${id} ${glyph ?? 'unmarked'}`).join(', ')}`,
+      : `${shown.join(', ') || 'no badge'}; ${warnings.map(({ id, glyph }) => `${id} ${glyph ?? 'unmarked'}`).join(', ')}`,
   );
 }
 
@@ -1422,83 +1429,28 @@ async function rateTopic(app: App, subjectId: string, topicId: string): Promise<
   await app.waitForScreen('map');
 }
 
-async function checkPlan(app: App): Promise<void> {
-  const first = expectedPlan();
-  await goTo(app, 'today');
-  await app.waitForValue(PLAN_IDS, first.ids);
-  check('Today ranks urgency times weight times need', true, first.described);
-  await photographStep(app, 'today-plan');
-  await checkRisks(app);
-  await photographStep(app, 'assessments');
-
-  const [, subjectId = '', topicId = ''] = /^topic:(.+)\/(.+)$/.exec(first.ids[0] ?? '') ?? [];
-  const needBefore = 1 - (topicMastery(subjectId)?.get(topicId) ?? 0);
-  await rateTopic(app, subjectId, topicId);
-  const needAfter = 1 - (topicMastery(subjectId)?.get(topicId) ?? 0);
-  await goTo(app, 'today');
-  const second = expectedPlan();
-  await app.waitForValue(PLAN_IDS, second.ids);
-  check(
-    'Today reorders when the mastery of a topic changes',
-    needAfter < needBefore && !isDeepStrictEqual(second.ids, first.ids),
-    `need of ${topicId} ${needBefore.toFixed(3)} to ${needAfter.toFixed(3)}: ${second.described}`,
+async function checkRatedTopic(app: App): Promise<void> {
+  const entry = savedEntries()
+    .filter((candidate) => isOpen(candidate) && candidate.subject_id !== null)
+    .sort(byMoment)[0];
+  const [weakest] = [...(topicMastery(entry?.subject_id ?? null) ?? [])].sort(
+    ([, one], [, other]) => one - other,
   );
-  await photographStep(app, 'today-reordered');
-  await checkRisks(app);
-  await goTo(app, 'today');
-
-  const ticked = second.ids[0] ?? '';
-  const box = `[data-task-id="${ticked}"] [data-action="check-task"]`;
-  const isTicked = () => query(TABLES.checks).some(({ task_id }) => task_id === ticked);
-  await app.evaluate(`document.querySelector('${box}').focus()`);
-  for (const expected of [true, false, true]) {
-    await app.send(KEYS.space);
-    await waitFor('the tick to be saved', isTicked, (saved) => saved === expected);
-    await app.waitForValue(PLAN_IDS, expectedPlan().ids);
-    await app.waitForValue(`document.activeElement === document.querySelector('${box}')`, true);
+  if (entry === undefined || entry.subject_id === null || weakest === undefined) {
+    throw new Error('No deadline has a subject with topics');
   }
+  await checkRisks(app, 'before a topic is rated');
+  await photographStep(app, 'assessments');
+  const before = riskOf(entry).mean ?? 0;
+  await rateTopic(app, entry.subject_id, weakest[0]);
+  const after = riskOf(entry).mean ?? 0;
   check(
-    'a ticked task is saved, can be taken back, moves to the end and keeps the focus',
-    true,
-    `${ticked}, with Space`,
+    'rating a topic raises the mastery that the risk of its deadline follows',
+    after > before,
+    `${weakest[0]} takes ${entry.subject_id} from ${before.toFixed(3)} to ${after.toFixed(3)}`,
   );
-
-  await app.send(DIGITS[2]);
-  await app.waitForScreen('calendar');
-  await goTo(app, 'today');
-  check('Command+2 works while a checkbox has the focus', true, 'data-screen="calendar"');
-
-  const opened = expectedPlan().ids[0] ?? '';
-  const openTask = `[data-task-id="${opened}"] [data-action="open-task"]`;
-  await typeInto(app, 'quick-add', 'oddać');
-  await app.click(openTask);
-  await app.waitForScreen('study');
-  await photographStep(app, 'today-task');
-  await app.click('[data-action="back"]');
-  await app.waitForScreen('today');
-  const kept = await app.evaluate<string>(`${QUICK_ADD_FIELD}.value`);
-  check(
-    'Back leads from a planned topic to today, where the typed text still is',
-    kept === 'oddać' && isDeepStrictEqual(expectedPlan().ids[0], opened),
-    `"${kept}", nothing ticked`,
-  );
-  await typeInto(app, 'quick-add', '');
-  await app.click(openTask);
-  await app.waitForScreen('study');
-  await app.evaluate(`document.querySelector('[data-action="reveal"]')?.click()`);
-  await app.waitForValue(RATINGS_SHOWN, true);
-  await app.click('[data-rating="good"]');
-  await app.waitForScreen('today');
-  const third = expectedPlan();
-  await app.waitForValue(PLAN_IDS, third.ids);
-  const tickedIds = query(TABLES.checks).map(({ task_id }) => task_id);
-  check(
-    'rating a topic opened from the plan returns to the plan and ticks it',
-    tickedIds.length === 2 && tickedIds.includes(opened),
-    `${opened}, then ${third.described}`,
-  );
-  await checkBadges(app, 'after two ticks');
-  await photographStep(app, 'today-ticked');
+  await checkRisks(app, 'after a topic is rated');
+  await photographStep(app, 'assessments-rated');
 }
 
 async function checkEntryActions(app: App): Promise<void> {
@@ -1508,18 +1460,25 @@ async function checkEntryActions(app: App): Promise<void> {
   );
   if (credit === undefined || exam === undefined) throw new Error('A deadline is missing');
   const isCompleted = () => savedEntries().find(({ id }) => id === credit.id)?.is_completed;
+  const box = `document.querySelector('[data-entry-id="${credit.id}"] [data-action="complete-entry"]')`;
   await goTo(app, 'assessments');
-  await app.evaluate(
-    `document.querySelector('[data-entry-id="${credit.id}"] [data-action="complete-entry"]').focus()`,
+  await app.evaluate(`${box}.focus()`);
+  await app.waitForValue(`document.activeElement === ${box}`, true);
+  await app.send(DIGITS[2]);
+  await app.waitForScreen('calendar');
+  check(
+    'Command+2 works while a checkbox has the focus',
+    isCompleted() === 0,
+    'data-screen="calendar", nothing completed',
   );
+
+  await goTo(app, 'assessments');
+  await app.evaluate(`${box}.focus()`);
   await app.send(KEYS.space);
   await waitFor('the credit to be completed', isCompleted, (value) => value === 1);
   await app.waitForValue(`${OPEN_ENTRY_IDS}.includes('${credit.id}')`, false);
   await app.waitForValue('document.activeElement.tagName', 'H2');
-  await goTo(app, 'today');
-  await app.waitForValue(PLAN_IDS, expectedPlan().ids);
-  check('a completed deadline is saved and leaves the list and the plan', true, credit.id);
-  await goTo(app, 'assessments');
+  check('a completed deadline is saved and leaves the list', true, credit.id);
 
   const count = savedEntries().length;
   await app.evaluate(
@@ -1623,23 +1582,38 @@ async function checkCalendar(app: App): Promise<void> {
   await photographStep(app, 'calendar-week');
 }
 
+async function checkDateOfToday(app: App): Promise<void> {
+  const parts = new Intl.DateTimeFormat('pl', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).formatToParts(new Date());
+  const words = parts.flatMap(({ type, value }) => (type === 'literal' ? [] : [value]));
+  const heading = await app.evaluate<string>("document.querySelector('main header').innerText");
+  check(
+    'the assessments name the day under their title',
+    words.every((word) => heading.toLowerCase().includes(word)),
+    heading.replace(/\s+/g, ' '),
+  );
+}
+
 async function checkOrganizer(app: App): Promise<void> {
   await applyLayout(app, WALKTHROUGH_LAYOUT);
-  await goTo(app, 'today');
+  await goTo(app, GROUND);
+  await checkDateOfToday(app);
   await checkBadges(app, 'without any deadline');
-  await photographStep(app, 'today-empty');
+  await photographStep(app, 'assessments-empty');
   await checkQuickAdd(app);
   await checkBadges(app, 'after adding deadlines');
-  await checkPlan(app);
+  await checkRatedTopic(app);
   await checkEntryActions(app);
   await checkCalendar(app);
 }
 
 async function checkOrganizerAfterRestart(app: App, original: Database): Promise<void> {
-  await goTo(app, 'today');
-  await app.waitForValue(PLAN_IDS, expectedPlan().ids);
-  await photographStep(app, 'today-after-restart');
-  await checkRisks(app);
+  await checkRisks(app, 'after a restart');
+  await photographStep(app, 'assessments-after-restart');
   const open = await app.evaluate<string[]>(OPEN_ENTRY_IDS);
   const saved = savedEntries().filter(isOpen);
   check(
@@ -1647,8 +1621,9 @@ async function checkOrganizerAfterRestart(app: App, original: Database): Promise
     saved.length === 4 &&
       isDeepStrictEqual([...open].sort(), saved.map(({ id }) => id).sort()) &&
       isDeepStrictEqual(query(TABLES.entries), original.entries) &&
+      original.checks.length > 0 &&
       isDeepStrictEqual(query(TABLES.checks), original.checks),
-    `${saved.length} open and ${original.entries.length - saved.length} completed, plan ${expectedPlan().described}`,
+    `${saved.length} open and ${original.entries.length - saved.length} completed, ${original.checks.length} ticks`,
   );
 }
 
@@ -1702,7 +1677,7 @@ const KEYS = {
   good: { command: 'key', text: '3', code: 20 },
   easy: { command: 'key', text: '4', code: 21 },
 } as const;
-/** Command with a digit: the three views, then the first six subjects. */
+/** Command with a digit: the two views, then the first seven subjects. */
 const DIGITS = {
   1: { command: 'key', text: '1', code: 18, mod: true },
   2: { command: 'key', text: '2', code: 19, mod: true },
@@ -2208,6 +2183,19 @@ const QUESTIONS = {
     pl: 'Dlaczego ceny w sklepie rosną zimą?',
     en: 'Why do prices in the shop go up in winter?',
   },
+  /** One for each switch between the chat and the page, because a repeated question starts a quiz. */
+  toPage: {
+    pl: 'Kto decyduje, ile kosztuje bilet na koncert?',
+    en: 'Who decides how much a concert ticket is?',
+  },
+  toChat: {
+    pl: 'Czemu chleb w mieście jest droższy niż na wsi?',
+    en: 'Why does bread cost more in town than in a village?',
+  },
+  doubleClick: {
+    pl: 'Skąd lodziarnia wie, ile lodów zrobić na lato?',
+    en: 'How does an ice cream parlour plan for the summer?',
+  },
 } satisfies Record<string, LocalizedText>;
 const PASTE = { command: 'key', text: 'v', code: 9, mod: true } as const;
 
@@ -2224,6 +2212,7 @@ const MESSAGE_COUNT = "document.querySelectorAll('[data-message]').length";
 const QUIZ_POSITION = "document.querySelector('[data-quiz]')?.dataset.position ?? null";
 const QUIZ_ANSWERS =
   "[...document.querySelectorAll('[data-quiz-answer]')].map((answer) => answer.dataset.quizAnswer)";
+const SUBJECT_PICKER = `document.querySelector('select[data-action="chat-subject"]')`;
 const FAILURE = "document.querySelector('[data-tutor-failure]')?.dataset.tutorFailure ?? null";
 const KEY_STATUS = "document.querySelector('[data-key-status]')?.dataset.keyStatus";
 const KEY_RESULT = "document.querySelector('[data-key-result]')?.dataset.keyResult";
@@ -2250,6 +2239,11 @@ async function openTutor(app: App, subjectId: string): Promise<void> {
   await openSubject(app, subjectId);
   await setChat(app, true);
   await app.waitForValue(TUTOR_VIEW, 'chat');
+}
+
+async function openProfessor(app: App, subjectId: string): Promise<void> {
+  await openTutor(app, subjectId);
+  await expandChat(app);
 }
 
 async function sendQuestion(app: App, text: string): Promise<void> {
@@ -2316,30 +2310,146 @@ async function checkTutor(
   await checkPastedKey(app, key, mock);
   await openTutor(app, FALLBACK_SUBJECT);
   await checkAnswerElsewhere(app);
+  await checkConversationMoves(app, mock);
+  await checkDoubleClickWhileAsking(app, mock);
   await app.waitForValue(CHIP_KIND, 'fallback');
   await checkTutorExport(app, key, exportPath);
 }
 
-/** Asks on the map and leaves it before the model has answered. */
-async function checkAnswerElsewhere(app: App): Promise<void> {
+async function askAndHold(app: App, text: string): Promise<() => Promise<void>> {
   const count = await app.evaluate<number>(MESSAGE_COUNT);
   let release = () => {};
   heldAnswer = new Promise((resolve) => {
     release = resolve;
   });
-  await sendQuestion(app, QUESTIONS.elsewhere.pl);
+  await sendQuestion(app, text);
   await app.waitForValue(EXCHANGE, 'asking');
+  return async () => {
+    heldAnswer = null;
+    release();
+    await app.waitForValue(`${MESSAGE_COUNT} === ${count + 2} && ${EXCHANGE} === 'idle'`, true);
+  };
+}
+
+/** Asks on the map and leaves it before the model has answered. */
+async function checkAnswerElsewhere(app: App): Promise<void> {
+  const answer = await askAndHold(app, QUESTIONS.elsewhere.pl);
   await goTo(app, 'calendar');
   const waiting = await app.evaluate<string>(EXCHANGE);
-  heldAnswer = null;
-  release();
-  await app.waitForValue(`${MESSAGE_COUNT} === ${count + 2} && ${EXCHANGE} === 'idle'`, true);
+  await answer();
   const screen = await app.evaluate<string>(SCREEN);
   check(
     'an answer still arrives after the student has gone to another screen',
     waiting === 'asking' && screen === 'calendar',
     `asked on the map, answered on ${screen}`,
   );
+}
+
+const CONVERSATION = `({
+  subject: ${TUTOR_VIEW} === 'chat' ? ${SUBJECT_PICKER}?.value ?? null : null,
+  view: ${TUTOR_VIEW},
+  status: ${TUTOR_STATUS},
+  exchange: ${EXCHANGE},
+  draft: ${QUESTION_FIELD}?.value ?? null,
+  provider: document.querySelector('[data-provider-name]')?.innerText.trim() ?? null,
+  model: document.querySelector('[data-action="provider-model"]')?.value ?? null,
+  chips: ${CHIP_KIND},
+  messages: ${SHOWN_MESSAGES}.map((message) =>
+    ({ ...message, text: message.text.replace(/\\s+/g, ' ').trim() })),
+})`;
+
+interface ShownConversation {
+  readonly draft: string | null;
+  readonly model: string | null;
+  readonly messages: readonly ShownMessage[];
+}
+
+/** Over the calendar, where the floating chat names its subject in the same list as the page. */
+async function checkConversationMoves(app: App, mock: MockRequest[]): Promise<void> {
+  const sent = mock.length;
+  const lost: string[] = [];
+  const read = async () => {
+    await settle(app);
+    return app.evaluate<ShownConversation>(CONVERSATION);
+  };
+  const compare = async (how: string, before: ShownConversation) => {
+    const after = await read();
+    if (isDeepStrictEqual(after, before)) return;
+    lost.push(`${how}: ${JSON.stringify(after)}, not ${JSON.stringify(before)}`);
+  };
+  const last = async () => (await read()).messages.at(-1);
+
+  const answerOnPage = await askAndHold(app, QUESTIONS.toPage.pl);
+  await typeInto(app, 'tutor-question', 'szkic pytania');
+  const asking = await read();
+  await expandChat(app);
+  await compare('to the page while the model thinks', asking);
+  await answerOnPage();
+  const onPage = await last();
+  await photographStep(app, 'professor-page');
+  const answered = await read();
+  await leavePage(app, 'calendar');
+  await compare('back with the answer', answered);
+
+  await expandChat(app);
+  const answerInChat = await askAndHold(app, QUESTIONS.toChat.pl);
+  await typeInto(app, 'tutor-question', 'drugi szkic');
+  const askingAgain = await read();
+  await leavePage(app, 'calendar');
+  await compare('back while the model thinks', askingAgain);
+  await answerInChat();
+  const inChat = await last();
+  const draft = await app.evaluate<string>(`${QUESTION_FIELD}.value`);
+
+  await app.click('[data-action="tutor-provider"]');
+  await app.waitForValue(KEY_STATUS, 'saved');
+  await typeInto(app, 'provider-model', 'szkic-modelu');
+  const provider = await read();
+  await expandChat(app);
+  await compare('to the page with the provider view', provider);
+  await leavePage(app, 'calendar');
+  await compare('back with the provider view', provider);
+  await typeInto(app, 'provider-model', MOCK_MODEL);
+  await app.click('[data-action="tutor-chat"]');
+  await app.waitForValue(TUTOR_VIEW, 'chat');
+  await typeInto(app, 'tutor-question', '');
+  checkAll(
+    'the page of the Professor and the floating chat are one conversation: messages, subject, draft, view and provider form',
+    `5 switches over the calendar with ${answered.messages.length} messages, "${answered.draft}" and "${provider.model}"`,
+    lost,
+  );
+
+  const requests = posted(mock.slice(sent));
+  const expected = requests.map(({ body }) => shownAnswer(body));
+  const arrived = [onPage, inChat];
+  check(
+    'a question asked before a switch is answered after it, on the page and in the floating chat',
+    requests.length === 2 &&
+      draft === 'drugi szkic' &&
+      arrived.every(
+        (message, index) =>
+          message?.role === 'tutor' && message.text.includes(expected[index] ?? '?'),
+      ),
+    `${requests.length} requests for 2 questions, ${arrived.map((message) => `"${message?.text}"`).join(' and ')}, "${draft}" kept`,
+  );
+}
+
+/** The first click of the two is one on an open chat, which alone would close it and stop the answer. */
+async function checkDoubleClickWhileAsking(app: App, mock: MockRequest[]): Promise<void> {
+  const sent = mock.length;
+  const answer = await askAndHold(app, QUESTIONS.doubleClick.pl);
+  await doubleClickCorner(app);
+  await app.waitForScreen('professor');
+  await sleep(CORNER_CLICK_MS);
+  const [screen, exchange] = await app.evaluate<string[]>(`[${SCREEN}, ${EXCHANGE}]`);
+  await answer();
+  const requests = posted(mock.slice(sent)).length;
+  check(
+    'a double click on the Professor leaves the answer of an open chat on its way',
+    screen === 'professor' && exchange === 'asking' && requests === 1,
+    `${exchange} on the ${screen} page, answered by ${requests} request`,
+  );
+  await leavePage(app, 'calendar');
 }
 
 async function checkProviderSettings(app: App, key: string, mock: MockRequest[]): Promise<void> {
@@ -2726,29 +2836,22 @@ async function checkTutorOff(app: App): Promise<void> {
   await openSubject(app, TUTOR_SUBJECT);
   await clickAt(app, CORNER);
   await app.waitForValue(HAS_CHAT, true);
-  const shown = await app.evaluate<{
-    status: string;
-    card: string | null;
-    failure: string | null;
-    mood: string;
-    canAsk: boolean;
-  }>(`({
-    status: ${TUTOR_STATUS},
-    card: ${STATUS_CARD},
-    failure: ${FAILURE},
-    mood: ${MOOD},
-    canAsk: ${QUESTION_FIELD} !== null,
-  })`);
+  const read = () =>
+    app.evaluate<object>(`({
+      status: ${TUTOR_STATUS},
+      card: ${STATUS_CARD},
+      failure: ${FAILURE},
+      mood: ${MOOD},
+      canAsk: ${QUESTION_FIELD} !== null,
+    })`);
+  const inChat = await read();
+  await expandChat(app);
+  const onPage = await read();
+  const off = { status: 'off', card: 'off', failure: null, mood: 'neutral', canAsk: false };
   check(
-    'a mouse click on the Professor opens the Tutor, which is off and calm without a provider',
-    isDeepStrictEqual(shown, {
-      status: 'off',
-      card: 'off',
-      failure: null,
-      mood: 'neutral',
-      canAsk: false,
-    }) && query(TABLES.provider).length === 0,
-    JSON.stringify(shown),
+    'a mouse click on the Professor opens the Tutor, which is off and calm without a provider, also on its page',
+    isDeepStrictEqual([inChat, onPage], [off, off]) && query(TABLES.provider).length === 0,
+    JSON.stringify(inChat),
   );
 }
 
@@ -2826,6 +2929,21 @@ const TUTOR_VIEWS: readonly View[] = [
           index === questions.length - 1 ? 'done' : String(index + 1),
         );
       }
+    },
+  },
+  {
+    name: 'professor',
+    open: async (app) => {
+      await openProfessor(app, FALLBACK_SUBJECT);
+      await app.waitForValue(CHIP_KIND, 'fallback');
+    },
+  },
+  {
+    name: 'professor-provider',
+    open: async (app) => {
+      await openProfessor(app, TUTOR_SUBJECT);
+      await app.click('[data-action="tutor-provider"]');
+      await app.waitForValue(KEY_STATUS, 'saved');
     },
   },
 ];
@@ -2929,7 +3047,11 @@ const INSTALL_AUDIT = `(() => {
   };
   const corner = () => document.querySelector('button[data-action="toggle-chat"]');
   const chat = () => document.querySelector('[data-chat-panel]');
-  /** MM-04: every pixel of the 64x64 sprite as one CSS pixel, on bg-subtle, framed by nothing else. */
+  const page = () => document.querySelector('[data-professor-page]');
+  /**
+   * MM-04: every pixel of the 64x64 sprite as one CSS pixel. In the corner it is on bg-subtle, framed by
+   * nothing else.
+   */
   const professorProblems = () => {
     const images = [...document.querySelectorAll('img[data-professor]')];
     if (images.length !== 1) return [\`\${images.length} portraits instead of one\`];
@@ -2939,17 +3061,20 @@ const INSTALL_AUDIT = `(() => {
     const button = image.parentElement;
     const box = button.getBoundingClientRect();
     const frame = getComputedStyle(button);
+    const placed = page() !== null ? [page().contains(image) ? '' : 'not on his page'] : [
+      button === corner() ? '' : 'not directly in the corner button',
+      box.width === 80 && box.height === 80 ? '' : \`a button of \${box.width}x\${box.height}\`,
+      SIDES.every((side) => frame.getPropertyValue(\`border-\${side}-width\`) === '0px') ? '' : 'a border',
+      SIDES.every((side) => frame.getPropertyValue(\`padding-\${side}\`) === '8px') ? '' : 'padding not 8px',
+      frame.backgroundColor === resolveColor('--osa-bg-subtle') ? '' : \`background \${frame.backgroundColor}\`,
+    ];
     return [
       image.naturalWidth === 64 && image.naturalHeight === 64 ? '' : \`natural size \${image.naturalWidth}x\${image.naturalHeight}\`,
       width === 64 && height === 64 ? '' : \`drawn at \${width}x\${height}\`,
       [x, y].every((edge) => Number.isInteger(edge * devicePixelRatio)) ? '' : \`between the pixels at \${x}, \${y}\`,
       drawn.imageRendering === (CSS.supports('image-rendering', 'pixelated') ? 'pixelated' : 'crisp-edges') ? '' : \`image-rendering \${drawn.imageRendering}\`,
       drawn.display === 'block' ? '' : \`display \${drawn.display}\`,
-      button === corner() ? '' : 'not directly in the corner button',
-      box.width === 80 && box.height === 80 ? '' : \`a button of \${box.width}x\${box.height}\`,
-      SIDES.every((side) => frame.getPropertyValue(\`border-\${side}-width\`) === '0px') ? '' : 'a border',
-      SIDES.every((side) => frame.getPropertyValue(\`padding-\${side}\`) === '8px') ? '' : 'padding not 8px',
-      frame.backgroundColor === resolveColor('--osa-bg-subtle') ? '' : \`background \${frame.backgroundColor}\`,
+      ...placed,
     ].filter(Boolean).map((problem) => \`Professor \${image.dataset.professor}: \${problem}\`);
   };
   const isInside = (inner, outer) =>
@@ -2964,6 +3089,7 @@ const INSTALL_AUDIT = `(() => {
   const viewport = () => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
   const cornerProblems = () => {
     const button = corner();
+    if (page() !== null) return [button, chat()].filter(Boolean).map((over) => \`\${describe(over)} on the page of the Professor\`);
     if (button === null || !isVisible(button)) return ['no button in the corner'];
     const box = button.getBoundingClientRect();
     return [
@@ -2977,29 +3103,43 @@ const INSTALL_AUDIT = `(() => {
       element.localName !== 'textarea' && element.scrollHeight > element.clientHeight + 1 &&
       ['auto', 'scroll'].includes(getComputedStyle(element).overflowY));
   /** Ends with the newest message in view. */
+  const lostWhileScrolling = (root, elements, box) =>
+    ['start', 'end'].flatMap((place) => {
+      for (const element of scrollers(root)) {
+        element.scrollTo({ top: place === 'end' ? element.scrollHeight : 0, behavior: 'instant' });
+      }
+      return elements
+        .filter((element) => !isInside(element.getBoundingClientRect(), box))
+        .map((element) => \`\${element.dataset.action ?? element.localName} is out of view at the \${place} of the thread\`);
+    });
+  const composerOf = (root) =>
+    ['tutor-question', 'send-question']
+      .map((action) => root.querySelector(\`[data-action="\${action}"]\`))
+      .filter((element) => element !== null);
   const chatProblems = () => {
     const panel = chat();
     if (panel === null) return [];
     const box = panel.getBoundingClientRect();
-    const composer = ['tutor-question', 'send-question']
-      .map((action) => panel.querySelector(\`[data-action="\${action}"]\`))
-      .filter((element) => element !== null);
-    const lost = ['start', 'end'].flatMap((place) => {
-      for (const element of scrollers(panel)) {
-        element.scrollTo({ top: place === 'end' ? element.scrollHeight : 0, behavior: 'instant' });
-      }
-      return composer
-        .filter((element) => !isInside(element.getBoundingClientRect(), box))
-        .map((element) => \`\${element.dataset.action} is out of view at the \${place} of the thread\`);
-    });
     return [
-      ...lost,
+      ...lostWhileScrolling(panel, composerOf(panel), box),
       isInside(box, viewport()) ? '' : 'the chat is partly out of the window',
       isNear(innerHeight - box.bottom, 88) ? '' : \`the chat ends \${innerHeight - box.bottom}px above the bottom\`,
       box.width <= Math.min(380, innerWidth - 32) + 0.5 && box.height <= innerHeight - 112 + 0.5
         ? '' : \`the chat is \${box.width}x\${box.height}\`,
       areOverlapping(box, corner().getBoundingClientRect()) ? 'the chat covers the Professor' : '',
     ].filter(Boolean);
+  };
+  /** The form of the provider is longer than a small window, so there the page itself may scroll. */
+  const pageProblems = () => {
+    const root = page();
+    if (root === null || document.querySelector('[data-tutor-view]').dataset.tutorView !== 'chat') return [];
+    const fixed = [...composerOf(root), ...document.querySelectorAll('main :is(h1, img[data-professor], [data-action="back"], [data-action="close-panel"])')];
+    return [
+      ...lostWhileScrolling(root, fixed, viewport()),
+      ...[document.querySelector('main'), document.documentElement]
+        .filter((element) => element.scrollHeight > element.clientHeight + 1)
+        .map((element) => \`\${element.localName} scrolls by \${element.scrollHeight - element.clientHeight}px\`),
+    ];
   };
   const panelProblems = () => {
     const panel = chat();
@@ -3081,13 +3221,17 @@ const INSTALL_AUDIT = `(() => {
       details: detailsProblems(),
       faded: fadedTexts(),
       calendar: calendarProblems(),
+      page: pageProblems(),
       corner: [...cornerProblems(), ...chatProblems()],
     }),
     detailsProblems,
     chatProblems,
     hasOverflow: () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     isShown: (selector) => [...document.querySelectorAll(selector)].some(isVisible),
-    scrolledThread: () => chat() !== null && scrollers(chat()).length > 0,
+    scrolledThread: () => {
+      const root = chat() ?? page();
+      return root !== null && scrollers(root).length > 0;
+    },
     /** What of these the chat covers. */
     underChat: (selectors) => {
       const box = chat().getBoundingClientRect();
@@ -3116,7 +3260,7 @@ const INSTALL_AUDIT = `(() => {
       if (rows.length === 0) return [\`no \${selector}\`];
       const secondary = resolveColor('--osa-text-secondary');
       return rows.flatMap((row) => [...(hasOwnText(row) ? [row] : []), ...textsIn(row)])
-        .filter((element) => element.closest('[data-reason], [data-action="remove-entry"]') === null)
+        .filter((element) => element.closest('[data-action="remove-entry"]') === null)
         .filter((element) => opacityOf(element) !== 1 || getComputedStyle(element).color !== secondary)
         .map((element) => \`opacity \${opacityOf(element)} and \${getComputedStyle(element).color} on \${describe(element)}\`);
     },
@@ -3150,6 +3294,7 @@ const PROBLEM_KINDS = [
   'panel',
   'details',
   'calendar',
+  'page',
 ] as const;
 type PageProblems = Record<(typeof PROBLEM_KINDS)[number], string[]>;
 
@@ -3164,22 +3309,37 @@ interface View {
 }
 
 async function typeLine(app: App, lines: Record<Locale, string>): Promise<void> {
-  await openToday(app);
+  await openAssessments(app);
   const locale = await app.evaluate<Locale>('document.documentElement.lang');
   await typeInto(app, 'quick-add', lines[locale]);
 }
 
 const EMPTY_VIEWS: readonly View[] = [
-  { name: 'today-empty', open: openToday },
+  { name: 'assessments-empty', open: openAssessments },
   { name: 'calendar-empty', open: openCalendar },
-  { name: 'assessments-empty', open: (app) => goTo(app, 'assessments') },
   { name: 'tutor-off', open: (app) => openTutor(app, TUTOR_SUBJECT) },
+  { name: 'professor-empty', open: (app) => openProfessor(app, TUTOR_SUBJECT) },
 ];
 
 const VIEWS: readonly View[] = [
-  { name: 'today', open: openToday },
+  { name: 'assessments', open: openAssessments },
   { name: 'calendar', open: openCalendar },
-  { name: 'assessments', open: (app) => goTo(app, 'assessments') },
+  // The map after these two clears the filter.
+  {
+    name: 'sidebar-search',
+    open: async (app) => {
+      await openAssessments(app);
+      await typeInto(app, 'filter-subjects', 'stat');
+      await app.waitForValue(SUBJECT_IDS, ['statistics']);
+    },
+  },
+  {
+    name: 'sidebar-search-empty',
+    open: async (app) => {
+      await typeInto(app, 'filter-subjects', 'xyz');
+      await app.waitForValue(`${FILTER_HINT} !== ''`, true);
+    },
+  },
   { name: 'map', open: (app) => openMap(app) },
   {
     name: 'map-outline',
@@ -3279,18 +3439,20 @@ const VIEWS: readonly View[] = [
     },
   },
   {
-    name: 'today-preview',
+    name: 'assessments-preview',
     open: async (app) => {
       await typeLine(app, { pl: 'mikro kolokwium pt 10:00', en: 'stats exam Fri 14:30' });
       await app.waitForValue(`${PREVIEW} !== null`, true);
+      await scrollTo(app, '[data-quick-add]', 'end');
     },
   },
   {
-    name: 'today-error',
+    name: 'assessments-error',
     open: async (app) => {
       await typeLine(app, { pl: 'mikro kolokwium 31.02 10:00', en: 'stats exam 31 Feb 14:30' });
       await app.click('[data-action="add-entry"]');
       await app.waitForValue(QUICK_ADD, 'rejected');
+      await scrollTo(app, '[data-quick-add]', 'end');
     },
   },
   {
@@ -3325,7 +3487,7 @@ const VIEWS: readonly View[] = [
   {
     name: 'data',
     open: async (app) => {
-      await goTo(app, 'today');
+      await goTo(app, GROUND);
       await goTo(app, 'data');
     },
   },
@@ -3354,9 +3516,9 @@ const VIEWS: readonly View[] = [
     },
   },
   {
-    name: 'today-chat',
+    name: 'assessments-chat',
     open: async (app) => {
-      await openToday(app);
+      await openAssessments(app);
       await setChat(app, true);
     },
   },
@@ -3377,6 +3539,7 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
     panel: [],
     details: [],
     calendar: [],
+    page: [],
   };
   const ring: string[] = [];
   const wrongSizes: string[] = [];
@@ -3384,7 +3547,7 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
   let focusStops = 0;
   let chats = 0;
   let scrolledThreads = 0;
-  const seen = { map: 0, calendar: 0 };
+  const seen = { map: 0, calendar: 0, professor: 0 };
   await app.evaluate(INSTALL_AUDIT);
 
   for (const layout of LAYOUTS) {
@@ -3399,7 +3562,7 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
         problems[kind].push(...found[kind].map((problem) => `${name}: ${problem}`));
       }
       const screen = await app.evaluate<Screen>(SCREEN);
-      if (screen === 'map' || screen === 'calendar') seen[screen] += 1;
+      if (screen === 'map' || screen === 'calendar' || screen === 'professor') seen[screen] += 1;
       if (await app.evaluate<boolean>(HAS_CHAT)) chats += 1;
       if (await app.evaluate<boolean>('window.__audit.scrolledThread()')) scrolledThreads += 1;
       if (width === MIN_WIDTH) continue;
@@ -3425,15 +3588,22 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
   checkAll(`controls that cannot be used are dimmed${of}`, views, problems.dimmed);
   checkAll(`no other text is faded${of}`, views, problems.faded);
   checkAll(
-    `MM-04: one Professor is drawn 64x64 in a borderless 80x80 button on bg-subtle${of}`,
+    `MM-04: one Professor is drawn 64x64, in a borderless 80x80 button on bg-subtle or on his page${of}`,
     views,
     problems.professor,
   );
   checkAll(
     `the Professor and the question field stay in view${of}`,
-    `${views}, ${chats} with the chat open, ${scrolledThreads} of them with a thread that scrolls`,
+    `${views}, ${chats} with the chat open and ${seen.professor} on its page, ${scrolledThreads} of them with a thread that scrolls`,
     problems.corner,
   );
+  if (seen.professor > 0) {
+    checkAll(
+      `on the page of the Professor only the conversation scrolls, under his portrait and over the question field${of}`,
+      `${seen.professor} views`,
+      problems.page,
+    );
+  }
   if (chats > 0) {
     checkAll(
       `critique 2: the chat has an edge in border-default and a background of its own in dark${of}`,
@@ -3483,18 +3653,28 @@ async function applyLayout(app: App, { width, height, theme, locale }: Layout): 
   await choose(app, 'locale', locale);
 }
 
+/** Waits for `script`. A key press brings the window to the front, and F19 does nothing in the app. */
+async function waitInFront(app: App, isInFront: string, script: string): Promise<void> {
+  await waitFor(
+    `${script} to be true`,
+    async () => {
+      if (!(await app.evaluate<boolean>(isInFront))) {
+        await app.send({ command: 'key', text: '\uf716', code: 80 });
+      }
+      return app.evaluate<boolean>(script);
+    },
+    Boolean,
+  );
+}
+
 /** Waits until fonts and images are in and no transition runs, so measurements and images are final. */
 async function settle(app: App): Promise<void> {
   const isSettled = `document.fonts.status === 'loaded' &&
     [...document.images].every((image) => image.complete) &&
     document.getAnimations().every((animation) => animation.playState !== 'running')`;
-  // WebKit holds transitions back in a covered window. A key press brings the window to the front, and
-  // F19 does nothing in the app.
-  if (await app.evaluate<boolean>('document.hidden')) {
-    await app.send({ command: 'key', text: '\uf716', code: 80 });
-  }
   try {
-    await app.waitForValue(isSettled, true);
+    // WebKit holds transitions back in a covered window, and another app can cover it at any time.
+    await waitInFront(app, '!document.hidden', isSettled);
   } catch (error) {
     const state = await app.evaluate<object>(`({
       visibility: document.visibilityState,
@@ -3576,6 +3756,8 @@ async function tabThrough(app: App): Promise<{ stops: number; problems: string[]
     previous = index;
     if (index === -1 || reached.has(index)) continue;
     reached.add(index);
+    // A window that has lost the focus to another app shows no ring at all.
+    await waitInFront(app, 'document.hasFocus()', 'document.hasFocus()');
     if (!(await app.evaluate<boolean>('window.__audit.focusHasRing()'))) {
       problems.push(`no focus ring on ${await describe(index)}`);
     }
@@ -3608,7 +3790,7 @@ async function clickAt(app: App, selector: string): Promise<void> {
 async function clickWithMouse(app: App, { theme, locale }: Layout): Promise<string[]> {
   const problems: string[] = [];
   await openMap(app);
-  await goTo(app, 'today');
+  await goTo(app, GROUND);
   // The click has to switch the ring off again after the keyboard switched it on.
   await app.send(KEYS.tab);
   for (const { selector, opens } of [
@@ -3763,9 +3945,9 @@ async function checkSingleKeysOff(app: App): Promise<void> {
     mentions === 0,
     `1 hint from the button, ${mentions} mentions`,
   );
-  await app.send(DIGITS[3]);
-  await app.waitForScreen('assessments');
-  check('arrows, Escape and Command+3 work with single-key shortcuts off', true, 'all acted');
+  await app.send(DIGITS[2]);
+  await app.waitForScreen('calendar');
+  check('arrows, Escape and Command+2 work with single-key shortcuts off', true, 'all acted');
 }
 
 /** Presses a key that may do nothing, and gives the page time to do something wrong. */
@@ -3778,17 +3960,16 @@ async function pressAndSettle(app: App, key: object): Promise<void> {
 async function checkDigits(app: App): Promise<void> {
   const [first = '', second = ''] = await app.evaluate<string[]>(SUBJECT_IDS);
   const active = `document.querySelector('${FIRST_SUBJECT}[aria-current="page"]')?.dataset.subjectId ?? null`;
-  await goTo(app, 'today');
+  await goTo(app, GROUND);
   const opened: string[] = [];
   for (const [digit, screen, subjectId] of [
     [2, 'calendar', null],
-    [2, 'today', null],
-    [3, 'assessments', null],
+    [2, GROUND, null],
     [2, 'calendar', null],
-    [1, 'today', null],
-    [4, 'map', first],
-    [5, 'map', second],
-    [5, 'today', null],
+    [1, GROUND, null],
+    [3, 'map', first],
+    [4, 'map', second],
+    [4, GROUND, null],
   ] as const) {
     await app.send(DIGITS[digit]);
     await app.waitForScreen(screen);
@@ -3804,16 +3985,16 @@ async function checkDigits(app: App): Promise<void> {
   await pressAndSettle(app, DIGITS[1]);
   const stays = await app.evaluate<string>(SCREEN);
   check(
-    'Command+1 to Command+3 open the views and Command+4 on the subjects, and a second press returns to today',
-    stays === 'today',
+    'Command+1 and Command+2 open the views and Command+3 on the subjects, and a second press returns to the assessments',
+    stays === GROUND,
     `${opened.join(', ')}, and Command+1 stays on ${stays}`,
   );
 
   await goTo(app, 'calendar');
   const count = (await app.evaluate<string[]>(SUBJECT_IDS)).length;
   const strays: string[] = [];
-  for (const digit of [4, 5, 6, 7, 8, 9] as const) {
-    if (digit - 3 <= count) continue;
+  for (const digit of [3, 4, 5, 6, 7, 8, 9] as const) {
+    if (digit - 2 <= count) continue;
     await pressAndSettle(app, DIGITS[digit]);
     const screen = await app.evaluate<string>(SCREEN);
     if (screen !== 'calendar') strays.push(`Command+${digit} opened ${screen}`);
@@ -3825,6 +4006,7 @@ async function checkDigits(app: App): Promise<void> {
   );
 }
 
+const FILTER_HINT = `(document.querySelector('[data-filter-empty]')?.innerText.trim() ?? '')`;
 const SUBJECT_IDS = `[...document.querySelectorAll('${FIRST_SUBJECT}')].map((row) => row.dataset.subjectId)`;
 const SIDEBAR_ROWS = `[...document.querySelectorAll('[data-action^="go-"], ${FIRST_SUBJECT}')]
   .filter((row) => row.closest('main') === null)`;
@@ -3833,7 +4015,7 @@ const ACTIVE_ROWS = `${SIDEBAR_ROWS}.filter((row) => row.getAttribute('aria-curr
 
 async function checkSidebar(app: App): Promise<void> {
   await applyLayout(app, WALKTHROUGH_LAYOUT);
-  await openToday(app);
+  await openAssessments(app);
   const rows = await app.evaluate<
     { name: string; mastery: string | null; top: number; right: number; text: string }[]
   >(`${SIDEBAR_ROWS}.map((row) => {
@@ -3843,10 +4025,10 @@ async function checkSidebar(app: App): Promise<void> {
   })`);
   const subjects = query(TABLES.subjects).map(({ id }) => String(id));
   check(
-    'the sidebar lists the three views, the subjects, the drop zone and the settings from top to bottom',
+    'the sidebar lists the two views, the subjects, the drop zone and the settings from top to bottom',
     isDeepStrictEqual(
       rows.map(({ name }) => name),
-      ['go-today', 'go-calendar', 'go-assessments', ...subjects, 'go-intake', 'go-data'],
+      ['go-assessments', 'go-calendar', ...subjects, 'go-intake', 'go-data'],
     ) &&
       rows.every(({ top }, index) => top > (rows[index - 1]?.top ?? -1)) &&
       rows.every(({ right }) => right <= 232),
@@ -3882,9 +4064,9 @@ interface Panel {
   readonly open: (app: App) => Promise<void>;
 }
 
-/** Every screen but today, which is the ground they close to. */
+/** Every screen but the assessments, which are the ground they close to, and the page of the Professor. */
 function everyPanel(first: string): readonly Panel[] {
-  const inSidebar = SIDEBAR_PLACES.filter((place) => place !== 'today').map((place) => ({
+  const inSidebar = SIDEBAR_PLACES.filter((place) => place !== GROUND).map((place) => ({
     screen: place,
     row: `go-${place}`,
     open: (app: App) => goTo(app, place),
@@ -3937,23 +4119,23 @@ async function checkClosing(app: App): Promise<void> {
       await close();
       await sleep(150);
       const after = await app.evaluate<string>(SCREEN);
-      if (after !== 'today') problems.push(`${how} leads from ${screen} to ${after}`);
+      if (after !== GROUND) problems.push(`${how} leads from ${screen} to ${after}`);
     }
   }
-  await goTo(app, 'today');
+  await goTo(app, GROUND);
   await pressAndSettle(app, KEYS.escape);
-  await app.click('[data-action="go-today"]');
+  await app.click('[data-action="go-assessments"]');
   await settle(app);
   const ground = {
     screen: await app.evaluate<string>(SCREEN),
     active: await app.evaluate<string[]>(ACTIVE_ROWS),
     bar: (await has('back')) || (await has('close-panel')),
   };
-  if (!isDeepStrictEqual(ground, { screen: 'today', active: ['go-today'], bar: false })) {
-    problems.push(`today: ${JSON.stringify(ground)}`);
+  if (!isDeepStrictEqual(ground, { screen: GROUND, active: ['go-assessments'], bar: false })) {
+    problems.push(`the ground: ${JSON.stringify(ground)}`);
   }
   checkAll(
-    'esc ×, Escape and the active row lead from every screen to today, which stays',
+    'esc ×, Escape and the active row lead from every screen to the assessments, which stay and have no bar',
     panels.map(({ screen }) => screen).join(', '),
     problems,
   );
@@ -3996,7 +4178,7 @@ async function checkFullScreen(app: App): Promise<void> {
   await settle(app);
   const full = await app.evaluate<CameraState>(CAMERA);
   const shown = await app.evaluate<object>(`({
-    sidebar: window.__audit.isShown('[data-action="go-today"], ${FIRST_SUBJECT}'),
+    sidebar: window.__audit.isShown('[data-action="go-assessments"], ${FIRST_SUBJECT}'),
     bar: window.__audit.isShown('[data-action="close-panel"], [data-course-tab]'),
     corner: window.__audit.isShown('${CORNER}'),
     pressed: document.querySelector('[data-action="full-screen"]').ariaPressed,
@@ -4082,7 +4264,7 @@ async function checkSettings(app: App, file: ExportFile): Promise<void> {
   }
   check(
     'Escape first calls off an import that waits for a yes, then closes the settings',
-    isDeepStrictEqual(steps, ['data idle', 'today closed']),
+    isDeepStrictEqual(steps, ['data idle', 'assessments closed']),
     steps.join(', then '),
   );
 }
@@ -4240,13 +4422,18 @@ async function checkTargets(app: App): Promise<void> {
   const bar = actions(['close-panel']);
   const places: readonly { name: string; open: () => Promise<void>; targets: string[] }[] = [
     {
-      name: 'today',
-      open: () => openToday(app),
+      name: 'assessments',
+      open: () => openAssessments(app),
       targets: [
         ...SIDEBAR_PLACES.map((place) => `[data-action="go-${place}"]`),
         FIRST_SUBJECT,
-        ...actions(['quick-add', 'add-entry', 'import-material', 'toggle-chat']),
+        ...actions(['filter-subjects', 'quick-add', 'add-entry', 'toggle-chat']),
       ],
+    },
+    {
+      name: 'subject filter',
+      open: () => typeInto(app, 'filter-subjects', 'stat'),
+      targets: [FIRST_SUBJECT, ...actions(['filter-subjects']), CLEAR_FILTER],
     },
     {
       name: 'map',
@@ -4270,7 +4457,21 @@ async function checkTargets(app: App): Promise<void> {
     {
       name: 'chat',
       open: () => setChat(app, true),
-      targets: actions(['close-chat', 'tutor-question', 'send-question']),
+      targets: actions([
+        'expand-chat',
+        'tutor-provider',
+        'close-chat',
+        'tutor-question',
+        'send-question',
+      ]),
+    },
+    {
+      name: 'page of the Professor',
+      open: () => expandChat(app),
+      targets: [
+        ...bar,
+        ...actions(['back', 'chat-subject', 'tutor-provider', 'tutor-question', 'send-question']),
+      ],
     },
   ];
   for (const theme of THEMES) {
@@ -4294,7 +4495,7 @@ async function checkTargets(app: App): Promise<void> {
   );
 
   await applyLayout(app, WALKTHROUGH_LAYOUT);
-  await openToday(app);
+  await openAssessments(app);
   await app.evaluate(`${QUICK_ADD_FIELD}.focus()`);
   await pressAndSettle(app, KEYS.tab);
   const reached = await app.evaluate<string>('document.activeElement.dataset.action ?? null');
@@ -4309,15 +4510,30 @@ async function checkQuietTexts(app: App): Promise<void> {
   const problems: string[] = [];
   for (const theme of THEMES) {
     await applyLayout(app, { ...WALKTHROUGH_LAYOUT, theme });
-    for (const [place, selector] of [
-      ['today', '[data-task-id][data-done="true"]'],
-      ['assessments', '[data-completed] [data-entry-id][data-done="true"]'],
-      ['data', '.attribution'],
+    for (const [place, selector, open] of [
+      [
+        'assessments',
+        '[data-completed] [data-entry-id][data-done="true"]',
+        async () => {
+          await goTo(app, 'assessments');
+          await app.evaluate(
+            "document.querySelector('details[data-completed]').setAttribute('open', '')",
+          );
+        },
+      ],
+      ['data', '.attribution', () => goTo(app, 'data')],
+      ['subject filter', '[data-filter-empty]', () => typeInto(app, 'filter-subjects', 'xyz')],
+      [
+        'page of the Professor',
+        '[data-provider-name]',
+        async () => {
+          await clearFilter(app);
+          await setChat(app, true);
+          await expandChat(app);
+        },
+      ],
     ] as const) {
-      await goTo(app, place);
-      await app.evaluate(
-        "document.querySelector('details[data-completed]')?.setAttribute('open', '')",
-      );
+      await open();
       await settle(app);
       const found = await app.evaluate<string[]>(
         `window.__audit.quietTextProblems(${JSON.stringify(selector)})`,
@@ -4326,8 +4542,8 @@ async function checkQuietTexts(app: App): Promise<void> {
     }
   }
   checkAll(
-    'critique 4: ticked rows and the named source are in text-secondary at opacity 1',
-    'ticked tasks, completed deadlines and the attribution in both themes',
+    'critique 4: completed rows, the named source, the hint of an empty filter and the provider are in text-secondary at opacity 1',
+    'on the assessments, in the settings, in the sidebar and on the page of the Professor, in both themes',
     problems,
   );
 }
@@ -4343,14 +4559,17 @@ async function checkGlyphs(app: App): Promise<void> {
   let warnings: SubjectWarning[] = [];
   for (const theme of THEMES) {
     await applyLayout(app, { ...WALKTHROUGH_LAYOUT, theme });
-    await openToday(app);
+    await openAssessments(app);
     await settle(app);
     const urgent = await app.evaluate<object[]>(
-      `[...document.querySelectorAll('[data-urgent] [data-urgent-id]')].map((row) => ({
-        id: row.dataset.urgentId,
-        filled: row.querySelectorAll('[data-segment="filled"]').length,
-        all: row.querySelectorAll('[data-segment]').length,
-      }))`,
+      `${JSON.stringify(expected.map(({ id }) => id))}.map((id) => {
+        const row = document.querySelector('[data-entry-id="' + id + '"]');
+        return {
+          id: row?.dataset.entryId ?? null,
+          filled: row?.querySelectorAll('[data-segment="filled"]').length,
+          all: row?.querySelectorAll('[data-segment]').length,
+        };
+      })`,
     );
     const { risks } = await app.evaluate<PageProblems>('window.__audit.findProblems()');
     warnings = await app.evaluate<SubjectWarning[]>(SUBJECT_WARNINGS);
@@ -4441,7 +4660,7 @@ async function checkEscapeOrder(app: App, singleKeys: boolean): Promise<void> {
       cover: false,
       branch: false,
       full: false,
-      screen: 'today',
+      screen: GROUND,
     },
   ];
   const shown = [await app.evaluate<object>(LAYERS)];
@@ -4462,22 +4681,31 @@ async function checkEscapeOrder(app: App, singleKeys: boolean): Promise<void> {
 
 async function checkEscapeInFields(app: App): Promise<void> {
   const problems: string[] = [];
-  for (const screen of ['today', 'assessments'] as const) {
-    await goTo(app, screen);
-    await typeInto(app, 'quick-add', 'szkic');
-    await app.evaluate(`${QUICK_ADD_FIELD}.focus()`);
-    await pressAndSettle(app, KEYS.escape);
-    const after = await app.evaluate<string[]>(`[${SCREEN}, ${QUICK_ADD_FIELD}?.value ?? null]`);
-    if (!isDeepStrictEqual(after, [screen, 'szkic'])) problems.push(`${screen}: ${after}`);
+  await goTo(app, 'assessments');
+  // Escape from anywhere else would close it.
+  await setChat(app, true);
+  await typeInto(app, 'quick-add', 'szkic');
+  await app.evaluate(`${QUICK_ADD_FIELD}.focus()`);
+  await pressAndSettle(app, KEYS.escape);
+  const after = await app.evaluate<object>(
+    `({ screen: ${SCREEN}, chat: ${HAS_CHAT}, text: ${QUICK_ADD_FIELD}?.value ?? null })`,
+  );
+  if (!isDeepStrictEqual(after, { screen: 'assessments', chat: true, text: 'szkic' })) {
+    problems.push(JSON.stringify(after));
   }
   await typeInto(app, 'quick-add', '');
-  const hint = await app.evaluate<string>(
-    `document.querySelector('[data-action="go-today"]').innerText`,
-  );
-  if (!hint.includes('⌘1')) problems.push(`no ⌘1 beside today: ${hint}`);
+  for (const [place, key] of [
+    ['assessments', '⌘1'],
+    ['calendar', '⌘2'],
+  ] as const) {
+    const row = await app.evaluate<string>(
+      `document.querySelector('[data-action="go-${place}"]').innerText`,
+    );
+    if (!row.includes(key)) problems.push(`no ${key} beside the ${place}: ${row}`);
+  }
   checkAll(
-    'MM-07: Escape typed in the quick add does nothing, and the sidebar names the Command key',
-    'on today and the assessments',
+    'MM-07: Escape typed in the quick add does nothing, and the sidebar names the Command keys',
+    'the chat stays open beside the text, ⌘1 and ⌘2',
     problems,
   );
 
@@ -4531,33 +4759,37 @@ async function checkChatStays(app: App): Promise<void> {
   checkAll('the chat stays open with its draft on every screen', visited.join(', '), problems);
 }
 
-const PICKER = `document.querySelector('[data-chat-panel] select[data-action="chat-subject"]')`;
+async function chooseChatSubject(app: App, subjectId: string): Promise<void> {
+  await app.evaluate(`(() => {
+    const picker = ${SUBJECT_PICKER};
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(picker, '${subjectId}');
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await settle(app);
+}
 
 async function checkSubjectPicker(app: App): Promise<void> {
   await openTutor(app, TUTOR_SUBJECT);
   const problems: string[] = [];
   for (const place of [...COURSE_TABS, ...SIDEBAR_PLACES]) {
     await goTo(app, place);
-    const isOffered = await app.evaluate<boolean>(`${PICKER} !== null`);
+    const isOffered = await app.evaluate<boolean>(`${SUBJECT_PICKER} !== null`);
     if (isOffered !== isInSidebar(place)) {
       problems.push(`${isOffered ? 'offered' : 'missing'} on ${place}`);
     }
   }
   await goTo(app, 'calendar');
   const ids = await app.evaluate<string[]>(SUBJECT_IDS);
-  const options = await app.evaluate<string[]>(`[...${PICKER}.options].map(({ value }) => value)`);
+  const options = await app.evaluate<string[]>(
+    `[...${SUBJECT_PICKER}.options].map(({ value }) => value)`,
+  );
   if (!isDeepStrictEqual(options, ids)) problems.push(`offers ${options}, not ${ids}`);
   const chosen: string[] = [];
   for (const subjectId of [FALLBACK_SUBJECT, TUTOR_SUBJECT]) {
-    await app.evaluate(`(() => {
-      const picker = ${PICKER};
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(picker, '${subjectId}');
-      picker.dispatchEvent(new Event('change', { bubbles: true }));
-    })()`);
-    await settle(app);
+    await chooseChatSubject(app, subjectId);
     const expected = messagesOf(subjectId).map(({ sent_at }) => sent_at);
     const shown = (await app.evaluate<ShownMessage[]>(SHOWN_MESSAGES)).map(({ sentAt }) => sentAt);
-    const [screen, value] = await app.evaluate<string[]>(`[${SCREEN}, ${PICKER}.value]`);
+    const [screen, value] = await app.evaluate<string[]>(`[${SCREEN}, ${SUBJECT_PICKER}.value]`);
     chosen.push(`${value} with ${shown.length} messages`);
     if (screen !== 'calendar' || value !== subjectId || !isDeepStrictEqual(shown, expected)) {
       problems.push(
@@ -4571,6 +4803,299 @@ async function checkSubjectPicker(app: App): Promise<void> {
     problems,
   );
   await setChat(app, false);
+}
+
+/** Longer than the Professor waits to see whether a click on an open chat is the first of two. */
+const CORNER_CLICK_MS = 600;
+
+/**
+ * The native command has no click count, so a double click is made of the events of a real one. Timers
+ * of the page send them, because each has to be handled before the next, as fast as a hand clicks.
+ */
+async function doubleClickCorner(app: App): Promise<void> {
+  await app.evaluate(`[['click', 1], ['click', 2], ['dblclick', 2]].forEach(([type, detail], index) =>
+    setTimeout(() => document.querySelector('${CORNER}')?.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, detail })), 60 * index))`);
+}
+
+/** Needs a provider, so that the chat has a question field. */
+async function checkProfessorOpens(app: App): Promise<void> {
+  await setChat(app, false);
+  await goTo(app, 'calendar');
+  await clickAt(app, CORNER);
+  await app.waitForValue(HAS_CHAT, true);
+  await settle(app);
+  const size = await app.evaluate<number[]>(CHAT_SIZE);
+  await clickAt(app, CORNER);
+  await app.waitForValue(HAS_CHAT, false);
+  const screen = await app.evaluate<string>(SCREEN);
+  check(
+    'one click on the Professor opens the floating chat at 380x500, and another one closes it',
+    isDeepStrictEqual(size, [380, 500]) && screen === 'calendar',
+    `${size.join('x')} over the ${screen}`,
+  );
+
+  const problems: string[] = [];
+  const field = `(() => {
+    const { width, height } = ${QUESTION_FIELD}.getBoundingClientRect();
+    return [width, height];
+  })()`;
+  const onPage = `({
+    screen: ${SCREEN},
+    page: document.querySelector('main [data-professor-page]') !== null,
+    chat: ${HAS_CHAT},
+    corner: document.querySelector('${CORNER}') !== null,
+    isTyping: document.activeElement === ${QUESTION_FIELD},
+  })`;
+  const expected = { screen: 'professor', page: true, chat: false, corner: false, isTyping: true };
+  let narrow: number[] = [];
+  let wide: number[] = [];
+  for (const [how, isOpen, open] of [
+    ['a double click', false, () => doubleClickCorner(app)],
+    ['a double click over an open chat', true, () => doubleClickCorner(app)],
+    [
+      'Enter on the expand button',
+      true,
+      async () => {
+        narrow = await app.evaluate<number[]>(field);
+        await app.evaluate(`document.querySelector('[data-action="expand-chat"]').focus()`);
+        await app.send(KEYS.enter);
+      },
+    ],
+  ] as const) {
+    await setChat(app, isOpen);
+    await goTo(app, 'calendar');
+    if (isOpen) await app.waitForValue(TUTOR_STATUS, 'ready');
+    await open();
+    await app.waitForScreen('professor');
+    await sleep(CORNER_CLICK_MS);
+    await settle(app);
+    const shown = await app.evaluate<object>(onPage);
+    if (!isDeepStrictEqual(shown, expected)) problems.push(`${how}: ${JSON.stringify(shown)}`);
+    wide = await app.evaluate<number[]>(field);
+  }
+  checkAll(
+    'a double click on the Professor and the expand button open his page, without the floating chat and ready to type',
+    'a double click with the chat closed and open, the button with Enter',
+    problems,
+  );
+  const [width = 0, height = 0] = narrow;
+  check(
+    'the page has more room for a question than the floating chat',
+    width > 0 && (wide[0] ?? 0) > width && (wide[1] ?? 0) > height,
+    `the field grows from ${narrow.map(Math.round).join('x')} to ${wide.map(Math.round).join('x')}`,
+  );
+}
+
+async function checkProfessorBack(app: App): Promise<void> {
+  const behind = `({
+    ...${LAYERS},
+    outline: ${HAS_OUTLINE},
+    points: [...document.querySelectorAll('[data-map-node]')].map((node) => node.dataset.mapNode),
+    selected: ${SELECTED} ?? null,
+    covered: ${COVERED_COUNT},
+    card: ${CARD_ID} ?? null,
+    ratings: ${RATINGS_SHOWN},
+    hints: ${HINT_COUNT} ?? null,
+    days: [...document.querySelectorAll('[data-day]')].map(({ dataset }) => dataset.day),
+    quickAdd: ${QUICK_ADD_FIELD}?.value ?? null,
+    active: ${ACTIVE_ROWS},
+    headings: [...document.querySelectorAll('main :is(h1, h2)')].map(({ innerText }) => innerText.trim()),
+  })`;
+  const read = async () => {
+    if ((await app.evaluate<string>(SCREEN)) === 'map') await app.waitForValue(MAP_READY, 'ready');
+    await settle(app);
+    return app.evaluate<{ screen: Screen }>(behind);
+  };
+  const places: Record<string, () => Promise<unknown>> = {
+    'a covered branch in full screen': async () => {
+      await openMap(app, TUTOR_SUBJECT);
+      await selectBranch(app);
+      await app.click('[data-action="focus"]');
+      await app.click('[data-action="cover"]');
+      await setFullScreen(app, true);
+      await setOutline(app, true);
+    },
+    'a topic with its explanation': () => openTopic(app),
+    'an uncovered review card': async () => {
+      await openSubject(app, TUTOR_SUBJECT);
+      await goTo(app, 'review');
+      await app.click('[data-action="reveal"]');
+      await app.waitForValue(RATINGS_SHOWN, true);
+    },
+    'an exercise with a hint': async () => {
+      await openFreshExercise(app);
+      await app.click('[data-action="show-hint"]');
+      await app.waitForValue(HINT_COUNT, '1');
+    },
+    'a week of the calendar': async () => {
+      await goTo(app, 'calendar');
+      await app.click('[data-calendar-view="week"]');
+      await app.waitForValue("document.querySelectorAll('[data-day]').length", 7);
+    },
+    'a line in the quick add': async () => {
+      await openAssessments(app);
+      await typeInto(app, 'quick-add', 'szkic');
+    },
+    'the material studio': () => goTo(app, 'intake'),
+    'the settings': () => goTo(app, 'data'),
+  };
+  const problems: string[] = [];
+  for (const [place, open] of Object.entries(places)) {
+    await setChat(app, false);
+    await open();
+    await setChat(app, true);
+    const before = await read();
+    await expandChat(app);
+    await leavePage(app, before.screen);
+    const after = await read();
+    if (!isDeepStrictEqual(after, before)) {
+      problems.push(`${place}: ${JSON.stringify(after)}, not ${JSON.stringify(before)}`);
+    }
+  }
+  await openAssessments(app);
+  checkAll(
+    'Back leads from the page of the Professor to the screen behind it as it was, with the chat open',
+    Object.keys(places).join(', '),
+    problems,
+  );
+}
+
+/** What was open behind the page belongs to the old subject, so only its map may come back. */
+async function checkProfessorSubject(app: App): Promise<void> {
+  const problems: string[] = [];
+  const ids = await app.evaluate<string[]>(SUBJECT_IDS);
+  const places: Partial<Record<Screen, () => Promise<unknown>>> = {
+    map: () => openMap(app, TUTOR_SUBJECT),
+    study: async () => {
+      await openMap(app, TUTOR_SUBJECT);
+      await selectBranch(app);
+      await app.click('[data-action="read-topic"]');
+      await app.waitForScreen('study');
+    },
+    review: async () => {
+      await openSubject(app, TUTOR_SUBJECT);
+      await goTo(app, 'review');
+    },
+    calendar: async () => {
+      await openSubject(app, TUTOR_SUBJECT);
+      await goTo(app, 'calendar');
+    },
+  };
+  for (const [place, open] of Object.entries(places)) {
+    await setChat(app, false);
+    await open();
+    await setChat(app, true);
+    await expandChat(app);
+    const options = await app.evaluate<string[]>(
+      `[...${SUBJECT_PICKER}.options].map(({ value }) => value)`,
+    );
+    if (!isDeepStrictEqual(options, ids)) problems.push(`over ${place} it offers ${options}`);
+    await chooseChatSubject(app, FALLBACK_SUBJECT);
+    const expected = messagesOf(FALLBACK_SUBJECT).map(({ sent_at }) => sent_at);
+    const shown = (await app.evaluate<ShownMessage[]>(SHOWN_MESSAGES)).map(({ sentAt }) => sentAt);
+    const value = await app.evaluate<string>(`${SUBJECT_PICKER}.value`);
+    if (value !== FALLBACK_SUBJECT || !isDeepStrictEqual(shown, expected)) {
+      problems.push(`over ${place}: ${value}, ${shown.length} of ${expected.length} messages`);
+    }
+    await app.click('[data-action="back"]');
+    await app.waitForValue(HAS_CHAT, true);
+    const after = await app.evaluate<object>(`({ screen: ${SCREEN}, active: ${ACTIVE_ROWS} })`);
+    const left =
+      place === 'calendar'
+        ? { screen: 'calendar', active: ['go-calendar'] }
+        : { screen: 'map', active: [FALLBACK_SUBJECT] };
+    if (!isDeepStrictEqual(after, left)) {
+      problems.push(`Back over ${place} leads to ${JSON.stringify(after)}`);
+    }
+  }
+  checkAll(
+    'another subject chosen on the page of the Professor brings its conversation, and its map in place of the old course',
+    `${ids.length} subjects over ${Object.keys(places).join(', ')}`,
+    problems,
+  );
+}
+
+/** Needs an answer with a term in the chat of the subject. */
+async function checkProfessorClosing(app: App): Promise<void> {
+  const rest = { cover: false, branch: false, full: false };
+  const openOver = async (place: SidebarPlace) => {
+    await openTutor(app, TUTOR_SUBJECT);
+    await goTo(app, place);
+    await expandChat(app);
+  };
+  const steps: string[] = [];
+  const problems: string[] = [];
+  for (const isTyping of [true, false]) {
+    const from = isTyping ? 'the question field' : 'the definition';
+    await openOver('calendar');
+    await typeInto(app, 'tutor-question', 'szkic');
+    await app.click('[data-professor-page] [data-term-chip]');
+    await settle(app);
+    const shown = [await app.evaluate<object>(LAYERS)];
+    for (let press = 0; press < 2; press += 1) {
+      if (isTyping) await app.evaluate(`${QUESTION_FIELD}.focus()`);
+      await pressAndSettle(app, KEYS.escape);
+      shown.push(await app.evaluate<object>(LAYERS));
+    }
+    const expected = [
+      { definition: true, chat: false, ...rest, screen: 'professor' },
+      { definition: false, chat: false, ...rest, screen: 'professor' },
+      { definition: false, chat: false, ...rest, screen: GROUND },
+    ];
+    await setChat(app, true);
+    const draft = await app.evaluate<string>(`${QUESTION_FIELD}.value`);
+    await typeInto(app, 'tutor-question', '');
+    steps.push(`from ${from}`);
+    if (!isDeepStrictEqual(shown, expected) || draft !== 'szkic') {
+      problems.push(
+        `from ${from}: ${shown.map((step) => JSON.stringify(step)).join(', ')}, "${draft}"`,
+      );
+    }
+  }
+  checkAll(
+    'MM-07: Escape on the page of the Professor closes the definition, then the page and the chat, and keeps the draft',
+    `${steps.join(' and ')}, to the assessments`,
+    problems,
+  );
+
+  const ways: string[] = [];
+  const strays: string[] = [];
+  for (const [how, leave, expected] of [
+    [
+      'esc ×',
+      () => app.click('[data-action="close-panel"]'),
+      { screen: GROUND, chat: false, corner: true },
+    ],
+    [
+      'the row of the calendar',
+      () => app.click('[data-action="go-calendar"]'),
+      { screen: 'calendar', chat: true, corner: true },
+    ],
+    [
+      'Command+2',
+      async () => {
+        await app.evaluate('document.activeElement.blur()');
+        await app.send(DIGITS[2]);
+      },
+      { screen: 'calendar', chat: true, corner: true },
+    ],
+  ] as const) {
+    await openOver('intake');
+    await leave();
+    await sleep(150);
+    await settle(app);
+    const shown = await app.evaluate<object>(
+      `({ screen: ${SCREEN}, chat: ${HAS_CHAT}, corner: document.querySelector('${CORNER}') !== null })`,
+    );
+    ways.push(how);
+    if (!isDeepStrictEqual(shown, expected)) strays.push(`${how}: ${JSON.stringify(shown)}`);
+  }
+  checkAll(
+    'esc × closes the page of the Professor with the chat, and the sidebar leads on with the chat open',
+    ways.join(', '),
+    strays,
+  );
 }
 
 /** Wheel events are scripted, because AppKit offers no way to make a pinch. */
@@ -4835,9 +5360,6 @@ function checkNothingStored(when: string): void {
 async function checkWithoutProvider(app: App): Promise<void> {
   await applyLayout(app, WALKTHROUGH_LAYOUT);
   await app.evaluate(RECORD_FILE_REPLIES);
-  await goTo(app, 'today');
-  await app.click('[data-action="import-material"]');
-  await app.waitForScreen('intake');
   await openMap(app);
   await app.click('[data-action="go-intake"]');
   await app.waitForScreen('intake');
@@ -4849,7 +5371,7 @@ async function checkWithoutProvider(app: App): Promise<void> {
     blocked: ${BLOCKED_ACTIONS},
   })`);
   check(
-    'today and the drop zone open the material studio, which is calm without a provider and offers one way on',
+    'the drop zone opens the material studio from a map, and it is calm without a provider and offers one way on',
     isDeepStrictEqual(shown, {
       provider: 'none',
       primary: ['start-blank'],
@@ -5414,14 +5936,18 @@ async function checkSetFile(app: App, path: string): Promise<ExportFile> {
   return file;
 }
 
-async function checkSetOfFriend(app: App, file: ExportFile): Promise<void> {
-  await applyLayout(app, WALKTHROUGH_LAYOUT);
-  const isNew = flashcardRows().length === 0 && savedIntake() === null;
+async function importFile(app: App, name: string, file: ExportFile): Promise<void> {
   await goTo(app, 'data');
-  await chooseFile(app, 'mindmap-vat.json', JSON.stringify(file));
+  await chooseFile(app, name, JSON.stringify(file));
   await app.waitForValue(IMPORT_STATE, 'ready');
   await app.click('[data-action="confirm-import"]');
   await app.waitForValue(IMPORT_STATE, 'done');
+}
+
+async function checkSetOfFriend(app: App, file: ExportFile): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  const isNew = flashcardRows().length === 0 && savedIntake() === null;
+  await importFile(app, 'mindmap-vat.json', file);
   const database = readDatabase();
   const sets = database.studySubjects.map((row) => toStudySet(row, database));
   const [subject] = database.studySubjects;
@@ -5435,6 +5961,194 @@ async function checkSetOfFriend(app: App, file: ExportFile): Promise<void> {
     `${database.flashcards.length} flashcards, the first in the review is "${first?.question_pl}"`,
   );
   await photographStep(app, 'flashcard-of-a-friend');
+}
+
+/** No starter title has a Polish letter, so copies of the set bring some. */
+const NAMED_SUBJECTS = [
+  { id: 'quality', title: { pl: 'Zarządzanie jakością', en: 'Quality management' } },
+  { id: 'radio', title: { pl: 'Łączność radiowa', en: 'Radio communication' } },
+] as const;
+const FILTER_QUERIES = [
+  ['zarzadzanie jakoscia', 'quality'],
+  ['lacznosc', 'radio'],
+  ['ŁĄCZNOŚĆ', 'radio'],
+  ['mikroekonomią', 'microeconomics'],
+  ['Statystyką', 'statistics'],
+  ['quality', 'quality'],
+  ['Radio comm', 'radio'],
+  ['  jakosc  zarz ', 'quality'],
+] as const;
+const SUBJECT_KEYS = `[...document.querySelectorAll('${FIRST_SUBJECT}')]
+  .map((row) => [row.dataset.subjectId, row.getAttribute('aria-keyshortcuts')])`;
+
+/** Runs in Polish on an install with the set of a friend. */
+async function checkSubjectFilter(app: App, file: ExportFile): Promise<void> {
+  const [set] = file.studySets as { subject: object }[];
+  const copies = NAMED_SUBJECTS.map((named) => ({
+    ...set,
+    subject: { ...set?.subject, ...named },
+  }));
+  await importFile(app, 'mindmap-names.json', { ...file, studySets: copies });
+  await openMap(app, 'statistics');
+  const rows = await app.evaluate<[string, string | null][]>(SUBJECT_KEYS);
+  const ids = rows.map(([id]) => id);
+
+  await app.evaluate(`${FILTER_FIELD}.focus()`);
+  const typed: string[] = [];
+  for (const key of [
+    { command: 'key', text: 's', code: 1 },
+    { command: 'key', text: 't', code: 17 },
+    { command: 'key', text: 'a', code: 0 },
+  ]) {
+    await app.send(key);
+    typed.push(key.text);
+    await app.waitForValue(`${FILTER_FIELD}.value`, typed.join(''));
+  }
+  const narrowed = await app.evaluate<string[]>(SUBJECT_IDS);
+  check(
+    'typing into the filter of the sidebar leaves the subjects with that name',
+    ids.length === 5 && isDeepStrictEqual(narrowed, ['statistics']),
+    `"${typed.join('')}" leaves ${narrowed.join(', ')} of ${ids.join(', ')}`,
+  );
+
+  const misses: string[] = [];
+  const locale = await app.evaluate<string>('document.documentElement.lang');
+  for (const [text, id] of FILTER_QUERIES) {
+    await typeInto(app, 'filter-subjects', text);
+    await settle(app);
+    const found = await app.evaluate<[string, string | null][]>(SUBJECT_KEYS);
+    const expected = rows.filter(([subjectId]) => subjectId === id);
+    if (!isDeepStrictEqual(found, expected)) misses.push(`"${text}": ${JSON.stringify(found)}`);
+  }
+  checkAll(
+    'the filter ignores case and Polish accents on both sides, knows English titles in Polish and keeps the key of a row',
+    `${FILTER_QUERIES.map(([text, id]) => `"${text.trim()}" ${id}`).join(', ')}, all in ${locale}`,
+    locale === 'pl' ? misses : [`the app speaks ${locale}`, ...misses],
+  );
+
+  await typeInto(app, 'filter-subjects', 'zarzadzanie');
+  await photographStep(app, 'subject-filter');
+  const position = ids.indexOf('quality') + 3;
+  const digit = DIGITS[position as keyof typeof DIGITS];
+  const title = await app.evaluate<string>(`document.querySelector('${FIRST_SUBJECT}').title`);
+  await app.evaluate('document.activeElement.blur()');
+  await app.send(digit);
+  await app.waitForValue(ACTIVE_ROWS, ['quality']);
+  check(
+    'a filtered row still opens with the Command digit that it names',
+    title.includes(`⌘${position}`),
+    `"${title}", the ${position - 2}. of ${ids.length} subjects`,
+  );
+
+  await checkFilterKeys(app);
+  await checkFilterHint(app);
+  await checkFilterClearing(app, ids);
+}
+
+/** Z, F and Command with a digit act on the map and the sidebar, so typing them here would show. */
+async function checkFilterKeys(app: App): Promise<void> {
+  await openMap(app, 'statistics');
+  const state = `({
+    screen: ${SCREEN},
+    title: document.querySelector('h1').innerText,
+    points: document.querySelectorAll('[data-map-node]').length,
+    covered: ${COVERED_COUNT},
+  })`;
+  const read = async () => ({
+    ...(await app.evaluate<object>(state)),
+    reviews: query(REVIEW_COUNT)[0]?.total ?? null,
+  });
+  const before = await read();
+  await app.evaluate(`${FILTER_FIELD}.focus()`);
+  for (const key of [KEYS.z, KEYS.f, KEYS.h, KEYS.space, KEYS.good]) await app.send(key);
+  await app.waitForValue(`${FILTER_FIELD}.value`, 'zfh 3');
+  for (const digit of [2, 3] as const) await pressAndSettle(app, DIGITS[digit]);
+  const after = await read();
+  const text = await app.evaluate<string>(`${FILTER_FIELD}.value`);
+  check(
+    'keys typed into the filter are only text, and Command with a digit does nothing there',
+    isDeepStrictEqual(after, before) && text === 'zfh 3',
+    `"${text}", ${JSON.stringify(after)}`,
+  );
+  await clearFilter(app);
+}
+
+/** A live region that arrives together with its text is not read out. */
+async function checkFilterHint(app: App): Promise<void> {
+  await app.evaluate(`window.__regions = [...document.querySelectorAll('[role="status"]')]
+    .map((region) => ({ region, height: region.getBoundingClientRect().height }))`);
+  const before = await app.evaluate<string>(FILTER_HINT);
+  await typeInto(app, 'filter-subjects', 'xyz');
+  await app.waitForValue(`${FILTER_HINT} !== ''`, true);
+  const shown = await app.evaluate<{ text: string; height: number | null; rows: number }>(`(() => {
+    const hint = document.querySelector('[data-filter-empty]');
+    const region = hint.closest('[role="status"]');
+    return {
+      text: hint.innerText.trim(),
+      height: window.__regions.find((old) => old.region === region)?.height ?? null,
+      rows: ${SUBJECT_IDS}.length,
+    };
+  })()`);
+  check(
+    'a filter without a match says so in a live region that was there before and took no space',
+    before === '' && shown.rows === 0 && shown.height === 0,
+    `"${shown.text}", the region was ${shown.height === null ? 'missing' : `${shown.height}px high`}`,
+  );
+  await photographStep(app, 'subject-filter-empty');
+}
+
+async function checkFilterClearing(app: App, ids: readonly string[]): Promise<void> {
+  const problems: string[] = [];
+  const state = `({
+    screen: ${SCREEN},
+    text: ${FILTER_FIELD}.value,
+    rows: ${SUBJECT_IDS},
+    hint: ${FILTER_HINT},
+    clear: document.querySelector('${CLEAR_FILTER}') !== null,
+    isTyping: document.activeElement === ${FILTER_FIELD},
+  })`;
+  const cleared = { screen: 'map', text: '', rows: ids, hint: '', clear: false, isTyping: true };
+  let size: number[] = [];
+  for (const [how, clear] of [
+    ['a click', () => clickAt(app, CLEAR_FILTER)],
+    [
+      'Enter',
+      async () => {
+        await app.evaluate(`document.querySelector('${CLEAR_FILTER}').focus()`);
+        await app.send(KEYS.enter);
+      },
+    ],
+    [
+      'Escape',
+      async () => {
+        await app.evaluate(`${FILTER_FIELD}.focus()`);
+        await app.send(KEYS.escape);
+      },
+    ],
+    // The field is empty by now, and the map below it stays all the same.
+    ['a second Escape', () => app.send(KEYS.escape)],
+  ] as const) {
+    if (how !== 'a second Escape') {
+      await typeInto(app, 'filter-subjects', 'xyz');
+      await app.waitForValue(`${FILTER_HINT} !== ''`, true);
+      await settle(app);
+      size = await app.evaluate<number[]>(`(() => {
+        const { width, height } = document.querySelector('${CLEAR_FILTER}').getBoundingClientRect();
+        return [width, height];
+      })()`);
+      if (size.some((side) => side < 43.99)) problems.push(`the button is ${size.join('x')}`);
+    }
+    await clear();
+    await sleep(150);
+    await settle(app);
+    const shown = await app.evaluate<object>(state);
+    if (!isDeepStrictEqual(shown, cleared)) problems.push(`${how}: ${JSON.stringify(shown)}`);
+  }
+  checkAll(
+    'the clear button and Escape empty the filter, bring every subject back and leave the focus in the field',
+    `a button of ${size.map(Math.round).join('x')} with a click and Enter, Escape, and the map stays`,
+    problems,
+  );
 }
 
 async function checkIntakeAfterRestart(app: App, saved: Database, cardId: string): Promise<void> {
@@ -5820,7 +6534,7 @@ const DELIVERY_VIEWS: readonly View[] = [
   {
     name: 'intake-device-code',
     open: async (app) => {
-      await goTo(app, 'today');
+      await goTo(app, GROUND);
       await goTo(app, 'intake');
       await openConfirmation(app);
       await app.click('[data-action="send-publicly"]');
@@ -5906,7 +6620,10 @@ async function checkIntake(
       checkIntakeAfterRestart(app, saved, cardId),
     );
     rmSync(APP_DATA, { recursive: true });
-    await runApp('set of a friend', null, (app) => checkSetOfFriend(app, file));
+    await runApp('set of a friend', null, async (app) => {
+      await checkSetOfFriend(app, file);
+      await checkSubjectFilter(app, file);
+    });
   } finally {
     await github.close();
   }
@@ -5948,6 +6665,7 @@ async function main(): Promise<void> {
       }
       await checkSingleKeysOff(app);
       saveConversation();
+      saveTicks();
       return { nodes, exported: await exportTo(app, exportPath) };
     });
     const original = readDatabase();
@@ -6034,6 +6752,10 @@ async function main(): Promise<void> {
       await applyLayout(app, WALKTHROUGH_LAYOUT);
       await checkChatStays(app);
       await checkSubjectPicker(app);
+      await checkProfessorOpens(app);
+      await checkProfessorBack(app);
+      await checkProfessorSubject(app);
+      await checkProfessorClosing(app);
       await checkEscapeInFields(app);
       for (const singleKeys of [false, true]) await checkEscapeOrder(app, singleKeys);
       await checkRemoveKey(app);
