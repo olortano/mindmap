@@ -325,6 +325,7 @@ describe('importSnapshot', () => {
       threads: { added: 1, updated: 1, kept: 1 },
       drafts: { added: 1, updated: 1, kept: 2 },
       studySets: { added: 1, updated: 1, kept: 2 },
+      replacedSets: [before.studySets.find(({ subject }) => subject.id === 'newer')?.subject.title],
       settings: {
         added: Object.keys(after.settings).length - Object.keys(before.settings).length,
         // The language and the provider of the Tutor.

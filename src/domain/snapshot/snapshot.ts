@@ -28,7 +28,7 @@ import { type KbDraft, kbDraft } from '../kb-contrib/draft';
 import { studySet } from '../kb-intake/decode-study-set';
 import type { StudySet } from '../kb-intake/study-set';
 import { SLUG, slug, subject } from '../knowledge/decode-subject';
-import type { Subject } from '../knowledge/subject';
+import type { LocalizedText, Subject } from '../knowledge/subject';
 import {
   EMPTY_ORGANIZER,
   ENTRY_KINDS,
@@ -354,7 +354,7 @@ export function serializeSnapshot(snapshot: Snapshot): string {
   return `${JSON.stringify(snapshot, null, 2)}\n`;
 }
 
-/** What an import would do, counted per kind of record. Nothing is ever removed. */
+/** What an import would do, counted per kind of record. */
 export interface ImportPreview {
   readonly subjects: { readonly added: number; readonly kept: number };
   readonly progress: { readonly added: number; readonly updated: number; readonly kept: number };
@@ -365,6 +365,8 @@ export interface ImportPreview {
   readonly threads: { readonly added: number; readonly updated: number; readonly kept: number };
   readonly drafts: { readonly added: number; readonly updated: number; readonly kept: number };
   readonly studySets: { readonly added: number; readonly updated: number; readonly kept: number };
+  /** The titles of the local study sets whose texts the import replaces. */
+  readonly replacedSets: readonly LocalizedText[];
   /** The provider settings of the Tutor count as one more setting. */
   readonly settings: { readonly added: number; readonly kept: number };
 }
@@ -386,6 +388,7 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
     incoming.tutor.provider === null ? [] : [incoming.tutor.provider],
     (settings) => current.tutor.provider === null && isImportable(settings),
   );
+  const isLaterSet = (set: StudySet, local: StudySet) => set.appliedAt > local.appliedAt;
   return {
     subjects: countAdded(incoming.subjects, ({ id }) => !subjectIds.has(id)),
     progress: countChanged(
@@ -401,8 +404,12 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
     studySets: countChanged(
       incoming.studySets,
       ({ subject }) => setOfId.get(subject.id),
-      (set, local) => set.appliedAt > local.appliedAt,
+      isLaterSet,
     ),
+    replacedSets: incoming.studySets.flatMap((set) => {
+      const local = setOfId.get(set.subject.id);
+      return local !== undefined && isLaterSet(set, local) ? [local.subject.title] : [];
+    }),
     settings: { added: settings.added + provider.added, kept: settings.kept + provider.kept },
   };
 }

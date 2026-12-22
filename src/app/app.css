@@ -1054,6 +1054,12 @@ tr > :last-child {
   gap: var(--osa-space-3);
 }
 
+.replaced-sets {
+  margin-block: var(--osa-space-2);
+  padding-inline-start: var(--osa-space-5);
+  list-style: disc;
+}
+
 .problems li {
   display: grid;
   gap: var(--osa-space-1);

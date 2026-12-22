@@ -158,7 +158,8 @@ function ImportResult({ locale, importing, resultRef, onConfirm, onCancel }: Imp
             <strong>{translate(locale, 'data.importNotSaved')}</strong>
           </p>
           <PreviewTable locale={locale} preview={importing.preview} />
-          <p>{translate(locale, 'data.noneRemoved')}</p>
+          <p>{translate(locale, 'data.importKeeps')}</p>
+          <ReplacedSets locale={locale} titles={importing.preview.replacedSets} />
           <div className="actions">
             <button
               type="button"
@@ -183,6 +184,28 @@ function ImportResult({ locale, importing, resultRef, onConfirm, onCancel }: Imp
       );
     }
   }
+}
+
+interface ReplacedSetsProps {
+  readonly locale: Locale;
+  readonly titles: ImportPreview['replacedSets'];
+}
+
+function ReplacedSets({ locale, titles }: ReplacedSetsProps) {
+  if (titles.length === 0) return null;
+  return (
+    <div data-replaced-sets={titles.length}>
+      <p>
+        <strong>{translate(locale, 'data.replacedSets')}</strong>
+      </p>
+      <ul className="replaced-sets">
+        {titles.map((title) => (
+          <li key={`${title.pl} ${title.en}`}>{title[locale]}</li>
+        ))}
+      </ul>
+      <p>{translate(locale, 'data.replacedSetsText')}</p>
+    </div>
+  );
 }
 
 function FileName({ name }: { readonly name: string }) {
