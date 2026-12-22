@@ -2,6 +2,8 @@ mod database;
 mod documents;
 mod files;
 mod keychain;
+#[cfg(test)]
+mod testing;
 #[cfg(all(feature = "verify", target_os = "macos"))]
 mod verify;
 
