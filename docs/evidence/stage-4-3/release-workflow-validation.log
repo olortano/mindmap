@@ -30,6 +30,46 @@ exit 0
 $ git diff --exit-code origin/main -- .github/workflows/ci.yml
 exit 0
 
+# Runs on GitHub runners, 2026-12-22
+
+$ gh workflow run release.yml --ref feat/stage-4-3-release-pipeline-and-docs
+HTTP 404: workflow release.yml not found on the default branch
+# GitHub offers workflow_dispatch only after the merge. The two runs below come from a throwaway
+# branch, now deleted. It had a branch trigger in place of the tag trigger and no tag check.
+
+https://github.com/olortano/mindmap/actions/runs/51053294412
+  windows-2022 success, ubuntu-24.04 success
+  macos-15 cancelled after 15 minutes: "The job was not acquired by Runner of type hosted"
+  checksums and draft release skipped, because the macOS build is missing
+https://github.com/olortano/mindmap/actions/runs/51056348614   (without the macOS row)
+  windows-2022 success, ubuntu-24.04 success, checksums success, draft release skipped
+
+$ gh run download 51056348614 -n mindmap-installers && shasum -a 256 -c SHA256SUMS.txt
+mindmap_1.0.0_amd64.AppImage: OK
+mindmap_1.0.0_amd64.deb: OK
+mindmap_1.0.0_x64-setup.exe: OK
+mindmap_1.0.0_x64_en-US.msi: OK
+exit 0
+
+c671d08a4655a961c7ab4080f62713707454d5a6e990856c3a26121c9b235df1  mindmap_1.0.0_amd64.AppImage
+fbc95cbdddbcfd7e5277904769f7b210ad7e9968f9f32eec8d52bc09371ea17d  mindmap_1.0.0_amd64.deb
+aaa51592ff41d83d02bff4a2c033e06dc49c44fc18f4bd27f679dea42d01e335  mindmap_1.0.0_x64-setup.exe
+0246c7c45efffc6cc3dd824cb9d372575edc2d03647fd8cc286c847bb01927e8  mindmap_1.0.0_x64_en-US.msi
+
+89434616 bytes  mindmap_1.0.0_amd64.AppImage
+11731618 bytes  mindmap_1.0.0_amd64.deb
+9195520 bytes  mindmap_1.0.0_x64_en-US.msi
+6811789 bytes  mindmap_1.0.0_x64-setup.exe
+373 bytes  SHA256SUMS.txt
+
+mindmap_1.0.0_x64-setup.exe:  PE32 executable (GUI) Intel 80386, for MS Windows, Nullsoft Installer self-extracting archive
+mindmap_1.0.0_x64_en-US.msi:  Composite Document File V2 Document, Little Endian, Os: Windows, Version 6.2, MSI Installer, Code page: 1252, Title: Ins
+mindmap_1.0.0_amd64.deb:      Debian binary package (format 2.0), with control.tar.gz, data compression gz
+mindmap_1.0.0_amd64.AppImage: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), static-pie linked, BuildID[sha1]=ef655b05ac26feebfd3bc24ec7ccb3
+
+$ gh release list; git ls-remote --tags origin
+# (empty: no release and no tag)
+
 # audit.rb
 require 'yaml'
 w = YAML.load_file(ARGV[0]); bad = []
