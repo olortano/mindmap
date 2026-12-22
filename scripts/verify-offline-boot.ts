@@ -3411,7 +3411,19 @@ async function fillFields(app: App, fields: Readonly<Record<string, string>>): P
   for (const [name, text] of Object.entries(fields)) await fillIn(app, inField(name), text);
 }
 
-const scrollToTop = (app: App) => app.evaluate(`document.querySelector('main').scrollTo(0, 0)`);
+/** WebKit may still be scrolling to the field that Tab reached last, and that undoes one scroll. */
+async function scrollToTop(app: App): Promise<void> {
+  await waitFor(
+    'the screen to stay at its top',
+    async () => {
+      await app.evaluate(`document.querySelector('main').scrollTo(0, 0)`);
+      await sleep(100);
+      return app.evaluate<number>(`document.querySelector('main').scrollTop`);
+    },
+    (top) => top === 0,
+  );
+}
+
 async function openIntake(app: App): Promise<void> {
   await goTo(app, 'intake');
   await scrollToTop(app);
