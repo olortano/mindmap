@@ -6,6 +6,20 @@ export function parseJson(body: string): unknown {
   }
 }
 
+/** Local models add their thoughts, a Markdown fence, a greeting or a comma before a bracket. */
+export function readObject(text: string): unknown {
+  const answer = text.slice(text.lastIndexOf('</think>') + 1);
+  const json = answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1);
+  return parseJson(json) ?? parseJson(withoutTrailingCommas(json));
+}
+
+function withoutTrailingCommas(json: string): string {
+  return json.replace(
+    /("(?:[^"\\]|\\[\s\S])*")|,(?=\s*[}\]])/g,
+    (_, text: string | undefined) => text ?? '',
+  );
+}
+
 /** Follows a path into untrusted JSON. Undefined when any step is missing. */
 export function at(value: unknown, ...path: readonly (string | number)[]): unknown {
   let current = value;

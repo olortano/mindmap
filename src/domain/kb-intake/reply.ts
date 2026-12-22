@@ -11,7 +11,7 @@ import {
   type Problem,
   string,
 } from '../decoding/decoder';
-import { parseJson } from '../decoding/json';
+import { readObject } from '../decoding/json';
 import type { Exercise, ExerciseParameter, LocalizedText } from '../knowledge/subject';
 import { toSlug } from './slug';
 
@@ -131,20 +131,6 @@ export function parseReply(
   const content = { ...result.value, exercises: result.value.exercises ?? [] };
   const problems = checkReferences(content, earlierTopicIds);
   return problems.length === 0 ? { ok: true, content } : { ok: false, problems };
-}
-
-/** Local models add their thoughts, a Markdown fence, a greeting or a comma before a bracket. */
-function readObject(text: string): unknown {
-  const answer = text.slice(text.lastIndexOf('</think>') + 1);
-  const json = answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1);
-  return parseJson(json) ?? parseJson(withoutTrailingCommas(json));
-}
-
-function withoutTrailingCommas(json: string): string {
-  return json.replace(
-    /("(?:[^"\\]|\\[\s\S])*")|,(?=\s*[}\]])/g,
-    (_, text: string | undefined) => text ?? '',
-  );
 }
 
 function checkReferences(
