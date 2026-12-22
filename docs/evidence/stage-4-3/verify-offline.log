@@ -1,0 +1,382 @@
+$ pnpm verify:offline   # 03c4604, macOS 27.2.1, 2026-12-22
+$ node scripts/verify-offline-boot.ts
+$ tauri build --debug --no-bundle --features verify --config '{"identifier":"io.github.olortano.mindmap.verify","app":{"windows":[{"label":"main","title":"MindMap","width":1280,"height":800,"minWidth":960,"minHeight":640,"proxyUrl":"http://127.0.0.1:47811"}]}}'
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `pnpm build:web`
+$ vite build
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 326 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                     0.39 kB │ gzip:   0.26 kB
+dist/assets/ibm-plex-mono-latin-ext-400-normal-C-AVHoYA.woff       11.75 kB
+dist/assets/ibm-plex-mono-latin-ext-600-normal-JWvFwMhV.woff       11.81 kB
+dist/assets/ibm-plex-mono-latin-400-normal-VQZwGNOI.woff           13.11 kB
+dist/assets/ibm-plex-mono-latin-600-normal-hF_k_r_K.woff           13.17 kB
+dist/assets/ibm-plex-mono-latin-ext-400-normal-BAy4Vx0-.woff2      13.35 kB
+dist/assets/ibm-plex-mono-latin-ext-600-normal-Zgpisk-P.woff2      14.32 kB
+dist/assets/ibm-plex-sans-latin-ext-400-normal-RBey6euL.woff       14.36 kB
+dist/assets/ibm-plex-mono-latin-400-normal-B6RhGwqP.woff2          14.64 kB
+dist/assets/ibm-plex-sans-latin-ext-500-normal-D0aIdm-b.woff       14.73 kB
+dist/assets/ibm-plex-sans-latin-ext-600-normal-DIrixKbi.woff       14.77 kB
+dist/assets/ibm-plex-mono-latin-600-normal-BIgdCK9e.woff2          15.58 kB
+dist/assets/ibm-plex-sans-latin-ext-400-normal-C5H60-Va.woff2      15.98 kB
+dist/assets/ibm-plex-sans-latin-ext-600-normal-DOrvGEcy.woff2      16.44 kB
+dist/assets/ibm-plex-sans-latin-ext-500-normal-DakdToA3.woff2      16.45 kB
+dist/assets/source-serif-4-latin-ext-400-normal-B5LksYz5.woff2     17.84 kB
+dist/assets/source-serif-4-latin-ext-600-normal-pa-C5Dkf.woff2     18.33 kB
+dist/assets/source-serif-4-latin-ext-700-normal-D0Q30MFM.woff2     18.46 kB
+dist/assets/source-serif-4-latin-400-normal-DJ5YJwmz.woff2         20.08 kB
+dist/assets/source-serif-4-latin-600-normal-DouSKlru.woff2         21.53 kB
+dist/assets/source-serif-4-latin-700-normal-CGGdTIBe.woff2         21.71 kB
+dist/assets/source-serif-4-latin-ext-400-normal-DKmgyNre.woff      21.96 kB
+dist/assets/ibm-plex-sans-latin-400-normal-CYLoc0-x.woff           22.10 kB
+dist/assets/source-serif-4-latin-ext-600-normal-B2fExS53.woff      22.56 kB
+dist/assets/ibm-plex-sans-latin-400-normal-CDDApCn2.woff2          22.58 kB
+dist/assets/source-serif-4-latin-ext-700-normal-PGcHY9mz.woff      22.62 kB
+dist/assets/ibm-plex-sans-latin-600-normal-Cu4Hd6ag.woff           23.87 kB
+dist/assets/ibm-plex-sans-latin-500-normal-BgVn5rGT.woff           23.91 kB
+dist/assets/source-serif-4-latin-400-normal-C1O10bxN.woff          24.11 kB
+dist/assets/ibm-plex-sans-latin-500-normal-6ng42L7E.woff2          24.18 kB
+dist/assets/ibm-plex-sans-latin-600-normal-CuJfVYMP.woff2          24.25 kB
+dist/assets/source-serif-4-latin-600-normal-DeJomR3S.woff          25.71 kB
+dist/assets/source-serif-4-latin-700-normal-C30JPKlG.woff          25.80 kB
+dist/assets/index-D66L0Gd6.css                                     49.89 kB │ gzip:   8.20 kB
+dist/assets/index-TdVv5fa5.js                                     743.84 kB │ gzip: 240.09 kB
+dist/assets/elk.bundled-D_B6eYrP.js                             1,452.65 kB │ gzip: 450.66 kB
+
+✓ built in 492ms
+   Compiling objc2-exception-helper v0.1.1
+   Compiling tauri v2.13.1
+   Compiling objc2 v0.6.5
+   Compiling ring v0.17.14
+   Compiling libsqlite3-sys v0.40.0
+   Compiling tauri-macros v2.8.1
+   Compiling mindmap v1.0.0 (~/Projects/mindmap-stage-4-3/src-tauri)
+   Compiling objc2-foundation v0.3.2
+   Compiling objc2-core-foundation v0.3.2
+   Compiling block2 v0.6.2
+   Compiling objc2-javascript-core v0.3.2
+   Compiling wry v0.58.2
+   Compiling dispatch2 v0.3.1
+   Compiling tauri-plugin-fs v2.8.0
+   Compiling tauri-plugin-opener v2.7.3
+   Compiling tauri-plugin-sql v2.7.0
+   Compiling tauri-plugin-dialog v2.9.0
+   Compiling tauri-plugin-http v2.10.0
+   Compiling objc2-core-graphics v0.3.2
+   Compiling objc2-core-video v0.3.2
+   Compiling objc2-core-text v0.3.2
+   Compiling objc2-security v0.3.2
+   Compiling rustls v0.23.49
+   Compiling sqlx-sqlite v0.9.1
+   Compiling rustls-webpki v0.103.17
+   Compiling sqlx-macros-core v0.9.1
+   Compiling sqlx-macros v0.9.1
+   Compiling sqlx v0.9.1
+   Compiling tokio-rustls v0.26.6
+   Compiling hyper-rustls v0.27.11
+   Compiling reqwest v0.12.28
+   Compiling objc2-uniform-type-identifiers v0.3.2
+   Compiling objc2-cloud-kit v0.3.2
+   Compiling objc2-core-image v0.3.2
+   Compiling objc2-quartz-core v0.3.2
+   Compiling objc2-core-data v0.3.2
+   Compiling objc2-app-kit v0.3.2
+   Compiling objc2-web-kit v0.3.2
+   Compiling tao v0.38.0
+   Compiling window-vibrancy v0.8.1
+   Compiling muda v0.22.3
+   Compiling rfd v0.18.0
+   Compiling tauri-runtime v2.13.1
+   Compiling tauri-runtime-wry v2.14.0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 40.61s
+       Built application at: ~/Projects/mindmap-stage-4-3/src-tauri/target/debug/mindmap
+PASS  sandbox denies sockets: connect exits 0 outside the sandbox and 1 inside
+PASS  starter subjects are listed: microeconomics, statistics
+PASS  starter subjects are in SQLite: microeconomics (4 topics), statistics (4 topics)
+PASS  choosing pl changes the page: document.documentElement.lang = "pl"
+PASS  pl is saved in SQLite: settings.locale = "pl"
+PASS  choosing en changes the page: document.documentElement.lang = "en"
+PASS  en is saved in SQLite: settings.locale = "en"
+PASS  choosing light changes the page: document.documentElement.dataset.theme = "light"
+PASS  light is saved in SQLite: settings.theme = "light"
+PASS  choosing dark changes the page: document.documentElement.dataset.theme = "dark"
+PASS  dark is saved in SQLite: settings.theme = "dark"
+PASS  Cover keeps every hidden label out of the page: 51 labels
+PASS  Cover shows the way out: Pokaż mapę Esc
+PASS  the ratings of "supply-and-demand" in Cover are saved in SQLite: {"subject_id":"microeconomics","card_id":"topic:supply-and-demand","mastery":0.9773510971786833,"review_count":3,"fsrs_stability":3.94605407,"fsrs_difficulty":2.98473668,"fsrs_reviewed_at":1797941213613}
+PASS  the ratings of "demand-curve" in Cover are saved in SQLite: {"subject_id":"microeconomics","card_id":"node:demand-curve","mastery":0.17575757575757575,"review_count":1,"fsrs_stability":0.212,"fsrs_difficulty":6.4133,"fsrs_reviewed_at":1797941212997}
+PASS  rated points turn mastered and weak on the map: mastered, weak, untouched
+PASS  every point pairs a glyph, words and a color: 52 points
+PASS  a card rated in a review session is saved in SQLite: {"subject_id":"microeconomics","card_id":"node:price-moves-along-demand","mastery":0.5999999999999999,"review_count":1,"fsrs_stability":2.3065,"fsrs_difficulty":2.11810397,"fsrs_reviewed_at":1797941214366}
+PASS  the reviewed card changes its point on the map: node:price-moves-along-demand: Cena zmienia wielkość popytu △ Do przećwiczenia
+PASS  practice starts with the first exercise: equilibrium-price
+PASS  H shows a hint, and is only text in the answer field: 1 hint
+PASS  text that is not a number is no attempt: 0 attempts
+PASS  a wrong answer is saved with its flashcard: {"subject_id":"microeconomics","exercise_id":"equilibrium-price","answered_at":1797941215901,"variant":1,"answer":68,"unit":"","outcome":"wrong-value","hints_used":1,"card_id":"exercise:equilibrium-price"} {"subject_id":"microeconomics","card_id":"exercise:equilibrium-price","mastery":0.17575757575757575,"review_count":1,"fsrs_stability":0.212,"fsrs_difficulty":6.4133,"fsrs_reviewed_at":1797941215901}
+PASS  a wrong answer lowers the topic by the expected amount: 0.9773510971786833 to 0.8670635189068521
+PASS  the verdict has the focus and shows the flashcard: exercise:equilibrium-price
+PASS  H shows the hints one by one until none is left: 3 of 3
+PASS  the solution ends with the result and is set in IBM Plex Mono: Krok 1: (140 + 30) / (3 + 2) | Krok 2: = 170 / 5 | Krok 3: = 34 PLN in IBM Plex Mono, ui-monospace, monospace
+PASS  an answer within the tolerance is correct: 10.9745 for 10.909090909090908
+PASS  a correct answer raises the topic by the expected amount: 0.8670635189068521 to 0.9719941051516212
+PASS  a correct answer reviews the flashcard that already exists: {"subject_id":"microeconomics","card_id":"exercise:equilibrium-price","mastery":0.5662288930581614,"review_count":2,"fsrs_stability":0.24668919,"fsrs_difficulty":6.40211507,"fsrs_reviewed_at":1797941217005}
+PASS  the page shows the saved mastery: Opanowanie tematu: 97%
+PASS  Command+4 opens the Organizer: data-screen="organizer"
+PASS  the typed line is read while it is typed: "mikro kolokwium pt 10:00" shows "Pt 25 gru · 10:00" and "Mikroekonomia: Kolokwium · Pt 25 gru · 10:00 · 40% oceny"
+PASS  the preview writes nothing: no row in SQLite
+PASS  a line that cannot be read gets an alert with Polish and English examples: "mikro kolokwium 31.02 10:00": ⚠ Takiego dnia nie ma w kalendarzu. Na przykład: „mikro kolokwium pt 10:00” albo „stats exam Fri 14:30”.
+PASS  keys typed into the quick add are only text: "zfh 3", 0 new reviews
+PASS  "mikro kolokwium pt 10:00" is saved in SQLite: {"id":"643a97c0-0eae-4a53-a208-b3a80490f277","subject_id":"microeconomics","kind":"test","note":"","due_date":"2026-12-25","due_time":"10:00","weight":40,"is_completed":0,"updated_at":1797941218479}
+PASS  the field is ready for the next line: empty and focused
+PASS  the alert speaks English too: ⚠ There is no such day in the calendar. For example: “mikro kolokwium pt 10:00” or “stats exam Fri 14:30”.
+PASS  "stats exam Fri 14:30" is saved in SQLite: "Fri 25 Dec · 14:30" {"id":"767c068e-b023-4650-b00d-ecc3bb9010ac","subject_id":"statistics","kind":"exam","note":"","due_date":"2026-12-25","due_time":"14:30","weight":60,"is_completed":0,"updated_at":1797941218754}
+PASS  "stats credit in 9 days 12:15" is saved in SQLite: statistics, credit, , 2026-12-31, 12:15, 50, 0
+PASS  "zarządzanie egzamin za 22 dni 9:00 70%" is saved in SQLite: , exam, zarządzanie, 2027-01-13, 09:00, 70, 0
+PASS  "oddać esej za 120 dni 15%" is saved in SQLite: , deadline, oddać esej, 2027-04-21, , 15, 0
+PASS  Today ranks urgency times weight times need: topic:statistics/descriptive-statistics 0.420, topic:statistics/probability-distributions 0.420, topic:statistics/confidence-intervals 0.420
+PASS  every deadline shows its risk in 8 segments with a glyph, words and the mastery: ◆ Krytyczne · 24% opanowane (6 of 8), ◆ Krytyczne · 0% opanowane (7 of 8), ◆ Krytyczne · 0% opanowane (6 of 8), ▲ Średnie · opanowanie nieznane (3 of 8), ✓ Niskie · opanowanie nieznane (2 of 8)
+PASS  Today reorders when the mastery of a topic changes: need of descriptive-statistics 1.000 to 0.400: topic:statistics/probability-distributions 0.420, topic:statistics/confidence-intervals 0.420, topic:statistics/hypothesis-testing 0.420
+PASS  every deadline shows its risk in 8 segments with a glyph, words and the mastery: ◆ Krytyczne · 24% opanowane (6 of 8), ◆ Krytyczne · 15% opanowane (7 of 8), ◆ Krytyczne · 15% opanowane (5 of 8), ▲ Średnie · opanowanie nieznane (3 of 8), ✓ Niskie · opanowanie nieznane (2 of 8)
+PASS  a ticked task is saved, can be taken back, moves to the end and keeps the focus: topic:statistics/probability-distributions, with Space
+PASS  Command+7 works while a checkbox has the focus: data-screen="subjects"
+PASS  rating a topic opened from the plan returns to the plan and ticks it: topic:statistics/confidence-intervals, then topic:statistics/hypothesis-testing 0.420, topic:statistics/probability-distributions 0.420, topic:statistics/confidence-intervals 0.168
+PASS  a completed deadline is saved and leaves the list and the plan: 0687ccc4-e563-43b4-acae-76abd418e320
+PASS  a deleted deadline can be brought back with the keyboard alone: {"id":"7b4b4076-dce3-4b78-8c89-ee76982cb422","subject_id":null,"kind":"exam","note":"zarządzanie","due_date":"2027-01-13","due_time":"09:00","weight":70,"is_completed":0,"updated_at":1797941218896}
+PASS  the calendar follows the arrow keys, Home, End and Page keys: right 2026-12-23, down 2026-12-30, left 2026-12-29, end 2027-01-03, home 2026-12-28, pageDown 2027-01-28, pageUp 2026-12-28, up 2026-12-21
+PASS  days with deadlines carry a risk glyph, and the agenda names them: [{"day":"2026-12-25","glyph":"◆","mark":"high"}] Pt 25 gru 10:00 Mikroekonomia: Kolokwium ◆ Krytyczne 14:30 Statystyka: Egzamin ◆ Krytyczne
+PASS  the week view shows the chosen week: 2026-12-21, 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25, 2026-12-26, 2026-12-27
+PASS  F, Z, Space and 3 do nothing with single-key shortcuts off: 0 covered, 0 uncovered, 0 new reviews, 0 hints
+PASS  H does nothing and is not mentioned with single-key shortcuts off, but the button works: 1 hint from the button, 0 mentions
+PASS  arrows, Escape and Command+8 work with single-key shortcuts off: all acted
+PASS  first start: no console errors: []
+PASS  first start: app quits cleanly: exit 0
+PASS  first start: no Rust errors: ""
+PASS  export holds every row: 3 settings, 2 subjects, 6 progress, 2 attempts, 5 entries, 2 checks, 1 provider, 2 threads, 3 messages, 2 questions, 0 drafts, 0 studySubjects, 0 studyTopics, 0 studyTerms, 0 studyExercises, 0 flashcards
+PASS  locale survives a restart: "pl"
+PASS  theme survives a restart: "light"
+PASS  single-key shortcuts stay off after a restart: "true"
+PASS  the state of every point survives a restart: microeconomics-root: weak, supply-and-demand: mastered, demand-curve: weak, price-moves-along-demand: weak
+PASS  attempts and the flashcard survive a restart: wrong-value, correct, badge for exercise:equilibrium-price
+PASS  every deadline shows its risk in 8 segments with a glyph, words and the mastery: ◆ Krytyczne · 24% opanowane (6 of 8), ◆ Krytyczne · 30% opanowane (6 of 8), ▲ Średnie · opanowanie nieznane (3 of 8), ✓ Niskie · opanowanie nieznane (2 of 8)
+PASS  deadlines, completion and ticks survive a restart: 4 open and 1 completed, plan topic:statistics/hypothesis-testing 0.420, topic:statistics/probability-distributions 0.420, topic:statistics/confidence-intervals 0.168
+PASS  restart: no console errors: []
+PASS  restart: app quits cleanly: exit 0
+PASS  restart: no Rust errors: ""
+PASS  a restart changes nothing in SQLite: 3 settings, 2 subjects, 6 progress, 2 attempts, 5 entries, 2 checks, 1 provider, 2 threads, 3 messages, 2 questions, 0 drafts, 0 studySubjects, 0 studyTopics, 0 studyTerms, 0 studyExercises, 0 flashcards
+PASS  Command+3 opens the Tutor, which is off and calm without a provider: {"canAsk":false,"card":"off","failure":null,"mood":"neutral","status":"off"}
+PASS  nothing overflows sideways on an empty install: 24 views from 960x640 to 1440x900
+PASS  every control is at least 44x44 on an empty install: 24 views from 960x640 to 1440x900
+PASS  no control is outlined in border-subtle on an empty install: 24 views from 960x640 to 1440x900
+PASS  points on the map keep 8px apart and show their whole text on an empty install: 24 views from 960x640 to 1440x900
+PASS  rating buttons are 56px high and 8px apart on an empty install: 24 views from 960x640 to 1440x900
+PASS  risk bars show 8 countable segments, a glyph and words on an empty install: 24 views from 960x640 to 1440x900
+PASS  controls that cannot be used are dimmed on an empty install: 24 views from 960x640 to 1440x900
+PASS  the Professor is drawn in whole pixels on bg-subtle without a border on an empty install: 12 portraits
+PASS  the Professor and the pinned topic stay in view at the bottom of a thread on an empty install: 12 portraits, 0 of them beside a scrolled thread
+PASS  Tab reaches every control and shows the focus ring on an empty install: 68 stops in both themes
+PASS  screenshots have 1 pixel per CSS pixel on an empty install: 16 files
+PASS  empty install: no console errors: []
+PASS  empty install: app quits cleanly: exit 0
+PASS  empty install: no Rust errors: ""
+PASS  a new install starts without progress: 0 settings, 2 subjects, 0 progress, 0 attempts, 0 entries, 0 checks, 0 provider, 0 threads, 0 messages, 0 questions, 0 drafts, 0 studySubjects, 0 studyTopics, 0 studyTerms, 0 studyExercises, 0 flashcards
+PASS  a broken file is rejected and writes nothing: data-import="rejected", SQLite unchanged
+PASS  an error has its own glyph and color: ⚠ This file cannot be added
+PASS  the preview counts what will change: 0 0 2 6 0 0 2 0 0 5 0 0 2 0 0 2 0 0 0 0 0 0 0 0 4 0 0
+PASS  nothing is written before confirming: SQLite unchanged
+PASS  the import restores every row: 3 settings, 2 subjects, 6 progress, 2 attempts, 5 entries, 2 checks, 1 provider, 2 threads, 3 messages, 2 questions, 0 drafts, 0 studySubjects, 0 studyTopics, 0 studyTerms, 0 studyExercises, 0 flashcards
+PASS  import: no console errors: []
+PASS  import: app quits cleanly: exit 0
+PASS  import: no Rust errors: ""
+PASS  exporting again gives the same file: equal except exportedAt
+PASS  the calendar counts the cards that are due today: data-reviews="1", Wt 22 gru ↻ Powtórki: 1
+PASS  a due exercise comes back in the flashcards with its solution: exercise:equilibrium-price: Krok 3: = 20 PLN
+PASS  the flashcard of an exercise is rated like any other: review 3 is in SQLite
+PASS  locale survives a restart: "pl"
+PASS  theme survives a restart: "light"
+PASS  single-key shortcuts stay off after a restart: "true"
+PASS  the state of every point survives a restart: microeconomics-root: weak, supply-and-demand: mastered, demand-curve: weak, price-moves-along-demand: weak
+PASS  cancelling the save dialog is not an error: saving, then idle
+PASS  nothing overflows sideways: 252 views from 960x640 to 1440x900
+PASS  every control is at least 44x44: 252 views from 960x640 to 1440x900
+PASS  no control is outlined in border-subtle: 252 views from 960x640 to 1440x900
+PASS  points on the map keep 8px apart and show their whole text: 252 views from 960x640 to 1440x900
+PASS  rating buttons are 56px high and 8px apart: 252 views from 960x640 to 1440x900
+PASS  risk bars show 8 countable segments, a glyph and words: 252 views from 960x640 to 1440x900
+PASS  controls that cannot be used are dimmed: 252 views from 960x640 to 1440x900
+PASS  the Professor is drawn in whole pixels on bg-subtle without a border: 0 portraits
+PASS  Tab reaches every control and shows the focus ring: 1024 stops in both themes
+PASS  screenshots have 1 pixel per CSS pixel: 168 files
+PASS  a mouse click shows no focus ring: both themes
+PASS  Command+1 to Command+8 open the eight sections: review, tutor, organizer, intake, glossary, subjects, data, map
+PASS  the arrow keys move through outline and map together: microeconomics-root, supply-and-demand, demand-curve
+PASS  F shows one branch and Escape the whole map: 13 of 52 points
+PASS  focus moves to the outline when its control goes away: branch and Cover
+PASS  keys typed into the search field are only text: "zf 3", 0 covered, 0 new reviews
+PASS  the wheel pans the map and zooms it with Control: translate(-648px, -400px) scale(1), then translate(-678px, -440px) scale(1), then translate(-1518.205414px, -1013.838923px) scale(1.822119)
+PASS  bundled fonts cover Polish letters: [{"family":"\"Source Serif 4\"","loaded":true},{"family":"\"IBM Plex Sans\"","loaded":true},{"family":"\"IBM Plex Mono\"","loaded":true}]
+PASS  no network requests: 0 reached the trap
+PASS  trap sees WebKit traffic: canary caught: CONNECT offline-canary.invalid:80 HTTP/1.1
+PASS  restart after import: no console errors: []
+PASS  restart after import: app quits cleanly: exit 0
+PASS  restart after import: no Rust errors: ""
+PASS  no request reached the loopback mock while offline: 0 at http://127.0.0.1:47812
+PASS  the provider chosen in the Tutor is saved in SQLite: {"id":1,"provider":"custom","model":"mock-tutor-1","base_url":"http://127.0.0.1:47812/v1"}
+PASS  a key without a known prefix is pasted masked, saved in the keychain and nowhere in SQLite: type="password", keychain entry for custom:http://127.0.0.1:47812, no 8-character piece in the app data
+PASS  Test connection reaches the mock with the saved key: 1 request, Authorization holds the key from the keychain
+PASS  keys typed into the API key and the question are only text: single-key shortcuts on, "1234fzh " in both fields, tutor/provider and tutor/chat, 0 new reviews
+PASS  an unmatched question offers 2 or 3 topics, and a click pins one: hypothesis-testing, descriptive-statistics, probability-distributions; descriptive-statistics is pinned and tutor_threads.topic_id = "descriptive-statistics"
+PASS  a question the model links to a topic pins that topic: tutor_threads.topic_id = "hypothesis-testing", the other topics become related chips
+PASS  Prościej, Na przykładzie and Analogia send their instructions and show the answers: each one request with its task, a student message with its request, the answer shown
+PASS  a term in an answer opens its definition, and Escape closes it and returns the focus: standard-error: aria-expanded true, focus in the popover, then back on the term
+PASS  asking an answered question again starts a quiz and asks the model nothing: 3 questions on p-value, null-hypothesis, significance-level, 0 requests
+PASS  a wrong quiz answer is saved as an Again review of its term: {"subject_id":"statistics","card_id":"term:p-value","mastery":0.17575757575757575,"review_count":1,"fsrs_stability":0.212,"fsrs_difficulty":6.4133,"fsrs_reviewed_at":1797941335769}
+PASS  a finished quiz shows every answer, and right answers add no review: wrong, right, right, data-position="done"
+PASS  the Professor changes with the state of the Tutor: neutral, then explaining, then quiz_challenging, then encouraging
+PASS  a pasted API key and a sentence with it are blocked before they are saved or sent: Command+V pasted the key alone and in a sentence, data-tutor-failure="pasted-key" twice, 0 requests, 0 new messages, 0 places with a piece of the key
+PASS  the export holds the provider and every thread, and no piece of the API key: 2 threads, 13 messages, 3 quiz questions
+PASS  Tutor with a mock model: no console errors: []
+PASS  Tutor with a mock model: app quits cleanly: exit 0
+PASS  Tutor with a mock model: no Rust errors: ""
+PASS  the thread, its topic, the quiz answers and the saved key survive a restart: 11 messages, pinned hypothesis-testing, quiz wrong right right, data-key-status="saved"
+PASS  nothing overflows sideways in the Tutor: 60 views from 960x640 to 1440x900
+PASS  every control is at least 44x44 in the Tutor: 60 views from 960x640 to 1440x900
+PASS  no control is outlined in border-subtle in the Tutor: 60 views from 960x640 to 1440x900
+PASS  points on the map keep 8px apart and show their whole text in the Tutor: 60 views from 960x640 to 1440x900
+PASS  rating buttons are 56px high and 8px apart in the Tutor: 60 views from 960x640 to 1440x900
+PASS  risk bars show 8 countable segments, a glyph and words in the Tutor: 60 views from 960x640 to 1440x900
+PASS  controls that cannot be used are dimmed in the Tutor: 60 views from 960x640 to 1440x900
+PASS  the Professor is drawn in whole pixels on bg-subtle without a border in the Tutor: 60 portraits
+PASS  the Professor and the pinned topic stay in view at the bottom of a thread in the Tutor: 60 portraits, 44 of them beside a scrolled thread
+PASS  Tab reaches every control and shows the focus ring in the Tutor: 281 stops in both themes
+PASS  screenshots have 1 pixel per CSS pixel in the Tutor: 40 files
+PASS  Remove key deletes the key from the keychain: no entry for custom:http://127.0.0.1:47812
+PASS  Tutor after a restart: no console errors: []
+PASS  Tutor after a restart: app quits cleanly: exit 0
+PASS  Tutor after a restart: no Rust errors: ""
+PASS  every request of the Tutor went to the loopback mock and nowhere else: 19 POST and 5 OPTIONS to http://127.0.0.1:47812/v1/chat/completions, none at the trap
+PASS  nothing overflows sideways in the studio without a provider: 12 views from 960x640 to 1440x900
+PASS  every control is at least 44x44 in the studio without a provider: 12 views from 960x640 to 1440x900
+PASS  no control is outlined in border-subtle in the studio without a provider: 12 views from 960x640 to 1440x900
+PASS  points on the map keep 8px apart and show their whole text in the studio without a provider: 12 views from 960x640 to 1440x900
+PASS  rating buttons are 56px high and 8px apart in the studio without a provider: 12 views from 960x640 to 1440x900
+PASS  risk bars show 8 countable segments, a glyph and words in the studio without a provider: 12 views from 960x640 to 1440x900
+PASS  controls that cannot be used are dimmed in the studio without a provider: 12 views from 960x640 to 1440x900
+PASS  the Professor is drawn in whole pixels on bg-subtle without a border in the studio without a provider: 0 portraits
+PASS  Tab reaches every control and shows the focus ring in the studio without a provider: 38 stops in both themes
+PASS  screenshots have 1 pixel per CSS pixel in the studio without a provider: 8 files
+PASS  Command+5 opens the material studio, which is calm without a provider and offers one way on: {"alerts":0,"blocked":["apply-set","export-set","open-pull-request"],"gates":["pending","pending","pending","pending"],"primary":["start-blank"],"provider":"none"}
+PASS  the text of a .pdf file arrives through a drop: 2 pages with 71 characters, and only the name of the file
+PASS  the text of a .pptx file arrives through the open dialog: 2 pages with 119 characters, and only the name of the file
+PASS  the text of a .md file arrives through the open dialog: 1 pages with 99 characters, and only the name of the file
+PASS  the text of a .txt file arrives through the open dialog: 1 pages with 8920 characters, and only the name of the file
+PASS  no path and no bytes of a file reach the page, and a pasted transcript works too: 7677 characters of the page and 9614 of the replies
+PASS  no text, bytes, name or folder of the material are in the app data after reading it: 4 files and a transcript, looked for in every file and table
+PASS  one click opens manual mode, and a set written by hand without exercises passes 4 of 4 gates: 1 topic, 1 flashcard, 0 exercises, 4 true
+PASS  the focus stays on the page after adding, removing, taking back and answering a question: every control was pressed from the keyboard
+PASS  typing F, Z and Command+5 in INPUT, TEXTAREA, SELECT and [contenteditable] triggers nothing: and outside of them Z covers the map and Command+5 opens the studio
+PASS  studio without a provider: no console errors: []
+PASS  studio without a provider: app quits cleanly: exit 0
+PASS  studio without a provider: no Rust errors: ""
+PASS  a cloud provider is named before anything is sent to it: Oczyszczony tekst materiału trafi do: OpenAI. Usuwamy z niego e-maile, telefony, klucze i prowadzących z tytułem. Nazwisk bez tytułu nie rozpoznamy, więc usuń je z materiału przed wysłaniem. Nic nie wyślemy, dopóki nie naciśniesz „Przygotuj notatki”. | 0 requests
+PASS  nothing overflows sideways beside the notice about the cloud: 12 views from 960x640 to 1440x900
+PASS  every control is at least 44x44 beside the notice about the cloud: 12 views from 960x640 to 1440x900
+PASS  no control is outlined in border-subtle beside the notice about the cloud: 12 views from 960x640 to 1440x900
+PASS  points on the map keep 8px apart and show their whole text beside the notice about the cloud: 12 views from 960x640 to 1440x900
+PASS  rating buttons are 56px high and 8px apart beside the notice about the cloud: 12 views from 960x640 to 1440x900
+PASS  risk bars show 8 countable segments, a glyph and words beside the notice about the cloud: 12 views from 960x640 to 1440x900
+PASS  controls that cannot be used are dimmed beside the notice about the cloud: 12 views from 960x640 to 1440x900
+PASS  the Professor is drawn in whole pixels on bg-subtle without a border beside the notice about the cloud: 0 portraits
+PASS  Tab reaches every control and shows the focus ring beside the notice about the cloud: 56 stops in both themes
+PASS  screenshots have 1 pixel per CSS pixel beside the notice about the cloud: 8 files
+PASS  studio with a cloud provider: no console errors: []
+PASS  studio with a cloud provider: app quits cleanly: exit 0
+PASS  studio with a cloud provider: no Rust errors: ""
+PASS  the studio sent nothing until notes were asked for: 0 at the mock, 0 at the trap
+PASS  a model on this computer is called that, and gets the text only after the button: Model działa na tym komputerze. Tekst materiału nigdzie nie wychodzi.
+PASS  material with a formula gives an exercise that is worked out with other numbers each time: Podgląd zadania Nowe liczby Popyt spadł o 15%, gdy cena wzrosła o 7%. Oblicz elastyczność. Krok 1: −15 / 7 Krok 2: ≈ −2,14286 Zaliczamy wynik od −2,16429 do −2,12143.
+PASS  nothing overflows sideways in the editor of a study set: 60 views from 960x640 to 1440x900
+PASS  every control is at least 44x44 in the editor of a study set: 60 views from 960x640 to 1440x900
+PASS  no control is outlined in border-subtle in the editor of a study set: 60 views from 960x640 to 1440x900
+PASS  points on the map keep 8px apart and show their whole text in the editor of a study set: 60 views from 960x640 to 1440x900
+PASS  rating buttons are 56px high and 8px apart in the editor of a study set: 60 views from 960x640 to 1440x900
+PASS  risk bars show 8 countable segments, a glyph and words in the editor of a study set: 60 views from 960x640 to 1440x900
+PASS  controls that cannot be used are dimmed in the editor of a study set: 60 views from 960x640 to 1440x900
+PASS  the Professor is drawn in whole pixels on bg-subtle without a border in the editor of a study set: 0 portraits
+PASS  Tab reaches every control and shows the focus ring in the editor of a study set: 354 stops in both themes
+PASS  screenshots have 1 pixel per CSS pixel in the editor of a study set: 40 files
+PASS  a sentence that the model copies three times blocks the set until the student rewrites it: 3 requests, Temat 1, Treść (PL) Przepisane z materiału: „strona która nie zgadza się z decyzją urzędu…”. Napisz to własnymi słowami.
+PASS  nothing overflows sideways while the model works: 12 views from 960x640 to 1440x900
+PASS  every control is at least 44x44 while the model works: 12 views from 960x640 to 1440x900
+PASS  no control is outlined in border-subtle while the model works: 12 views from 960x640 to 1440x900
+PASS  points on the map keep 8px apart and show their whole text while the model works: 12 views from 960x640 to 1440x900
+PASS  rating buttons are 56px high and 8px apart while the model works: 12 views from 960x640 to 1440x900
+PASS  risk bars show 8 countable segments, a glyph and words while the model works: 12 views from 960x640 to 1440x900
+PASS  controls that cannot be used are dimmed while the model works: 12 views from 960x640 to 1440x900
+PASS  the Professor is drawn in whole pixels on bg-subtle without a border while the model works: 0 portraits
+PASS  Tab reaches every control and shows the focus ring while the model works: 66 stops in both themes
+PASS  screenshots have 1 pixel per CSS pixel while the model works: 8 files
+PASS  progress is told as a status, and Cancel stops the model without an error or a lost set: Część 2 z 3 Model pisze notatki. Możesz przejść do innego ekranu.
+PASS  another try asks only for the part that was cancelled and for the ones after it: Rozdział A, Rozdział B, Rozdział B, Rozdział C
+PASS  the focus stays on the page while notes are made: start, cancel, try again
+PASS  descriptive material gives a map, flashcards and terms, no exercises, and 4 of 4 gates: Mapa myśli (5), Fiszki Q&A (3), Słownik (2), Zadania liczbowe (0 · opc.)
+PASS  without exercises the second gate is not required, in both languages: ✓ Próba wzoru (opcjonalna) — N/A | ✓ Formula dry-run (optional) — N/A
+PASS  no text, bytes, name or folder of the material are in the app data after making notes of it: 4 files and a transcript, looked for in every file and table
+PASS  an email address and a slide as the source raise alerts that do not repeat the address: Temat 1, Skąd ta treść (własnymi słowami) Opisz źródło własnymi słowami, bez słów „slajd” i „slide” oraz bez notatek na później. | Fiszka 1, Odpowiedź (PL) Zawiera adres e-mail. Usuń go: a***@***
+PASS  studying, the export and the PR are blocked, and pressing them does nothing: apply-set, export-set, open-pull-request: idle, idle, idle, no file and no subject
+PASS  each problem opens its field, and correcting both opens all three actions: 0 actions blocked, no alerts
+PASS  studio with a mock model: no console errors: []
+PASS  studio with a mock model: app quits cleanly: exit 0
+PASS  studio with a mock model: no Rust errors: ""
+PASS  every request of the studio went to the loopback mock and nowhere else: 8 POST and 3 OPTIONS to http://127.0.0.1:47812/v1/chat/completions, none at the trap
+PASS  the study set in progress is back after a restart, with the last change and its gates: "Do 25. dnia następnego miesiąca, razem z zapłatą.", passed, not-required, passed, passed
+PASS  Study locally saves the whole set in the tables of the study sets: 5 topics, 2 terms, 3 flashcards, 0 exercises
+PASS  the applied subject is on the map at once, as a tree: 1 root, 2 vat, 3 vat-return, 3 vat-exemption, 3 vat-audit-b, 3 vat-audit-c, 6 points
+PASS  no text, bytes, name or folder of the material are in the app data after studying it: 4 files and a transcript, looked for in every file and table
+PASS  a flashcard asks, shows its answer only on request and is rated: Kiedy składa się deklarację JPK_V7M? Do 25. dnia następnego miesiąca, razem z zapłatą.
+PASS  the rating of a flashcard is saved under its own card id: {"subject_id":"value-added-tax","card_id":"flashcard:a02e4c5990fa94a1","mastery":0.5999999999999999,"review_count":1,"fsrs_stability":2.3065,"fsrs_difficulty":2.11810397,"fsrs_reviewed_at":1797941405456}
+PASS  Export JSON saves one file with this set and nothing else of the student: 1 study set, 8904 bytes
+PASS  before anything is sent the app says that the PR is public, its license, and that flashcards stay: GitHub Wysłać zestaw publicznie? Do mindmap-kb trafią: mapa myśli, tematy, słownik i zadania. PR jest publiczny i pokazuje Twój login z GitHuba. Treść dostaje licencję CC BY-SA 4.0. Fiszki Q&A zostają na tym komputerze. Wyślij publicznie Anuluj | 0 requests
+PASS  the device code is in view and Copy puts it on the clipboard: WDJB-MJHT, no token in the keychain yet
+PASS  the link to /login/device may open in the browser: unhandled rejection: Operation not permitted (os error 1)
+PASS  the approved sign-in opens one pull request with the new subject and shows its number: https://github.com/olortano/mindmap-kb/pull/3, 7 files, in view at 1440x900
+PASS  nothing that GitHub got holds a flashcard: 13 questions and answers
+PASS  the link to /olortano/mindmap-kb/pull/3 may open in the browser: unhandled rejection: Operation not permitted (os error 1)
+PASS  the GitHub token is in the keychain and nowhere else: no piece in any app file, SQLite table, the export, the pull request, the log or the console
+PASS  Disconnect removes the token from the keychain: no entry for github
+PASS  the focus stays on the page around GitHub: send and disconnect
+PASS  nothing overflows sideways on a flashcard: 24 views from 960x640 to 1440x900
+PASS  every control is at least 44x44 on a flashcard: 24 views from 960x640 to 1440x900
+PASS  no control is outlined in border-subtle on a flashcard: 24 views from 960x640 to 1440x900
+PASS  points on the map keep 8px apart and show their whole text on a flashcard: 24 views from 960x640 to 1440x900
+PASS  rating buttons are 56px high and 8px apart on a flashcard: 24 views from 960x640 to 1440x900
+PASS  risk bars show 8 countable segments, a glyph and words on a flashcard: 24 views from 960x640 to 1440x900
+PASS  controls that cannot be used are dimmed on a flashcard: 24 views from 960x640 to 1440x900
+PASS  the Professor is drawn in whole pixels on bg-subtle without a border on a flashcard: 0 portraits
+PASS  Tab reaches every control and shows the focus ring on a flashcard: 66 stops in both themes
+PASS  screenshots have 1 pixel per CSS pixel on a flashcard: 16 files
+PASS  nothing overflows sideways while a set leaves the studio: 24 views from 960x640 to 1440x900
+PASS  every control is at least 44x44 while a set leaves the studio: 24 views from 960x640 to 1440x900
+PASS  no control is outlined in border-subtle while a set leaves the studio: 24 views from 960x640 to 1440x900
+PASS  points on the map keep 8px apart and show their whole text while a set leaves the studio: 24 views from 960x640 to 1440x900
+PASS  rating buttons are 56px high and 8px apart while a set leaves the studio: 24 views from 960x640 to 1440x900
+PASS  risk bars show 8 countable segments, a glyph and words while a set leaves the studio: 24 views from 960x640 to 1440x900
+PASS  controls that cannot be used are dimmed while a set leaves the studio: 24 views from 960x640 to 1440x900
+PASS  the Professor is drawn in whole pixels on bg-subtle without a border while a set leaves the studio: 0 portraits
+PASS  Tab reaches every control and shows the focus ring while a set leaves the studio: 135 stops in both themes
+PASS  screenshots have 1 pixel per CSS pixel while a set leaves the studio: 16 files
+PASS  studio with a mock GitHub: no console errors: []
+PASS  studio with a mock GitHub: app quits cleanly: exit 0
+PASS  studio with a mock GitHub: no Rust errors: ""
+PASS  every request about the pull request was meant for GitHub: 25 to the mock, none at the trap, 1 pull request
+PASS  the applied set and the rating of its flashcard survive a restart: flashcard:a02e4c5990fa94a1 is kept, flashcard:65c8a1c4f78caed6 comes next
+PASS  studio after a restart: no console errors: []
+PASS  studio after a restart: app quits cleanly: exit 0
+PASS  studio after a restart: no Rust errors: ""
+PASS  the file brings the set and its flashcards to a new install through the Data screen: 3 flashcards, the first in the review is "Kiedy składa się deklarację JPK_V7M?"
+PASS  set of a friend: no console errors: []
+PASS  set of a friend: app quits cleanly: exit 0
+PASS  set of a friend: no Rust errors: ""
+exit 0

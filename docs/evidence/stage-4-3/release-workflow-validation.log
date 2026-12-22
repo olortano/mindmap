@@ -1,0 +1,57 @@
+# .github/workflows/release.yml, 2026-12-22
+76fcb77bf24467f60f4a53e40c611419c7fb289e34be7edf7635e76dd14f13f0  .github/workflows/release.yml
+
+$ actionlint -shellcheck shellcheck .github/workflows/release.yml   # 1.7.12, shellcheck 0.12.0
+exit 0
+
+$ zizmor --no-config --persona auditor .github/workflows/release.yml
+ INFO zizmor: 🌈 zizmor v1.33.1
+ INFO audit: zizmor: 🌈 completed .github/workflows/release.yml
+No findings to report. Good job!
+exit 0
+
+$ ruby audit.rb .github/workflows/release.yml
+triggers: {"workflow_dispatch"=>nil, "push"=>{"tags"=>["v*"]}}
+workflow permissions: {"contents"=>"read"}
+job build: permissions=inherited (contents: read) if=always
+  OK  actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 = v7.0.1
+  OK  pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 = v6.1.1
+  OK  actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 = v7.0.2
+job checksums: permissions=inherited (contents: read) if=always
+  OK  actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 = v8.0.2
+  OK  actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 = v7.0.2
+job draft-release: permissions={"contents"=>"write"} if=github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+  OK  actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 = v8.0.2
+release commands: ["gh release create \"$TAG\" --draft --verify-tag --title \"MindMap $TAG\" --notes \"$NOTES\" installers/*"]
+secrets used: []
+PASS
+exit 0
+
+$ git diff --exit-code origin/main -- .github/workflows/ci.yml
+exit 0
+
+# audit.rb
+require 'yaml'
+w = YAML.load_file(ARGV[0]); bad = []
+text = File.read(ARGV[0])
+puts "triggers: #{w[true]}"
+puts "workflow permissions: #{w['permissions']}"
+bad << 'workflow permissions' unless w['permissions'] == { 'contents' => 'read' }
+w['jobs'].each do |name, job|
+  puts "job #{name}: permissions=#{job['permissions'] || 'inherited (contents: read)'} if=#{job['if'] || 'always'}"
+  bad << "#{name} permissions" unless job['permissions'] == (name == 'draft-release' ? { 'contents' => 'write' } : nil)
+  job['steps'].map { |s| s['uses'] }.compact.each do |u|
+    repo, sha = u.split('@')
+    tag = text[/#{Regexp.escape(u)} # (v\S+)/, 1]
+    live = `gh api repos/#{repo}/commits/#{tag} --jq .sha`.strip
+    ok = sha.match?(/\A\h{40}\z/) && live == sha
+    puts "  #{ok ? 'OK ' : 'BAD'} #{u} = #{tag}"
+    bad << u unless ok
+  end
+end
+bad << 'draft-release condition' unless w['jobs']['draft-release']['if'] == "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
+create = text.lines.grep(/gh release/); puts "release commands: #{create.map(&:strip)}"
+bad << 'release is not a draft' unless create.size == 1 && create[0].include?('--draft') && create[0].include?('--verify-tag')
+secrets = text.scan(/secrets\.\w+|APPLE_\w+|TAURI_SIGNING\w+|WINDOWS_CERT\w+/); puts "secrets used: #{secrets}"
+bad << 'secrets' unless secrets.empty?
+puts bad.empty? ? 'PASS' : "FAIL #{bad}"; exit bad.empty?
