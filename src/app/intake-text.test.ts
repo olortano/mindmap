@@ -20,6 +20,7 @@ import {
   distillFailureText,
   documentText,
   fieldText,
+  gateName,
   gateText,
   nameText,
   placeText,
@@ -146,6 +147,12 @@ it('describes a document and who receives its text', () => {
   expect(documentText({ name: 'notes.md', format: 'markdown', pages }, 'en')).toBe('notes.md');
   const custom = { provider: 'custom', model: 'm', baseUrl: 'https://ai.example.org/v1' } as const;
   expect(receiverText(custom, 'pl')).toBe('ai.example.org');
+});
+
+it('says that a set without exercises needs no trial of a formula', () => {
+  const gate = { gate: 2, status: 'not-required', problems: [] } as const;
+  expect(gateName(gate, 'pl')).toBe('Próba wzoru (opcjonalna) — N/A');
+  expect(gateName(gate, 'en')).toBe('Formula dry-run (optional) — N/A');
 });
 
 it('falls back to the other language for a name that is not translated yet', () => {

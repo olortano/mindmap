@@ -3,6 +3,7 @@ import { draftOf } from '../../testing/sample-intake-draft';
 import { appealReply, elasticityExercise, elasticityReply } from '../../testing/sample-study-set';
 import { decode } from '../decoding/decoder';
 import {
+  addExercise,
   changeExercise,
   changeFlashcard,
   changeParameter,
@@ -94,6 +95,26 @@ describe('the review of a draft', () => {
         place: { tab: 'exercises', itemId: EXERCISE, field: 'parameters[1].min' },
       },
     ]);
+  });
+
+  it('waits for a new exercise that nobody has written in yet', () => {
+    const content = addExercise(appeal.content, 'appeal', () => 'exercise-new');
+    expect(statuses(reviewIntake(changed(appeal, content)))).toEqual([
+      'incomplete',
+      'pending',
+      'passed',
+      'passed',
+    ]);
+  });
+
+  it.each([
+    ['a name with a space', { name: 'cena netto' }],
+    ['a step of zero', { step: 0 }],
+    ['half of a whole number', { min: 0.5 }],
+  ])('blocks a new exercise with %s', (_name, change) => {
+    const added = addExercise(appeal.content, 'appeal', () => 'exercise-new');
+    const content = changeParameter(added, 'exercise-new', 0, change);
+    expect(statuses(reviewIntake(changed(appeal, content)))[0]).toBe('blocked');
   });
 
   it('shows the numbers that break a formula', () => {

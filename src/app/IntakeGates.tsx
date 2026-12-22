@@ -77,7 +77,7 @@ function Gate({ locale, draft, gate, onOpenPlace }: GateProps) {
         <h3>
           <span aria-hidden="true">{glyph}</span> {gateName(gate, locale)}
         </h3>
-        <span className="gate-status">{translate(locale, text)}</span>
+        {text !== null && <span className="gate-status">{translate(locale, text)}</span>}
       </div>
       {summary !== null && <p>{summary}</p>}
       {draft !== null && problems.length > 0 && (

@@ -66,10 +66,11 @@ export function receiverText({ provider, baseUrl }: ProviderSettings, locale: Lo
 export const GATE_LOOKS = {
   pending: { glyph: '○', text: 'intake.status.pending' },
   passed: { glyph: '✓', text: 'intake.status.passed' },
-  'not-required': { glyph: '✓', text: 'intake.status.not-required' },
+  // The name of the gate says it.
+  'not-required': { glyph: '✓', text: null },
   incomplete: { glyph: '▲', text: 'intake.status.incomplete' },
   blocked: { glyph: '◆', text: 'intake.status.blocked' },
-} satisfies Record<IntakeGateStatus, { glyph: string; text: MessageKey }>;
+} satisfies Record<IntakeGateStatus, { glyph: string; text: MessageKey | null }>;
 
 export function gateName({ gate, status }: IntakeGate, locale: Locale): string {
   return translate(
