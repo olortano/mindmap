@@ -1,0 +1,178 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            bundles: dmg
+            installers: dmg/*_aarch64.dmg
+          - os: windows-2022
+            bundles: msi,nsis
+            installers: msi/*_x64_en-US.msi nsis/*_x64-setup.exe
+          - os: ubuntu-24.04
+            bundles: appimage,deb
+            installers: appimage/*_amd64.AppImage deb/*_amd64.deb
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      # SQLite migrations are checked by a hash of their text, so CRLF would change them.
+      - name: Keep LF line endings on Windows
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the tag matches the app version
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! jq -e '"v" + .version == env.TAG' src-tauri/tauri.conf.json; then
+            echo "::error::Tag $TAG does not match the version in src-tauri/tauri.conf.json."
+            exit 1
+          fi
+      - name: Install WebKitGTK and the bundling tools for Tauri
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf xdg-utils
+      - name: Install the Rust toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      - name: Build the installers
+        shell: bash
+        env:
+          BUNDLES: ${{ matrix.bundles }}
+          VITE_GITHUB_OAUTH_CLIENT_ID: ${{ vars.VITE_GITHUB_OAUTH_CLIENT_ID }}
+        run: pnpm tauri build --bundles "$BUNDLES"
+      - name: Collect exactly one installer of each kind
+        shell: bash
+        working-directory: src-tauri/target/release/bundle
+        env:
+          INSTALLERS: ${{ matrix.installers }}
+        run: |
+          mkdir installers
+          read -ra patterns <<< "$INSTALLERS"
+          for pattern in "${patterns[@]}"; do
+            if ! installer=$(compgen -G "$pattern"); then
+              echo "::error::No installer matches $pattern."
+              exit 1
+            fi
+            cp -v -- "$installer" installers/
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.os }}
+          path: src-tauri/target/release/bundle/installers/
+          if-no-files-found: error
+          overwrite: true
+
+  checksums:
+    name: Write SHA256SUMS.txt
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: installers
+      - name: Write and verify the checksums
+        working-directory: installers
+        env:
+          LC_ALL: C
+        run: |
+          sha256sum -- * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+          sha256sum --check --strict SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mindmap-installers
+          path: installers/
+          if-no-files-found: error
+          overwrite: true
+
+  draft-release:
+    name: Create the draft release
+    needs: checksums
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Creates the draft release and uploads its files.
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mindmap-installers
+          path: installers
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          NOTES: |
+            What is new: [CHANGELOG.md](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md)
+
+            ## Which file to download
+
+            | System | File |
+            | --- | --- |
+            | macOS on Apple silicon | `mindmap_…_aarch64.dmg` |
+            | Windows x64 | `mindmap_…_x64-setup.exe`, or `mindmap_…_x64_en-US.msi` |
+            | Linux x64 | `mindmap_…_amd64.AppImage` |
+            | Debian and Ubuntu x64 | `mindmap_…_amd64.deb` |
+
+            The Linux files are built on Ubuntu 24.04 and may not start on older systems.
+
+            ## Opening an unsigned app
+
+            These files are not signed with an Apple or Microsoft certificate, so the system warns you the first time. Download them only from this page.
+
+            **macOS (Gatekeeper)**
+
+            1. Drag mindmap to **Applications** and open it. macOS says that it could not verify the app. Select **Done**.
+            2. Open **System Settings → Privacy & Security**, scroll to **Security**, and select **Open Anyway** next to mindmap.
+
+            **Windows (SmartScreen)**
+
+            1. Run the installer. Windows shows "Windows protected your PC".
+            2. Select **More info**, then **Run anyway**.
+
+            **Linux**
+
+            - AppImage: `chmod +x mindmap_*_amd64.AppImage`, then run the file.
+            - Debian and Ubuntu: `sudo apt install ./mindmap_*_amd64.deb`
+
+            ## Checking the download
+
+            Put `SHA256SUMS.txt` next to the downloaded file and run:
+
+            - macOS: `shasum -a 256 --ignore-missing -c SHA256SUMS.txt`
+            - Linux: `sha256sum --ignore-missing -c SHA256SUMS.txt`
+            - Windows (PowerShell): `Get-FileHash .\mindmap_*`, then compare the result with the line in `SHA256SUMS.txt`
+        run: |
+          existing=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == env.TAG) | .html_url')
+          if [[ -n "$existing" ]]; then
+            echo "::error::A release for $TAG already exists and was not changed: $existing. To build it again, delete it first if it is still a draft."
+            exit 1
+          fi
+          gh release create "$TAG" --draft --verify-tag --title "MindMap $TAG" --notes "$NOTES" installers/*
