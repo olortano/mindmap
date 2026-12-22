@@ -1,12 +1,14 @@
 import type { CivilDate } from '../domain/calendar/civil-date';
 import type { Subject } from '../domain/knowledge/subject';
+import type { Duplicate } from '../domain/organizer/duplicates';
 import type { EntryDraft } from '../domain/organizer/entry';
 import type { Assessment } from '../domain/organizer/plan';
 import { RISK_SEGMENTS, type Risk, type RiskTier } from '../domain/organizer/risk';
 import { type Locale, type MessageKey, translate } from '../i18n/translate';
+import type { ImportRow } from './calendar-panel';
 import type { OrganizerMessage } from './organizer-state';
 import { type DayAgenda, highestRisk } from './organizer-view';
-import { capitalized, formatDay, formatDaysLeft, formatFullDay } from './when';
+import { capitalized, formatDay, formatDaysLeft, formatDayWithYear, formatFullDay } from './when';
 
 const SEPARATOR = ' · ';
 
@@ -127,7 +129,49 @@ export function messageText(
   locale: Locale,
 ): string {
   if (message.type === 'not-saved') return '';
+  if (message.type === 'imported') {
+    return translate(locale, 'import.added', { count: message.count });
+  }
   return translate(locale, `organizer.${message.type}`, {
     name: entryTitle(message.entry, subjects, locale),
   });
+}
+
+/** The date with its year, because the line of a file may mean another one. */
+export function rowWhen({ date, time }: Pick<EntryDraft, 'date' | 'time'>, locale: Locale): string {
+  const day = formatDayWithYear(locale, date);
+  return time === null ? day : `${day}${SEPARATOR}${time}`;
+}
+
+/** Names a row of the preview for a control in it. */
+export function rowName(
+  { draft, number }: ImportRow,
+  subjects: readonly Subject[],
+  locale: Locale,
+): string {
+  const name = `${entryTitle(draft, subjects, locale)}, ${rowWhen(draft, locale)}`;
+  return translate(locale, 'import.rowName', { name, line: number });
+}
+
+export function rowMeta({ draft, number }: ImportRow, locale: Locale): string {
+  return [translate(locale, 'import.line', { line: number }), weightText(draft, locale)].join(
+    SEPARATOR,
+  );
+}
+
+/** `rows` are the drafts that the duplicate was looked for among. */
+export function duplicateText(
+  { match, of }: Duplicate,
+  rows: readonly ImportRow[],
+  subjects: readonly Subject[],
+  locale: Locale,
+): string {
+  if (of.type === 'saved') {
+    const name = `${entryTitle(of.entry, subjects, locale)}, ${rowWhen(of.entry, locale)}`;
+    return translate(locale, `duplicate.saved.${match}`, { name });
+  }
+  const row = rows[of.index];
+  if (row === undefined) return '';
+  const name = `${entryTitle(row.draft, subjects, locale)}, ${rowWhen(row.draft, locale)}`;
+  return translate(locale, `duplicate.line.${match}`, { name, line: row.number });
 }

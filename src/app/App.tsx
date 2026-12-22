@@ -41,11 +41,11 @@ import {
   screenBehind,
   updateApp,
 } from './app-state';
-import { Calendar } from './Calendar';
-import { ChangeFailed } from './ChangeFailed';
+import { CalendarScreen } from './CalendarScreen';
 import type { ChatProps } from './Chat';
 import { ChatPanel } from './ChatPanel';
 import { CourseShell } from './CourseShell';
+import { receiverOf } from './calendar-text';
 import { cornerClearance, DEFAULT_CHAT_SIZE } from './chat-size';
 import { DataScreen } from './DataScreen';
 import { checkImport, exportData, type ImportState } from './data-transfer';
@@ -68,6 +68,8 @@ import { openSession, type Preference, readSavedData, saveLocale, saveTheme } fr
 import { type Shortcut, useShortcuts } from './shortcuts';
 import { useTheme } from './theme';
 import { currentThread, type ProfessorMood, professorMood } from './tutor-state';
+import { useCalendarPanel } from './use-calendar-panel';
+import { useDroppedFile } from './use-dropped-file';
 import { useIntake } from './use-intake';
 import { useTutor } from './use-tutor';
 import { formatFullDay, formatWhen, localDate, momentOf } from './when';
@@ -139,6 +141,11 @@ export function App() {
   useShortcuts(singleKeys, (shortcut) => state.status === 'ready' && runShortcut(state, shortcut));
   const tutor = useTutor(state, locale, dispatch);
   const intake = useIntake(state, dispatch);
+  const calendar = useCalendarPanel(state, now, dispatch, changeOrganizer);
+  useDroppedFile(state.status === 'ready', (file) => {
+    const receiver = receiverOf(file, screenName) === 'calendar' ? calendar : intake;
+    receiver.receiveDrop(file);
+  });
 
   const go = (section: Section) => dispatch({ type: 'go', section, now: Date.now() });
 
@@ -182,9 +189,9 @@ export function App() {
     return true;
   }
 
-  function changeOrganizer(change: EntryChange) {
+  async function changeOrganizer(change: EntryChange): Promise<void> {
     if (state.status !== 'ready') return;
-    saveOrganizerChange(state.session.database, change).then(
+    await saveOrganizerChange(state.session.database, change).then(
       () => dispatch({ type: 'organizer-changed', change }),
       (error: unknown) => {
         console.error('Saving a change in the organizer failed', error);
@@ -415,10 +422,12 @@ export function App() {
     switch (screen.name) {
       case 'calendar':
         return (
-          <>
-            <ChangeFailed locale={locale} message={organizer.message} onRetry={changeOrganizer} />
-            <Calendar {...shared} />
-          </>
+          <CalendarScreen
+            {...shared}
+            entries={data.organizer.entries}
+            controls={calendar}
+            onEscape={() => runShortcut(ready, { type: 'back' })}
+          />
         );
       case 'assessments':
         return <AssessmentsScreen {...shared} now={now} onAdd={addEntry} />;

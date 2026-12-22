@@ -12,10 +12,21 @@ import {
 } from '../domain/calendar/civil-date';
 import type { Subject } from '../domain/knowledge/subject';
 import { type Locale, translate } from '../i18n/translate';
+import type { EntryPanel } from './calendar-panel';
+import { EntryForm } from './EntryForm';
 import { Glyph } from './Glyph';
-import { CALENDAR_VIEWS, type OrganizerAction, type OrganizerState } from './organizer-state';
-import { dayLabel, entryTitle, reviewsText, riskGlyph, riskName } from './organizer-text';
-import { agendaOf, type DayAgenda, highestRisk, type OrganizerView } from './organizer-view';
+import { CALENDAR_VIEWS } from './organizer-state';
+import {
+  dayLabel,
+  entryTitle,
+  messageText,
+  reviewsText,
+  riskGlyph,
+  riskName,
+} from './organizer-text';
+import { agendaOf, type DayAgenda, highestRisk } from './organizer-view';
+import { TextRefused } from './TextRefused';
+import type { CalendarScreenProps } from './use-calendar-panel';
 import { formatDay, formatMonth, formatWeekday } from './when';
 
 /**
@@ -27,20 +38,22 @@ const gridCell = (isChosen: boolean) => ({ role: 'gridcell', 'aria-selected': is
 
 const REVIEWS_GLYPH = '↻';
 
-interface CalendarProps {
-  readonly locale: Locale;
-  readonly subjects: readonly Subject[];
-  readonly state: OrganizerState;
-  readonly view: OrganizerView;
-  readonly onAction: (action: OrganizerAction) => void;
+interface CalendarProps extends CalendarScreenProps {
+  readonly form: EntryPanel | null;
 }
 
-export function Calendar({ locale, subjects, state, view, onAction }: CalendarProps) {
+export function Calendar(props: CalendarProps) {
+  const { locale, subjects, state, view, controls, form, onAction } = props;
   const { today } = view;
+  const { message, refusal } = state;
   const chosen = state.day ?? today;
   const weeks = state.view === 'month' ? monthWeeksOf(chosen) : [weekOf(chosen)];
   const choose = (day: CivilDate) =>
     onAction({ type: 'choose-day', day: day === today ? null : day });
+  const openDay = (day: CivilDate) => {
+    choose(day);
+    controls.openEntry(day);
+  };
   const turn = (step: 1 | -1) =>
     choose(state.view === 'month' ? addMonths(chosen, step) : addDays(chosen, step * DAYS_IN_WEEK));
 
@@ -105,6 +118,14 @@ export function Calendar({ locale, subjects, state, view, onAction }: CalendarPr
             </button>
           ))}
         </fieldset>
+        <button
+          type="button"
+          className="primary"
+          data-action="add-assessment"
+          onClick={() => controls.openEntry(chosen)}
+        >
+          {translate(locale, 'calendar.add')}
+        </button>
       </div>
       <table
         {...GRID}
@@ -133,7 +154,7 @@ export function Calendar({ locale, subjects, state, view, onAction }: CalendarPr
                     isChosen={day === chosen}
                     isToday={day === today}
                     isOutside={state.view === 'month' && !isSameMonth(day, chosen)}
-                    onChoose={() => choose(day)}
+                    onOpen={() => openDay(day)}
                   />
                 </td>
               ))}
@@ -141,14 +162,35 @@ export function Calendar({ locale, subjects, state, view, onAction }: CalendarPr
           ))}
         </tbody>
       </table>
-      <Agenda
-        locale={locale}
-        subjects={subjects}
-        days={(state.view === 'month' ? [chosen] : weekOf(chosen)).map((day) =>
-          agendaOf(day, view),
+      <div className="calendar-side" data-has-form={form !== null}>
+        {(message?.type === 'added' || message?.type === 'imported') && (
+          <p className="calendar-message" data-message={message.type}>
+            ✓ {messageText(message, subjects, locale)}
+          </p>
         )}
-        today={today}
-      />
+        {form !== null && <EntryForm {...props} panel={form} />}
+        <Agenda
+          locale={locale}
+          subjects={subjects}
+          days={(state.view === 'month' ? [chosen] : weekOf(chosen)).map((day) =>
+            agendaOf(day, view),
+          )}
+          today={today}
+        />
+        <div className="text-drop">
+          <p>{translate(locale, 'import.zone')}</p>
+          <p className="hint">{translate(locale, 'import.zoneHint')}</p>
+          <button
+            type="button"
+            data-action="choose-text-file"
+            aria-disabled={controls.isReading}
+            onClick={controls.chooseFile}
+          >
+            {translate(locale, 'import.choose')}
+          </button>
+          <TextRefused locale={locale} refusal={refusal} />
+        </div>
+      </div>
     </section>
   );
 }
@@ -182,10 +224,10 @@ interface DayButtonProps {
   readonly isChosen: boolean;
   readonly isToday: boolean;
   readonly isOutside: boolean;
-  readonly onChoose: () => void;
+  readonly onOpen: () => void;
 }
 
-function DayButton({ label, agenda, isChosen, isToday, isOutside, onChoose }: DayButtonProps) {
+function DayButton({ label, agenda, isChosen, isToday, isOutside, onOpen }: DayButtonProps) {
   const { day, open, reviews } = agenda;
   const risk = highestRisk(open);
   return (
@@ -199,7 +241,7 @@ function DayButton({ label, agenda, isChosen, isToday, isOutside, onChoose }: Da
       tabIndex={isChosen ? 0 : -1}
       aria-label={label}
       aria-current={isToday ? 'date' : undefined}
-      onClick={onChoose}
+      onClick={onOpen}
     >
       {partsOf(day).day}
       <span className="day-marks">
