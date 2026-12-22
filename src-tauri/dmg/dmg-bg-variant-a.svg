@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="400" viewBox="0 0 660 400" role="img" aria-label="MindMap macOS installer background — Warm Slate Atelier">
+  <defs>
+    <!-- Deep Warm Slate backdrop glow -->
+    <radialGradient id="bgGlowA" cx="50%" cy="46%" r="68%" fx="50%" fy="42%">
+      <stop offset="0%" stop-color="#22323A" stop-opacity="0.72"/>
+      <stop offset="48%" stop-color="#1B2327" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#181715" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle warm-amber whisper at center arrow -->
+    <radialGradient id="amberWhisperA" cx="50%" cy="49%" r="22%">
+      <stop offset="0%" stop-color="#D9893B" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#D9893B" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Drop well subtle surface gradient -->
+    <linearGradient id="wellFillA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#242E33" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#1B2124" stop-opacity="0.86"/>
+    </linearGradient>
+
+    <!-- Drop well refined slate-stone border -->
+    <linearGradient id="wellBorderA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#647D89" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#536770" stop-opacity="0.92"/>
+    </linearGradient>
+
+    <!-- Delicate 16px vector dot grid -->
+    <pattern id="dotGridA" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="0.85" fill="#C4BDB1" fill-opacity="0.09"/>
+    </pattern>
+
+    <!-- Soft radial mask so dot grid fades cleanly toward window edges -->
+    <radialGradient id="gridFadeGradA" cx="50%" cy="50%" r="54%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="70%" stop-color="#FFFFFF" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="gridFadeMaskA">
+      <rect width="660" height="400" fill="url(#gridFadeGradA)"/>
+    </mask>
+  </defs>
+
+  <!-- Base Warm Paper Dark canvas -->
+  <rect width="660" height="400" fill="#181715"/>
+  <rect width="660" height="400" fill="url(#bgGlowA)"/>
+  <rect width="660" height="400" fill="url(#amberWhisperA)"/>
+
+  <!-- Vector dot-grid texture -->
+  <rect width="660" height="400" fill="url(#dotGridA)" mask="url(#gridFadeMaskA)"/>
+
+  <!-- Top Header -->
+  <g text-anchor="middle">
+    <text x="330" y="56" font-family="'IBM Plex Serif', Georgia, 'Times New Roman', serif" font-size="26" font-weight="600" letter-spacing="-0.3" fill="#F5F1EA">MindMap</text>
+    <text x="330" y="80" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="400" letter-spacing="0.25" fill="#C4BDB1">macOS Installer · v1.0</text>
+  </g>
+
+  <!-- Left Drop Well (aligned to appPosition x:180, y:196) -->
+  <g id="well-left">
+    <rect x="102" y="128" width="156" height="168" rx="20" ry="20" fill="url(#wellFillA)" stroke="url(#wellBorderA)" stroke-width="1.5"/>
+    <!-- Subtle inner top sheen -->
+    <path d="M 122 129.5 L 238 129.5" stroke="#F5F1EA" stroke-opacity="0.10" stroke-width="1" stroke-linecap="round"/>
+  </g>
+
+  <!-- Right Drop Well (aligned to applicationFolderPosition x:480, y:196) -->
+  <g id="well-right">
+    <rect x="402" y="128" width="156" height="168" rx="20" ry="20" fill="url(#wellFillA)" stroke="url(#wellBorderA)" stroke-width="1.5"/>
+    <!-- Subtle inner top sheen -->
+    <path d="M 422 129.5 L 538 129.5" stroke="#F5F1EA" stroke-opacity="0.10" stroke-width="1" stroke-linecap="round"/>
+  </g>
+
+  <!-- Center Warm-Amber Directional Arrow (x:282..378, optically aligned to icon center y:196) -->
+  <g id="directional-arrow">
+    <circle cx="292" cy="196" r="2.75" fill="#D9893B"/>
+    <line x1="295" y1="196" x2="365" y2="196" stroke="#D9893B" stroke-width="2.25" stroke-linecap="round"/>
+    <polyline points="356,187 366,196 356,205" fill="none" stroke="#D9893B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="330" y="226" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" letter-spacing="0.15" fill="#C4BDB1">Drag to Applications</text>
+  </g>
+
+  <!-- Quiet Bottom Footer -->
+  <g id="footer">
+    <line x1="256" y1="336" x2="404" y2="336" stroke="#57524A" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="330" y="360" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="400" letter-spacing="0.2" fill="#A69F93">Offline-first study workspace</text>
+  </g>
+</svg>

@@ -1,0 +1,229 @@
+# macOS installer built and packaged without Finder or AppleScript
+# commit 292222c, macOS 27.2.1, arm64, 2026-12-22. The .dmg is not committed.
+
+$ pnpm tauri build --bundles app
+$ tauri build --bundles app
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `pnpm build:web`
+$ vite build
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 326 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                     0.39 kB │ gzip:   0.26 kB
+dist/assets/ibm-plex-mono-latin-ext-400-normal-C-AVHoYA.woff       11.75 kB
+dist/assets/ibm-plex-mono-latin-ext-600-normal-JWvFwMhV.woff       11.81 kB
+dist/assets/ibm-plex-mono-latin-400-normal-VQZwGNOI.woff           13.11 kB
+dist/assets/ibm-plex-mono-latin-600-normal-hF_k_r_K.woff           13.17 kB
+dist/assets/ibm-plex-mono-latin-ext-400-normal-BAy4Vx0-.woff2      13.35 kB
+dist/assets/ibm-plex-mono-latin-ext-600-normal-Zgpisk-P.woff2      14.32 kB
+dist/assets/ibm-plex-sans-latin-ext-400-normal-RBey6euL.woff       14.36 kB
+dist/assets/ibm-plex-mono-latin-400-normal-B6RhGwqP.woff2          14.64 kB
+dist/assets/ibm-plex-sans-latin-ext-500-normal-D0aIdm-b.woff       14.73 kB
+dist/assets/ibm-plex-sans-latin-ext-600-normal-DIrixKbi.woff       14.77 kB
+dist/assets/ibm-plex-mono-latin-600-normal-BIgdCK9e.woff2          15.58 kB
+dist/assets/ibm-plex-sans-latin-ext-400-normal-C5H60-Va.woff2      15.98 kB
+dist/assets/ibm-plex-sans-latin-ext-600-normal-DOrvGEcy.woff2      16.44 kB
+dist/assets/ibm-plex-sans-latin-ext-500-normal-DakdToA3.woff2      16.45 kB
+dist/assets/source-serif-4-latin-ext-400-normal-B5LksYz5.woff2     17.84 kB
+dist/assets/source-serif-4-latin-ext-600-normal-pa-C5Dkf.woff2     18.33 kB
+dist/assets/source-serif-4-latin-ext-700-normal-D0Q30MFM.woff2     18.46 kB
+dist/assets/source-serif-4-latin-400-normal-DJ5YJwmz.woff2         20.08 kB
+dist/assets/source-serif-4-latin-600-normal-DouSKlru.woff2         21.53 kB
+dist/assets/source-serif-4-latin-700-normal-CGGdTIBe.woff2         21.71 kB
+dist/assets/source-serif-4-latin-ext-400-normal-DKmgyNre.woff      21.96 kB
+dist/assets/ibm-plex-sans-latin-400-normal-CYLoc0-x.woff           22.10 kB
+dist/assets/source-serif-4-latin-ext-600-normal-B2fExS53.woff      22.56 kB
+dist/assets/ibm-plex-sans-latin-400-normal-CDDApCn2.woff2          22.58 kB
+dist/assets/source-serif-4-latin-ext-700-normal-PGcHY9mz.woff      22.62 kB
+dist/assets/ibm-plex-sans-latin-600-normal-Cu4Hd6ag.woff           23.87 kB
+dist/assets/ibm-plex-sans-latin-500-normal-BgVn5rGT.woff           23.91 kB
+dist/assets/source-serif-4-latin-400-normal-C1O10bxN.woff          24.11 kB
+dist/assets/ibm-plex-sans-latin-500-normal-6ng42L7E.woff2          24.18 kB
+dist/assets/ibm-plex-sans-latin-600-normal-CuJfVYMP.woff2          24.25 kB
+dist/assets/source-serif-4-latin-600-normal-DeJomR3S.woff          25.71 kB
+dist/assets/source-serif-4-latin-700-normal-C30JPKlG.woff          25.80 kB
+dist/assets/index-D66L0Gd6.css                                     49.89 kB │ gzip:   8.20 kB
+dist/assets/index-BH9TzM9k.js                                     743.82 kB │ gzip: 240.07 kB
+dist/assets/elk.bundled-DAfv3Qcs.js                             1,452.65 kB │ gzip: 450.66 kB
+
+✓ built in 511ms
+   Compiling mindmap v1.0.0 (~/Projects/mindmap-dmg-installer/src-tauri)
+    Finished `release` profile [optimized] target(s) in 26.90s
+       Built application at: ~/Projects/mindmap-dmg-installer/src-tauri/target/release/mindmap
+    Bundling mindmap.app (~/Projects/mindmap-dmg-installer/src-tauri/target/release/bundle/macos/mindmap.app)
+     Signing with identity "-"
+Signing with identity "-"
+Signing ~/Projects/mindmap-dmg-installer/src-tauri/target/release/bundle/macos/mindmap.app/Contents/MacOS/mindmap
+~/Projects/mindmap-dmg-installer/src-tauri/target/release/bundle/macos/mindmap.app/Contents/MacOS/mindmap: replacing existing signature
+Signing with identity "-"
+Signing ~/Projects/mindmap-dmg-installer/src-tauri/target/release/bundle/macos/mindmap.app
+~/Projects/mindmap-dmg-installer/src-tauri/target/release/bundle/macos/mindmap.app: replacing existing signature
+        Warn skipping app notarization, no APPLE_ID & APPLE_PASSWORD & APPLE_TEAM_ID or APPLE_API_KEY & APPLE_API_ISSUER & APPLE_API_KEY_PATH environment variables found
+    Finished 1 bundle at:
+        ~/Projects/mindmap-dmg-installer/src-tauri/target/release/bundle/macos/mindmap.app (24.32 MiB)
+
+exit 0
+
+$ uvx --from dmgbuild==2.0.0 --with ds_store==1.3.4 --with mac_alias==2.2.4 dmgbuild -s src-tauri/dmg/settings.py mindmap <scratch>/dist-dmg/mindmap_1.0.0_aarch64.dmg
+exit 0
+
+$ hdiutil verify <scratch>/dist-dmg/mindmap_1.0.0_aarch64.dmg
+Checksumming Whole_Disk…
+                          Whole_Disk: verified CRC32 $4B2D641C
+verified CRC32 $4854277F
+hdiutil: verify: checksum of "<scratch>/dist-dmg/mindmap_1.0.0_aarch64.dmg" is VALID
+exit 0
+
+$ shasum -a 256 <scratch>/dist-dmg/mindmap_1.0.0_aarch64.dmg
+b65c158a95856029c8066a54d8b7bb2857a72ad6c65ca51ffdf86e1eec500c2b  <scratch>/dist-dmg/mindmap_1.0.0_aarch64.dmg
+exit 0
+
+$ stat -f %z bytes <scratch>/dist-dmg/mindmap_1.0.0_aarch64.dmg
+9764352 bytes
+exit 0
+
+$ du -sh src-tauri/target/release/bundle/macos/mindmap.app
+ 24M	src-tauri/target/release/bundle/macos/mindmap.app
+exit 0
+
+# Background format. AppKit draws each file at 660x400 points on a 2x bitmap and compares it with the 2x PNG.
+
+$ tiffutil -info src-tauri/dmg/dmg-background.tiff
+Directory at 0x2095e
+  Image Width: 660 Image Length: 400
+  Resolution: 72, 72
+  Resolution Unit: pixels/inch
+  Bits/Sample: 8
+  Sample Format: unsigned integer
+  Compression Scheme: Lempel-Ziv & Welch encoding
+  Photometric Interpretation: RGB color
+  FillOrder: msb-to-lsb
+  Predictor: horizontal differencing
+  Software: "tiffutil v350"
+  Image Description: "dmg-bg-variant-a-1x.png"
+  Orientation: row 0 top, col 0 lhs
+  Samples/Pixel: 3
+  Rows/Strip: 66
+  Number of Strips: 7
+  Planar Configuration: Not planar
+  Profile Name: sRGB IEC61966-2.1
+Directory at 0x9514e
+  Image Width: 1320 Image Length: 800
+  Resolution: 72, 72
+  Resolution Unit: pixels/inch
+  Bits/Sample: 8
+  Sample Format: unsigned integer
+  Compression Scheme: Lempel-Ziv & Welch encoding
+  Photometric Interpretation: RGB color
+  FillOrder: msb-to-lsb
+  Predictor: horizontal differencing
+  Software: "tiffutil v350"
+  Image Description: "dmg-bg-variant-a-2x.png"
+  Orientation: row 0 top, col 0 lhs
+  Samples/Pixel: 3
+  Rows/Strip: 33
+  Number of Strips: 25
+  Planar Configuration: Not planar
+  Profile Name: sRGB IEC61966-2.1
+exit 0
+
+$ swift <scratch>/bg/size.swift src-tauri/dmg/dmg-background.tiff /tmp/mindmap-dmg-assets/dmg-bg-variant-a-1x.png /tmp/mindmap-dmg-assets/dmg-bg-variant-a-2x.png
+dmg-background.tiff logical (660.0, 400.0) reps ["660x400px@660x400pt", "1320x800px@1320x800pt"]
+dmg-bg-variant-a-1x.png logical (660.0, 400.0) reps ["660x400px@660x400pt"]
+dmg-bg-variant-a-2x.png logical (1320.0, 800.0) reps ["1320x800px@1320x800pt"]
+exit 0
+
+$ swift <scratch>/bg/draw.swift /tmp/mindmap-dmg-assets/dmg-bg-variant-a-2x.png src-tauri/dmg/dmg-background.tiff /tmp/mindmap-dmg-assets/dmg-bg-variant-a-1x.png
+dmg-background.tiff logical (660.0, 400.0) mean abs diff vs 2x at Retina scale: 0.0
+dmg-bg-variant-a-1x.png logical (660.0, 400.0) mean abs diff vs 2x at Retina scale: 0.7445485321969697
+exit 0
+# Winner: the TIFF. It is 660x400 points and keeps the 2x pixels. The 2x PNG is 1320x800 points, so it would be clipped. The 1x PNG loses detail.
+
+# Read-only mount
+
+$ hdiutil attach <scratch>/dist-dmg/mindmap_1.0.0_aarch64.dmg -readonly -nobrowse -noautoopen -mountpoint <scratch>/mnt
+expected CRC32 $4854277F
+hdiutil: WARNING: 'hdiutil attach -readonly -nobrowse -mountpoint ...' is deprecated. Please use 'diskutil image attach --readOnly --mountOptions nobrowse --mountPoint ...' instead.
+/dev/disk4          	                               	<scratch>/mnt
+exit 0
+
+$ ls -la <scratch>/mnt
+total 1376
+drwxr-xr-x@  7 jakubzaczek  staff     306 22 Dec 20:31 .
+drwx------@ 20 jakubzaczek  wheel     640 22 Dec 20:28 ..
+-rw-r--r--@  1 jakubzaczek  staff  614294 22 Dec 20:31 .background.tiff
+-rw-r--r--@  1 jakubzaczek  staff   16388 22 Dec 20:31 .DS_Store
+-rw-r--r--@  1 jakubzaczek  staff   64819 22 Dec 20:31 .VolumeIcon.icns
+lrwxr-xr-x@  1 jakubzaczek  staff      13 22 Dec 20:31 Applications -> /Applications
+drwxr-xr-x@  3 jakubzaczek  staff     102 22 Dec 20:31 mindmap.app
+exit 0
+
+$ <scratch>/venv/bin/python <scratch>/verify_dmg.py <scratch>/mnt src-tauri/dmg/dmg-background.tiff
+entries: ['.DS_Store', '.VolumeIcon.icns', '.background.tiff', 'Applications', 'mindmap.app']
+ok   Applications ->: /Applications
+ok   app executable present: True
+ok   WindowBounds: {{200, 120}, {660, 400}}
+ok   ShowToolbar: False
+ok   ShowStatusBar: False
+ok   ShowSidebar: False
+ok   ShowPathbar: False
+ok   ShowTabView: False
+ok   default view: (b'type', b'icnv')
+ok   icon size: 128.0
+ok   mindmap.app position: (180, 196)
+ok   Applications position: (480, 196)
+ok   backgroundType (2 = picture): 2
+alias: mindmap /.background.tiff cnid 19
+ok   alias volume: mindmap
+ok   alias cnid is the background file: 19
+ok   background equals the committed file: True
+ok   background is hidden (dot file): True
+exit 0
+
+$ codesign --verify --deep --strict --verbose=2 <scratch>/mnt/mindmap.app
+<scratch>/mnt/mindmap.app: valid on disk
+<scratch>/mnt/mindmap.app: satisfies its Designated Requirement
+exit 0
+
+$ hdiutil detach <scratch>/mnt
+hdiutil: WARNING: 'hdiutil detach ...' is deprecated. Please use 'diskutil eject ...' instead.
+"disk4" ejected.
+exit 0
+
+$ test ! -e <scratch>/mnt/mindmap.app
+exit 0
+
+# verify_dmg.py
+"""Reads a mounted DMG: files, background bytes, and the .DS_Store window layout."""
+import os, sys
+from ds_store import DSStore
+from mac_alias import Alias
+mnt, bg = sys.argv[1:3]
+fail = []
+def check(label, got, want):
+    print(f"{'ok  ' if got == want else 'FAIL'} {label}: {got}")
+    if got != want: fail.append(label)
+print("entries:", sorted(os.listdir(mnt)))
+check("Applications ->", os.readlink(f"{mnt}/Applications"), "/Applications")
+check("app executable present", os.path.isfile(f"{mnt}/mindmap.app/Contents/MacOS/mindmap"), True)
+with DSStore.open(f"{mnt}/.DS_Store", "r") as d:
+    bwsp, icvp = d["."]["bwsp"], d["."]["icvp"]
+    check("WindowBounds", bwsp["WindowBounds"], "{{200, 120}, {660, 400}}")
+    for k in ("ShowToolbar", "ShowStatusBar", "ShowSidebar", "ShowPathbar", "ShowTabView"): check(k, bool(bwsp[k]), False)
+    check("default view", d["."]["icvl"], (b"type", b"icnv"))
+    check("icon size", icvp["iconSize"], 128.0)
+    check("mindmap.app position", d["mindmap.app"]["Iloc"][:2], (180, 196))
+    check("Applications position", d["Applications"]["Iloc"][:2], (480, 196))
+    check("backgroundType (2 = picture)", icvp["backgroundType"], 2)
+    a = Alias.from_bytes(icvp["backgroundImageAlias"])
+    print("alias:", a.volume.name, a.target.posix_path, "cnid", a.target.cnid)
+    p = f"{mnt}/{os.path.basename(a.target.filename if isinstance(a.target.filename, str) else a.target.filename.decode())}"
+    check("alias volume", a.volume.name if isinstance(a.volume.name, str) else a.volume.name.decode(), "mindmap")
+    check("alias cnid is the background file", a.target.cnid, os.stat(p).st_ino)
+    check("background equals the committed file", open(p, "rb").read() == open(bg, "rb").read(), True)
+    check("background is hidden (dot file)", os.path.basename(p).startswith("."), True)
+sys.exit(bool(fail))
+
+# NOT verified: the window as Finder draws it. macOS refused Apple events to Finder (-1743), so the layout was read from .DS_Store.
