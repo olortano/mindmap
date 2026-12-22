@@ -1,5 +1,6 @@
-//! Writes a file only where the user pointed the native save dialog. The webview sends a name and
-//! text, never a path, and holds no dialog or file permission of its own.
+//! Writes a file only where the user pointed the native save dialog, and reads the text of a
+//! document only from the file the user picked in the native open dialog. The webview never sends or
+//! receives a path or the bytes of a file, and holds no dialog or file permission of its own.
 
 use std::{fs, io, path::PathBuf};
 
@@ -8,9 +9,11 @@ use tauri::{
     plugin::{Builder, TauriPlugin},
 };
 
+use crate::documents::{self, Document, Failure};
+
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("files")
-        .invoke_handler(tauri::generate_handler![save_text_file])
+        .invoke_handler(tauri::generate_handler![save_text_file, extract_document])
         .build()
 }
 
@@ -49,6 +52,35 @@ fn choose_path<R: Runtime>(
 #[cfg(all(feature = "verify", target_os = "macos"))]
 fn choose_path<R: Runtime>(_: &AppHandle<R>, _: String) -> Result<Option<PathBuf>, String> {
     Ok(crate::verify::chosen_save_path())
+}
+
+/// Resolves to `None` when the user cancels. Off the main thread for the same reason as above.
+#[tauri::command]
+async fn extract_document<R: Runtime>(app: AppHandle<R>) -> Result<Option<Document>, Failure> {
+    tauri::async_runtime::spawn_blocking(move || {
+        choose_document(&app)?
+            .map(|path| documents::read(&path))
+            .transpose()
+    })
+    .await
+    .map_err(|_| Failure::Unreadable)?
+}
+
+#[cfg(not(all(feature = "verify", target_os = "macos")))]
+fn choose_document<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, Failure> {
+    use tauri_plugin_dialog::DialogExt;
+
+    app.dialog()
+        .file()
+        .add_filter("PDF, PPTX, MD, TXT", &["pdf", "pptx", "md", "txt"])
+        .blocking_pick_file()
+        .map(|path| path.into_path().map_err(|_| Failure::Unreadable))
+        .transpose()
+}
+
+#[cfg(all(feature = "verify", target_os = "macos"))]
+fn choose_document<R: Runtime>(_: &AppHandle<R>) -> Result<Option<PathBuf>, Failure> {
+    Ok(crate::verify::chosen_document_path())
 }
 
 fn write(path: Option<PathBuf>, content: &str) -> io::Result<bool> {

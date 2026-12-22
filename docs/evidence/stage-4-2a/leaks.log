@@ -1,0 +1,133 @@
+
+ RUN  v5.1.2 ~/Projects/mindmap-stage-4-2a
+
+ ✓ src/testing/study-set-leak.test.ts > would notice a key, a token, a name or a file 3ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of openai > leave nothing private behind from pdf 84ms
+ ✓ src/testing/api-key-leak.test.ts > sees a key inside an object or the cause of an error on the console 5ms
+ ✓ src/testing/api-key-leak.test.ts > finds any piece of a key or a token 2ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with openai > leaves no piece of the key in SQLite, logs, results or the export 48ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with xai > leaves no piece of the key in SQLite, logs, results or the export 19ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with anthropic > leaves no piece of the key in SQLite, logs, results or the export 16ms
+ ✓ src/testing/github-token-leak.test.ts > stays in the keychain from sign-in to sign-out, whatever the student pastes 160ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of openai > leave nothing private behind from pptx 23ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of openai > leave nothing private behind from markdown 25ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of openai > leave nothing private behind from text 23ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of openai > leave nothing private behind from transcript 21ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of anthropic > leave nothing private behind from pdf 18ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with gemini > leaves no piece of the key in SQLite, logs, results or the export 19ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with openrouter > leaves no piece of the key in SQLite, logs, results or the export 18ms
+ ✓ src/testing/api-key-leak.test.ts > a conversation with custom > leaves no piece of the key in SQLite, logs, results or the export 17ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > cannot bring a key of openai into SQLite through a text 15ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > cannot bring a key of xai into SQLite through a text 10ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > cannot bring a key of anthropic into SQLite through a text 14ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > cannot bring a key of gemini into SQLite through a text 10ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > cannot bring a key of openrouter into SQLite through a text 12ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of anthropic > leave nothing private behind from pptx 21ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of anthropic > leave nothing private behind from markdown 17ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of anthropic > leave nothing private behind from text 17ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of anthropic > leave nothing private behind from transcript 20ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of custom > leave nothing private behind from pdf 15ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of custom > leave nothing private behind from pptx 15ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of custom > leave nothing private behind from markdown 18ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of custom > leave nothing private behind from text 17ms
+ ✓ src/testing/study-set-leak.test.ts > course material and a key of custom > leave nothing private behind from transcript 16ms
+ ✓ src/testing/study-set-leak.test.ts > a secret in a study set of somebody else does not come into SQLite 4ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > is refused with a key in a field of its own, and the report does not repeat it 12ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > is refused with a key in the model name, and the report does not repeat it 14ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > is refused with a key in the path of the address, and the report does not repeat it 13ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > is refused with a key in the query of the address, and the report does not repeat it 9ms
+ ✓ src/testing/api-key-leak.test.ts > a file from somebody else > is refused with a key in the password of the address, and the report does not repeat it 10ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind topic > is redacted or refused in every field when saved 79ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind topic > is redacted or refused in every field when imported 76ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind term > is redacted or refused in every field when saved 51ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind term > is redacted or refused in every field when imported 54ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind exercise > is redacted or refused in every field when saved 185ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > of the kind exercise > is redacted or refused in every field when imported 172ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > cannot come into SQLite from a file of somebody else 18ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > in a draft makes a file refused, and the report does not repeat it 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > in its content makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > in the name of a field makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openai > in its subject makes a file refused, and the report does not repeat it 4ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind topic > is redacted or refused in every field when saved 107ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind topic > is redacted or refused in every field when imported 189ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind term > is redacted or refused in every field when saved 77ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind term > is redacted or refused in every field when imported 85ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind exercise > is redacted or refused in every field when saved 227ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > of the kind exercise > is redacted or refused in every field when imported 299ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > cannot come into SQLite from a file of somebody else 13ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > in a draft makes a file refused, and the report does not repeat it 7ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > in its content makes a file refused, and the report does not repeat it 17ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > in the name of a field makes a file refused, and the report does not repeat it 5ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: xai > in its subject makes a file refused, and the report does not repeat it 6ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind topic > is redacted or refused in every field when saved 129ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind topic > is redacted or refused in every field when imported 92ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind term > is redacted or refused in every field when saved 73ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind term > is redacted or refused in every field when imported 73ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind exercise > is redacted or refused in every field when saved 220ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > of the kind exercise > is redacted or refused in every field when imported 195ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > cannot come into SQLite from a file of somebody else 8ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > in a draft makes a file refused, and the report does not repeat it 4ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > in its content makes a file refused, and the report does not repeat it 4ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > in the name of a field makes a file refused, and the report does not repeat it 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: anthropic > in its subject makes a file refused, and the report does not repeat it 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind topic > is redacted or refused in every field when saved 108ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind topic > is redacted or refused in every field when imported 126ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind term > is redacted or refused in every field when saved 65ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind term > is redacted or refused in every field when imported 87ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind exercise > is redacted or refused in every field when saved 230ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > of the kind exercise > is redacted or refused in every field when imported 177ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > cannot come into SQLite from a file of somebody else 6ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > in a draft makes a file refused, and the report does not repeat it 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > in its content makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > in the name of a field makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gemini > in its subject makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind topic > is redacted or refused in every field when saved 103ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind topic > is redacted or refused in every field when imported 97ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind term > is redacted or refused in every field when saved 61ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind term > is redacted or refused in every field when imported 64ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind exercise > is redacted or refused in every field when saved 172ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > of the kind exercise > is redacted or refused in every field when imported 142ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > cannot come into SQLite from a file of somebody else 7ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > in a draft makes a file refused, and the report does not repeat it 4ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > in its content makes a file refused, and the report does not repeat it 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > in the name of a field makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: openrouter > in its subject makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind topic > is redacted or refused in every field when saved 131ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind topic > is redacted or refused in every field when imported 96ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind term > is redacted or refused in every field when saved 58ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind term > is redacted or refused in every field when imported 60ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind exercise > is redacted or refused in every field when saved 150ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > of the kind exercise > is redacted or refused in every field when imported 148ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > cannot come into SQLite from a file of somebody else 7ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > in a draft makes a file refused, and the report does not repeat it 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > in its content makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > in the name of a field makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: gho > in its subject makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind topic > is redacted or refused in every field when saved 95ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind topic > is redacted or refused in every field when imported 106ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind term > is redacted or refused in every field when saved 64ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind term > is redacted or refused in every field when imported 84ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind exercise > is redacted or refused in every field when saved 243ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > of the kind exercise > is redacted or refused in every field when imported 142ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > cannot come into SQLite from a file of somebody else 6ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > in a draft makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > in its content makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > in the name of a field makes a file refused, and the report does not repeat it 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: ghp > in its subject makes a file refused, and the report does not repeat it 3ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind topic > is redacted or refused in every field when saved 105ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind topic > is redacted or refused in every field when imported 85ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind term > is redacted or refused in every field when saved 59ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind term > is redacted or refused in every field when imported 52ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind exercise > is redacted or refused in every field when saved 119ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > of the kind exercise > is redacted or refused in every field when imported 127ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > cannot come into SQLite from a file of somebody else 6ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > in a draft makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > in its content makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > in the name of a field makes a file refused, and the report does not repeat it 2ms
+ ✓ src/testing/api-key-leak.test.ts > a secret in a draft for the knowledge base: github_pat > in its subject makes a file refused, and the report does not repeat it 4ms
+
+ Test Files  3 passed (3)
+      Tests  124 passed (124)
+   Start at  00:33:59
+   Duration  6.54s (tests 91%, import 5%, transform 4%)
+

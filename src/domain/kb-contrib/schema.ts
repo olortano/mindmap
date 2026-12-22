@@ -10,15 +10,15 @@ z.config({ jitless: true });
 // translates.
 const code = (value: SchemaCode) => value;
 
-const schemaVersion = z.literal(KB_SCHEMA_VERSION, code('unsupported-version'));
-const slug = z
+export const schemaVersion = z.literal(KB_SCHEMA_VERSION, code('unsupported-version'));
+export const slug = z
   .string()
   .max(64, code('too-long'))
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, code('bad-id'));
 const text = z.string().regex(/\S/, code('blank'));
-const localized = z.strictObject({ pl: text, en: text });
+export const localized = z.strictObject({ pl: text, en: text });
 
-const sourceRef = z.strictObject({
+export const sourceRef = z.strictObject({
   type: z.enum(['own-words', 'textbook-citation', 'public-spec'], code('unknown-option')),
   note: z
     .string()

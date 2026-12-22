@@ -104,6 +104,10 @@ const FUNCTIONS: ReadonlyMap<string, MathFunction> = new Map([
   binary('max', Math.max),
 ]);
 
+export const FUNCTION_NAMES: readonly FunctionName[] = [...FUNCTIONS.values()].map(
+  ({ name }) => name,
+);
+
 const CONSTANTS: ReadonlyMap<string, number> = new Map([
   ['pi', Math.PI],
   ['e', Math.E],

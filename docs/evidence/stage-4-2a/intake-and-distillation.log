@@ -1,0 +1,292 @@
+
+ RUN  v5.1.2 ~/Projects/mindmap-stage-4-2a
+
+ ✓ src/files/extract-document.test.ts > asks the extractor for a document without naming a path 2ms
+ ✓ src/files/extract-document.test.ts > passes on the reason of a refusal 1ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "E = (ΔQ / Q) / (ΔP / P)" 6ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "x=2" 2ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "Σ xᵢ" 4ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "√2" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "3 × 4" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "2 + 2" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "$\\frac{a}{b}$" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "Wzór na medianę" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "Podstaw do wzoru" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "Oblicz średnią" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "Suma równa się sto" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "Równania różniczkowe" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "The formula for the mean" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "Calculate the mean" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds a calculation in "Wzór: E = (ΔQ / Q) / (ΔP / P)\nPopyt jest elastyczny, gdy |E| > 1." 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds none in "Odwołanie od decyzji\nPostępowanie administracyjne" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds none in "Termin na odwołanie\nStrona ma 14 dni od doręczenia decyzji.\nOrgan\tSkutek\nwyższego stopnia\tuchyla albo utrzymuje decyzję\nWyjątek: decyzja ostateczna nie podlega odwołaniu." 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds none in "# Odwołanie\n\n- termin: **14 dni**\n- wnosi strona" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds none in "Zażółć gęślą jaźń.\nKworum to połowa członków." 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds none in "Ustawa z 14 czerwca 1960 r., art. 127 § 1, Dz.U. 2024 poz. 572" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds none in "Nagłówek\n=======\n\nStrona -> organ => sąd" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds none in "Większość 2/3 głosów, kworum 50%" 0ms
+ ✓ src/domain/kb-intake/calculation.test.ts > finds none in "Wzorowy uczeń i wzorzec projektowy" 0ms
+ ✓ src/domain/kb-intake/prompt.test.ts > does not mention exercises for material without a calculation 2ms
+ ✓ src/domain/kb-intake/prompt.test.ts > shows a shape that the reader of replies accepts 2ms
+ ✓ src/domain/kb-intake/prompt.test.ts > says which functions a formula may use 0ms
+ ✓ src/domain/kb-intake/prompt.test.ts > keeps the material from closing its own frame 0ms
+ ✓ src/domain/kb-intake/prompt.test.ts > what earlier chunks gave > is listed with ids, parents and terms 0ms
+ ✓ src/domain/kb-intake/prompt.test.ts > what earlier chunks gave > takes a limited part of the prompt, the main topics and the latest ones first 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > is read alone 3ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > is read in a Markdown fence 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > is read after a greeting 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > is read after thoughts with braces 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > is read with commas before brackets 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > keeps a comma before a bracket inside a text 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > that is no single object is reported once: 0 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > that is no single object is reported once: 1 1ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > that is no single object is reported once: 2 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > that is no single object is reported once: 3 1ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > that is no single object is reported once: 4 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > that is no single object is reported once: 5 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > may leave the exercises out 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > loses exercises that nobody asked for, even broken ones 1ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > may write ids by hand, the same way in both places 1ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > with an unknown field is refused 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > with no flashcards is refused 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > with one language is refused 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > with an empty text is refused 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > with an id without a letter is refused 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > with a flashcard about nothing is refused 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > with an endless list is refused 2ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > with no topics at all is refused 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > places a topic under an earlier one only, so the map has no cycles 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > a reply > may use topics of earlier chunks without topics of its own 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > ids > of "Żółta łódź: H₀ (2)" is "zolta-lodz-h0-2" 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > ids > of "--a__b--" is "a-b" 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > ids > of "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-b" is "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > ids > of "—" is "" 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > ids > of "Закон" is "" 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > ids > of "SK-learn linear regression 2" is "sklearnlinearregression2" 0ms
+ ✓ src/domain/kb-intake/reply.test.ts > ids > take the next free number and stay within 64 characters 0ms
+ ✓ src/app/intake-text.test.ts > tells what to do with a scanned file 2ms
+ ✓ src/app/intake-text.test.ts > in en > every refusal of a file or a transcript has its own message with its limit 16ms
+ ✓ src/app/intake-text.test.ts > in en > every way to fail with a model has a message 0ms
+ ✓ src/app/intake-text.test.ts > in pl > every refusal of a file or a transcript has its own message with its limit 2ms
+ ✓ src/app/intake-text.test.ts > in pl > every way to fail with a model has a message 0ms
+ ✓ src/domain/kb-intake/chunks.test.ts > joins short pages and says which ones 2ms
+ ✓ src/domain/kb-intake/chunks.test.ts > leaves out pages without text 0ms
+ ✓ src/domain/kb-intake/chunks.test.ts > does not split a page that fits 0ms
+ ✓ src/domain/kb-intake/chunks.test.ts > a page over the limit is split > at a paragraph 0ms
+ ✓ src/domain/kb-intake/chunks.test.ts > a page over the limit is split > at a line 0ms
+ ✓ src/domain/kb-intake/chunks.test.ts > a page over the limit is split > at a sentence 0ms
+ ✓ src/domain/kb-intake/chunks.test.ts > a page over the limit is split > at a word 0ms
+ ✓ src/domain/kb-intake/chunks.test.ts > a page over the limit is split > inside a word 0ms
+ ✓ src/domain/kb-intake/chunks.test.ts > a page over the limit is split > next to an emoji and not inside 0ms
+ ✓ src/domain/kb-intake/chunks.test.ts > loses nothing, stays within the limit and always gives the same chunks 61ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the email out of "jan.testowy@uczelnia.example.pl" 25ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the email out of "jan＠example.com" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the email out of "jan (at) example (dot) com" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the email out of "jan[małpa]example.pl" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the email out of "jan​@example.com" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "+48 600 100 200" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "+48600100200" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "0048 600 100 200" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "600-100-200" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "600100200" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "600 100 200" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "22 600 10 20" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "(22) 600 10 20" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "tel. 6001002" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "+44 20 7946 0958" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "+1 (555) 010-0199" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the phone out of "555-010-0199" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "dr Jan Testowy" 5ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "dr. Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "dr Jan Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "dr hab. Jan Testowy" 1ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "Prof. dr hab. inż. Jan Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "dr hab. n. med. Jan Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "mgr Anna Testowa-Nowa" 2ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "MGR INŻ. JAN TESTOWY" 2ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "inż.Jan Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "prof. J. Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "prowadzący: Jan Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "Prowadząca zajęcia – Anna Testowa" 2ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "Prowadzący Jan Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "wykładowca: Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "Wykładowca:\nJan Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "Lecturer: Jan Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "prof. Stefan Testowy" 2ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "dr Banach" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts the lecturer out of "Δv = 2 m/s, dr Jan Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "Prędkość światła wynosi 299 792 458 m/s." 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "Elektrownia ma moc 600 000 000 W." 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "Populacja: 1 600 100 200 osób" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "N = 6.02214076e23, k = 0.001234567890, q = +1.602176634" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "ISBN 978-83-01-12345-6, s. 120-135" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "https://doi.org/10.1000/600100200" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "x+123456789012" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "Kod binarny: 0010110101 oraz 0011 0101 1100 1010" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "Tytuł zawodowy MGR INŻ. nadaje uczelnia" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "pnpm@12.30.1 and actions/checkout@v7" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "s(t) = sin(at) dt. Koniec" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "prof. Albert Einstein, dr Feynman, prof. S. Banach" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "prof. Maria Skłodowska-Curie" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "W = ∫ F dr. Praca jest skalarem." 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "dV = 4πr² dr. Objętość rośnie." 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "Inżynieria Środowiska i Drgania" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "Wykładowca prowadzi zajęcia. Student słucha." 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps "Halliday, Resnick, Walker, Fundamentals of Physics" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps every character of a formula on a line with personal data 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > keeps the line after a lecturer 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > a lecturer found with a title > is cut on every page: "Jan Testowy powiedział" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > a lecturer found with a title > is cut on every page: "według Jana Testowego" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > a lecturer found with a title > is cut on every page: "z JANEM TESTOWYM" 1ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > a lecturer found with a title > is cut on every page: "Jan Testowy" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > a lecturer found with a title > is cut on every page: "Janina Testowa-Druga" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > a lecturer found with a title > is cut on every page: "Jan pyta, testowy przykład" 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > a lecturer found with a title > is found with a middle name and with one more word after the name 2ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > a lecturer found with a title > does not take a surname alone or a scientist along 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > cuts what meets after a cut 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > does not stall on 100 000 characters of "x" 85ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > of the format pptx is read as it is 34ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > of the format markdown is read as it is 1ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > of the format text is read as it is 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > of the format pdf loses its lecturer and keeps its empty page and its formula 7ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > is nothing when the student closed the dialog 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > with no value is unreadable 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > with a text is unreadable 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > with no pages is unreadable 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > with a page 0 is unreadable 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > with a page twice is unreadable 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > with an unknown format is unreadable 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > with the bytes of the file is unreadable 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > can have as many characters as the limit, on all pages together 185ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > with nothing but personal data has no text 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > loses a file embedded in its text: 0 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > loses a file embedded in its text: 1 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > loses a file embedded in its text: 2 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a file > loses a file embedded in its text: 3 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > keeps the code unsupported-format and the limit null 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > keeps the code too-large and the limit 50 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > keeps the code too-many-pages and the limit 500 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > keeps the code encrypted and the limit null 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > keeps the code scanned and the limit null 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > keeps the code no-text and the limit null 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > keeps the code damaged and the limit null 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > keeps the code too-slow and the limit 30 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > keeps the code unreadable and the limit null 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > in another shape, undefined, becomes unreadable without its text 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > in another shape, "failed to open /Users/jan/wyklad.pdf", becomes unreadable without its text 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > in another shape, {"code":"other","limit":null}, becomes unreadable without its text 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > in another shape, {"code":"too-large","limit":null}, becomes unreadable without its text 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a refusal of the extractor > in another shape, {"code":"scanned","limit":null,"path":"/Users/jan"}, becomes unreadable without its text 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > is one page 1ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > loses its time marks: "[00:12:34] Popyt spada. [1:05] Cena rośnie." 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > loses its time marks: "00:12:34 Popyt spada.\n(00:12:40) Cena rośnie." 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > loses its time marks: "0:12\nPopyt spada.\n0:17\nCena rośnie." 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > loses its time marks: "1\n00:00:01,000 --> 00:00:04,000\nPopyt spada.\n\n2\n00:00:05,000 --> 00:00:06,500\nCena rośnie." 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > loses its time marks: "WEBVTT - wykład\n\n00:01.000 --> 00:04.000 align:start\nPopyt <00:02.000>spada." 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > keeps "12:30 przerwa" 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > keeps "Zajęcia o 12:30." 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > keeps "Skala 1:200 i proporcja 3:20" 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > keeps "2\nDwa." 1ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > loses its lecturer too 1ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > without words, "", has no text 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > without words, " \n\t ", has no text 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > without words, "[00:01:02]\n00:01:03", has no text 0ms
+ ✓ src/domain/kb-intake/source-document.test.ts > a pasted transcript > has the same limit as a file 1ms
+ ✓ src/ai/distill.test.ts > descriptive material > from a presentation gives a map, flashcards and a glossary, and never an exercise 28ms
+ ✓ src/ai/distill.test.ts > descriptive material > from Markdown gives a map, flashcards and a glossary, and never an exercise 9ms
+ ✓ src/ai/distill.test.ts > descriptive material > from a text file gives a map, flashcards and a glossary, and never an exercise 6ms
+ ✓ src/ai/distill.test.ts > descriptive material > from a transcript gives a map, flashcards and a glossary, and never an exercise 5ms
+ ✓ src/ai/distill.test.ts > turns material with a formula into exercises that pass the formula gate 15ms
+ ✓ src/ai/distill.test.ts > asks Ollama on this computer in smaller pieces and without a key 25ms
+ ✓ src/ai/distill.test.ts > a reply that is not right > is read when only its wrapping is wrong 10ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > does not stall on 100 000 characters of "dr " 18ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > does not stall on 100 000 characters of "a@b.pl " 41ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > does not stall on 100 000 characters of "dr Jan Testowy " 64ms
+ ✓ src/ai/distill.test.ts > a reply that is not right > is corrected by the model, which sees its answer and every problem 7ms
+ ✓ src/ai/distill.test.ts > a reply that is not right > ends the run after two corrections 3ms
+ ✓ src/ai/distill.test.ts > a reply that is not right > that was cut off is asked for again, shorter and without the long answer 6ms
+ ✓ src/ai/distill.test.ts > a reply that is not right > that is always cut off ends the run with that reason 2ms
+ ✓ src/ai/distill.test.ts > a reply that is not right > loses a key of anybody before it is read, sent back or kept 5ms
+ ✓ src/ai/distill.test.ts > a reply that is not right > does not show private data in the report 2ms
+ ✓ src/ai/distill.test.ts > a set that breaks a rule > with a lecturer is blocked by gate 3 after two corrections 12ms
+ ✓ src/ai/distill.test.ts > a set that breaks a rule > with an e-mail address is blocked by gate 3 after two corrections 9ms
+ ✓ src/ai/distill.test.ts > a set that breaks a rule > with an embedded file is blocked by gate 4 after two corrections 10ms
+ ✓ src/ai/distill.test.ts > a set that breaks a rule > with a formula that fails is blocked by gate 2 after two corrections 9ms
+ ✓ src/ai/distill.test.ts > a set that breaks a rule > with a parameter that never ends its range is blocked by gate 1 after two corrections 9ms
+ ✓ src/ai/distill.test.ts > a set that breaks a rule > with a copied passage is blocked although every gate passes 10ms
+ ✓ src/ai/distill.test.ts > a set that breaks a rule > is fine once the model corrects it 6ms
+ ✓ src/ai/distill.test.ts > a set that breaks a rule > keeps the best answer when a correction makes it worse 8ms
+ ✓ src/ai/distill.test.ts > a set that breaks a rule > does not make the model correct the chunks after it 15ms
+ ✓ src/ai/distill.test.ts > a run over many chunks > goes on after a rate limit without asking again for what is finished 33ms
+ ✓ src/ai/distill.test.ts > a run over many chunks > refuses finished chunks of other material 5ms
+ ✓ src/ai/distill.test.ts > a run over many chunks > tells the model about earlier topics and reports progress 17ms
+ ✓ src/ai/distill.test.ts > a run over many chunks > asks the keychain once 16ms
+ ✓ src/ai/distill.test.ts > a provider that fails > and refuses the key ends the run with a code 1ms
+ ✓ src/ai/distill.test.ts > a provider that fails > and sends HTML ends the run with a code 1ms
+ ✓ src/ai/distill.test.ts > a provider that fails > and has a problem ends the run with a code 1ms
+ ✓ src/ai/distill.test.ts > a provider that fails > is not asked when the student is offline, has no key or cancels 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a study set from chunks > has a map with one root, topics, a glossary and flashcards with a source 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a study set from chunks > adds later chunks to what is there 28ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a study set from chunks > is the same every time 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a study set from chunks > gives a question the same id wherever it comes from, and another question another one 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a study set from chunks > never takes the id of another subject, because progress is kept by that id 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a study set from chunks > has an id even when the title has no Latin letter 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a study set from chunks > keeps its root apart from a topic called root 3ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > need no formula check for a descriptive subject 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > try the formulas of a subject with exercises 4ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "slajd 3" on a topic 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "slajd 3" on a flashcard 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "Slides 1-2" on a topic 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "Slides 1-2" on a flashcard 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "a slide" on a topic 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "a slide" on a flashcard 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "wyklad.pptx" on a topic 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "wyklad.pptx" on a flashcard 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "PowerPoint" on a topic 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "PowerPoint" on a flashcard 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "TODO" on a topic 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "TODO" on a flashcard 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "tbd" on a topic 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "tbd" on a flashcard 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "FIXME" on a topic 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the note "FIXME" on a flashcard 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse a flashcard without a topic 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse a flashcard with a bad id 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse a flashcard without an answer 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse a flashcard with a hidden field 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse the same flashcard twice 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse a formula that divides by zero 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse a formula with code 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse a lecturer in a topic 2ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse a lecturer in a flashcard 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse an address in a flashcard 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse a key in a flashcard 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse a file in a topic 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > refuse a file in a flashcard 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the gates > have no limit on the number of flashcards 237ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the files for mindmap-kb > are those of schemaVersion 1 and hold no flashcards 3ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the files for mindmap-kb > have no exercises for a descriptive subject 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > the files for mindmap-kb > are refused when a gate finds something 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > own words > are 14 words in a row at most, whatever the case and punctuation 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a saved study set > is read back as it is 1ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a saved study set > with an unknown field is refused 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a saved study set > with a wrong time is refused 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a saved study set > with an exercise about nothing is refused 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a saved study set > with an exercise twice is refused 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a saved study set > with a topic with an unknown term is refused 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a saved study set > with a flashcard about nothing is refused 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a saved study set > with a flashcard twice is refused 0ms
+ ✓ src/domain/kb-intake/study-set.test.ts > a saved study set > with an API key as an id is refused 0ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > does not stall on 100 000 characters of "data:" 8ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > does not stall on 100 000 characters of "Wykładowca:\n" 227ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > does not stall on 100 000 characters of "(" 2ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > does not stall on 100 000 characters of "1:23 " 4ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > does not stall on 100 000 characters of "\n" 328ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > does not stall on 100 000 characters of "Wykład 3.\n" 159ms
+ ✓ src/domain/kb-intake/personal-data.test.ts > does not stall on 100 000 characters of "Kowalski\n" 128ms
+
+ Test Files  10 passed (10)
+      Tests  283 passed (283)
+   Start at  00:33:56
+   Duration  1.41s (tests 66%, transform 19%, import 13%, worker 1%)
+

@@ -1,0 +1,1330 @@
+$ node scripts/check-guards.ts --verbose
+caught  fetch in src/domain/ (biome, exit 1)
+src/domain/mastery/violation.ts:1:27 lint/style/noRestrictedGlobals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not use the global variable fetch.
+  
+  > 1 │ export const load = () => fetch('https://example.com');
+      │                           ^^^^^
+    2 │ 
+  
+  i This global variable is listed in the deniedGlobals option.
+  
+  i fetch sends data off the device. Fix: move the network call to src/ai/ and call that function from src/app/.
+  
+
+Checked 253 files in 69ms. No fixes applied.
+Found 1 error.
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+
+caught  fetch in src/app/ (biome, exit 1)
+src/app/violation.ts:1:27 lint/style/noRestrictedGlobals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not use the global variable fetch.
+  
+  > 1 │ export const load = () => fetch('https://example.com');
+      │                           ^^^^^
+    2 │ 
+  
+  i This global variable is listed in the deniedGlobals option.
+  
+  i fetch sends data off the device. Fix: move the network call to src/ai/ and call that function from src/app/.
+  
+
+Checked 253 files in 67ms. No fixes applied.
+Found 1 error.
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+
+caught  eval in src/domain/ (biome, exit 1)
+src/domain/exercises/violation.ts:1:47 lint/security/noGlobalEval ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not use eval().
+  
+  > 1 │ export const run = (code: string): unknown => eval(code);
+      │                                               ^^^^
+    2 │ 
+  
+  i eval() runs code from a string. This exposes the program to security risks, such as code injection, and can cause performance issues.
+  
+  i See the MDN web docs for more details.
+  
+  i Refactor the code so that it doesn't need to call eval().
+  
+
+src/domain/exercises/violation.ts:1:47 lint/style/noRestrictedGlobals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not use the global variable eval.
+  
+  > 1 │ export const run = (code: string): unknown => eval(code);
+      │                                               ^^^^
+    2 │ 
+  
+  i This global variable is listed in the deniedGlobals option.
+  
+  i eval runs text as code, which would let imported content execute. Fix: parse the input as data, for example with JSON.parse, and handle each case with a typed function.
+  
+
+Checked 253 files in 67ms. No fixes applied.
+Found 2 errors.
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+
+caught  new Function in src/domain/ (biome, exit 1)
+src/domain/exercises/violation.ts:1:51 lint/style/noRestrictedGlobals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not use the global variable Function.
+  
+  > 1 │ export const run = (code: string): unknown => new Function(code);
+      │                                                   ^^^^^^^^
+    2 │ 
+  
+  i This global variable is listed in the deniedGlobals option.
+  
+  i The Function constructor runs text as code, which would let imported content execute. Fix: parse the input as data, for example with JSON.parse, and handle each case with a typed function.
+  
+
+Checked 253 files in 67ms. No fixes applied.
+Found 1 error.
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+
+caught  globalThis.fetch in src/kb/ (biome, exit 1)
+src/kb/violation.ts:1:27 lint/style/noRestrictedGlobals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not use the global variable globalThis.
+  
+  > 1 │ export const load = () => globalThis.fetch('https://example.com');
+      │                           ^^^^^^^^^^
+    2 │ 
+  
+  i This global variable is listed in the deniedGlobals option.
+  
+  i globalThis hides which browser API is used from the boundary checks. Fix: use the API by its own name, or pass the value in as an argument.
+  
+
+Checked 253 files in 68ms. No fixes applied.
+Found 1 error.
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+
+caught  current time in src/domain/ (biome, exit 1)
+src/domain/fsrs/violation.ts:1:26 lint/style/noRestrictedGlobals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not use the global variable Date.
+  
+  > 1 │ export const now = () => Date.now();
+      │                          ^^^^
+    2 │ 
+  
+  i This global variable is listed in the deniedGlobals option.
+  
+  i Date makes study math depend on when it runs. Fix: add a `now: number` parameter (epoch milliseconds) and pass Date.now() from src/app/.
+  
+
+Checked 253 files in 69ms. No fixes applied.
+Found 1 error.
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+
+caught  Math.random in src/domain/ (biome, exit 1)
+src/domain/exercises/violation.ts:1:27 plugin ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Math.random makes study math unrepeatable. Fix: add a `random: () => number` parameter and pass Math.random from src/app/ (seededRandom in tests).
+  
+  > 1 │ export const pick = () => Math.random();
+      │                           ^^^^^^^^^^^
+    2 │ 
+  
+
+Checked 253 files in 67ms. No fixes applied.
+Found 1 error.
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+
+caught  localStorage in src/secrets/ (biome, exit 1)
+src/secrets/violation.ts:1:38 lint/style/noRestrictedGlobals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not use the global variable localStorage.
+  
+  > 1 │ export const save = (key: string) => localStorage.setItem('key', key);
+      │                                      ^^^^^^^^^^^^
+    2 │ 
+  
+  i This global variable is listed in the deniedGlobals option.
+  
+  i localStorage stores values in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).
+  
+
+Checked 253 files in 68ms. No fixes applied.
+Found 1 error.
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+
+caught  sessionStorage in src/secrets/ (biome, exit 1)
+src/secrets/violation.ts:1:38 lint/style/noRestrictedGlobals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not use the global variable sessionStorage.
+  
+  > 1 │ export const save = (key: string) => sessionStorage.setItem('key', key);
+      │                                      ^^^^^^^^^^^^^^
+    2 │ 
+  
+  i This global variable is listed in the deniedGlobals option.
+  
+  i sessionStorage stores values in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).
+  
+
+Checked 253 files in 69ms. No fixes applied.
+Found 1 error.
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+
+caught  document.cookie in src/secrets/ (biome, exit 1)
+src/secrets/violation.ts:1:27 plugin ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Cookies are stored in plain text. Fix: keep API keys in src/secrets/keychain.ts (OS keychain) and other data in src/storage/ (SQLite).
+  
+  > 1 │ export const read = () => document.cookie;
+      │                           ^^^^^^^^^^^^^^^
+    2 │ 
+  
+
+Checked 253 files in 69ms. No fixes applied.
+Found 1 error.
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+
+caught  API key unwrapped in src/app/ (biome, exit 1)
+src/app/violation.ts:2:47 plugin ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Only src/ai/, src/github/ and src/secrets/ may unwrap a key or token. Fix: pass the ApiKeySecret itself to the src/ai/ or src/github/ function that sends the request.
+  
+    1 │ import type { ApiKeySecret } from '../secrets/api-key-secret';
+  > 2 │ export const show = (secret: ApiKeySecret) => secret.revealApiKey();
+      │                                               ^^^^^^^^^^^^^^^^^^^
+    3 │ 
+  
+
+Checked 253 files in 67ms. No fixes applied.
+Found 1 error.
+lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+
+caught  src/storage/ imported in src/kb/ (imports, exit 3)
+error private-layer-in-kb: src/kb/violation.ts → src/storage/settings.ts
+      src/storage/settings.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/violation.ts → src/storage/database.ts
+      src/storage/settings.ts →
+      src/storage/database.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error kb-imports: src/kb/violation.ts → src/storage/settings.ts
+    src/kb/ may only import src/kb/, src/domain/, @tauri-apps/plugin-fs. Fix:
+    user data and API keys must not reach KB exports: have src/app/ build a
+    Subject from publishable fields and pass it in.
+
+
+x 3 dependency violations (3 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/secrets/ type imported in src/kb/ (imports, exit 2)
+error private-layer-in-kb: src/kb/violation.ts → src/secrets/api-key-secret.ts
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error kb-imports: src/kb/violation.ts → src/secrets/api-key-secret.ts
+    src/kb/ may only import src/kb/, src/domain/, @tauri-apps/plugin-fs. Fix:
+    user data and API keys must not reach KB exports: have src/app/ build a
+    Subject from publishable fields and pass it in.
+
+
+x 2 dependency violations (2 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/ai/ imported in src/kb/ (imports, exit 7)
+error student-data-in-kb: src/kb/violation.ts → src/domain/tutor/provider.ts
+      src/ai/ask-model.ts →
+      src/domain/tutor/provider.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+  error student-data-in-kb: src/kb/violation.ts → src/domain/tutor/prompt.ts
+      src/ai/ask-model.ts →
+      src/domain/tutor/prompt.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+  error private-layer-in-kb: src/kb/violation.ts → src/secrets/api-key-secret.ts
+      src/ai/ask-model.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/violation.ts → src/ai/wire-format.ts
+      src/ai/ask-model.ts →
+      src/ai/wire-format.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/violation.ts → src/ai/failure.ts
+      src/ai/ask-model.ts →
+      src/ai/failure.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/violation.ts → src/ai/ask-model.ts
+      src/ai/ask-model.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error kb-imports: src/kb/violation.ts → src/ai/ask-model.ts
+    src/kb/ may only import src/kb/, src/domain/, @tauri-apps/plugin-fs. Fix:
+    user data and API keys must not reach KB exports: have src/app/ build a
+    Subject from publishable fields and pass it in.
+
+
+x 7 dependency violations (7 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/secrets/ imported in src/domain/ (imports, exit 1)
+error domain-imports: src/domain/tutor/violation.ts → src/secrets/keychain.ts
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/secrets/ type imported in src/domain/ (imports, exit 1)
+error domain-imports: src/domain/tutor/violation.ts → src/secrets/api-key-secret.ts
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/ai/ imported in src/domain/ (imports, exit 1)
+error domain-imports: src/domain/tutor/violation.ts → src/ai/ask-model.ts
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/secrets/ imported in src/storage/ (imports, exit 1)
+error storage-imports: src/storage/violation.ts → src/secrets/keychain.ts
+    src/storage/ may only import src/storage/, src/domain/,
+    @tauri-apps/plugin-sql. Fix: src/storage/ only talks to the local SQLite
+    file: move the other work to the layer that owns it and combine both in
+    src/app/.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  SQL plugin imported in src/kb/ (imports, exit 1)
+error kb-imports: src/kb/violation.ts → ../../../../../../..~/Projects/mindmap-stage-4-2a/node_modules/.pnpm/@tauri-apps+plugin-sql@2.7.0/node_modules/@tauri-apps/plugin-sql/dist-js/index.d.ts
+    src/kb/ may only import src/kb/, src/domain/, @tauri-apps/plugin-fs. Fix:
+    user data and API keys must not reach KB exports: have src/app/ build a
+    Subject from publishable fields and pass it in.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/storage/ imported in src/files/ (imports, exit 1)
+error files-imports: src/files/violation.ts → src/storage/settings.ts
+    src/files/ may only import src/files/, @tauri-apps/api. Fix: src/files/
+    only talks to the native file dialogs: build the text to save, and read the
+    text of a document, in src/app/ or src/domain/.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/files/ imported in src/kb/ (imports, exit 1)
+error kb-imports: src/kb/violation.ts → src/files/save-text-file.ts
+    src/kb/ may only import src/kb/, src/domain/, @tauri-apps/plugin-fs. Fix:
+    user data and API keys must not reach KB exports: have src/app/ build a
+    Subject from publishable fields and pass it in.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  deadlines imported in src/kb/ (imports, exit 1)
+error student-data-in-kb: src/kb/violation.ts → src/domain/organizer/entry.ts
+      src/domain/organizer/entry.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  deadlines reached from src/kb/ through the export format (imports, exit 6)
+error student-data-in-kb: src/kb/violation.ts → src/domain/tutor/thread.ts
+      src/domain/snapshot/snapshot.ts →
+      src/domain/tutor/thread.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+  error student-data-in-kb: src/kb/violation.ts → src/domain/tutor/provider.ts
+      src/domain/snapshot/snapshot.ts →
+      src/domain/tutor/provider.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+  error student-data-in-kb: src/kb/violation.ts → src/domain/tutor/decode-tutor.ts
+      src/domain/snapshot/snapshot.ts →
+      src/domain/tutor/decode-tutor.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+  error student-data-in-kb: src/kb/violation.ts → src/domain/organizer/entry.ts
+      src/domain/snapshot/snapshot.ts →
+      src/domain/organizer/entry.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+  error course-material-in-kb: src/kb/violation.ts → src/domain/kb-intake/study-set.ts
+      src/domain/snapshot/snapshot.ts →
+      src/domain/kb-intake/study-set.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/violation.ts → src/domain/kb-intake/decode-study-set.ts
+      src/domain/snapshot/snapshot.ts →
+      src/domain/kb-intake/decode-study-set.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+
+x 6 dependency violations (6 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  tutor conversations imported in src/kb/ (imports, exit 2)
+error student-data-in-kb: src/kb/violation.ts → src/domain/tutor/thread.ts
+      src/domain/tutor/thread.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+  error student-data-in-kb: src/kb/violation.ts → src/domain/tutor/provider.ts
+      src/domain/tutor/thread.ts →
+      src/domain/tutor/provider.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+
+x 2 dependency violations (2 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/storage/ imported in src/domain/kb-contrib/ (imports, exit 3)
+error private-layer-in-kb: src/domain/kb-contrib/violation.ts → src/storage/settings.ts
+      src/storage/settings.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/violation.ts → src/storage/database.ts
+      src/storage/settings.ts →
+      src/storage/database.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error domain-imports: src/domain/kb-contrib/violation.ts → src/storage/settings.ts
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 3 dependency violations (3 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/secrets/ imported in src/domain/kb-contrib/ (imports, exit 3)
+error private-layer-in-kb: src/domain/kb-contrib/violation.ts → src/secrets/keychain.ts
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/violation.ts → src/secrets/api-key-secret.ts
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error domain-imports: src/domain/kb-contrib/violation.ts → src/secrets/keychain.ts
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 3 dependency violations (3 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/ai/ imported in src/domain/kb-contrib/ (imports, exit 7)
+error student-data-in-kb: src/domain/kb-contrib/violation.ts → src/domain/tutor/provider.ts
+      src/ai/ask-model.ts →
+      src/domain/tutor/provider.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+  error student-data-in-kb: src/domain/kb-contrib/violation.ts → src/domain/tutor/prompt.ts
+      src/ai/ask-model.ts →
+      src/domain/tutor/prompt.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+  error private-layer-in-kb: src/domain/kb-contrib/violation.ts → src/secrets/api-key-secret.ts
+      src/ai/ask-model.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/violation.ts → src/ai/wire-format.ts
+      src/ai/ask-model.ts →
+      src/ai/wire-format.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/violation.ts → src/ai/failure.ts
+      src/ai/ask-model.ts →
+      src/ai/failure.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/violation.ts → src/ai/ask-model.ts
+      src/ai/ask-model.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error domain-imports: src/domain/kb-contrib/violation.ts → src/ai/ask-model.ts
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 7 dependency violations (7 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  the keychain reached from src/domain/kb-contrib/ through another module (imports, exit 33)
+error private-layer-in-kb: src/kb/subject-json.ts → src/secrets/keychain.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/subject-json.ts → src/secrets/api-key-secret.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/subject-json.test.ts → src/secrets/keychain.ts
+      src/kb/subject-json.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/subject-json.test.ts → src/secrets/api-key-secret.ts
+      src/kb/subject-json.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/subject-files.ts → src/secrets/keychain.ts
+      src/kb/subject-json.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/subject-files.ts → src/secrets/api-key-secret.ts
+      src/kb/subject-json.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/starter-subjects.ts → src/secrets/keychain.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/starter-subjects.ts → src/secrets/api-key-secret.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/starter-subjects.test.ts → src/secrets/keychain.ts
+      src/kb/starter-subjects.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/starter-subjects.test.ts → src/secrets/api-key-secret.ts
+      src/kb/starter-subjects.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/starter-exercises.test.ts → src/secrets/keychain.ts
+      src/kb/starter-subjects.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/kb/starter-exercises.test.ts → src/secrets/api-key-secret.ts
+      src/kb/starter-subjects.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/text-only-gate.ts → src/secrets/keychain.ts
+      src/domain/kb-contrib/json.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/text-only-gate.ts → src/secrets/api-key-secret.ts
+      src/domain/kb-contrib/json.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/schema-gate.ts → src/secrets/keychain.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/schema-gate.ts → src/secrets/api-key-secret.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/privacy-gate.ts → src/secrets/keychain.ts
+      src/domain/kb-contrib/json.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/privacy-gate.ts → src/secrets/api-key-secret.ts
+      src/domain/kb-contrib/json.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/json.ts → src/secrets/keychain.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/json.ts → src/secrets/api-key-secret.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/gates.ts → src/secrets/keychain.ts
+      src/domain/kb-contrib/schema-gate.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/gates.ts → src/secrets/api-key-secret.ts
+      src/domain/kb-contrib/schema-gate.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/gates.test.ts → src/secrets/keychain.ts
+      src/testing/kb-defects.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/gates.test.ts → src/secrets/api-key-secret.ts
+      src/testing/kb-defects.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/formula-gate.ts → src/secrets/keychain.ts
+      src/domain/kb-contrib/schema-gate.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/formula-gate.ts → src/secrets/api-key-secret.ts
+      src/domain/kb-contrib/schema-gate.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/draft.ts → src/secrets/keychain.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/draft.ts → src/secrets/api-key-secret.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/contribution.ts → src/secrets/keychain.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/contribution.ts → src/secrets/api-key-secret.ts
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/contribution.test.ts → src/secrets/keychain.ts
+      src/testing/kb-defects.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error private-layer-in-kb: src/domain/kb-contrib/contribution.test.ts → src/secrets/api-key-secret.ts
+      src/testing/kb-defects.ts →
+      src/domain/decoding/decoder.ts →
+      src/secrets/keychain.ts →
+      src/secrets/api-key-secret.ts
+    Contributions are published, so their code must not reach the database, the
+    keychain or the network, not even through another module. Fix: have
+    src/app/ or src/github/ pass the drafts and base files in as arguments.
+
+  error domain-imports: src/domain/decoding/decoder.ts → src/secrets/keychain.ts
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 33 dependency violations (33 errors, 0 warnings). 273 modules, 1203 dependencies cruised.
+
+caught  deadlines imported in src/domain/kb-contrib/ (imports, exit 1)
+error student-data-in-kb: src/domain/kb-contrib/violation.ts → src/domain/organizer/entry.ts
+      src/domain/organizer/entry.ts
+    Deadlines and tutor conversations belong to one student and must not reach
+    KB exports. Fix: keep them in src/storage/ and combine them with subjects
+    in src/app/.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  flashcards imported in src/domain/kb-contrib/ (imports, exit 1)
+error course-material-in-kb: src/domain/kb-contrib/violation.ts → src/domain/kb-intake/study-set.ts
+      src/domain/kb-intake/study-set.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  course material imported in src/kb/ (imports, exit 2)
+error course-material-in-kb: src/kb/violation.ts → src/domain/kb-intake/source-document.ts
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/violation.ts → src/domain/kb-intake/personal-data.ts
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+
+x 2 dependency violations (2 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  course material reached from src/kb/ through another module (imports, exit 33)
+error course-material-in-kb: src/kb/subject-json.ts → src/domain/kb-intake/source-document.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/subject-json.ts → src/domain/kb-intake/personal-data.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/subject-json.test.ts → src/domain/kb-intake/source-document.ts
+      src/kb/subject-json.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/subject-json.test.ts → src/domain/kb-intake/personal-data.ts
+      src/kb/subject-json.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/subject-files.ts → src/domain/kb-intake/source-document.ts
+      src/kb/subject-json.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/subject-files.ts → src/domain/kb-intake/personal-data.ts
+      src/kb/subject-json.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/starter-subjects.ts → src/domain/kb-intake/source-document.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/starter-subjects.ts → src/domain/kb-intake/personal-data.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/starter-subjects.test.ts → src/domain/kb-intake/source-document.ts
+      src/kb/starter-subjects.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/starter-subjects.test.ts → src/domain/kb-intake/personal-data.ts
+      src/kb/starter-subjects.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/starter-exercises.test.ts → src/domain/kb-intake/source-document.ts
+      src/kb/starter-subjects.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/kb/starter-exercises.test.ts → src/domain/kb-intake/personal-data.ts
+      src/kb/starter-subjects.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/text-only-gate.ts → src/domain/kb-intake/source-document.ts
+      src/domain/kb-contrib/json.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/text-only-gate.ts → src/domain/kb-intake/personal-data.ts
+      src/domain/kb-contrib/json.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/schema-gate.ts → src/domain/kb-intake/source-document.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/schema-gate.ts → src/domain/kb-intake/personal-data.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/privacy-gate.ts → src/domain/kb-intake/source-document.ts
+      src/domain/kb-contrib/json.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/privacy-gate.ts → src/domain/kb-intake/personal-data.ts
+      src/domain/kb-contrib/json.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/json.ts → src/domain/kb-intake/source-document.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/json.ts → src/domain/kb-intake/personal-data.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/gates.ts → src/domain/kb-intake/source-document.ts
+      src/domain/kb-contrib/schema-gate.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/gates.ts → src/domain/kb-intake/personal-data.ts
+      src/domain/kb-contrib/schema-gate.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/gates.test.ts → src/domain/kb-intake/source-document.ts
+      src/testing/kb-defects.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/gates.test.ts → src/domain/kb-intake/personal-data.ts
+      src/testing/kb-defects.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/formula-gate.ts → src/domain/kb-intake/source-document.ts
+      src/domain/kb-contrib/schema-gate.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/formula-gate.ts → src/domain/kb-intake/personal-data.ts
+      src/domain/kb-contrib/schema-gate.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/draft.ts → src/domain/kb-intake/source-document.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/draft.ts → src/domain/kb-intake/personal-data.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/contribution.ts → src/domain/kb-intake/source-document.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/contribution.ts → src/domain/kb-intake/personal-data.ts
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/contribution.test.ts → src/domain/kb-intake/source-document.ts
+      src/testing/kb-defects.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error course-material-in-kb: src/domain/kb-contrib/contribution.test.ts → src/domain/kb-intake/personal-data.ts
+      src/testing/kb-defects.ts →
+      src/domain/decoding/decoder.ts →
+      src/domain/kb-intake/source-document.ts →
+      src/domain/kb-intake/personal-data.ts
+    Course material belongs to its authors, and flashcards made from it stay on
+    the device, so published files must not reach them. Fix: have src/app/ call
+    studySetContribution in src/domain/kb-intake/ and pass its files to
+    src/kb/.
+
+  error circular-import: src/domain/decoding/decoder.ts → 
+      src/domain/kb-intake/source-document.ts →
+      src/domain/decoding/decoder.ts
+    Modules in a cycle cannot be tested or moved on their own. Fix: move the
+    part both modules need into a third module.
+
+
+x 33 dependency violations (33 errors, 0 warnings). 273 modules, 1203 dependencies cruised.
+
+caught  src/storage/ imported in src/domain/kb-intake/ (imports, exit 1)
+error domain-imports: src/domain/kb-intake/violation.ts → src/storage/study-sets.ts
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/secrets/ imported in src/domain/kb-intake/ (imports, exit 1)
+error domain-imports: src/domain/kb-intake/violation.ts → src/secrets/keychain.ts
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/ai/ imported in src/domain/kb-intake/ (imports, exit 1)
+error domain-imports: src/domain/kb-intake/violation.ts → src/ai/ask-model.ts
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/github/ imported in src/domain/kb-intake/ (imports, exit 1)
+error domain-imports: src/domain/kb-intake/violation.ts → src/github/sign-in.ts
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/storage/ imported in src/github/ (imports, exit 1)
+error github-imports: src/github/violation.ts → src/storage/settings.ts
+    src/github/ may only import src/github/, src/domain/, src/secrets/,
+    @tauri-apps/plugin-http. Fix: src/github/ only sends finished contributions
+    to GitHub: read drafts and subjects in src/app/ and pass them in.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  HTTP plugin imported in src/app/ (imports, exit 2)
+error app-imports: src/app/violation.ts → ../../../../../../..~/Projects/mindmap-stage-4-2a/node_modules/.pnpm/@tauri-apps+plugin-http@2.10.0/node_modules/@tauri-apps/plugin-http/dist-js/index.d.ts
+    src/app/ may only import src/app/, src/domain/, src/i18n/, src/layout/,
+    src/storage/, src/secrets/, src/kb/, src/files/, src/ai/, src/github/,
+    react, react-dom. Fix: src/app/ composes layers: put the I/O, SDK or layout
+    call in src/storage/, src/secrets/, src/kb/, src/files/, src/ai/,
+    src/github/ or src/layout/ and call that.
+
+  error ai-sdk-outside-ai: src/app/violation.ts → ../../../../../../..~/Projects/mindmap-stage-4-2a/node_modules/.pnpm/@tauri-apps+plugin-http@2.10.0/node_modules/@tauri-apps/plugin-http/dist-js/index.d.ts
+    AI SDKs and HTTP clients send data off the device. Fix: add a function to
+    src/ai/ that takes plain arguments, import the SDK there, and call it from
+    src/app/.
+
+
+x 2 dependency violations (2 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  node:fs imported in src/domain/ (imports, exit 1)
+error domain-imports: src/domain/mastery/violation.ts → fs
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  @tauri-apps/api imported in src/domain/ (imports, exit 1)
+error domain-imports: src/domain/mastery/violation.ts → ../../../../../../..~/Projects/mindmap-stage-4-2a/node_modules/.pnpm/@tauri-apps+api@2.13.0/node_modules/@tauri-apps/api/core.js
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  react imported in src/domain/ (imports, exit 1)
+error domain-imports: src/domain/mastery/violation.ts → ../../../../../../..~/Projects/mindmap-stage-4-2a/node_modules/.pnpm/react@19.3.1/node_modules/react/index.js
+    src/domain/ may only import src/domain/, ts-fsrs, zod. Fix: keep
+    src/domain/ pure: take the value (data, `now`, `random`) as a function
+    argument and let src/app/ do the I/O.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  src/storage/ imported in src/layout/ (imports, exit 1)
+error layout-imports: src/layout/violation.ts → src/storage/settings.ts
+    src/layout/ may only import src/layout/, src/domain/, elkjs. Fix:
+    src/layout/ only turns an Outline into coordinates: read the data and draw
+    the result in src/app/.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  elkjs imported in src/app/ (imports, exit 1)
+error app-imports: src/app/violation.ts → ../../../../../../..~/Projects/mindmap-stage-4-2a/node_modules/.pnpm/elkjs@0.12.2/node_modules/elkjs/lib/elk.bundled.js
+    src/app/ may only import src/app/, src/domain/, src/i18n/, src/layout/,
+    src/storage/, src/secrets/, src/kb/, src/files/, src/ai/, src/github/,
+    react, react-dom. Fix: src/app/ composes layers: put the I/O, SDK or layout
+    call in src/storage/, src/secrets/, src/kb/, src/files/, src/ai/,
+    src/github/ or src/layout/ and call that.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  @tauri-apps/api imported in src/ai/ (imports, exit 1)
+error ai-imports: src/ai/violation.ts → ../../../../../../..~/Projects/mindmap-stage-4-2a/node_modules/.pnpm/@tauri-apps+api@2.13.0/node_modules/@tauri-apps/api/core.js
+    src/ai/ may only import src/ai/, src/domain/, src/secrets/, non-Tauri
+    packages. Fix: src/ai/ receives its input as arguments: read storage or KB
+    content in src/app/ and pass it in.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 274 modules, 1203 dependencies cruised.
+
+caught  @tauri-apps/api imported in src/main.tsx (imports, exit 1)
+error app-imports: src/main.tsx → ../../../../../../..~/Projects/mindmap-stage-4-2a/node_modules/.pnpm/@tauri-apps+api@2.13.0/node_modules/@tauri-apps/api/core.js
+    src/app/ may only import src/app/, src/domain/, src/i18n/, src/layout/,
+    src/storage/, src/secrets/, src/kb/, src/files/, src/ai/, src/github/,
+    react, react-dom. Fix: src/app/ composes layers: put the I/O, SDK or layout
+    call in src/storage/, src/secrets/, src/kb/, src/files/, src/ai/,
+    src/github/ or src/layout/ and call that.
+
+
+x 1 dependency violations (1 errors, 0 warnings). 273 modules, 1203 dependencies cruised.
+
+caught  AI SDK imported in src/app/ (imports, exit 3)
+error unresolved-import: src/app/violation.ts → openai
+    This import does not resolve. Fix: correct the path, or add the package
+    with `pnpm add`.
+
+  error app-imports: src/app/violation.ts → openai
+    src/app/ may only import src/app/, src/domain/, src/i18n/, src/layout/,
+    src/storage/, src/secrets/, src/kb/, src/files/, src/ai/, src/github/,
+    react, react-dom. Fix: src/app/ composes layers: put the I/O, SDK or layout
+    call in src/storage/, src/secrets/, src/kb/, src/files/, src/ai/,
+    src/github/ or src/layout/ and call that.
+
+  error ai-sdk-outside-ai: src/app/violation.ts → openai
+    AI SDKs and HTTP clients send data off the device. Fix: add a function to
+    src/ai/ that takes plain arguments, import the SDK there, and call it from
+    src/app/.
+
+
+x 3 dependency violations (3 errors, 0 warnings). 275 modules, 1203 dependencies cruised.
+
+caught  missing pl key (i18n, exit 1)
+i18n: Missing key "app.tagline" in pl.json. Fix: add its Polish text to src/i18n/pl.json.
+
+caught  extra pl key (i18n, exit 1)
+i18n: Extra key "app.extra" in pl.json. Fix: add its English text to src/i18n/en.json, which defines MessageKey, or delete the key from src/i18n/pl.json.
+
+caught  empty pl message (i18n, exit 1)
+i18n: Empty or non-text value for "app.tagline" in pl.json. Fix: write the message in src/i18n/pl.json, or delete the key from both files if nothing uses it.
+
+caught  placeholder mismatch (i18n, exit 1)
+i18n: Placeholder mismatch for "subjects.mastered": en.json has {{mastered}}, {{total}}, pl.json has {{ile}}. Fix: use the same {{placeholders}} in both texts.
+
+caught  hex color in src/app/app.css (theme, exit 1)
+theme: Color literal "#1f1d1a" at src/app/app.css:2143 (main). Fix: use var(--osa-…) and define the color in src/app/tokens.css for both themes.
+
+caught  custom property without the --osa- prefix (theme, exit 1)
+theme: Custom property --accent at src/app/tokens.css:73 (:root) lacks the prefix. Fix: rename it to --osa-accent.
+
+caught  secondary text too faint in the dark theme (theme, exit 1)
+theme: Contrast of --osa-text-secondary on --osa-bg-canvas is 2.31 in the dark theme, below 4.5; used at src/app/app.css:259 (.rail-item kbd). Fix: change the dark value of one of them in src/app/tokens.css, or use another token here.
+theme: Contrast of --osa-text-secondary on --osa-bg-surface is 2.07 in the dark theme, below 4.5; used at src/app/app.css:259 (.rail-item kbd). Fix: change the dark value of one of them in src/app/tokens.css, or use another token here.
+theme: Contrast of --osa-text-secondary on --osa-bg-subtle is 1.82 in the dark theme, below 4.5; used at src/app/app.css:259 (.rail-item kbd). Fix: change the dark value of one of them in src/app/tokens.css, or use another token here.
+
+caught  decorative hairline around a button (theme, exit 1)
+theme: --osa-border-subtle styles a control at src/app/app.css:2143 (button); it is too faint to show where the control ends. Fix: use var(--osa-border-default).
+

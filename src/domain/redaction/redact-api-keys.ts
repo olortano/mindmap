@@ -7,5 +7,23 @@ const API_KEY =
 
 /** A student may paste a key anywhere. It must not reach SQLite, an export or a provider. */
 export function redactApiKeys(text: string): string {
-  return text.replace(API_KEY, (found) => (/\d/.test(found) ? '[REDACTED]' : found));
+  return text.replace(API_KEY, (found) => (hasDigit(found) ? '[REDACTED]' : found));
+}
+
+export function findApiKeys(text: string): readonly string[] {
+  return [...text.matchAll(API_KEY)].map(([found]) => found).filter(hasDigit);
+}
+
+/**
+ * Redacts each text on its own. In JSON a line break is written as `\n`, and its letter right before
+ * a key would hide the key.
+ */
+export function withoutApiKeys<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value), (_key, item: unknown) =>
+    typeof item === 'string' ? redactApiKeys(item) : item,
+  );
+}
+
+function hasDigit(text: string): boolean {
+  return /\d/.test(text);
 }

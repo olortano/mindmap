@@ -1,0 +1,114 @@
+    Blocking waiting for file lock on build directory
+   Compiling objc2-exception-helper v0.1.1
+   Compiling objc2 v0.6.5
+   Compiling ring v0.17.14
+   Compiling libsqlite3-sys v0.40.0
+   Compiling objc2-foundation v0.3.2
+   Compiling block2 v0.6.2
+   Compiling objc2-core-foundation v0.3.2
+   Compiling wry v0.58.2
+   Compiling dispatch2 v0.3.1
+   Compiling rustls v0.23.49
+   Compiling sqlx-sqlite v0.9.1
+   Compiling rustls-webpki v0.103.17
+   Compiling sqlx-macros-core v0.9.1
+   Compiling objc2-quartz-core v0.3.2
+   Compiling objc2-uniform-type-identifiers v0.3.2
+   Compiling sqlx-macros v0.9.1
+   Compiling objc2-app-kit v0.3.2
+   Compiling tokio-rustls v0.26.6
+   Compiling sqlx v0.9.1
+   Compiling hyper-rustls v0.27.11
+   Compiling reqwest v0.12.28
+   Compiling objc2-web-kit v0.3.2
+   Compiling tao v0.38.0
+   Compiling window-vibrancy v0.8.1
+   Compiling muda v0.22.3
+   Compiling rfd v0.18.0
+   Compiling tauri-runtime v2.13.1
+   Compiling tauri-runtime-wry v2.14.0
+   Compiling tauri v2.13.1
+   Compiling tauri-plugin-fs v2.8.0
+   Compiling tauri-plugin-sql v2.7.0
+   Compiling tauri-plugin-http v2.10.0
+   Compiling tauri-plugin-dialog v2.9.0
+   Compiling mindmap v0.1.0 (~/Projects/mindmap-stage-4-2a/src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 43.58s
+     Running unittests src/lib.rs (target/debug/build/mindmap/64db778acc6921ad/out/mindmap_lib-64db778acc6921ad)
+
+running 47 tests
+test documents::tests::a_failure_has_a_code_and_a_limit ... ok
+test documents::tests::a_file_without_text_is_refused ... ok
+test documents::tests::a_decomposed_file_name_is_composed ... ok
+test documents::tests::an_oversized_file_is_not_even_opened ... ok
+test documents::tests::markdown_and_text_match_the_shared_documents ... ok
+test documents::tests::a_file_that_grows_cannot_pass_the_limit ... ok
+test documents::tests::pdf::a_damaged_pdf_is_refused ... ok
+test documents::tests::a_file_on_disk_is_known_by_its_name_only ... ok
+test documents::tests::pdf::a_pdf_page_that_lost_its_content_is_refused_instead_of_emptied ... ok
+test documents::tests::pdf::a_page_tree_that_contains_itself_is_refused ... ok
+test documents::tests::files_of_another_kind_are_refused ... ok
+test documents::tests::pdf::a_pdf_that_lost_a_page_is_refused_instead_of_shortened ... ok
+test documents::tests::pdf::a_scanned_pdf_is_recognized ... ok
+test documents::tests::a_reader_panic_is_contained_and_does_not_quote_the_document ... ok
+test documents::tests::pdf::every_text_operator_is_read ... ok
+test documents::tests::pdf::colors_do_not_get_in_the_way_of_text ... ok
+test documents::tests::pdf::only_text_leaves_a_pdf ... ok
+test documents::tests::pdf::unusual_unicode_tables_are_read ... ok
+test documents::tests::pdf::a_password_to_open_is_reported_and_a_password_to_edit_is_not_needed ... ok
+test documents::tests::a_reader_past_the_deadline_is_left_behind ... ok
+test documents::tests::pptx::a_password_protected_presentation_is_reported ... ok
+test documents::tests::pdf::pdf_matches_the_shared_document ... ok
+test documents::tests::pdf::pdf_printed_by_chrome_is_read ... ok
+test documents::tests::pptx::a_table_row_is_one_line ... ok
+test documents::tests::pptx::a_presentation_of_pictures_has_no_text ... ok
+test documents::tests::pdf::text_inside_forms_is_read ... ok
+test documents::tests::pptx::another_office_file_with_the_wrong_extension_is_refused ... ok
+test documents::tests::pptx::only_text_leaves_a_pptx ... ok
+test documents::tests::pptx::pptx_matches_the_shared_document ... ok
+test documents::tests::pptx::slide_numbers_dates_and_footers_are_skipped ... ok
+test documents::tests::pptx::formulas_keep_their_meaning_and_are_not_repeated ... ok
+test documents::tests::pptx::slide_text_keeps_its_lines_and_characters ... ok
+test documents::tests::pptx::slides_follow_the_presentation_and_not_the_file_names ... ok
+test documents::tests::pptx::smartart_text_stands_where_the_diagram_is ... ok
+test documents::tests::text_in_every_usual_encoding_reads_the_same ... ok
+test documents::tests::text_is_cleaned ... ok
+test documents::tests::readers_stop_by_themselves_after_the_deadline ... ok
+test documents::tests::pptx::a_damaged_presentation_is_refused ... ok
+test documents::tests::pdf::forms_that_never_end_are_refused ... ok
+test documents::tests::pdf::a_pdf_that_inflates_past_the_limit_is_refused ... ok
+test documents::tests::an_oversized_file_is_refused ... ok
+test documents::tests::pptx::a_presentation_may_have_300_slides_and_no_more ... ok
+test documents::tests::pptx::a_damaged_pptx_never_ends_the_app ... ok
+test documents::tests::pptx::a_part_that_inflates_past_the_limit_is_refused ... ok
+test documents::tests::pdf::a_damaged_pdf_never_ends_the_app ... ok
+test documents::tests::pdf::a_pdf_may_have_300_pages_and_no_more ... ok
+test documents::tests::pptx::parts_that_inflate_past_the_limit_together_are_refused ... ok
+
+test result: ok. 47 passed; 0 failed; 0 ignored; 0 measured; 19 filtered out; finished in 2.92s
+
+     Running unittests src/main.rs (target/debug/build/mindmap/be4f57b0ea9b810b/out/mindmap-be4f57b0ea9b810b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.03s
+     Running unittests src/lib.rs (target/debug/build/mindmap/64db778acc6921ad/out/mindmap_lib-64db778acc6921ad)
+
+running 6 tests
+test database::tests::numbers_from_the_ui_keep_every_digit ... ok
+test database::tests::registers_every_migration_file_in_order ... ok
+test database::tests::applying_a_study_set_again_replaces_all_of_it ... ok
+test database::tests::migrating_again_changes_nothing ... ok
+test database::tests::each_upgrade_adds_its_empty_tables_and_keeps_every_row ... ok
+test database::tests::a_failed_upgrade_leaves_the_version_before_it_untouched_and_can_be_retried ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.10s
+
+     Running unittests src/main.rs (target/debug/build/mindmap/be4f57b0ea9b810b/out/mindmap-be4f57b0ea9b810b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

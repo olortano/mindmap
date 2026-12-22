@@ -1,6 +1,6 @@
 import { copyKnownFields, decode, describeProblems } from '../domain/decoding/decoder';
 import { type KbDraft, kbDraft } from '../domain/kb-contrib/draft';
-import { redactApiKeys } from '../domain/redaction/redact-api-keys';
+import { withoutApiKeys } from '../domain/redaction/redact-api-keys';
 import type { LocalDatabase } from './database';
 
 interface DraftRow {
@@ -72,14 +72,4 @@ function parseContent(json: string): unknown {
     // The error of JSON.parse quotes the text.
     throw new RangeError('SQLite holds a broken draft: content: not-json');
   }
-}
-
-/**
- * Redacts each text on its own. In JSON a line break is written as `\n`, and its letter right before
- * a key would hide the key.
- */
-function withoutApiKeys<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value), (_key, item: unknown) =>
-    typeof item === 'string' ? redactApiKeys(item) : item,
-  );
 }

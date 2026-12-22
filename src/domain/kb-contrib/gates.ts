@@ -8,12 +8,16 @@ import { checkTextOnly } from './text-only-gate';
 
 export function checkKbFiles(files: readonly KbFile[]): readonly Finding[] {
   const { findings, exercises } = checkSchema(files);
-  return [
+  return masked([
     ...findings,
     ...checkFormulas(exercises),
     ...checkPrivacy(files),
     ...checkTextOnly(files),
-  ].map((finding) => ({
+  ]);
+}
+
+export function masked(findings: readonly Finding[]): readonly Finding[] {
+  return findings.map((finding) => ({
     ...finding,
     path: maskPrivateData(finding.path),
     detail: finding.detail === null ? null : maskPrivateData(finding.detail),

@@ -78,6 +78,10 @@ export function exerciseCardId(exerciseId: string): string {
   return `exercise:${exerciseId}`;
 }
 
+export function flashcardCardId(flashcardId: string): string {
+  return `flashcard:${flashcardId}`;
+}
+
 /** State of every node. A root without a card sums up the others. */
 export function nodeStates(
   outline: Outline,
@@ -98,13 +102,13 @@ function summarize(states: readonly KnowledgeState[]): KnowledgeState {
 }
 
 /** Due cards, the most overdue first, then a few that were never reviewed. */
-export function reviewQueue(
-  cards: readonly Card[],
+export function reviewQueue<T extends { readonly id: string }>(
+  cards: readonly T[],
   progress: ProgressByCard,
   now: number,
-): readonly Card[] {
-  const due: { card: Card; at: number }[] = [];
-  const untouched: Card[] = [];
+): readonly T[] {
+  const due: { card: T; at: number }[] = [];
+  const untouched: T[] = [];
   for (const card of cards) {
     const reviewed = progress.get(card.id);
     if (reviewed === undefined) untouched.push(card);

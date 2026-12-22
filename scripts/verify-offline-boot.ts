@@ -303,6 +303,11 @@ const TABLES = {
   messages: 'SELECT * FROM tutor_messages ORDER BY thread_id, sent_at',
   questions: 'SELECT * FROM tutor_quiz_questions ORDER BY thread_id, asked_at, position',
   drafts: 'SELECT * FROM kb_drafts ORDER BY subject_id, updated_at, id',
+  studySubjects: 'SELECT * FROM kb_subjects ORDER BY id',
+  studyTopics: 'SELECT * FROM kb_topics ORDER BY subject_id, position',
+  studyTerms: 'SELECT * FROM kb_terms ORDER BY subject_id, position',
+  studyExercises: 'SELECT * FROM kb_exercises ORDER BY subject_id, position',
+  flashcards: 'SELECT * FROM kb_flashcards ORDER BY subject_id, position',
 };
 const REVIEW_COUNT = 'SELECT sum(review_count) AS total FROM card_progress';
 type Database = { [table in keyof typeof TABLES]: Record<string, unknown>[] };
@@ -329,6 +334,11 @@ function readDatabase(): Database {
     messages: query(TABLES.messages),
     questions: query(TABLES.questions),
     drafts: query(TABLES.drafts),
+    studySubjects: query(TABLES.studySubjects),
+    studyTopics: query(TABLES.studyTopics),
+    studyTerms: query(TABLES.studyTerms),
+    studyExercises: query(TABLES.studyExercises),
+    flashcards: query(TABLES.flashcards),
   };
 }
 
@@ -1420,6 +1430,8 @@ async function checkDueCards(app: App): Promise<void> {
   );
 }
 
+const EXPORT_VERSION = 7;
+
 interface ExportFile {
   readonly schemaVersion: number;
   readonly exportedAt: string;
@@ -1430,6 +1442,7 @@ interface ExportFile {
   readonly organizer: { readonly entries: object[]; readonly checks: object[] };
   readonly tutor: { readonly provider: object | null; readonly threads: object[] };
   readonly kbDrafts: object[];
+  readonly studySets: object[];
 }
 
 /** With the macOS virtual key codes of the US layout. */
@@ -1477,7 +1490,7 @@ async function exportTo(app: App, path: string): Promise<ExportFile> {
 
 function checkExport(file: ExportFile, database: Database): void {
   const expected = {
-    schemaVersion: 6,
+    schemaVersion: EXPORT_VERSION,
     exportedAt: file.exportedAt,
     settings: Object.fromEntries(database.settings.map(({ key, value }) => [key, value])),
     subjects: database.subjects.map(({ content }) => JSON.parse(String(content))),
@@ -1532,8 +1545,32 @@ function checkExport(file: ExportFile, database: Database): void {
       content: JSON.parse(String(row.content)),
       updatedAt: row.updated_at,
     })),
+    studySets: database.studySubjects.map((row) => toStudySet(row, database)),
   };
   check('export holds every row', isDeepStrictEqual(file, expected), countRows(database));
+}
+
+function toStudySet(subject: Record<string, unknown>, database: Database) {
+  const ofSubject = (rows: readonly Record<string, unknown>[]) =>
+    rows.filter((row) => row.subject_id === subject.id);
+  const contents = (rows: readonly Record<string, unknown>[]) =>
+    ofSubject(rows).map(({ content }) => JSON.parse(String(content)));
+  return {
+    subject: {
+      ...JSON.parse(String(subject.content)),
+      topics: contents(database.studyTopics),
+      glossary: contents(database.studyTerms),
+      exercises: contents(database.studyExercises),
+    },
+    flashcards: ofSubject(database.flashcards).map((row) => ({
+      id: row.id,
+      topicId: row.topic_id,
+      question: { pl: row.question_pl, en: row.question_en },
+      answer: { pl: row.answer_pl, en: row.answer_en },
+      sourceRef: JSON.parse(String(row.source_ref)),
+    })),
+    appliedAt: subject.applied_at,
+  };
 }
 
 function toThread(thread: Record<string, unknown>, { messages, questions }: Database) {
@@ -1621,6 +1658,7 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
     ...[original.checks.length, 0, 0],
     ...[original.threads.length, 0, 0],
     ...[original.drafts.length, 0, 0],
+    ...[original.studySubjects.length, 0, 0],
     ...[original.settings.length + original.provider.length, 0, 0],
   ].map(String);
   check(
@@ -2342,7 +2380,7 @@ async function checkTutorExport(app: App, key: string, path: string): Promise<vo
   const hasKey = holdsKey(readFileSync(path, 'utf8'), key);
   check(
     'the export holds the provider and every thread, and no piece of the API key',
-    file.schemaVersion === 6 && isDeepStrictEqual(file.tutor, expected) && !hasKey,
+    file.schemaVersion === EXPORT_VERSION && isDeepStrictEqual(file.tutor, expected) && !hasKey,
     `${database.threads.length} threads, ${database.messages.length} messages, ${database.questions.length} quiz questions`,
   );
 }
