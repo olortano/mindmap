@@ -51,7 +51,3 @@ export async function saveIntakeDraft(database: LocalDatabase, draft: IntakeDraf
     [JSON.stringify(content), JSON.stringify(copied), appliedAt, updatedAt],
   );
 }
-
-export async function deleteIntakeDraft(database: LocalDatabase): Promise<void> {
-  await database.execute('DELETE FROM intake_draft');
-}

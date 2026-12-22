@@ -142,7 +142,7 @@ export type AppAction =
   | { readonly type: 'import'; readonly state: ImportState }
   | { readonly type: 'reload'; readonly saved: SavedData }
   /** The next version of the draft, or null after it was deleted. */
-  | { readonly type: 'intake-draft-changed'; readonly draft: IntakeDraft | null }
+  | { readonly type: 'intake-draft-changed'; readonly draft: IntakeDraft }
   | { readonly type: 'applying'; readonly step: 'saving' | 'failed' }
   /** Opens the applied subject on the map and in the review, without leaving the screen. */
   | {
@@ -205,7 +205,9 @@ export function updateApp(state: AppState, action: AppAction): AppState {
       return withApplyStep(state, action.step);
     case 'study-set-applied': {
       const { saved, subjectId } = action;
-      const changed = updateApp(state, { type: 'intake-draft-changed', draft: saved.intakeDraft });
+      // `reload` keeps the draft of the session, and this one now carries the time it was applied.
+      const { intakeDraft } = saved;
+      const changed = withSaved(state, { ...session.saved, intakeDraft });
       const reloaded = updateApp(changed, { type: 'reload', saved });
       if (reloaded.status !== 'ready') return reloaded;
       const applied = saved.subjects.find(({ id }) => id === subjectId);

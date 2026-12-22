@@ -6,7 +6,7 @@ import { inMemoryDatabase } from '../testing/in-memory-database';
 import { countingIds, draftOf } from '../testing/sample-intake-draft';
 import { appealReply, elasticityReply } from '../testing/sample-study-set';
 import type { LocalDatabase } from './database';
-import { deleteIntakeDraft, readIntakeDraft, saveIntakeDraft } from './intake-draft';
+import { readIntakeDraft, saveIntakeDraft } from './intake-draft';
 
 const NOW = 1_767_225_600_123;
 const API_KEY = `sk-proj-${'Ab1'.repeat(12)}`;
@@ -29,9 +29,6 @@ describe('the study set in progress', () => {
     await saveIntakeDraft(database, next);
     await saveIntakeDraft(database, next);
     expect(await readIntakeDraft(database)).toEqual(next);
-    await deleteIntakeDraft(database);
-    await deleteIntakeDraft(database);
-    expect(await readIntakeDraft(database)).toBeNull();
   });
 
   it('keeps blank texts and missing numbers', async () => {
