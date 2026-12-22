@@ -20,6 +20,9 @@ export function GlossaryScreen({ locale, subject, progress, termId }: GlossarySc
     target.current?.scrollIntoView({ block: 'center' });
   }, [termId]);
 
+  if (subject.glossary.length === 0) {
+    return <p className="lead">{translate(locale, 'glossary.none')}</p>;
+  }
   return (
     <>
       <p className="lead">{translate(locale, 'glossary.text')}</p>

@@ -1,9 +1,10 @@
 /**
  * Drives the real desktop app with the network cut off and checks what a user would see: the first
  * start, recalling a covered map, a review session, numeric exercises, the organizer, a restart,
- * moving all data to an empty install, the AI Tutor against a local mock model, and the layout of
- * every screen. Writes screenshots, the steps of the study loop and the Tutor (walkthrough-*), the
- * exported files and report.json to artifacts/offline-boot/.
+ * moving all data to an empty install, the AI Tutor and the material studio against a local mock
+ * model, a pull request against a mock GitHub, and the layout of every screen. Writes screenshots,
+ * the steps of the study loop, the Tutor and the studio (walkthrough-*), the exported files and
+ * report.json to artifacts/offline-boot/.
  * macOS only.
  *
  * How the network is off without touching the machine's connection:
@@ -11,15 +12,20 @@
  * - WebKit fetches in a separate system process, so its traffic is routed to a local trap that
  *   refuses and records each request. A canary window proves the trap sees WebKit traffic.
  * - WebKit connects to loopback addresses itself, past the trap. The Tutor's mock model listens on
- *   127.0.0.1:47812 for the whole run: the offline runs must send it nothing, and the Tutor runs must
- *   send it all of their requests, and the trap nothing.
+ *   127.0.0.1:47812 for the whole run: the offline runs must send it nothing, and the runs of the Tutor
+ *   and the studio must send it all of their requests, and the trap nothing.
+ * - Requests to GitHub normally leave through Rust, which the sandbox stops. For the pull request the
+ *   page hands the calls of the HTTP plugin to a mock GitHub on 127.0.0.1:47813 instead. So this run
+ *   covers the app up to that plugin and the real keychain, but neither the plugin nor GitHub itself.
+ * - The sandbox also stops /usr/bin/open, so a link that the app may open still opens no browser.
  *
  * The Tutor runs save a made-up API key in the login keychain under the verify identifier, enter it
- * only by pasting, never print it, and delete it at the end.
+ * only by pasting, never print it, and delete it at the end. The studio does the same with a made-up
+ * GitHub token, which arrives from the mock.
  */
 import { type ChildProcessWithoutNullStreams, spawn, spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
 import { createServer, type Server } from 'node:net';
 import { homedir } from 'node:os';
@@ -28,6 +34,19 @@ import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
+import { runnerImport } from 'vite';
+import {
+  ELASTICITY_NOTES,
+  LECTURE_PARTS,
+  MARKDOWN,
+  MARKERS,
+  notesAbout,
+  PLAIN_TEXT,
+  presentation,
+  REWRITTEN,
+  TRANSCRIPT,
+  VAT_NOTES,
+} from './intake-materials.ts';
 
 const PROJECT = join(import.meta.dirname, '..');
 const ARTIFACTS = join(PROJECT, 'artifacts/offline-boot');
@@ -38,7 +57,7 @@ const APP_DATA = join(homedir(), 'Library/Application Support', IDENTIFIER);
 const TRAP_PORT = 47811;
 const CANARY_HOST = 'offline-canary.invalid';
 const NO_NETWORK =
-  '(version 1)(allow default)(deny network-outbound (remote ip))(deny network-inbound (local ip))(deny network-bind (local ip))';
+  '(version 1)(allow default)(deny network-outbound (remote ip))(deny network-inbound (local ip))(deny network-bind (local ip))(deny process-exec (literal "/usr/bin/open"))';
 const TIMEOUT_MS = 20_000;
 
 const LOCALES = ['pl', 'en'] as const;
@@ -53,6 +72,7 @@ type Screen =
   | 'exercise'
   | 'tutor'
   | 'organizer'
+  | 'intake'
   | 'glossary'
   | 'data';
 
@@ -149,7 +169,11 @@ function build(): void {
       '--config',
       JSON.stringify(overlay),
     ),
-    { cwd: PROJECT, stdio: 'inherit' },
+    {
+      cwd: PROJECT,
+      stdio: 'inherit',
+      env: { ...process.env, VITE_GITHUB_OAUTH_CLIENT_ID: MOCK_CLIENT_ID },
+    },
   );
   if (result.status !== 0) throw new Error(`The app did not build (exit ${result.status})`);
 }
@@ -422,7 +446,7 @@ async function choose(app: App, setting: 'locale' | 'theme', option: string): Pr
   );
 }
 
-type Section = 'subjects' | 'map' | 'review' | 'tutor' | 'organizer' | 'glossary' | 'data';
+type Section = Exclude<Screen, 'study' | 'exercise'>;
 
 async function goTo(app: App, section: Section): Promise<void> {
   await app.click(`[data-action="go-${section}"]`);
@@ -447,13 +471,16 @@ async function openMap(app: App): Promise<void> {
 
 const search = (app: App, query: string) => typeInto(app, 'search', query);
 
+const typeInto = (app: App, action: string, text: string) =>
+  fillIn(app, `[data-action="${action}"]`, text);
+
 /** Fills in a text field the way typing does, so that React notices. */
-async function typeInto(app: App, action: string, text: string): Promise<void> {
+async function fillIn(app: App, selector: string, text: string): Promise<void> {
   await waitFor(
-    `the field ${action}`,
+    `the field ${selector}`,
     () =>
       app.evaluate<boolean>(`(() => {
-        const input = document.querySelector('[data-action="${action}"]');
+        const input = document.querySelector(${JSON.stringify(selector)});
         if (input === null) return false;
         Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, ${JSON.stringify(text)});
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1245,10 +1272,10 @@ async function checkPlan(app: App): Promise<void> {
     `${ticked}, with Space`,
   );
 
-  await app.send({ command: 'key', text: '6', code: 22, mod: true });
+  await app.send({ command: 'key', text: '7', code: 26, mod: true });
   await app.waitForScreen('subjects');
   await goTo(app, 'organizer');
-  check('Command+6 works while a checkbox has the focus', true, 'data-screen="subjects"');
+  check('Command+7 works while a checkbox has the focus', true, 'data-screen="subjects"');
 
   const opened = expectedPlan().ids[0] ?? '';
   await app.click(`[data-task-id="${opened}"] [data-action="open-task"]`);
@@ -1472,9 +1499,10 @@ const SECTION_KEYS: readonly { section: Section; text: string; code: number }[] 
   { section: 'review', text: '2', code: 19 },
   { section: 'tutor', text: '3', code: 20 },
   { section: 'organizer', text: '4', code: 21 },
-  { section: 'glossary', text: '5', code: 23 },
-  { section: 'subjects', text: '6', code: 22 },
-  { section: 'data', text: '7', code: 26 },
+  { section: 'intake', text: '5', code: 23 },
+  { section: 'glossary', text: '6', code: 22 },
+  { section: 'subjects', text: '7', code: 26 },
+  { section: 'data', text: '8', code: 28 },
   { section: 'map', text: '1', code: 18 },
 ];
 
@@ -1773,8 +1801,21 @@ interface MockAnswer {
   readonly named: string | null;
 }
 
+/** The first words of the prompt in src/domain/kb-intake/prompt.ts. */
+const NOTES_TASK = 'You turn course material into notes for a student.';
+const materialOf = (body: string): string => {
+  const messages: { role: string; content: string }[] = JSON.parse(body).messages;
+  const asked = messages.find(({ role }) => role === 'user')?.content ?? '';
+  return /<material>\n(.*)\n<\/material>/s.exec(asked)?.[1] ?? '';
+};
+/** Makes the mock think about one piece of material until it is told to go on. */
+let heldNotes: { readonly startsWith: string; readonly until: Promise<void> } | null = null;
+
 /** What a model would answer, worked out from the request alone: the same body, the same answer. */
 function mockAnswer(body: string): MockAnswer {
+  if (body.includes(NOTES_TASK)) {
+    return { content: JSON.stringify(notesAbout(materialOf(body))), named: null };
+  }
   const messages: { role: string; content: string }[] = JSON.parse(body).messages;
   const system = messages.find(({ role }) => role === 'system')?.content ?? '';
   const last = messages.findLast(({ role }) => role === 'user')?.content ?? '';
@@ -1812,7 +1853,7 @@ async function startMock(requests: MockRequest[]): Promise<HttpServer> {
     request.on('data', (chunk: string) => {
       body += chunk;
     });
-    request.on('end', () => {
+    request.on('end', async () => {
       const { method = '', url: path = '', headers } = request;
       requests.push({
         method,
@@ -1837,6 +1878,9 @@ async function startMock(requests: MockRequest[]): Promise<HttpServer> {
       if (answer === null) {
         response.writeHead(400).end();
         return;
+      }
+      if (heldNotes !== null && body.includes(NOTES_TASK)) {
+        if (materialOf(body).startsWith(heldNotes.startsWith)) await heldNotes.until;
       }
       const message = { role: 'assistant', content: answer.content };
       response.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1869,7 +1913,7 @@ const holdsKey = (text: string, key: string) =>
   );
 
 /** Every file of the app's data, the write-ahead log included, and every table. */
-function placesWithKey(key: string): string[] {
+function placesWhere(isIn: (data: Buffer) => boolean): string[] {
   const files = readdirSync(APP_DATA, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name));
@@ -1880,10 +1924,10 @@ function placesWithKey(key: string): string[] {
       .all()
       .map(({ name }) => String(name));
     return [
-      ...files.filter((file) => holdsKey(readFileSync(file, 'latin1'), key)),
+      ...files.filter((file) => isIn(readFileSync(file))),
       ...tables
         .filter((table) =>
-          holdsKey(JSON.stringify(sqlite.prepare(`SELECT * FROM "${table}"`).all()), key),
+          isIn(Buffer.from(JSON.stringify(sqlite.prepare(`SELECT * FROM "${table}"`).all()))),
         )
         .map((table) => `table ${table}`),
     ];
@@ -1892,20 +1936,23 @@ function placesWithKey(key: string): string[] {
   }
 }
 
+const placesWithKey = (key: string) =>
+  placesWhere((data) => holdsKey(data.toString('latin1'), key));
+
 /** The verify build stores keys under its own identifier, never under the real app's. */
-const KEYCHAIN_ENTRY = ['-s', IDENTIFIER, '-a', KEY_ACCOUNT];
+const keychainEntry = (account: string) => ['-s', IDENTIFIER, '-a', account];
 
 /** By the exit code alone. Without `-g` or `-w` the tool prints no secret, and its output is dropped. */
-function isKeyInKeychain(): boolean {
+function isInKeychain(account: string): boolean {
   return (
-    spawnSync('/usr/bin/security', ['find-generic-password', ...KEYCHAIN_ENTRY], {
+    spawnSync('/usr/bin/security', ['find-generic-password', ...keychainEntry(account)], {
       stdio: 'ignore',
     }).status === 0
   );
 }
 
-function deleteKeyFromKeychain(): void {
-  spawnSync('/usr/bin/security', ['delete-generic-password', ...KEYCHAIN_ENTRY], {
+function deleteFromKeychain(account: string): void {
+  spawnSync('/usr/bin/security', ['delete-generic-password', ...keychainEntry(account)], {
     stdio: 'ignore',
   });
 }
@@ -2103,7 +2150,7 @@ async function checkProviderSettings(app: App, key: string, mock: MockRequest[])
   const leaks = placesWithKey(key);
   check(
     'a key without a known prefix is pasted masked, saved in the keychain and nowhere in SQLite',
-    type === 'password' && isPasted && isCleared && isKeyInKeychain() && leaks.length === 0,
+    type === 'password' && isPasted && isCleared && isInKeychain(KEY_ACCOUNT) && leaks.length === 0,
     `type="${type}", keychain entry for ${KEY_ACCOUNT}, ${
       leaks.length === 0 ? 'no 8-character piece in the app data' : `pieces in ${leaks.join(', ')}`
     }`,
@@ -2420,7 +2467,7 @@ async function checkRemoveKey(app: App): Promise<void> {
   await app.waitForValue(KEY_STATUS, 'missing');
   check(
     'Remove key deletes the key from the keychain',
-    !isKeyInKeychain(),
+    !isInKeychain(KEY_ACCOUNT),
     `no entry for ${KEY_ACCOUNT}`,
   );
 }
@@ -2454,7 +2501,11 @@ async function checkTutorOff(app: App): Promise<void> {
   );
 }
 
-function checkMockTraffic(mock: readonly MockRequest[], trapped: readonly string[]): void {
+function checkMockTraffic(
+  who: string,
+  mock: readonly MockRequest[],
+  trapped: readonly string[],
+): void {
   const host = `127.0.0.1:${MOCK_PORT}`;
   const elsewhere = mock.filter(
     ({ method, path, host: to }) =>
@@ -2462,7 +2513,7 @@ function checkMockTraffic(mock: readonly MockRequest[], trapped: readonly string
   );
   const posts = posted(mock).length;
   checkAll(
-    'every request of the Tutor went to the loopback mock and nowhere else',
+    `every request of ${who} went to the loopback mock and nowhere else`,
     `${posts} POST and ${mock.length - posts} OPTIONS to ${MOCK_ORIGIN}${MOCK_PATH}, none at the trap`,
     [
       ...elsewhere.map(({ method, path, host: to }) => `${method} ${to}${path}`),
@@ -3099,7 +3150,7 @@ async function checkShortcuts(app: App): Promise<void> {
     await app.waitForScreen(section);
   }
   check(
-    'Command+1 to Command+7 open the seven sections',
+    'Command+1 to Command+8 open the eight sections',
     true,
     SECTION_KEYS.map(({ section }) => section).join(', '),
   );
@@ -3215,9 +3266,9 @@ async function checkSingleKeysOff(app: App): Promise<void> {
     mentions === 0,
     `1 hint from the button, ${mentions} mentions`,
   );
-  await app.send({ command: 'key', text: '7', code: 26, mod: true });
+  await app.send({ command: 'key', text: '8', code: 28, mod: true });
   await app.waitForScreen('data');
-  check('arrows, Escape and Command+7 work with single-key shortcuts off', true, 'all acted');
+  check('arrows, Escape and Command+8 work with single-key shortcuts off', true, 'all acted');
 }
 
 /** Wheel events are scripted, because AppKit offers no way to make a pinch. */
@@ -3301,6 +3352,1247 @@ function checkSandbox(): void {
   );
 }
 
+type MaterialFormat = keyof typeof MARKERS;
+
+interface MaterialFile {
+  readonly format: Exclude<MaterialFormat, 'transcript'>;
+  readonly name: string;
+  readonly path: string;
+  /** Dropped on the window, or picked in the open dialog. */
+  readonly by: 'drop' | 'choose';
+}
+
+const MATERIAL_FOLDER = join(ARTIFACTS, 'materials');
+const materialFile = (
+  format: MaterialFile['format'],
+  name: string,
+  by: MaterialFile['by'] = 'choose',
+): MaterialFile => ({ format, name, path: join(MATERIAL_FOLDER, name), by });
+/** Printed by Chrome, unlike the others, which the script writes. */
+const PDF = materialFile('pdf', 'wyklad-kowalski.pdf', 'drop');
+const LECTURE = materialFile('text', 'wyklad-vat.txt');
+const MATERIAL_FILES = [
+  PDF,
+  materialFile('pptx', 'odwolanie-kowalski.pptx'),
+  materialFile('markdown', 'notatki-kowalski.md'),
+  LECTURE,
+];
+
+function writeMaterials(): void {
+  mkdirSync(MATERIAL_FOLDER, { recursive: true });
+  const fixture = readFileSync(join(PROJECT, 'src-tauri/tests/fixtures/chrome-lecture.pdf'));
+  const contents = { pdf: fixture, pptx: presentation(), markdown: MARKDOWN, text: PLAIN_TEXT };
+  for (const { format, path } of MATERIAL_FILES) writeFileSync(path, contents[format]);
+}
+
+const KEY_5 = { command: 'key', text: '5', code: 23, mod: true } as const;
+const dataOf = (name: string) => {
+  const attribute = name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  return `(document.querySelector('[data-${attribute}]')?.dataset.${name} ?? null)`;
+};
+const GATE_STATUSES = `[...document.querySelectorAll('[data-gate]')].map((gate) => gate.dataset.gateStatus)`;
+const ALL_PASSED = ['passed', 'passed', 'passed', 'passed'];
+const NO_EXERCISES = ['passed', 'not-required', 'passed', 'passed'];
+/** Word for word from the design of A5-v2. */
+const OPTIONAL_GATE = {
+  pl: '✓ Próba wzoru (opcjonalna) — N/A',
+  en: '✓ Formula dry-run (optional) — N/A',
+};
+const INTAKE_ACTIONS = ['apply-set', 'export-set', 'open-pull-request'];
+const BLOCKED_ACTIONS = `${JSON.stringify(INTAKE_ACTIONS)}.filter((action) =>
+  document.querySelector(\`[data-action="\${action}"]\`).ariaDisabled === 'true')`;
+const TAB_NAMES = `[...document.querySelectorAll('[data-intake-tab]')].map((tab) => tab.innerText.trim())`;
+const ALERT_COUNT = `[...document.querySelectorAll('[role="alert"]')].filter((alert) => alert.innerText.trim() !== '').length`;
+const CARD_ID = "document.querySelector('[data-card-id]')?.dataset.cardId";
+const CARD_TEXT = "document.querySelector('[data-card-id]').innerText";
+
+const inField = (name: string) => `[data-field="${name}"]`;
+async function fillFields(app: App, fields: Readonly<Record<string, string>>): Promise<void> {
+  for (const [name, text] of Object.entries(fields)) await fillIn(app, inField(name), text);
+}
+
+/** WebKit may still be scrolling to the field that Tab reached last, and that undoes one scroll. */
+async function scrollToTop(app: App): Promise<void> {
+  await waitFor(
+    'the screen to stay at its top',
+    async () => {
+      await app.evaluate(`document.querySelector('main').scrollTo(0, 0)`);
+      await sleep(100);
+      return app.evaluate<number>(`document.querySelector('main').scrollTop`);
+    },
+    (top) => top === 0,
+  );
+}
+
+async function openIntake(app: App): Promise<void> {
+  await goTo(app, 'intake');
+  await scrollToTop(app);
+}
+
+const savedIntake = () => {
+  const [row] = query('SELECT * FROM intake_draft');
+  return row === undefined
+    ? null
+    : { content: JSON.parse(String(row.content)), appliedAt: row.applied_at };
+};
+
+const openTab = async (app: App, tab: string) => {
+  await app.click(`[data-intake-tab="${tab}"]`);
+  await app.waitForValue(dataOf('editor'), tab);
+};
+
+/** Presses a control the way the keyboard does, and notes when the focus falls out of the page. */
+async function press(app: App, selector: string, lost: string[]): Promise<void> {
+  await waitFor(
+    `${selector} to take the focus`,
+    () =>
+      app.evaluate<boolean>(`(() => {
+        const control = document.querySelector(${JSON.stringify(selector)});
+        control?.focus();
+        return control !== null && document.activeElement === control;
+      })()`),
+    Boolean,
+  );
+  await app.click(selector);
+  await settle(app);
+  if (await app.evaluate<boolean>('document.activeElement === document.body')) lost.push(selector);
+}
+
+/** Before the screen opens, because it starts to wait for a dropped file at once. */
+const RECORD_FILE_REPLIES = `(() => {
+  const original = window.fetch;
+  window.__fileReplies = [];
+  window.fetch = async (input, init) => {
+    const response = await original(input, init);
+    if (/plugin(?:%3A|:)files/.test(String(input))) {
+      const reply = await response.clone().text();
+      if (reply !== 'null') window.__fileReplies.push(reply);
+    }
+    return response;
+  };
+})()`;
+
+async function giveFile(app: App, { path, by, format }: MaterialFile): Promise<void> {
+  if (by === 'drop') {
+    await waitFor(
+      'the page to take a dropped file',
+      () => app.send({ command: 'drop', path }),
+      Boolean,
+    );
+  } else {
+    await app.send({ command: 'choose', path });
+    await app.click('[data-action="choose-file"]');
+  }
+  await app.waitForValue(dataOf('document'), format);
+  await app.waitForValue(dataOf('run'), 'ready');
+}
+
+async function pasteTranscript(app: App): Promise<void> {
+  await app.click('[data-action="paste-transcript"]');
+  await typeInto(app, 'transcript', TRANSCRIPT);
+  await app.click('[data-action="use-transcript"]');
+  await app.waitForValue(dataOf('document'), 'transcript');
+}
+
+/** The words, the bytes, the names and the folder of the material, in every file and table. */
+function storedMaterial(): string[] {
+  const middleOf = (path: string) => {
+    const bytes = readFileSync(path);
+    return bytes.subarray(bytes.length / 2, bytes.length / 2 + 24);
+  };
+  const traces: Record<string, string | Buffer> = {
+    ...MARKERS,
+    'a PDF header': '%PDF-',
+    'a ZIP header': 'PK\x03\x04',
+    'the folder': MATERIAL_FOLDER,
+    ...Object.fromEntries(MATERIAL_FILES.map(({ name }) => [name, name])),
+    ...Object.fromEntries(
+      MATERIAL_FILES.map(({ name, path }) => [`bytes of ${name}`, middleOf(path)]),
+    ),
+  };
+  const placesOf = (trace: string | Buffer) => placesWhere((data) => data.includes(trace));
+  // Every install has the starter subjects, so a search that misses them would prove nothing.
+  const known = STARTER_SUBJECTS[0]?.title.pl ?? '';
+  return [
+    ...(placesOf(known).length > 0 ? [] : ['the search does not even find a starter subject']),
+    ...Object.entries(traces).flatMap(([what, trace]) =>
+      placesOf(trace).map((place) => `${what} in ${place}`),
+    ),
+  ];
+}
+
+function checkNothingStored(when: string): void {
+  checkAll(
+    `no text, bytes, name or folder of the material are in the app data ${when}`,
+    `${MATERIAL_FILES.length} files and a transcript, looked for in every file and table`,
+    storedMaterial(),
+  );
+}
+
+async function checkWithoutProvider(app: App): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openMap(app);
+  await app.evaluate(RECORD_FILE_REPLIES);
+  await app.send(KEY_5);
+  await app.waitForScreen('intake');
+  const shown = await app.evaluate<object>(`({
+    provider: ${dataOf('providerPlace')},
+    primary: [...document.querySelectorAll('[data-no-provider] .primary')].map(({ dataset }) => dataset.action),
+    alerts: ${ALERT_COUNT},
+    gates: ${GATE_STATUSES},
+    blocked: ${BLOCKED_ACTIONS},
+  })`);
+  check(
+    'Command+5 opens the material studio, which is calm without a provider and offers one way on',
+    isDeepStrictEqual(shown, {
+      provider: 'none',
+      primary: ['start-blank'],
+      alerts: 0,
+      gates: ['pending', 'pending', 'pending', 'pending'],
+      blocked: INTAKE_ACTIONS,
+    }),
+    JSON.stringify(shown),
+  );
+  await photographStep(app, 'intake-no-provider');
+}
+
+async function checkFileIntake(app: App): Promise<void> {
+  for (const file of MATERIAL_FILES) {
+    const { format, name, by } = file;
+    const replies = await app.evaluate<number>('window.__fileReplies.length');
+    await giveFile(app, file);
+    await app.waitForValue('window.__fileReplies.length', replies + 1);
+    const reply = JSON.parse(await app.evaluate<string>('window.__fileReplies.at(-1)'));
+    const { pages, ...rest } = reply;
+    const isTextOnly = pages.every((page: object) =>
+      isDeepStrictEqual(Object.keys(page).sort(), ['number', 'text']),
+    );
+    const text = pages.map((page: { text: string }) => page.text).join('\n');
+    check(
+      `the text of a .${name.split('.').at(-1)} file arrives through ${by === 'drop' ? 'a drop' : 'the open dialog'}`,
+      isDeepStrictEqual(rest, { name, format }) && isTextOnly && text.includes(MARKERS[format]),
+      `${pages.length} pages with ${text.length} characters, and only the name of the file`,
+    );
+  }
+  await pasteTranscript(app);
+  const html = await app.evaluate<string>('document.documentElement.outerHTML');
+  const replies = await app.evaluate<string>('window.__fileReplies.join()');
+  checkAll(
+    'no path and no bytes of a file reach the page, and a pasted transcript works too',
+    `${html.length} characters of the page and ${replies.length} of the replies`,
+    [homedir(), MATERIAL_FOLDER, '%PDF-', 'PK\x03\x04'].filter(
+      (trace) => html.includes(trace) || replies.includes(trace),
+    ),
+  );
+  checkNothingStored('after reading it');
+}
+
+const BY_HAND = {
+  subject: {
+    'title.pl': 'Prawo pracy',
+    'title.en': 'Labour law',
+    'description.pl': 'Umowy, urlopy i wypowiedzenia.',
+    'description.en': 'Contracts, leave and notice.',
+  },
+  topic: {
+    'title.pl': 'Urlop wypoczynkowy',
+    'title.en': 'Annual leave',
+    'summary.pl': 'Pracownik ma prawo do corocznego odpoczynku.',
+    'summary.en': 'An employee has the right to rest every year.',
+    'body.pl': 'Wymiar urlopu zależy od stażu pracy.',
+    'body.en': 'The length of the leave depends on the years of work.',
+  },
+  flashcard: {
+    'question.pl': 'Od czego zależy wymiar urlopu?',
+    'question.en': 'What does the length of leave depend on?',
+    'answer.pl': 'Od stażu pracy.',
+    'answer.en': 'On the years of work.',
+  },
+};
+
+async function checkByHand(app: App): Promise<void> {
+  const lost: string[] = [];
+  await press(app, '[data-no-provider] [data-action="start-blank"]', lost);
+  await app.waitForValue(dataOf('item'), 'subject');
+  await app.waitForValue(GATE_STATUSES, ['incomplete', 'not-required', 'passed', 'passed']);
+  const isCalm = (await app.evaluate<number>(ALERT_COUNT)) === 0;
+  await fillFields(app, BY_HAND.subject);
+  await app.click('[data-open-topic^="topic-"]');
+  await app.waitForValue(`${dataOf('item')}?.startsWith('topic-')`, true);
+  await fillFields(app, BY_HAND.topic);
+  await openTab(app, 'flashcards');
+  await fillFields(app, BY_HAND.flashcard);
+  await app.waitForValue(GATE_STATUSES, NO_EXERCISES);
+  await app.waitForValue(dataOf('save'), 'saved');
+  const passed = await app.evaluate<string>(`${dataOf('gatesPassed')} + ' ' + ${dataOf('ready')}`);
+  const { subject, flashcards } = savedIntake()?.content ?? {};
+  check(
+    'one click opens manual mode, and a set written by hand without exercises passes 4 of 4 gates',
+    isCalm && passed === '4 true' && subject?.exercises.length === 0 && flashcards?.length === 1,
+    `${subject?.topics.length} topic, ${flashcards?.length} flashcard, ${subject?.exercises.length} exercises, ${passed}`,
+  );
+  await scrollToTop(app);
+  await photographStep(app, 'intake-by-hand');
+
+  await press(app, '[data-action="add-item"]', lost);
+  await press(app, '[data-action="remove-item"]', lost);
+  await press(app, '[data-action="undo-remove"]', lost);
+  await press(app, '[data-action="remove-item"]', lost);
+  await openTab(app, 'exercises');
+  await press(app, '[data-action="add-item"]', lost);
+  await app.waitForValue(GATE_STATUSES, ['incomplete', 'pending', 'passed', 'passed']);
+  await press(app, '[data-action="add-parameter"]', lost);
+  await press(app, '[data-action="remove-parameter"]', lost);
+  await press(app, '[data-problem]', lost);
+  await press(app, '[data-action="remove-item"]', lost);
+  await press(app, '[data-action="start-blank"]', lost);
+  await app.waitForValue(dataOf('question'), 'blank');
+  await press(app, '[data-action="keep-set"]', lost);
+  await app.waitForValue(GATE_STATUSES, NO_EXERCISES);
+  checkAll(
+    'the focus stays on the page after adding, removing, taking back and answering a question',
+    'every control was pressed from the keyboard',
+    lost,
+  );
+}
+
+/** F and Z act on the map, so typing them there would show. */
+async function checkTypingShortcuts(app: App): Promise<void> {
+  for (const [tab, name] of [
+    ['map', 'title.pl'],
+    ['flashcards', 'question.pl'],
+  ] as const) {
+    await openTab(app, tab);
+    const value = `document.querySelector('${inField(name)}').value`;
+    const before = await app.evaluate<string>(value);
+    await app.evaluate(`(() => {
+      const field = document.querySelector('${inField(name)}');
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    })()`);
+    for (const key of [KEYS.again, KEYS.good, KEYS.f, KEYS.z, KEYS.h, KEYS.space, KEYS.z]) {
+      await app.send(key);
+    }
+    await app.waitForValue(value, `${before}13fzh z`);
+    await app.waitForScreen('intake');
+    await fillFields(app, { [name]: before });
+  }
+
+  await openMap(app);
+  const points = "document.querySelectorAll('[data-map-node]').length";
+  const total = await app.evaluate<number>(points);
+  await app.evaluate(`document.body.insertAdjacentHTML('beforeend', \`
+    <div id="guard">
+      <input><textarea></textarea><select><option>1</option><option>2</option></select>
+      <div contenteditable="true">x</div>
+    </div>\`)`);
+  await app.evaluate(
+    `Object.assign(document.querySelector('#guard').style, { position: 'fixed', inset: 'auto 0 0 auto' })`,
+  );
+  const leaks: string[] = [];
+  for (const field of ['input', 'textarea', 'select', '[contenteditable]']) {
+    await app.evaluate(`document.querySelector('#guard ${field}').focus()`);
+    await app.waitForValue(`document.activeElement.matches('#guard ${field}')`, true);
+    for (const key of [KEYS.f, KEYS.z, KEY_5]) await app.send(key);
+    await settle(app);
+    const screen = await app.evaluate<string>("document.querySelector('main').dataset.screen");
+    const covered = await app.evaluate<number>(COVERED_COUNT);
+    const isWhole = (await app.evaluate<number>(points)) === total;
+    if (screen !== 'map' || covered > 0 || !isWhole) leaks.push(`${field}: ${screen}, ${covered}`);
+  }
+  await app.evaluate(`document.querySelector('#guard').remove()`);
+  await app.send(KEYS.z);
+  await app.waitForValue(`${COVERED_COUNT} > 0`, true);
+  await app.send(KEYS.escape);
+  await app.waitForValue(COVERED_COUNT, 0);
+  await app.send(KEY_5);
+  await app.waitForScreen('intake');
+  checkAll(
+    'typing F, Z and Command+5 in INPUT, TEXTAREA, SELECT and [contenteditable] triggers nothing',
+    'and outside of them Z covers the map and Command+5 opens the studio',
+    leaks,
+  );
+}
+
+/** As the provider view of the Tutor saves it, which its own run covers. */
+function saveProvider(provider: string, model: string, baseUrl: string | null): void {
+  const sqlite = new DatabaseSync(join(APP_DATA, 'mindmap.db'));
+  sqlite
+    .prepare(
+      'INSERT OR REPLACE INTO tutor_provider (id, provider, model, base_url) VALUES (1, ?, ?, ?)',
+    )
+    .run(provider, model, baseUrl);
+  sqlite.close();
+}
+
+const NOTICE_TEXT = "document.querySelector('[data-notice]').innerText";
+
+async function checkCloudNotice(
+  app: App,
+  mock: readonly MockRequest[],
+  requests: readonly string[],
+): Promise<void> {
+  const sent = mock.length + requests.length;
+  await goTo(app, 'intake');
+  await giveFile(app, PDF);
+  await choose(app, 'locale', 'pl');
+  await app.waitForValue(dataOf('notice'), 'cloud');
+  const text = await app.evaluate<string>(NOTICE_TEXT);
+  await sleep(500);
+  check(
+    'a cloud provider is named before anything is sent to it',
+    text.includes('OpenAI') &&
+      text.includes('Nic nie wyślemy') &&
+      mock.length + requests.length === sent,
+    `${text.replace(/\s+/g, ' ')} | ${mock.length + requests.length - sent} requests`,
+  );
+}
+
+/** Starts the notes, and agrees to replace a set when the app asks. */
+async function prepareNotes(app: App, lost: string[] = []): Promise<void> {
+  await press(app, '[data-action="prepare-notes"]', lost);
+  if (savedIntake() !== null) {
+    await app.waitForValue(dataOf('question'), 'notes');
+    await press(app, '[data-action="replace-set"]', lost);
+  }
+}
+
+async function checkExerciseNotes(app: App, mock: readonly MockRequest[]): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await goTo(app, 'intake');
+  await giveFile(app, PDF);
+  await app.waitForValue(dataOf('notice'), 'device');
+  const notice = await app.evaluate<string>(NOTICE_TEXT);
+  const early = mock.length;
+  await prepareNotes(app);
+  await app.waitForValue(dataOf('run'), 'finished');
+  await app.waitForValue(GATE_STATUSES, ALL_PASSED);
+  check(
+    'a model on this computer is called that, and gets the text only after the button',
+    notice.includes('na tym komputerze') && early === 0 && posted(mock).length === 1,
+    notice,
+  );
+  await openTab(app, 'exercises');
+  await app.waitForValue(dataOf('previewTask'), 'ready');
+  const task = "document.querySelector('[data-preview-task]').innerText";
+  const first = await app.evaluate<string>(task);
+  await app.click('[data-action="new-numbers"]');
+  await app.waitForValue(dataOf('previewVariant'), '2');
+  const second = await app.evaluate<string>(task);
+  check(
+    'material with a formula gives an exercise that is worked out with other numbers each time',
+    first !== second &&
+      [first, second].every((text) => /Popyt spadł o \d+%, gdy cena wzrosła o \d+%/.test(text)),
+    second.replace(/\s+/g, ' '),
+  );
+  await photographStep(app, 'intake-exercise');
+}
+
+async function checkCopied(app: App, mock: readonly MockRequest[]): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await goTo(app, 'intake');
+  await pasteTranscript(app);
+  const before = posted(mock).length;
+  await prepareNotes(app);
+  await app.waitForValue(dataOf('run'), 'finished');
+  await app.waitForValue(GATE_STATUSES, ['blocked', 'not-required', 'passed', 'passed']);
+  const asked = posted(mock).length - before;
+  const blocked = await app.evaluate<string[]>(BLOCKED_ACTIONS);
+  const alert = await app.evaluate<string>(
+    `document.querySelector('[data-gate="1"] [role="alert"]').innerText`,
+  );
+  await scrollToTop(app);
+  await photographStep(app, 'intake-copied');
+  await app.click('[data-problem="copied"]');
+  await app.waitForValue('document.activeElement.dataset.field', 'body.pl');
+  await fillFields(app, { 'body.pl': REWRITTEN });
+  await app.waitForValue(GATE_STATUSES, NO_EXERCISES);
+  check(
+    'a sentence that the model copies three times blocks the set until the student rewrites it',
+    asked === 3 && isDeepStrictEqual(blocked, INTAKE_ACTIONS),
+    `${asked} requests, ${alert.replace(/\s+/g, ' ')}`,
+  );
+  await app.waitForValue(dataOf('save'), 'saved');
+}
+
+async function checkDescriptiveNotes(
+  app: App,
+  exported: ExportFile,
+  mock: readonly MockRequest[],
+): Promise<void> {
+  const lost: string[] = [];
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await goTo(app, 'intake');
+  const from = posted(mock).length;
+  await giveFile(app, LECTURE);
+  let release = () => {};
+  heldNotes = {
+    startsWith: 'Rozdział B.',
+    until: new Promise((resolve) => {
+      release = resolve;
+    }),
+  };
+  await prepareNotes(app, lost);
+  await app.waitForValue(dataOf('progress'), `1/${LECTURE_PARTS}`);
+  const status = await app.evaluate<string>(
+    `[...document.querySelectorAll('[data-run] [role="status"]')].map((element) => element.innerText).join(' ').trim()`,
+  );
+  const bar = await app.evaluate<string>("document.querySelector('[data-progress]').ariaValueText");
+  await scrollToTop(app);
+  await photographStep(app, 'intake-distilling');
+  await checkLayouts(app, exported, DISTILLING_VIEWS, ' while the model works');
+
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  const kept = JSON.stringify(savedIntake());
+  await press(app, '[data-action="cancel-notes"]', lost);
+  await app.waitForValue(dataOf('stopped'), 'cancelled');
+  check(
+    'progress is told as a status, and Cancel stops the model without an error or a lost set',
+    status.startsWith('Część 2 z 3') &&
+      bar === 'Część 2 z 3' &&
+      (await app.evaluate<number>(ALERT_COUNT)) === 0 &&
+      JSON.stringify(savedIntake()) === kept,
+    status,
+  );
+  await scrollToTop(app);
+  await photographStep(app, 'intake-cancelled');
+  heldNotes = null;
+  release();
+  await prepareNotes(app, lost);
+  await app.waitForValue(dataOf('run'), 'finished');
+  await app.waitForValue(GATE_STATUSES, NO_EXERCISES);
+  const bodies = posted(mock).slice(from);
+  const parts = bodies.map(({ body }) => materialOf(body).slice(0, 10)).join(', ');
+  check(
+    'another try asks only for the part that was cancelled and for the ones after it',
+    parts === 'Rozdział A, Rozdział B, Rozdział B, Rozdział C',
+    parts,
+  );
+  checkAll('the focus stays on the page while notes are made', 'start, cancel, try again', lost);
+
+  const { content } = savedIntake() ?? {};
+  const names = await app.evaluate<string[]>(TAB_NAMES);
+  const labels: Partial<Record<Locale, string>> = {};
+  for (const locale of LOCALES) {
+    await choose(app, 'locale', locale);
+    labels[locale] = await app.evaluate<string>(
+      `document.querySelector('[data-gate="2"] h3').innerText.trim()`,
+    );
+  }
+  await choose(app, 'locale', 'pl');
+  check(
+    'descriptive material gives a map, flashcards and terms, no exercises, and 4 of 4 gates',
+    isDeepStrictEqual(names, [
+      'Mapa myśli (5)',
+      'Fiszki Q&A (3)',
+      'Słownik (2)',
+      'Zadania liczbowe (0 · opc.)',
+    ]) &&
+      content?.subject.exercises.length === 0 &&
+      (await app.evaluate<string>(dataOf('gatesPassed'))) === '4' &&
+      bodies.every(({ body }) => !body.includes('exercises')),
+    names.join(', '),
+  );
+  check(
+    'without exercises the second gate is not required, in both languages',
+    isDeepStrictEqual(labels, OPTIONAL_GATE),
+    Object.values(labels).join(' | '),
+  );
+  await scrollToTop(app);
+  await photographStep(app, 'intake-ready');
+  checkNothingStored('after making notes of it');
+}
+
+const EMAIL = 'anna.nowak@example.com';
+/** A change that the restart has to keep. */
+const EDITED_ANSWER = 'Do 25. dnia następnego miesiąca, razem z zapłatą.';
+
+async function checkBlockers(app: App, setPath: string): Promise<void> {
+  const readGates = () =>
+    app.evaluate<{ status: string; heading: string; alert: string | null; codes: string[] }[]>(
+      `[...document.querySelectorAll('[data-gate]')].map((gate) => ({
+        status: gate.dataset.gateStatus,
+        heading: gate.innerText.replace(/\\s+/g, ' ').slice(0, 40),
+        alert: gate.querySelector('[role="alert"]')?.innerText.replace(/\\s+/g, ' ') ?? null,
+        codes: [...gate.querySelectorAll('[role="alert"] [data-problem]')].map(({ dataset }) => dataset.problem),
+      }))`,
+    );
+  await openTab(app, 'map');
+  await app.click('[data-open-topic="vat"]');
+  await app.waitForValue(dataOf('item'), 'vat');
+  const note = await app.evaluate<string>(
+    `document.querySelector('${inField('sourceRef.note')}').value`,
+  );
+  await fillFields(app, { 'sourceRef.note': 'Slajd 3 z wykładu' });
+  await openTab(app, 'flashcards');
+  const answer = VAT_NOTES.flashcards[0]?.answer.pl ?? '';
+  await fillFields(app, { 'answer.pl': `${answer} Pytania: ${EMAIL}` });
+  await app.waitForValue(GATE_STATUSES, ['blocked', 'not-required', 'blocked', 'passed']);
+  const gates = await readGates();
+  const blocked = await app.evaluate<string[]>(BLOCKED_ACTIONS);
+  for (const action of INTAKE_ACTIONS) await app.click(`[data-action="${action}"]`);
+  await settle(app);
+  await sleep(300);
+  const after = await app.evaluate<string[]>(
+    `[${dataOf('applying')}, ${dataOf('exporting')}, ${dataOf('delivery')}]`,
+  );
+  await scrollToTop(app);
+  await photographStep(app, 'intake-blocked');
+  check(
+    'an email address and a slide as the source raise alerts that do not repeat the address',
+    gates.every(({ status, heading, alert }) =>
+      status === 'blocked' ? heading.startsWith('◆') && alert !== null : alert === null,
+    ) &&
+      isDeepStrictEqual(gates[0]?.codes, ['bad-source']) &&
+      isDeepStrictEqual(gates[2]?.codes, ['email']) &&
+      !gates.some(({ alert }) => alert?.includes(EMAIL)),
+    gates.flatMap(({ alert }) => alert ?? []).join(' | '),
+  );
+  check(
+    'studying, the export and the PR are blocked, and pressing them does nothing',
+    isDeepStrictEqual(blocked, INTAKE_ACTIONS) &&
+      isDeepStrictEqual(after, ['idle', 'idle', 'idle']) &&
+      !existsSync(setPath) &&
+      query(TABLES.studySubjects).length === 0,
+    `${blocked.join(', ')}: ${after.join(', ')}, no file and no subject`,
+  );
+
+  await app.click('[data-problem="email"]');
+  await app.waitForValue('document.activeElement.dataset.field', 'answer.pl');
+  await fillFields(app, { 'answer.pl': EDITED_ANSWER });
+  await app.click('[data-problem="bad-source"]');
+  await app.waitForValue('document.activeElement.dataset.field', 'sourceRef.note');
+  await fillFields(app, { 'sourceRef.note': note });
+  await app.waitForValue(GATE_STATUSES, NO_EXERCISES);
+  const cleared = await app.evaluate<string[]>(BLOCKED_ACTIONS);
+  check(
+    'each problem opens its field, and correcting both opens all three actions',
+    cleared.length === 0 && (await app.evaluate<number>(ALERT_COUNT)) === 0,
+    `${cleared.length} actions blocked, no alerts`,
+  );
+  await app.waitForValue(dataOf('save'), 'saved');
+}
+
+async function checkDraftAfterRestart(app: App, saved: unknown): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await goTo(app, 'intake');
+  await app.waitForValue(GATE_STATUSES, NO_EXERCISES);
+  await openTab(app, 'flashcards');
+  const answer = await app.evaluate<string>(
+    `document.querySelector('${inField('answer.pl')}').value`,
+  );
+  check(
+    'the study set in progress is back after a restart, with the last change and its gates',
+    answer === EDITED_ANSWER && isDeepStrictEqual(savedIntake(), saved),
+    `"${answer}", ${NO_EXERCISES.join(', ')}`,
+  );
+}
+
+const flashcardRows = () => query(TABLES.flashcards);
+const flashcardProgress = () =>
+  query(TABLES.progress).filter(({ card_id }) => String(card_id).startsWith('flashcard:'));
+
+async function checkApplied(app: App): Promise<void> {
+  const startedAt = Date.now();
+  await app.click('[data-action="apply-set"]');
+  await app.waitForValue(dataOf('applying'), 'done');
+  await scrollToTop(app);
+  await photographStep(app, 'intake-applied');
+  const database = readDatabase();
+  const [row] = database.studySubjects;
+  const { content } = savedIntake() ?? {};
+  const { appliedAt, ...stored } = row === undefined ? { appliedAt: 0 } : toStudySet(row, database);
+  check(
+    'Study locally saves the whole set in the tables of the study sets',
+    database.studySubjects.length === 1 &&
+      Number(appliedAt) >= startedAt &&
+      isDeepStrictEqual(stored, content),
+    `${database.studyTopics.length} topics, ${database.studyTerms.length} terms, ${database.flashcards.length} flashcards, ${database.studyExercises.length} exercises`,
+  );
+
+  await app.click('[data-action="open-applied-map"]');
+  await app.waitForScreen('map');
+  await app.waitForValue(MAP_READY, 'ready');
+  const tree = await app.evaluate<string[]>(
+    `[...document.querySelectorAll('[role="treeitem"]')].map((item) => item.ariaLevel + ' ' + item.dataset.nodeId)`,
+  );
+  const points = await app.evaluate<number>("document.querySelectorAll('[data-map-node]').length");
+  check(
+    'the applied subject is on the map at once, as a tree',
+    isDeepStrictEqual(tree, [
+      '1 root',
+      '2 vat',
+      ...['vat-return', 'vat-exemption', 'vat-audit-b', 'vat-audit-c'].map((id) => `3 ${id}`),
+    ]) && points === tree.length,
+    `${tree.join(', ')}, ${points} points`,
+  );
+  await photographStep(app, 'intake-map');
+  checkNothingStored('after studying it');
+}
+
+/** Studies the first flashcard and returns the id of its card. */
+async function checkFlashcardReview(app: App): Promise<string> {
+  const startedAt = Date.now();
+  await app.send({ command: 'key', text: '2', code: 19, mod: true });
+  await app.waitForScreen('review');
+  const [first] = flashcardRows();
+  const cardId = `flashcard:${first?.id}`;
+  await app.waitForValue(CARD_ID, cardId);
+  const front = await app.evaluate<string>(CARD_TEXT);
+  await photographStep(app, 'flashcard-question');
+  await app.send(KEYS.space);
+  await app.waitForValue(RATINGS_SHOWN, true);
+  const back = await app.evaluate<string>(CARD_TEXT);
+  await photographStep(app, 'flashcard-answer');
+  await app.send(KEYS.good);
+  await app.waitForValue(`${CARD_ID} !== '${cardId}'`, true);
+  const [progress, ...others] = flashcardProgress();
+  const [question, answer] = [String(first?.question_pl), String(first?.answer_pl)];
+  check(
+    'a flashcard asks, shows its answer only on request and is rated',
+    front.includes(question) && !front.includes(answer) && back.includes(answer),
+    `${question} ${answer}`,
+  );
+  check(
+    'the rating of a flashcard is saved under its own card id',
+    others.length === 0 &&
+      progress?.card_id === cardId &&
+      progress.subject_id === first?.subject_id &&
+      progress.review_count === 1 &&
+      Number(progress.fsrs_reviewed_at) >= startedAt,
+    JSON.stringify(progress),
+  );
+  return cardId;
+}
+
+async function checkSetFile(app: App, path: string): Promise<ExportFile> {
+  await goTo(app, 'intake');
+  await app.click('[data-action="export-set"]');
+  await app.waitForValue(dataOf('exporting'), 'saved');
+  const file: ExportFile = readJson(path);
+  const { studySets, schemaVersion, settings, tutor, kbDrafts } = file;
+  const others = [file.subjects, file.progress, file.attempts, file.organizer.entries, kbDrafts];
+  check(
+    'Export JSON saves one file with this set and nothing else of the student',
+    schemaVersion === EXPORT_VERSION &&
+      studySets.length === 1 &&
+      isDeepStrictEqual(
+        { ...studySets[0], appliedAt: 0 },
+        { ...savedIntake()?.content, appliedAt: 0 },
+      ) &&
+      [...others, tutor.threads].every((list) => list.length === 0) &&
+      tutor.provider === null &&
+      Object.keys(settings).length === 0,
+    `${studySets.length} study set, ${readFileSync(path).length} bytes`,
+  );
+  return file;
+}
+
+async function checkSetOfFriend(app: App, file: ExportFile): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  const isNew = flashcardRows().length === 0 && savedIntake() === null;
+  await goTo(app, 'data');
+  await chooseFile(app, 'mindmap-vat.json', JSON.stringify(file));
+  await app.waitForValue(IMPORT_STATE, 'ready');
+  await app.click('[data-action="confirm-import"]');
+  await app.waitForValue(IMPORT_STATE, 'done');
+  const database = readDatabase();
+  const sets = database.studySubjects.map((row) => toStudySet(row, database));
+  const [subject] = database.studySubjects;
+  await goTo(app, 'subjects');
+  await app.click(`button[data-subject-id="${subject?.id}"]`);
+  await app.waitForScreen('map');
+  await goTo(app, 'review');
+  const [first] = flashcardRows();
+  await app.waitForValue(CARD_ID, `flashcard:${first?.id}`);
+  check(
+    'the file brings the set and its flashcards to a new install through the Data screen',
+    isNew && isDeepStrictEqual(sets, file.studySets),
+    `${database.flashcards.length} flashcards, the first in the review is "${first?.question_pl}"`,
+  );
+  await photographStep(app, 'flashcard-of-a-friend');
+}
+
+async function checkIntakeAfterRestart(app: App, saved: Database, cardId: string): Promise<void> {
+  const subjectId = String(saved.studySubjects[0]?.id);
+  await app.click(`button[data-subject-id="${subjectId}"]`);
+  await app.waitForScreen('map');
+  await app.waitForValue(MAP_READY, 'ready');
+  await goTo(app, 'review');
+  const next = `flashcard:${saved.flashcards[1]?.id}`;
+  await app.waitForValue(CARD_ID, next);
+  check(
+    'the applied set and the rating of its flashcard survive a restart',
+    isDeepStrictEqual(readDatabase(), saved) && flashcardProgress()[0]?.card_id === cardId,
+    `${cardId} is kept, ${next} comes next`,
+  );
+}
+
+/** Each opens a state of the studio again in every layout. */
+const inEditor = (tab: string, open?: (app: App) => Promise<unknown>): View => ({
+  name: `intake-${tab}`,
+  open: async (app) => {
+    await goTo(app, 'intake');
+    await openTab(app, tab);
+    await open?.(app);
+  },
+});
+const scrollTo = (app: App, selector: string, block: 'start' | 'end') =>
+  app.evaluate(`document.querySelector('${selector}').scrollIntoView({ block: '${block}' })`);
+
+const NO_PROVIDER_VIEWS: readonly View[] = [{ name: 'intake-no-provider', open: openIntake }];
+const CLOUD_VIEWS: readonly View[] = [{ name: 'intake-cloud-notice', open: openIntake }];
+const DISTILLING_VIEWS: readonly View[] = [
+  {
+    name: 'intake-distilling',
+    open: async (app) => {
+      await openIntake(app);
+      await app.waitForValue(dataOf('run'), 'distilling');
+    },
+  },
+];
+const EDITOR_VIEWS: readonly View[] = [
+  inEditor('map', async (app) => {
+    // The last view of the layout before this one left an address there.
+    await openTab(app, 'flashcards');
+    await fillFields(app, { 'answer.pl': ELASTICITY_NOTES.flashcards[0]?.answer.pl ?? '' });
+    await openTab(app, 'map');
+    await app.click('[data-open-topic="elasticity"]');
+    await scrollToTop(app);
+  }),
+  inEditor('flashcards', (app) => scrollTo(app, '[data-editor]', 'start')),
+  inEditor('glossary', (app) => scrollTo(app, '[data-editor]', 'start')),
+  inEditor('exercises', async (app) => {
+    await app.waitForValue(dataOf('previewTask'), 'ready');
+    await scrollTo(app, '[data-preview-task]', 'end');
+  }),
+  {
+    name: 'intake-blocked',
+    open: async (app) => {
+      await goTo(app, 'intake');
+      await openTab(app, 'flashcards');
+      await fillFields(app, { 'answer.pl': `Pytania: ${EMAIL}` });
+      await app.waitForValue(`${GATE_STATUSES}[2]`, 'blocked');
+      await scrollToTop(app);
+    },
+  },
+];
+
+const FLASHCARD_VIEWS: readonly View[] = [
+  {
+    name: 'review-flashcard',
+    open: async (app) => {
+      await goTo(app, 'subjects');
+      await goTo(app, 'review');
+      await app.waitForValue(`${CARD_ID}?.startsWith('flashcard:')`, true);
+    },
+  },
+  {
+    name: 'review-flashcard-answer',
+    open: async (app) => {
+      await app.click('[data-action="reveal"]');
+      await app.waitForValue(RATINGS_SHOWN, true);
+    },
+  },
+];
+
+interface FakeGithub {
+  readonly pullRequests: readonly { readonly number: number; readonly head: string }[];
+  newCommits(fork: string, branch: string): { readonly files: Record<string, string> }[];
+  everything(): string;
+  intercept: (request: { readonly url: string }) => { readonly body: string } | undefined;
+  serve(): Promise<{ readonly url: string; close(): Promise<void> }>;
+}
+interface FakeGithubModule {
+  readonly FakeGithub: new (options: {
+    readonly files: Record<string, string>;
+    readonly token: string;
+  }) => FakeGithub;
+}
+
+const GITHUB_PORT = 47813;
+const GITHUB_ACCOUNT = 'github';
+const MOCK_CLIENT_ID = 'Ov23liMadeUpForVerify';
+const USER_CODE = 'WDJB-MJHT';
+const SIGN_IN_PAGE = 'https://github.com/login/device';
+
+interface GithubTraffic {
+  readonly method: string;
+  readonly url: string;
+}
+
+interface MockGithub {
+  readonly github: FakeGithub;
+  readonly traffic: GithubTraffic[];
+  isApproved: boolean;
+  close(): Promise<void>;
+}
+
+async function startMockGithub(token: string): Promise<MockGithub> {
+  const files = Object.fromEntries(
+    readdirSync(STARTER_KB, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name))
+      .map((path) => [path.replace(STARTER_KB, 'subjects'), readFileSync(path, 'utf8')]),
+  );
+  const { module } = await runnerImport<FakeGithubModule>(
+    join(PROJECT, 'src/testing/fake-github.ts'),
+    { configFile: false, logLevel: 'error' },
+  );
+  const github = new module.FakeGithub({ files, token });
+  const traffic: GithubTraffic[] = [];
+  const mock: MockGithub = { github, traffic, isApproved: false, close: async () => {} };
+  github.intercept = ({ url }) => {
+    if (url === '/login/device/code') {
+      return {
+        body: JSON.stringify({
+          device_code: 'd3v1ceMadeUpForVerify',
+          user_code: USER_CODE,
+          verification_uri: SIGN_IN_PAGE,
+          expires_in: 900,
+          interval: 1,
+        }),
+      };
+    }
+    if (url !== '/login/oauth/access_token') return undefined;
+    return {
+      body: JSON.stringify(
+        mock.isApproved
+          ? { access_token: token, token_type: 'bearer', scope: 'public_repo' }
+          : { error: 'authorization_pending' },
+      ),
+    };
+  };
+  const upstream = await github.serve();
+  const relay = createHttpServer(async (request, response) => {
+    response.setHeader('Access-Control-Allow-Origin', '*');
+    response.setHeader('Access-Control-Allow-Headers', 'content-type');
+    if (request.method === 'OPTIONS') {
+      response.writeHead(204).end();
+      return;
+    }
+    let sent = '';
+    for await (const chunk of request.setEncoding('utf8')) sent += chunk;
+    const { method, url, headers, body } = JSON.parse(sent);
+    traffic.push({ method, url });
+    const { pathname, search } = new URL(url);
+    const answer = await fetch(upstream.url + pathname + search, {
+      method,
+      headers,
+      ...(method === 'GET' ? {} : { body }),
+    });
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({ status: answer.status, body: await answer.text() }));
+  });
+  await new Promise<void>((resolve, reject) => {
+    relay.once('error', reject);
+    relay.listen(GITHUB_PORT, '127.0.0.1', resolve);
+  });
+  mock.close = async () => {
+    relay.closeAllConnections();
+    relay.close();
+    await upstream.close();
+  };
+  return mock;
+}
+
+const DIVERT_GITHUB = `(() => {
+  const original = window.fetch;
+  const replies = new Map();
+  const reply = (body, type) =>
+    new Response(body, { headers: { 'Tauri-Response': 'ok', 'Content-Type': type } });
+  const json = (value) => reply(JSON.stringify(value), 'application/json');
+  window.fetch = async (input, init) => {
+    const [, command] = /plugin(?:%3A|:)http(?:%7C|\\|)(\\w+)$/.exec(String(input)) ?? [];
+    if (command === undefined) return original(input, init);
+    if (command === 'fetch') {
+      const config = JSON.parse(decodeURIComponent(new Headers(init.headers).get('client-config')));
+      const rid = replies.size + 1;
+      replies.set(rid, {
+        url: config.url,
+        chunks: [],
+        answer: original('http://127.0.0.1:${GITHUB_PORT}/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            method: config.method,
+            url: config.url,
+            headers: config.headers,
+            body: new TextDecoder().decode(init.body),
+          }),
+        }).then((response) => response.json()),
+      });
+      return json(rid);
+    }
+    const { rid } = JSON.parse(init.body);
+    const request = replies.get(rid);
+    if (command === 'fetch_send') {
+      const { status, body } = await request.answer;
+      request.chunks = [new Uint8Array([...new TextEncoder().encode(body), 0]), new Uint8Array([1])];
+      return json({ status, statusText: '', url: request.url, headers: [['content-type', 'application/json']], rid });
+    }
+    if (command === 'fetch_read_body') return reply(request.chunks.shift(), 'application/octet-stream');
+    return json(null);
+  };
+})()`;
+
+async function openConfirmation(app: App): Promise<void> {
+  await app.waitForValue(dataOf('obstacle'), 'none');
+  await app.click('[data-action="open-pull-request"]:not([aria-disabled="true"])');
+  await app.waitForValue(dataOf('delivery'), 'confirming');
+}
+
+async function checkPullRequest(
+  app: App,
+  mock: MockGithub,
+  token: string,
+  exportPath: string,
+): Promise<void> {
+  const lost: string[] = [];
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await app.evaluate(DIVERT_GITHUB);
+  await goTo(app, 'intake');
+  await app.waitForValue(dataOf('account'), 'signed-out');
+  await openConfirmation(app);
+  const note = await app.evaluate<string>("document.querySelector('[data-delivery]').innerText");
+  check(
+    'before anything is sent the app says that the PR is public, its license, and that flashcards stay',
+    note.includes('PR jest publiczny') &&
+      note.includes('CC BY-SA 4.0') &&
+      note.includes('Fiszki Q&A zostają na tym komputerze') &&
+      mock.traffic.length === 0,
+    `${note.replace(/\s+/g, ' ')} | ${mock.traffic.length} requests`,
+  );
+  await scrollToTop(app);
+  await photographStep(app, 'intake-public-note');
+  await press(app, '[data-action="send-publicly"]', lost);
+  await app.waitForValue(dataOf('delivery'), 'waiting-for-approval');
+  const code = await app.evaluate<string>("document.querySelector('[data-user-code]').innerText");
+  const clipboard = spawnSync('/usr/bin/pbpaste').stdout;
+  let copied = '';
+  try {
+    await app.evaluate(INSTALL_AUDIT);
+    const center = await app.evaluate<object>(
+      `window.__audit.centerOf('[data-action="copy-code"]')`,
+    );
+    await app.send({ command: 'click', ...center });
+    await app.waitForValue(dataOf('copy'), 'copied');
+    copied = spawnSync('/usr/bin/pbpaste', { encoding: 'utf8' }).stdout;
+  } finally {
+    spawnSync('/usr/bin/pbcopy', { input: clipboard });
+  }
+  check(
+    'the device code is in view and Copy puts it on the clipboard',
+    code === USER_CODE &&
+      copied === USER_CODE &&
+      (await isInView(app, '[data-user-code]')) &&
+      !isInKeychain(GITHUB_ACCOUNT),
+    `${code}, no token in the keychain yet`,
+  );
+  await scrollToTop(app);
+  await photographStep(app, 'intake-device-code');
+  await checkLink(app, SIGN_IN_PAGE);
+
+  mock.isApproved = true;
+  await app.waitForValue(dataOf('delivery'), 'sent');
+  await app.waitForValue(dataOf('account'), 'signed-in');
+  const link = await app.evaluate<string>("document.querySelector('[data-pull-request]').href");
+  const [request, ...others] = mock.github.pullRequests;
+  const [fork = '', branch = ''] = request?.head.split(':') ?? [];
+  const files = mock.github.newCommits(`${fork}/mindmap-kb`, branch)[0]?.files ?? {};
+  const { subject, flashcards } = savedIntake()?.content ?? {};
+  const topics: { id: string }[] = subject?.topics ?? [];
+  const expected = ['glossary', 'subject', ...topics.map(({ id }) => `topics/${id}`)].map(
+    (name) => `subjects/${subject?.id}/${name}.json`,
+  );
+  check(
+    'the approved sign-in opens one pull request with the new subject and shows its number',
+    others.length === 0 &&
+      link === `https://github.com/olortano/mindmap-kb/pull/${request?.number}` &&
+      (await app.evaluate<string>(dataOf('pullRequest'))) === String(request?.number) &&
+      isDeepStrictEqual(Object.keys(files).sort(), expected.sort()) &&
+      (await isInView(app, '[data-pull-request]')),
+    `${link}, ${Object.keys(files).length} files, in view at 1440x900`,
+  );
+  await scrollToTop(app);
+  await photographStep(app, 'intake-pull-request');
+  const everything = mock.github.everything();
+  const texts: string[] = flashcards.flatMap(
+    ({ question, answer }: { question: LocalizedText; answer: LocalizedText }) =>
+      [question.pl, question.en, answer.pl, answer.en].flatMap((text) => text.split('\n\n')),
+  );
+  checkAll(
+    'nothing that GitHub got holds a flashcard',
+    `${texts.length} questions and answers`,
+    [...texts, 'flashcard'].filter((text) => everything.includes(text)),
+  );
+  await checkLink(app, link);
+
+  await exportTo(app, exportPath);
+  const leaks = [
+    ...placesWithKey(token),
+    ...(holdsKey(readFileSync(exportPath, 'utf8'), token) ? ['the export'] : []),
+    ...(holdsKey(everything, token) ? ['the pull request'] : []),
+    ...(holdsKey(app.stderr, token) ? ['the log'] : []),
+    ...(holdsKey(await app.evaluate<string>('window.__pageErrors.join()'), token)
+      ? ['the console']
+      : []),
+  ];
+  check(
+    'the GitHub token is in the keychain and nowhere else',
+    isInKeychain(GITHUB_ACCOUNT) && leaks.length === 0,
+    leaks.length > 0
+      ? `found in ${leaks.join(', ')}`
+      : 'no piece in any app file, SQLite table, the export, the pull request, the log or the console',
+  );
+
+  await goTo(app, 'intake');
+  await app.waitForValue(dataOf('account'), 'signed-in');
+  await press(app, '[data-action="disconnect-github"]', lost);
+  await app.waitForValue(dataOf('account'), 'signed-out');
+  check(
+    'Disconnect removes the token from the keychain',
+    !isInKeychain(GITHUB_ACCOUNT),
+    `no entry for ${GITHUB_ACCOUNT}`,
+  );
+  await settle(app);
+  if (await app.evaluate<boolean>('document.activeElement === document.body')) {
+    lost.push('after Disconnect');
+  }
+  checkAll('the focus stays on the page around GitHub', 'send and disconnect', lost);
+}
+
+const isInView = (app: App, selector: string) =>
+  app.evaluate<boolean>(`(() => {
+    const { top, bottom } = document.querySelector('${selector}').getBoundingClientRect();
+    return document.querySelector('main').scrollTop === 0 && top >= 0 && bottom <= innerHeight;
+  })()`);
+
+async function checkLink(app: App, address: string): Promise<void> {
+  const before = await app.evaluate<number>('window.__pageErrors.length');
+  await app.click(`a[href="${address}"]`);
+  const [error = ''] = await waitFor(
+    'the reply of the opener',
+    () => app.evaluate<string[]>(`window.__pageErrors.slice(${before})`),
+    (errors) => errors.length > 0,
+  );
+  check(
+    `the link to ${new URL(address).pathname} may open in the browser`,
+    error.includes('Operation not permitted') && !error.includes('Not allowed'),
+    error,
+  );
+  await app.evaluate(`window.__pageErrors.splice(${before})`);
+}
+
+/** The sign-in of the second view goes on until the first view of the next layout cancels it. */
+const DELIVERY_VIEWS: readonly View[] = [
+  {
+    name: 'intake-applied',
+    open: async (app) => {
+      await goTo(app, 'intake');
+      if ((await app.evaluate<string>(dataOf('delivery'))) === 'waiting-for-approval') {
+        await app.click('[data-action="cancel-delivery"]');
+      }
+      await app.click('[data-action="apply-set"]');
+      await app.waitForValue(dataOf('applying'), 'done');
+      await scrollToTop(app);
+    },
+  },
+  {
+    name: 'intake-device-code',
+    open: async (app) => {
+      await goTo(app, 'subjects');
+      await goTo(app, 'intake');
+      await openConfirmation(app);
+      await app.click('[data-action="send-publicly"]');
+      await app.waitForValue(dataOf('delivery'), 'waiting-for-approval');
+      await scrollToTop(app);
+    },
+  },
+];
+
+async function checkIntake(
+  exported: ExportFile,
+  mock: MockRequest[],
+  requests: readonly string[],
+): Promise<void> {
+  const trapped = requests.length;
+  mock.splice(0);
+  writeMaterials();
+  rmSync(APP_DATA, { recursive: true });
+  await runApp('studio without a provider', null, async (app) => {
+    await checkLayouts(app, exported, NO_PROVIDER_VIEWS, ' in the studio without a provider');
+    await checkWithoutProvider(app);
+    await checkFileIntake(app);
+    await checkByHand(app);
+    await checkTypingShortcuts(app);
+  });
+
+  saveProvider('openai', 'gpt-5-mini', null);
+  await runApp('studio with a cloud provider', null, async (app) => {
+    await checkCloudNotice(app, mock, requests);
+    await checkLayouts(app, exported, CLOUD_VIEWS, ' beside the notice about the cloud');
+  });
+  check(
+    'the studio sent nothing until notes were asked for',
+    mock.length === 0 && requests.length === trapped,
+    `${mock.length} at the mock, ${requests.length - trapped} at the trap`,
+  );
+
+  saveProvider('custom', 'mock-notes', `${MOCK_ORIGIN}/v1`);
+  const setPath = join(ARTIFACTS, 'export-study-set.json');
+  await runApp('studio with a mock model', setPath, async (app) => {
+    await checkExerciseNotes(app, mock);
+    await checkLayouts(app, exported, EDITOR_VIEWS, ' in the editor of a study set');
+    await checkCopied(app, mock);
+    await checkDescriptiveNotes(app, exported, mock);
+    await checkBlockers(app, setPath);
+  });
+  checkMockTraffic('the studio', mock, requests.slice(trapped));
+  const modelRequests = mock.length;
+
+  const draft = savedIntake();
+  const token = madeUpKey();
+  const github = await startMockGithub(token);
+  try {
+    const { file, cardId } = await runApp('studio with a mock GitHub', setPath, async (app) => {
+      await checkDraftAfterRestart(app, draft);
+      await checkApplied(app);
+      const cardId = await checkFlashcardReview(app);
+      const file = await checkSetFile(app, setPath);
+      await checkPullRequest(app, github, token, setPath);
+      github.isApproved = false;
+      await checkLayouts(app, exported, FLASHCARD_VIEWS, ' on a flashcard');
+      await checkLayouts(app, exported, DELIVERY_VIEWS, ' while a set leaves the studio');
+      await app.click('[data-action="cancel-delivery"]');
+      writeFileSync(setPath, JSON.stringify(file, null, 2));
+      return { file, cardId };
+    });
+    const isExpected = ({ url }: GithubTraffic) =>
+      url.startsWith('https://api.github.com/') ||
+      url === `${SIGN_IN_PAGE}/code` ||
+      url === 'https://github.com/login/oauth/access_token';
+    checkAll(
+      'every request about the pull request was meant for GitHub',
+      `${github.traffic.length} to the mock, none at the trap, ${github.github.pullRequests.length} pull request`,
+      [
+        ...github.traffic.filter((request) => !isExpected(request)).map(({ url }) => url),
+        ...requests.slice(trapped),
+        ...mock.slice(modelRequests).map(({ path }) => path),
+      ],
+    );
+
+    const saved = readDatabase();
+    await runApp('studio after a restart', null, (app) =>
+      checkIntakeAfterRestart(app, saved, cardId),
+    );
+    rmSync(APP_DATA, { recursive: true });
+    await runApp('set of a friend', null, (app) => checkSetOfFriend(app, file));
+  } finally {
+    await github.close();
+  }
+}
+
 async function main(): Promise<void> {
   if (process.platform !== 'darwin') {
     throw new Error('This check drives WKWebView and needs macOS 14 or newer.');
@@ -3315,7 +4607,7 @@ async function main(): Promise<void> {
   const mock: MockRequest[] = [];
   const mockServer = await startMock(mock);
   // A key left by a run that broke off belongs to an older build, which macOS would ask about.
-  deleteKeyFromKeychain();
+  for (const account of [KEY_ACCOUNT, GITHUB_ACCOUNT]) deleteFromKeychain(account);
   try {
     checkSandbox();
 
@@ -3405,9 +4697,13 @@ async function main(): Promise<void> {
       await checkLayouts(app, exported, TUTOR_VIEWS, ' in the Tutor');
       await checkRemoveKey(app);
     });
-    checkMockTraffic(mock, requests.slice(trapped));
+    checkMockTraffic('the Tutor', mock, requests.slice(trapped));
+
+    await checkIntake(exported, mock, requests);
   } finally {
-    if (isKeyInKeychain()) deleteKeyFromKeychain();
+    for (const account of [KEY_ACCOUNT, GITHUB_ACCOUNT]) {
+      if (isInKeychain(account)) deleteFromKeychain(account);
+    }
     mockServer.closeAllConnections();
     mockServer.close();
     trap.close();

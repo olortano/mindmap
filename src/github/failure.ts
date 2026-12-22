@@ -19,6 +19,8 @@ export type GithubFailureCode =
   /** The student has to press "Sync fork" on GitHub: the token may not add newer workflow files. */
   | 'fork-outdated'
   | 'unknown-subject'
+  /** mindmap-kb already has a subject with the id of the new one. */
+  | 'subject-taken'
   | 'secret-in-content';
 
 /** Holds no text from GitHub, because a reply can repeat the token. */

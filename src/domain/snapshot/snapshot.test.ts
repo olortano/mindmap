@@ -520,6 +520,10 @@ describe('files of earlier versions', () => {
 describe('previewImport', () => {
   it('counts what is new, what is later and what stays', () => {
     const draft = (id: string, updatedAt: number) => ({ ...emptyExerciseDraft(), id, updatedAt });
+    const ownSet = (id: string) => {
+      const set = sampleStudySet(id, 10);
+      return { ...set, subject: { ...set.subject, title: { pl: `Mój ${id}`, en: `My ${id}` } } };
+    };
     const current = {
       ...sample(),
       progress: ['a', 'b', 'c', 'e'].map((cardId) => progress(cardId, 10)),
@@ -529,7 +533,7 @@ describe('previewImport', () => {
       },
       tutor: { provider: null, threads: ['a', 'b'].map((id) => thread({ id })) },
       kbDrafts: ['a', 'b', 'c'].map((id) => draft(id, 10)),
-      studySets: ['a', 'b', 'c'].map((id) => sampleStudySet(id, 10)),
+      studySets: ['a', 'b', 'c'].map((id) => ownSet(id)),
     };
     const incoming = {
       ...sample(),
@@ -584,6 +588,7 @@ describe('previewImport', () => {
       threads: { added: 2, updated: 1, kept: 1 },
       drafts: { added: 1, updated: 1, kept: 2 },
       studySets: { added: 2, updated: 1, kept: 2 },
+      replacedSets: [current.studySets[2]?.subject.title],
       settings: { added: 2, kept: 2 },
     });
   });

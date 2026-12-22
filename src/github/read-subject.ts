@@ -9,12 +9,18 @@ export const UPSTREAM = { owner: 'olortano', repository: 'olortano/mindmap-kb', 
 export interface PublishedSubject {
   readonly commit: string;
   readonly tree: string;
-  readonly files: readonly KbFile[];
+  /** Empty when mindmap-kb has no such subject. */
+  readonly blobs: readonly PublishedBlob[];
+}
+
+interface PublishedBlob {
+  readonly path: string;
+  readonly sha: string;
 }
 
 const FILES_AT_ONCE = 6;
 
-export async function readPublishedSubject(
+export async function findPublishedSubject(
   { get }: GithubApi,
   subjectId: string,
 ): Promise<PublishedSubject> {
@@ -33,18 +39,23 @@ export async function readPublishedSubject(
     const isFile = typeof path === 'string' && at(entry, 'type') === 'blob';
     return isFile && path.startsWith(folder) ? [{ path, sha: shaIn(entry, 'sha') }] : [];
   });
-  if (blobs.length === 0) throw new GithubStop(failed('unknown-subject'));
+  return { commit, tree, blobs };
+}
 
+export async function readFiles(
+  { get }: GithubApi,
+  blobs: readonly PublishedBlob[],
+): Promise<readonly KbFile[]> {
   const files: KbFile[] = [];
   for (let start = 0; start < blobs.length; start += FILES_AT_ONCE) {
     const group = blobs.slice(start, start + FILES_AT_ONCE);
     const read = group.map(async ({ path, sha }) => ({
       path,
-      text: textOf(await get(`${git}/blobs/${sha}`)),
+      text: textOf(await get(`/repos/${UPSTREAM.repository}/git/blobs/${sha}`)),
     }));
     files.push(...(await Promise.all(read)));
   }
-  return { commit, tree, files };
+  return files;
 }
 
 function textOf(blob: unknown): string {

@@ -1,7 +1,7 @@
 import type { CivilDate } from '../domain/calendar/civil-date';
 import { reviewCardsOf } from '../domain/cards/cards';
 import { dueAt } from '../domain/fsrs/fsrs-state';
-import type { Subject } from '../domain/knowledge/subject';
+import type { StudySubject } from '../domain/kb-intake/study-set';
 import {
   type Assessment,
   assessmentsOf,
@@ -39,7 +39,7 @@ export function viewOrganizer(saved: SavedData, now: number): OrganizerView {
 
 /** How many cards are due on each day. The overdue ones wait today. */
 export function reviewsByDay(
-  subjects: readonly Subject[],
+  subjects: readonly StudySubject[],
   progress: readonly CardProgress[],
   now: number,
 ): ReadonlyMap<CivilDate, number> {

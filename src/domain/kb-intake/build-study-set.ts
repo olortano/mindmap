@@ -10,7 +10,7 @@ import type {
 } from '../knowledge/subject';
 import type { Chunk } from './chunks';
 import type { ChunkContent } from './reply';
-import { freeId, toSlug } from './slug';
+import { freeId, freeSubjectId } from './slug';
 import type { Flashcard, StudySetContent } from './study-set';
 
 /** One chunk with what the model has made of it. */
@@ -79,12 +79,9 @@ export function buildStudySet(
   }
 
   const { title, description } = first.content.subject;
-  const id = freeId(toSlug(title.en) || toSlug(title.pl) || 'subject', (candidate) =>
-    takenSubjectIds.includes(candidate),
-  );
   return {
     subject: {
-      id,
+      id: freeSubjectId(title, takenSubjectIds),
       title,
       description,
       mindMap: { nodes: [{ id: rootId, label: title, parentId: null }, ...branches] },

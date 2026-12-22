@@ -2,6 +2,8 @@ mod database;
 mod documents;
 mod files;
 mod keychain;
+#[cfg(test)]
+mod testing;
 #[cfg(all(feature = "verify", target_os = "macos"))]
 mod verify;
 
@@ -12,7 +14,8 @@ pub fn run() -> Result<(), tauri::Error> {
         .plugin(files::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_http::init());
+        .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_opener::init());
     #[cfg(all(feature = "verify", target_os = "macos"))]
     let builder = builder.plugin(verify::plugin());
     builder.run(tauri::generate_context!())
@@ -22,11 +25,13 @@ pub fn run() -> Result<(), tauri::Error> {
 mod tests {
     use serde_json::{Value, json};
     use tauri::{
-        WebviewWindow, WebviewWindowBuilder,
+        WebviewWindow,
         ipc::{CallbackFn, InvokeBody},
-        test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder},
+        test::{INVOKE_KEY, MockRuntime, get_ipc_response},
         webview::InvokeRequest,
     };
+
+    use crate::testing::{call, window_with};
 
     /// Prepares a request and builds its TLS client, but sends nothing.
     fn prepare_request(window: &WebviewWindow<MockRuntime>, url: &str) -> Result<Value, Value> {
@@ -50,13 +55,7 @@ mod tests {
 
     #[test]
     fn requests_through_rust_reach_only_github() {
-        let app = mock_builder()
-            .plugin(tauri_plugin_http::init())
-            .build(tauri::generate_context!(test = true))
-            .unwrap();
-        let window = WebviewWindowBuilder::new(&app, "main", Default::default())
-            .build()
-            .unwrap();
+        let window = window_with(tauri_plugin_http::init());
         for url in [
             "https://github.com/login/device/code",
             "https://github.com/login/oauth/access_token",
@@ -87,6 +86,33 @@ mod tests {
                 refusal.contains("not allowed on the configured scope"),
                 "{refusal}"
             );
+        }
+    }
+
+    /// An address inside the scope would open a real browser, so only refusals are tested.
+    #[test]
+    fn other_pages_and_files_do_not_open_outside_the_app() {
+        let window = window_with(tauri_plugin_opener::init());
+        for url in [
+            "http://github.com/login/device",
+            "https://github.com/login/device/code",
+            "https://github.com/olortano/mindmap-kb",
+            "https://github.com/olortano/mindmap/pull/1",
+            "https://github.com.example.com/login/device",
+            "https://example.com/https://github.com/login/device",
+            "file:///etc/hosts",
+        ] {
+            let reply = call(&window, "plugin:opener|open_url", json!({ "url": url }));
+            let refusal = reply.recv().unwrap().unwrap_err().to_string();
+            assert!(refusal.contains("Not allowed to open url"), "{refusal}");
+        }
+        for (command, arguments) in [
+            ("open_path", json!({ "path": "/etc/hosts" })),
+            ("reveal_item_in_dir", json!({ "paths": ["/etc/hosts"] })),
+        ] {
+            let reply = call(&window, &format!("plugin:opener|{command}"), arguments);
+            let refusal = reply.recv().unwrap().unwrap_err().to_string();
+            assert!(refusal.contains("not allowed"), "{refusal}");
         }
     }
 }

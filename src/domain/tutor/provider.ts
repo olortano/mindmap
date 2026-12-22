@@ -79,6 +79,11 @@ export function isImportable({ provider, baseUrl }: ProviderSettings): boolean {
   return provider !== 'custom' || LOOPBACK_URL.test(baseUrl);
 }
 
+/** True only when nothing leaves this computer. */
+export function isOnDevice({ baseUrl }: ProviderSettings): boolean {
+  return baseUrl !== null && LOOPBACK_URL.test(baseUrl);
+}
+
 function isCloud(provider: string): provider is CloudProvider {
   return CLOUD_PROVIDERS.some((cloud) => cloud === provider);
 }

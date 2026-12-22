@@ -3,13 +3,16 @@ import { termCardId } from '../domain/cards/cards';
 import { recordAnswer } from '../domain/exercises/attempt';
 import { drawTask } from '../domain/exercises/task';
 import type { Rating } from '../domain/fsrs/fsrs-state';
-import type { Subject, Topic } from '../domain/knowledge/subject';
+import type { StudySubject } from '../domain/kb-intake/study-set';
+import type { Topic } from '../domain/knowledge/subject';
 import { createEntry, EMPTY_ORGANIZER, type StudyCheck } from '../domain/organizer/entry';
 import { progressOf, recordReview } from '../domain/progress/card-progress';
 import type { ImportPreview, Snapshot } from '../domain/snapshot/snapshot';
 import type { ProviderSettings } from '../domain/tutor/provider';
 import { EMPTY_TUTOR } from '../domain/tutor/thread';
 import { inMemoryDatabase } from '../testing/in-memory-database';
+import { draftOf } from '../testing/sample-intake-draft';
+import { appealReply, sampleStudySet, studySubject } from '../testing/sample-study-set';
 import { sampleSubject } from '../testing/sample-subject';
 import { announcementOf } from './announcement';
 import {
@@ -27,14 +30,14 @@ import { localDate } from './when';
 
 const NOW = Date.UTC(2026, 0, 5, 12);
 
-const sample = sampleSubject('physics');
+const sample = studySubject();
 const speed = {
   id: 'speed-is-a-ratio',
   label: { pl: 'Iloraz', en: 'A ratio' },
   parentId: 'motion',
 };
-const subject: Subject = { ...sample, mindMap: { nodes: [...sample.mindMap.nodes, speed] } };
-const other = sampleSubject('astronomy');
+const subject: StudySubject = { ...sample, mindMap: { nodes: [...sample.mindMap.nodes, speed] } };
+const other = studySubject(sampleSubject('astronomy'));
 const topic = subject.topics[0] as Topic;
 
 const session = {
@@ -45,6 +48,7 @@ const session = {
     attempts: [],
     organizer: EMPTY_ORGANIZER,
     tutor: EMPTY_TUTOR,
+    intakeDraft: null,
     locale: null,
     theme: null,
     singleKeys: null,
@@ -75,7 +79,15 @@ function rate(state: ReadyState, rating: Rating = 'good', now = NOW): ReadyState
 
 describe('sections', () => {
   it('starts with the first subject, so that every section opens at once', () => {
-    for (const section of ['map', 'review', 'tutor', 'organizer', 'glossary', 'data'] as const) {
+    for (const section of [
+      'map',
+      'review',
+      'tutor',
+      'organizer',
+      'intake',
+      'glossary',
+      'data',
+    ] as const) {
       expect(run([go(section)]).screen.name).toBe(section);
     }
   });
@@ -88,7 +100,7 @@ describe('sections', () => {
     for (const section of ['map', 'review', 'tutor', 'glossary'] as const) {
       expect(run([go(section)], empty)).toBe(empty);
     }
-    for (const section of ['organizer', 'data'] as const) {
+    for (const section of ['organizer', 'intake', 'data'] as const) {
       expect(run([go(section)], empty).screen.name).toBe(section);
     }
   });
@@ -638,15 +650,96 @@ describe('data', () => {
     expect(state.session.saved).toMatchObject({ locale: 'pl', theme: 'dark', singleKeys: false });
   });
 
+  it('keeps the draft on the screen, because the last edit may not be saved yet', () => {
+    const draft = draftOf(appealReply);
+    const state = run([
+      { type: 'intake-draft-changed', draft },
+      { type: 'reload', saved: { ...session.saved, intakeDraft: draftOf(appealReply, 1) } },
+    ]);
+    expect(state.session.saved.intakeDraft).toBe(draft);
+  });
+
   it('continues with the fresh copy of the subject, and anew when a selected point is gone', () => {
     const before = run([go('map'), onMap({ type: 'select', nodeId: speed.id })]);
-    const reload = (subjects: readonly Subject[]) =>
+    const reload = (subjects: readonly StudySubject[]) =>
       run([{ type: 'reload', saved: { ...session.saved, subjects } }], before).learning;
     const fresh = structuredClone(subject);
     expect(reload([other, fresh])?.subject).toBe(fresh);
     expect(reload([other, fresh])?.map.selectedId).toBe(speed.id);
     expect(reload([other, sample])).toMatchObject({ subject: sample, map: { selectedId: 'root' } });
     expect(reload([other])?.subject).toBe(other);
+  });
+});
+
+describe('the knowledge base', () => {
+  const { subject: optics, flashcards } = sampleStudySet('optics');
+  const applied = studySubject(optics, flashcards);
+  const apply = {
+    type: 'study-set-applied',
+    saved: { ...session.saved, subjects: [subject, other, applied] },
+    subjectId: 'optics',
+  } satisfies AppAction;
+  const applying: AppAction = { type: 'applying', step: 'saving' };
+
+  it('opens an applied set on the map and in the review, with its questions first', () => {
+    const state = run([go('intake'), applying, apply]);
+    expect(state.screen).toEqual({ name: 'intake', applying: 'done' });
+    expect(state.learning).toMatchObject({ subject: applied, map: { selectedId: 'root' } });
+    const review = run([go('review')], state);
+    if (review.screen.name !== 'review') throw new Error('Expected a review');
+    expect(review.screen.queue.map(({ id }) => id)).toEqual([
+      'flashcard:c1',
+      'flashcard:a2',
+      'topic:motion',
+      'term:speed',
+    ]);
+  });
+
+  it('saves the rating of a question under its flashcard', () => {
+    const front = run([go('intake'), applying, apply, go('review')]);
+    expect(openCard(front)).toBeNull();
+    const rated = rate(run([{ type: 'reveal' }], front));
+    expect(rated.session.saved.progress).toMatchObject([
+      { subjectId: 'optics', cardId: 'flashcard:c1', reviewCount: 1 },
+    ]);
+    expect(rated.notice).toMatchObject({ name: flashcards[0]?.question });
+    expect(rated.screen).toMatchObject({ done: 1, queue: [{ id: 'flashcard:a2' }, {}, {}] });
+  });
+
+  it('goes on with the draft that the database marked as applied', () => {
+    const draft = draftOf(appealReply);
+    const intakeDraft = { ...draft, appliedAt: 5 };
+    const state = run([
+      go('intake'),
+      { type: 'intake-draft-changed', draft },
+      applying,
+      { ...apply, saved: { ...apply.saved, intakeDraft } },
+    ]);
+    expect(state.session.saved.intakeDraft).toBe(intakeDraft);
+    expect(state.screen).toEqual({ name: 'intake', applying: 'done' });
+  });
+
+  it('keeps the place on the map when the set was open already', () => {
+    const select = onMap({ type: 'select', nodeId: 'motion' });
+    const state = run([go('intake'), applying, apply, go('map'), select, go('intake'), apply]);
+    expect(state.learning?.map.selectedId).toBe('motion');
+  });
+
+  it('lets nobody leave while a set is being applied, and says when that failed', () => {
+    const busy = run([go('intake'), applying]);
+    expect(isWriting(busy)).toBe(true);
+    expect(run([go('review')], busy)).toBe(busy);
+    const stopped = run([{ type: 'applying', step: 'failed' }], busy);
+    expect(stopped.screen).toEqual({ name: 'intake', applying: 'failed' });
+    expect(stopped.learning?.subject).toBe(subject);
+  });
+
+  it('keeps the draft while the student is elsewhere', () => {
+    const draft = draftOf(appealReply);
+    const changed: AppAction = { type: 'intake-draft-changed', draft };
+    const state = run([go('intake'), applying, apply, changed, go('data')]);
+    expect(state.session.saved.intakeDraft).toBe(draft);
+    expect(run([go('intake')], state).screen).toEqual({ name: 'intake', applying: 'idle' });
   });
 });
 

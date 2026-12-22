@@ -11,6 +11,8 @@ import {
 import type { MockAiServer, MockAnswer, ReceivedRequest } from '../testing/mock-ai-server';
 import { type MockKeychain, mockKeychain } from '../testing/mock-keychain';
 import { sampleDrafts } from '../testing/sample-drafts';
+import { finishedSet } from '../testing/sample-intake-draft';
+import { appealReply } from '../testing/sample-study-set';
 import type { GithubEnvironment } from './environment';
 import {
   SUBMIT_STEPS,
@@ -74,18 +76,28 @@ interface Outcome extends GithubHarness {
   readonly steps: readonly SubmitStep[];
 }
 
-async function submit(
+type Additions = Extract<SubmitRequest, { readonly drafts: unknown }>;
+
+const submit = (
   server: MockAiServer,
-  request: Partial<SubmitRequest> = {},
+  request: Partial<Additions> = {},
+  changes: Partial<GithubEnvironment> = {},
+) =>
+  send(
+    server,
+    { subjectId: 'statistics', drafts: sampleDrafts, startedAt: STARTED_AT, ...request },
+    changes,
+  );
+
+async function send(
+  server: MockAiServer,
+  request: SubmitRequest,
   changes: Partial<GithubEnvironment> = {},
 ): Promise<Outcome> {
   const harness = githubHarness(server, changes);
   const steps: SubmitStep[] = [];
   const result = await submitContribution(
     {
-      subjectId: 'statistics',
-      drafts: sampleDrafts,
-      startedAt: STARTED_AT,
       ...request,
       onStep: (step) => {
         steps.push(step);
@@ -211,6 +223,94 @@ describe('a contribution', () => {
       'stratified-sampling',
     ]);
     expect(terms).toHaveLength(glossary.terms.length + 2);
+  });
+});
+
+describe('a new subject', () => {
+  const NEW_BRANCH = 'contrib/administrative-procedure-20261221201530123';
+  const { subject, flashcards } = finishedSet(appealReply);
+  const newSubject = { ...subject, flashcards };
+  const submitNew = (server: MockAiServer, startedAt = STARTED_AT) =>
+    send(server, { newSubject, startedAt });
+
+  it('becomes one commit with its files and one pull request, without any flashcard', async () => {
+    const { github, server } = await fakeGithub();
+    const { result, steps } = await submitNew(server);
+    expect(result).toEqual(pullRequest(3));
+    expect(steps).toEqual(SUBMIT_STEPS);
+
+    const [commit, ...others] = github.newCommits('student/mindmap-kb', NEW_BRANCH);
+    expect(others).toEqual([]);
+    const folder = 'subjects/administrative-procedure';
+    expect(Object.keys(commit?.files ?? {}).sort()).toEqual([
+      `${folder}/glossary.json`,
+      `${folder}/subject.json`,
+      `${folder}/topics/appeal-deadline.json`,
+      `${folder}/topics/appeal.json`,
+    ]);
+    const title = 'feat(kb): add the subject administrative-procedure';
+    expect(commit?.message).toBe(title);
+    expect(github.pullRequests).toMatchObject([
+      {
+        title,
+        body: expect.stringContaining(
+          [
+            'Adds the new subject `administrative-procedure` with 2 topics and 1 glossary term.',
+            '- topic `appeal`\n- topic `appeal-deadline`\n- glossary term `final-decision`',
+          ].join('\n\n'),
+        ),
+        head: `student:${NEW_BRANCH}`,
+      },
+    ]);
+    expect(flashcards).toHaveLength(2);
+    const everything = github.everything() + server.requests.map(({ body }) => body).join();
+    for (const { id, question, answer } of flashcards) {
+      for (const text of [id, question.pl, question.en, answer.pl, answer.en]) {
+        expect(everything).not.toContain(text);
+      }
+    }
+    expect(everything).not.toContain('flashcard');
+  });
+
+  it('is finished by a second run and not sent twice', async () => {
+    const { github, server } = await fakeGithub();
+    await submitNew(server);
+    const { result, sent } = await submitNew(server);
+    expect(result).toEqual(pullRequest(3));
+    expect(sent.filter(isWrite)).toEqual([]);
+    expect(github.pullRequests).toHaveLength(1);
+  });
+
+  const withSubject = {
+    ...PUBLISHED,
+    'subjects/administrative-procedure/subject.json': '{ "written": "by somebody else" }',
+  };
+
+  it('never overwrites one that mindmap-kb has already', async () => {
+    const { github, server } = await fakeGithub({ files: withSubject });
+    const { result, sent } = await submitNew(server);
+    expect(result).toEqual(failure('subject-taken'));
+    expect(sent.filter(isWrite)).toEqual([]);
+    expect(github.forks()).toEqual([]);
+  });
+
+  it('still leads to its open pull request when the id was taken since', async () => {
+    const { github, server } = await fakeGithub();
+    await submitNew(server);
+    github.commitUpstream(withSubject);
+    expect((await submitNew(server)).result).toEqual(pullRequest(3));
+    expect((await submitNew(server, STARTED_AT + 1)).result).toEqual(failure('subject-taken'));
+  });
+
+  it('is refused by the gates before anything is written', async () => {
+    const { server } = await fakeGithub();
+    const description = { pl: 'Mówi dr Jan Testowy.', en: 'Text.' };
+    const { result, sent } = await send(server, {
+      newSubject: { ...newSubject, description },
+      startedAt: STARTED_AT,
+    });
+    expect(result).toMatchObject({ code: 'invalid', findings: [{ gate: 3, code: 'lecturer' }] });
+    expect(sent.filter(isWrite)).toEqual([]);
   });
 });
 

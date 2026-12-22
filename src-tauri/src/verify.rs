@@ -1,7 +1,11 @@
 //! Test-only remote control for `scripts/verify-offline-boot.ts`: one JSON command per line on
 //! stdin, one JSON reply per line on stdout. The app quits when stdin closes.
 
-use std::{io, path::PathBuf, sync::Once};
+use std::{
+    io,
+    path::PathBuf,
+    sync::{Mutex, MutexGuard, Once, PoisonError},
+};
 
 use block2::RcBlock;
 use objc2_app_kit::{
@@ -40,6 +44,8 @@ addEventListener('unhandledrejection', (event) => {
   window.__pageErrors.push(`unhandled rejection: ${event.reason}`);
 });
 addEventListener('securitypolicyviolation', (event) => {
+  // WebKit styles the inside of every <select> it creates, and its own policy check reports that.
+  if (event.target?.localName === 'select' && event.effectiveDirective === 'style-src-attr') return;
   window.__pageErrors.push(`CSP blocked ${event.blockedURI} (${event.violatedDirective})`);
 });
 ";
@@ -60,11 +66,19 @@ enum Command {
         #[serde(default, rename = "mod")]
         with_command: bool,
     },
+    /// Decides which file the user "picks" in the next open dialog. Without a path they cancel it.
+    Choose { path: Option<PathBuf> },
+    /// Hands over a file as if it were dropped on the main window. Replies whether the page waited
+    /// for one.
+    Drop { path: PathBuf },
     /// Saves the main window's page as a PNG.
     Snapshot { path: PathBuf },
     /// Opens a hidden window on `url` with the main window's network settings.
     Open { url: Url },
 }
+
+/// Set by `choose` and used up by the next open dialog.
+static CHOSEN_DOCUMENT: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 /// Nobody can click a native file dialog during a check, so the script decides up front what the
 /// user "chooses". Without the variable the user cancels.
@@ -73,7 +87,13 @@ pub fn chosen_save_path() -> Option<PathBuf> {
 }
 
 pub fn chosen_document_path() -> Option<PathBuf> {
-    std::env::var_os("MINDMAP_VERIFY_DOCUMENT_PATH").map(PathBuf::from)
+    chosen_document().take()
+}
+
+fn chosen_document() -> MutexGuard<'static, Option<PathBuf>> {
+    CHOSEN_DOCUMENT
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
 }
 
 pub fn plugin() -> TauriPlugin<Wry> {
@@ -131,6 +151,13 @@ fn run(app: &AppHandle, line: &str) -> Result<(), Box<dyn std::error::Error>> {
         } => send_input(&window, move |webview| {
             press_key(webview, &text, code, with_command)
         })?,
+        Command::Choose { path } => {
+            *chosen_document() = path;
+            reply(json!({ "ok": null }));
+        }
+        Command::Drop { path } => {
+            reply(json!({ "ok": crate::files::receive_drop(app, &[path]) }));
+        }
         Command::Snapshot { path } => window.with_webview(move |webview| {
             // SAFETY: on macOS `inner` is the live WKWebView, and this closure runs on the main thread.
             let webview: &WKWebView = unsafe { &*webview.inner().cast() };
@@ -220,4 +247,39 @@ fn press_key(webview: &WKWebView, text: &str, code: u16, with_command: bool) -> 
         app.sendEvent(&event);
     }
     Some(())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::testing::{call, window_with};
+
+    #[test]
+    fn chosen_file_counts_for_one_dialog() {
+        let window = window_with(crate::files::plugin());
+        let picked = || {
+            call(&window, "plugin:files|extract_document", json!({}))
+                .recv()
+                .unwrap()
+        };
+        let choose = |path: Value| {
+            let line = json!({ "command": "choose", "path": path }).to_string();
+            let Command::Choose { path } = serde_json::from_str(&line).unwrap() else {
+                panic!("{line} is another command");
+            };
+            *chosen_document() = path;
+        };
+        let fixture = |name| format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+        assert_eq!(picked(), Ok(Value::Null));
+        for name in ["first.txt", "second.txt"] {
+            choose(json!(fixture(name)));
+            assert_eq!(picked().unwrap()["name"], name);
+            assert_eq!(picked(), Ok(Value::Null));
+        }
+        choose(json!(fixture("first.txt")));
+        choose(Value::Null);
+        assert_eq!(picked(), Ok(Value::Null));
+    }
 }

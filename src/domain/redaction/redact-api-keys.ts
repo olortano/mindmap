@@ -4,9 +4,12 @@
  */
 const API_KEY =
   /(?<![\p{L}\p{N}])(?:(?:(?:sk|xai|pplx)-|gsk_|hf_|gh[opusr]_|github_pat_)[\w-]{16,}|AIza[\w-]{30,})/gu;
+/** Every key has one of these. The full search is slow in WebKit, and most texts have no key. */
+const KEY_PREFIX = /(?:sk|xai|pplx)-|(?:gsk|hf|gh[opusr]|github_pat)_|AIza/;
 
 /** A student may paste a key anywhere. It must not reach SQLite, an export or a provider. */
 export function redactApiKeys(text: string): string {
+  if (!KEY_PREFIX.test(text)) return text;
   return text.replace(API_KEY, (found) => (hasDigit(found) ? '[REDACTED]' : found));
 }
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Contribution, subjectFiles } from '../kb-contrib/contribution';
+import type { Unfinished } from '../kb-contrib/draft';
 import type { Finding } from '../kb-contrib/finding';
 import { checkKbFiles, masked } from '../kb-contrib/gates';
 import { formatKbJson, KB_SCHEMA_VERSION, type KbFile } from '../kb-contrib/kb-file';
@@ -30,7 +31,7 @@ export interface StudySetCheck {
 }
 
 /** Runs the gates of mindmap-kb over the subject, and the same rules over the flashcards. */
-export function checkStudySet({ subject, flashcards }: StudySetContent): StudySetCheck {
+export function checkStudySet({ subject, flashcards }: Unfinished<StudySetContent>): StudySetCheck {
   const findings = [
     ...checkKbFiles(subjectFiles(subject)),
     ...checkFlashcards(subject, flashcards),
@@ -44,14 +45,14 @@ export function checkStudySet({ subject, flashcards }: StudySetContent): StudySe
 }
 
 /** The files for mindmap-kb. It has no flashcards, so they stay on this device. */
-export function studySetContribution({ subject }: StudySetContent): Contribution {
+export function studySetContribution({ subject }: Pick<StudySetContent, 'subject'>): Contribution {
   const files = subjectFiles(subject);
   const findings = checkKbFiles(files);
   return findings.length === 0 ? { ok: true, files } : { ok: false, findings };
 }
 
 function checkFlashcards(
-  { topics }: StudySetContent['subject'],
+  { topics }: Unfinished<StudySetContent>['subject'],
   flashcards: readonly Flashcard[],
 ): readonly Finding[] {
   const topicIds = new Set(topics.map(({ id }) => id));

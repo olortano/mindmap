@@ -1,6 +1,7 @@
 import { dueAt } from '../fsrs/fsrs-state';
+import type { Flashcard, StudySubject } from '../kb-intake/study-set';
 import { type Outline, outlineOf } from '../knowledge/outline';
-import type { Exercise, GlossaryTerm, MindMapNode, Subject, Topic } from '../knowledge/subject';
+import type { Exercise, GlossaryTerm, MindMapNode, Topic } from '../knowledge/subject';
 import {
   type KnowledgeState,
   knowledgeState,
@@ -9,6 +10,7 @@ import {
 
 /** One thing to recall and rate. The id is unique within a subject. */
 export type Card =
+  | { readonly kind: 'flashcard'; readonly id: string; readonly flashcard: Flashcard }
   | { readonly kind: 'topic'; readonly id: string; readonly topic: Topic }
   | {
       readonly kind: 'node';
@@ -23,8 +25,11 @@ export type Card =
 
 export const NEW_CARDS_PER_SESSION = 10;
 
-/** The cards of the mind map in outline order, one per topic, then those of the glossary. */
-export function cardsOf(subject: Subject): readonly Card[] {
+/**
+ * The flashcards, then the cards of the mind map in outline order, one per topic, then those of the
+ * glossary. A session brings only a few new cards, so the questions of the student go first.
+ */
+export function cardsOf(subject: StudySubject): readonly Card[] {
   const outline = outlineOf(subject);
   const nodes = new Map(outline.map(({ node }) => [node.id, node]));
   const topics = new Map(subject.topics.map((topic) => [topic.id, topic]));
@@ -47,11 +52,16 @@ export function cardsOf(subject: Subject): readonly Card[] {
     id: termCardId(term.id),
     term,
   }));
-  return [...cards.values(), ...terms];
+  const flashcards = subject.flashcards.map((flashcard) => ({
+    kind: 'flashcard' as const,
+    id: flashcardCardId(flashcard.id),
+    flashcard,
+  }));
+  return [...flashcards, ...cards.values(), ...terms];
 }
 
 /** The cards that can come up for review. An exercise joins them with its first wrong answer. */
-export function reviewCardsOf(subject: Subject, progress: ProgressByCard): readonly Card[] {
+export function reviewCardsOf(subject: StudySubject, progress: ProgressByCard): readonly Card[] {
   const exercises = subject.exercises.map((exercise) => ({
     kind: 'exercise' as const,
     id: exerciseCardId(exercise.id),

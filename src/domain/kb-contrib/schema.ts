@@ -124,19 +124,22 @@ const tolerance = z.discriminatedUnion(
   code('unknown-option'),
 );
 
+// The second gate calculates 3^n combinations of n parameters.
+export const parameters = z.array(parameter).min(1, code('empty-list')).max(6, code('too-many'));
+export const answer = z.strictObject({
+  formula: text.max(500, code('too-long')),
+  unit: text,
+  tolerance,
+});
+
 export const exerciseSchema = z.strictObject({
   schemaVersion,
   id: slug,
   topicId: slug,
   title: localized,
   prompt: localized,
-  // The second gate calculates 3^n combinations of n parameters.
-  parameters: z.array(parameter).min(1, code('empty-list')).max(6, code('too-many')),
-  answer: z.strictObject({
-    formula: text.max(500, code('too-long')),
-    unit: text,
-    tolerance,
-  }),
+  parameters,
+  answer,
   sourceRef,
 });
 

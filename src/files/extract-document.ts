@@ -7,3 +7,11 @@ import { invoke } from '@tauri-apps/api/core';
 export function extractDocument(): Promise<unknown> {
   return invoke('plugin:files|extract_document');
 }
+
+/**
+ * Waits for a file dropped on the window and reads it like `extractDocument`. Resolves to null when
+ * a newer call takes over. The page gets no drag events, so it cannot tell when a file is above it.
+ */
+export function extractDroppedDocument(): Promise<unknown> {
+  return invoke('plugin:files|extract_dropped_document');
+}

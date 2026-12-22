@@ -4,7 +4,7 @@ import { createEntry, type EntryDraft } from '../domain/organizer/entry';
 import { recordReview } from '../domain/progress/card-progress';
 import { EMPTY_TUTOR } from '../domain/tutor/thread';
 import type { Locale } from '../i18n/translate';
-import { sampleSubject } from '../testing/sample-subject';
+import { studySubject } from '../testing/sample-study-set';
 import {
   dayLabel,
   entryMeta,
@@ -26,7 +26,7 @@ function day(text: string): CivilDate {
 }
 
 const TODAY = day('2026-12-20');
-const subjects = [sampleSubject('physics')];
+const subjects = [studySubject()];
 const draft: EntryDraft = {
   subjectId: 'physics',
   kind: 'test',
@@ -41,6 +41,7 @@ const saved = {
   attempts: [],
   organizer: { entries: [createEntry(draft, 'a', NOW)], checks: [] },
   tutor: EMPTY_TUTOR,
+  intakeDraft: null,
   locale: null,
   theme: null,
   singleKeys: null,

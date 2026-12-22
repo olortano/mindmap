@@ -364,10 +364,18 @@ describe('own words', () => {
       { path: 'long', text: `A ${words(15, 3).toUpperCase().replaceAll(' ', ',\n')} b` },
       { path: 'twice', text: `${words(16)} przerwa ${words(20, 20)}` },
     ];
-    expect(copiedPassages(source, texts)).toEqual([
+    expect(copiedPassages([source], texts)).toEqual([
       { path: 'long', text: words(15, 3) },
       { path: 'twice', text: words(16) },
       { path: 'twice', text: words(20, 20) },
+    ]);
+  });
+
+  it('are compared with every source, but not across two of them', () => {
+    const texts = [{ path: 'both', text: `${words(15, 100)} ${words(15)} ${words(14, 200)}` }];
+    expect(copiedPassages([words(15), words(15, 100), words(14, 200)], texts)).toEqual([
+      { path: 'both', text: words(15, 100) },
+      { path: 'both', text: words(15) },
     ]);
   });
 });

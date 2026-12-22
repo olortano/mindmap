@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Problem } from '../decoding/decoder';
-import { keyAccountOf, type ProviderSettings, providerSettings } from './provider';
+import { isOnDevice, keyAccountOf, type ProviderSettings, providerSettings } from './provider';
 
 function decode(value: unknown): ProviderSettings | null {
   const problems: Problem[] = [];
@@ -54,5 +54,21 @@ describe('keyAccountOf', () => {
     expect(accountAt('https://a.example.com/v1')).not.toBe(
       accountAt('https://a.example.com:8443/v1'),
     );
+  });
+});
+
+describe('isOnDevice', () => {
+  it.each([
+    ['ollama', 'http://localhost:11434/v1', true],
+    ['lm-studio', 'http://127.0.0.1:1234/v1', true],
+    ['custom', 'http://localhost:8080/v1', true],
+    ['custom', 'https://api.example.com/v1', false],
+    ['custom', 'https://localhost.example.com/v1', false],
+  ] as const)('of %s at %s is %s', (provider, baseUrl, expected) => {
+    expect(isOnDevice({ provider, model: 'm', baseUrl })).toBe(expected);
+  });
+
+  it('is false for every cloud provider', () => {
+    expect(isOnDevice({ provider: 'openai', model: 'm', baseUrl: null })).toBe(false);
   });
 });

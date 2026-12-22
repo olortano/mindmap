@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef } from 'react';
 import type { AiFailureCode } from '../ai/ask-model';
 import { keyAccountOf, type ProviderSettings } from '../domain/tutor/provider';
 import type { TutorRequest } from '../domain/tutor/thread';
@@ -14,6 +14,7 @@ import {
 import type { LocalDatabase } from '../storage/database';
 import { saveProvider } from '../storage/tutor';
 import type { AppAction, AppState } from './app-state';
+import { useOnline } from './online';
 import {
   answerQuiz,
   askTutor,
@@ -56,7 +57,7 @@ export function useTutor(
   locale: Locale,
   dispatch: (action: AppAction) => void,
 ): TutorControls {
-  const isOnline = useSyncExternalStore(onNetworkChange, () => navigator.onLine);
+  const isOnline = useOnline();
   const ready = state.status === 'ready' ? state : null;
   const screen: TutorScreen | null = ready?.screen.name === 'tutor' ? ready.screen.tutor : null;
   const provider = ready?.session.saved.tutor.provider ?? null;
@@ -191,13 +192,4 @@ async function changeKey(
   const check = result === 'saved' ? 'saved' : 'missing';
   dispatch({ type: 'tutor', action: { type: 'key-checked', account, check } });
   return result;
-}
-
-function onNetworkChange(onChange: () => void): () => void {
-  addEventListener('online', onChange);
-  addEventListener('offline', onChange);
-  return () => {
-    removeEventListener('online', onChange);
-    removeEventListener('offline', onChange);
-  };
 }

@@ -1,4 +1,5 @@
 import { fold } from '../knowledge/fold';
+import type { LocalizedText } from '../knowledge/subject';
 import { redactApiKeys } from '../redaction/redact-api-keys';
 
 const MAX_LENGTH = 64;
@@ -23,6 +24,11 @@ export function freeId(id: string, isTaken: (candidate: string) => boolean): str
     candidate = shortened(id, MAX_LENGTH - suffix.length) + suffix;
   }
   return candidate;
+}
+
+/** Progress is saved by subject id, so two subjects may not share one. */
+export function freeSubjectId({ pl, en }: LocalizedText, takenIds: readonly string[]): string {
+  return freeId(toSlug(en) || toSlug(pl) || 'subject', (id) => takenIds.includes(id));
 }
 
 function shortened(id: string, length: number): string {

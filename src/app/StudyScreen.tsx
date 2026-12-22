@@ -6,6 +6,7 @@ import { type Locale, translate } from '../i18n/translate';
 import { Alert } from './Alert';
 import type { StudyStep } from './app-state';
 import { SingleKeyHint, useSingleKeyShortcut } from './KeyHint';
+import { Paragraphs } from './Paragraphs';
 import { RatingButtons } from './RatingButtons';
 
 interface StudyScreenProps {
@@ -63,9 +64,7 @@ export function StudyScreen(props: StudyScreenProps) {
         <h2 ref={explanation} tabIndex={-1}>
           {translate(locale, 'study.explanation')}
         </h2>
-        {paragraphs(topic.body[locale]).map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
-        ))}
+        <Paragraphs text={topic.body[locale]} />
       </section>
       {terms.length > 0 && (
         <section className="key-terms">
@@ -95,8 +94,4 @@ export function StudyScreen(props: StudyScreenProps) {
       </section>
     </>
   );
-}
-
-function paragraphs(text: string): string[] {
-  return text.split(/\n\s*\n/).filter((paragraph) => paragraph.trim() !== '');
 }

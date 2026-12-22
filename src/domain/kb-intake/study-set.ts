@@ -9,6 +9,11 @@ export interface Flashcard {
   readonly sourceRef: SourceRef;
 }
 
+/** A subject in the app. Those of mindmap-kb have no flashcards. */
+export interface StudySubject extends Subject {
+  readonly flashcards: readonly Flashcard[];
+}
+
 /** Everything made from course material: a subject like those of mindmap-kb, and its flashcards. */
 export interface StudySetContent {
   readonly subject: Subject;

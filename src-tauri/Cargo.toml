@@ -25,6 +25,7 @@ tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-fs = "2.8.0"
 tauri-plugin-http = { version = "2.10", default-features = false, features = ["rustls-tls", "http2", "system-proxy"] }
+tauri-plugin-opener = "2.7.3"
 tauri-plugin-sql = { version = "2.7.0", features = ["sqlite"] }
 unicode-normalization = "0.1"
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }

@@ -3,12 +3,12 @@ import type { JsonString } from '../kb-contrib/json';
 /** A run this long is no longer a term or a name of a law. */
 const COPIED_WORDS = 15;
 
-/** Finds every run of 15 or more words that a text has in the same order as the source. */
+/** Finds every run of 15 or more words that a text has in the same order as one of the sources. */
 export function copiedPassages(
-  source: string,
+  sources: readonly string[],
   texts: readonly JsonString[],
 ): readonly JsonString[] {
-  const sourceRuns = new Set(runsOf(wordsOf(source)));
+  const sourceRuns = new Set(sources.flatMap((source) => runsOf(wordsOf(source))));
   return texts.flatMap(({ path, text }) => {
     const words = wordsOf(text);
     const passages: JsonString[] = [];

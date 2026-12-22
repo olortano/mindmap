@@ -1,16 +1,17 @@
 ---
 name: verify-mindmap
-description: Drive the real mindmap desktop app with the network cut off and confirm that studying, SQLite storage, export and import, the pl/en and light/dark choices and the layout of every screen work. Use after changing UI, storage, i18n, the starter knowledge base, the Tauri config or Rust code, and before opening a pull request.
+description: Drive the real mindmap desktop app with the network cut off and confirm that studying, SQLite storage, export and import, the Tutor and the material studio with a mock model, a pull request to a mock GitHub, the pl/en and light/dark choices and the layout of every screen work. Use after changing UI, storage, i18n, the starter knowledge base, the Tauri config or Rust code, and before opening a pull request.
 ---
 
 # Verify mindmap
 
 Needs macOS 14 or newer with a logged-in desktop session, and `cargo` on PATH
 (`export PATH="$HOME/.cargo/bin:$PATH"`). It does not change the machine's network connection, ask
-for permissions or touch the real app's data. The app window opens seven times and takes focus, so
+for permissions or touch the real app's data. The app window opens 13 times and takes focus, so
 do not type or click until the script ends. The Tutor runs save a made-up API key in the login
 keychain under `io.github.olortano.mindmap.verify`, borrow the clipboard to paste it and put the
-clipboard's text back, and delete the key at the end. If macOS asks for keychain access, stop the
+clipboard's text back, and delete the key at the end. The studio run does the same with a made-up
+GitHub token and copies the sign-in code. It opens no browser. If macOS asks for keychain access, stop the
 run and do not click the dialog.
 
 1. Run `pnpm check`. Fix failures first.
@@ -18,7 +19,7 @@ run and do not click the dialog.
 3. Exit code 0 and only `PASS` lines mean the app is good.
 4. Open a few images in `artifacts/offline-boot/` and look at them. The script measures layout, but
    it cannot tell whether a screen looks right. Names are `<view>-<size>-<theme>-<locale>.png`, and
-   `walkthrough-<step>-<name>.png` for the study loop.
+   `walkthrough-<step>-<name>.png` for the study loop, the Tutor and the studio.
 5. Report the `PASS`/`FAIL` lines and attach a screenshot.
 
 ## What it checks
@@ -59,10 +60,29 @@ run and do not click the dialog.
 7. **Tutor after a restart**: messages, the pinned topic, the quiz answers and the key status are
    kept. Then the Tutor's views pass the layout checks, with the Professor drawn in whole pixels of
    the 64x64 sprite on `bg-subtle` without a border, and Remove key deletes the keychain entry.
+8. **Material studio without a model**, on an empty install. Command+5 opens it with a calm card. A PDF
+   is dropped and a PPTX, MD and TXT file are chosen in the open dialog, and a transcript is pasted.
+   The page gets their text and names, but no path and no bytes. A set written by hand without
+   exercises passes 4 of 4 gates. F, Z and Command+5 typed in an input, a textarea, a select and
+   editable text do nothing. With a cloud provider the notice names it, and nothing is sent.
+9. **Material studio with the mock model**. `scripts/intake-materials.ts` holds the material and the
+   answers. A formula gives an exercise with a preview, a sentence copied three times blocks the set
+   until it is rewritten, and a lecture in three parts shows its progress, is cancelled and goes on
+   without asking for the finished part again. An email address and the word "slajd" raise alerts and
+   block all three actions. The marked words, the bytes, the names and the folder of the material are
+   nowhere in the app data. Only a copied sentence is, as part of the draft, until it is rewritten.
+10. **The set after a restart**: the draft is back, Study locally fills the tables of migration 0008,
+    the map shows the tree and a flashcard is reviewed as `flashcard:<id>`. Export JSON saves the set
+    alone. Then a pull request to a mock GitHub on `127.0.0.1:47813`: the public note, the device code,
+    the token in the keychain only, the files without flashcards, the link and Disconnect. Another
+    restart keeps the subject and the rating, and an empty install imports the set of a friend.
 
 Every start also checks for console errors, Rust errors and a clean exit. The offline runs must send
-no network request, the loopback mock included. The Tutor runs must send every request to the mock
-and none to the trap.
+no network request, the loopback mock included. The runs of the Tutor and the studio must send every
+request to the mocks and none to the trap.
+
+The mock GitHub stands in front of the Rust HTTP plugin, so neither that plugin nor GitHub is covered.
+The drag of a file and the native dialogs are not covered either.
 
 ## When it fails
 
@@ -84,20 +104,31 @@ and none to the trap.
 | `a broken file ...`, `the preview ...`, `the import ...`, `exporting again ...`                                         | `src/domain/snapshot/`, `src/storage/snapshot.ts`, `src/app/data-transfer.ts`                                                  |
 | `nothing overflows ...`, `every control ...`, `no control ...`, `Tab reaches ...`, `a mouse click ...`                  | `src/app/app.css`. The output names the view and the element                                                                   |
 | `points on the map keep 8px ...`                                                                                        | `src/layout/`, and the `.map-node` rules in `src/app/app.css`, which repeat its sizes                                          |
-| `Command+1 ...`, `Command+4 ...`, `the arrow keys ...`, `F shows ...`, `keys typed ...`, `... single-key shortcuts ...` | `src/app/shortcuts.ts`, and the app menu, which sees Command keys first                                                        |
+| `Command+1 ...`, `Command+8 ...`, `the arrow keys ...`, `F shows ...`, `keys typed ...`, `... single-key shortcuts ...` | `src/app/shortcuts.ts`, and the app menu, which sees Command keys first                                                        |
 | `bundled fonts cover Polish letters`                                                                                    | The `@fontsource` imports in `src/app/app.css`                                                                                 |
 | `Command+3 opens the Tutor ...`, `the thread, its topic ...`                                                            | `src/app/TutorScreen.tsx`, `src/app/tutor-state.ts`, `src/storage/tutor.ts`                                                    |
 | `the provider chosen ...`, `a key without a known prefix ...`, `Remove key ...`, `Test connection ...`                  | `src/app/ProviderView.tsx`, `src/app/use-tutor.ts`, `src-tauri/src/keychain.rs`. The mock's request log is in memory only      |
 | `... topics ...`, `... pins that topic`, `Prościej ...`, `a term in an answer ...`                                      | `src/domain/tutor/`, `src/app/tutor-session.ts`, and `mockAnswer` in the script, which reads the prompt of `build-prompt.ts`   |
 | `... starts a quiz ...`, `a wrong quiz answer ...`, `a finished quiz ...`, `the Professor changes ...`                  | `src/domain/tutor/tutor-machine.ts`, `src/domain/tutor/quiz.ts`, `answerQuiz` in `src/app/tutor-session.ts`                    |
 | `a pasted API key ...`                                                                                                  | `keyIn` in `src/app/tutor-session.ts`, `src/secrets/api-key-secret.ts`. Command+V needs the app's Edit menu                    |
+| `the material studio ...`, `one click opens manual mode ...`, `the focus stays ...`                                     | `src/app/IntakeScreen.tsx`, `src/app/IntakeSource.tsx`, `src/app/intake-focus.ts`, `src/domain/kb-intake/edit-intake.ts`       |
+| `the text of a .pdf file ...`, `no path and no bytes ...`                                                               | `src-tauri/src/files.rs`, `src-tauri/src/documents/`, `src/files/extract-document.ts`                                          |
+| `no text, bytes, name or folder ...`                                                                                    | The output names the trace and the table. `src/storage/intake-draft.ts`, `src/domain/kb-intake/build-study-set.ts`             |
+| `a cloud provider is named ...`, `the studio sent nothing ...`                                                          | `src/app/IntakeSource.tsx`, `isOnDevice` in `src/domain/tutor/provider.ts`, `src/app/use-intake.ts`                            |
+| `progress is told ...`, `another try asks only ...`, `material with a formula ...`, `descriptive material ...`          | `src/ai/distill.ts`, `src/app/intake-run.ts`, `scripts/intake-materials.ts`, and `NOTES_TASK` in the script                    |
+| `a sentence that the model copies ...`, `an email address ...`, `studying, the export and the PR ...`                   | `src/domain/kb-intake/review-intake.ts`, `src/app/IntakeGates.tsx`, `src/app/IntakeSteps.tsx`                                  |
+| `the study set in progress is back ...`                                                                                 | `src/storage/intake-draft.ts`, `src/app/intake-saves.ts`, migration 0009                                                       |
+| `Study locally ...`, `the applied ...`, `a flashcard asks ...`, `the rating of a flashcard ...`                         | `src/app/intake-session.ts`, `src/app/app-state.ts`, `src/storage/study-sets.ts`, `src/domain/cards/cards.ts`                  |
+| `Export JSON ...`, `the file brings the set ...`                                                                        | `studySetFile` in `src/app/intake-session.ts`, `src/domain/snapshot/`                                                          |
+| `before anything is sent ...`, `the approved sign-in ...`, `nothing that GitHub got ...`, `Disconnect ...`              | `src/app/intake-delivery.ts`, `src/app/IntakeGithub.tsx`, `src/github/`, `src/testing/fake-github.ts`                          |
+| `the link to ... may open in the browser`                                                                               | `opener:allow-open-url` in `src-tauri/capabilities/main.json`                                                                  |
 | `the Professor is drawn in whole pixels ...`                                                                            | `src/app/Professor.tsx` and the `.professor` rules in `src/app/app.css`                                                        |
 | `... went to the loopback mock ...`, `no request reached the loopback mock while offline`                               | The output names the method, host and path. Another process on port 47812 also breaks it                                       |
 | `Timed out waiting for [innerWidth, innerHeight] ...`                                                                   | `Resize` in `src-tauri/src/verify.rs`                                                                                          |
 | `no console errors`                                                                                                     | The message in the output. `CSP blocked` means the page tried to load something remote or inline                               |
 | `no network requests`                                                                                                   | The offline build contacted a host. Find the call and remove it                                                                |
 | `trap sees WebKit traffic` times out                                                                                    | The proxy setting no longer reaches WebKit, so `no network requests` proves nothing until this is fixed                        |
-| `EADDRINUSE`                                                                                                            | Another run is still using port 47811 or 47812                                                                                 |
+| `EADDRINUSE`                                                                                                            | Another run is still using port 47811 to 47813                                                                                 |
 
 ## Checking something new
 
@@ -116,6 +147,10 @@ with `--features verify`:
 - `{"command":"resize","width":1280,"height":800}` sets the size of the page.
 - `{"command":"click","x":10,"y":10}` and `{"command":"key","text":"3","code":20,"mod":true}` send real
   mouse and keyboard input. `code` is the macOS virtual key code and `mod` holds Command.
+- `{"command":"choose","path":"/abs/lecture.pdf"}` decides what the next open dialog picks. It counts
+  for one dialog, and without it, or with `null`, the dialog counts as cancelled.
+- `{"command":"drop","path":"/abs/lecture.pdf"}` drops a file on the window and returns whether the
+  page was waiting for one. The drag itself is not simulated.
 - `{"command":"snapshot","path":"/abs/file.png"}` saves the page as an image.
 
 The save dialog cannot be clicked in a check. In these builds the path comes from
