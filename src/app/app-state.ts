@@ -191,6 +191,8 @@ export function updateApp(state: AppState, action: AppAction): AppState {
           locale: session.saved.locale ?? action.saved.locale,
           theme: session.saved.theme ?? action.saved.theme,
           singleKeys: session.saved.singleKeys ?? action.saved.singleKeys,
+          // An import has no draft in it, and the last edit may still be on its way to the database.
+          intakeDraft: session.saved.intakeDraft,
         }),
         learning: refresh(learning, action.saved.subjects),
       };
@@ -203,7 +205,8 @@ export function updateApp(state: AppState, action: AppAction): AppState {
       return withApplyStep(state, action.step);
     case 'study-set-applied': {
       const { saved, subjectId } = action;
-      const reloaded = updateApp(state, { type: 'reload', saved });
+      const changed = updateApp(state, { type: 'intake-draft-changed', draft: saved.intakeDraft });
+      const reloaded = updateApp(changed, { type: 'reload', saved });
       if (reloaded.status !== 'ready') return reloaded;
       const applied = saved.subjects.find(({ id }) => id === subjectId);
       const isOpen = learning?.subject.id === subjectId;

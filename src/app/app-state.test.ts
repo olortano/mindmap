@@ -650,6 +650,15 @@ describe('data', () => {
     expect(state.session.saved).toMatchObject({ locale: 'pl', theme: 'dark', singleKeys: false });
   });
 
+  it('keeps the draft on the screen, because the last edit may not be saved yet', () => {
+    const draft = draftOf(appealReply);
+    const state = run([
+      { type: 'intake-draft-changed', draft },
+      { type: 'reload', saved: { ...session.saved, intakeDraft: draftOf(appealReply, 1) } },
+    ]);
+    expect(state.session.saved.intakeDraft).toBe(draft);
+  });
+
   it('continues with the fresh copy of the subject, and anew when a selected point is gone', () => {
     const before = run([go('map'), onMap({ type: 'select', nodeId: speed.id })]);
     const reload = (subjects: readonly StudySubject[]) =>
@@ -665,11 +674,11 @@ describe('data', () => {
 describe('the knowledge base', () => {
   const { subject: optics, flashcards } = sampleStudySet('optics');
   const applied = studySubject(optics, flashcards);
-  const apply: AppAction = {
+  const apply = {
     type: 'study-set-applied',
     saved: { ...session.saved, subjects: [subject, other, applied] },
     subjectId: 'optics',
-  };
+  } satisfies AppAction;
   const applying: AppAction = { type: 'applying', step: 'saving' };
 
   it('opens an applied set on the map and in the review, with its questions first', () => {
@@ -695,6 +704,19 @@ describe('the knowledge base', () => {
     ]);
     expect(rated.notice).toMatchObject({ name: flashcards[0]?.question });
     expect(rated.screen).toMatchObject({ done: 1, queue: [{ id: 'flashcard:a2' }, {}, {}] });
+  });
+
+  it('goes on with the draft that the database marked as applied', () => {
+    const draft = draftOf(appealReply);
+    const intakeDraft = { ...draft, appliedAt: 5 };
+    const state = run([
+      go('intake'),
+      { type: 'intake-draft-changed', draft },
+      applying,
+      { ...apply, saved: { ...apply.saved, intakeDraft } },
+    ]);
+    expect(state.session.saved.intakeDraft).toBe(intakeDraft);
+    expect(state.screen).toEqual({ name: 'intake', applying: 'done' });
   });
 
   it('keeps the place on the map when the set was open already', () => {
