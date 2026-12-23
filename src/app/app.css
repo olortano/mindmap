@@ -3555,11 +3555,13 @@ main[data-screen="topics"] .course-content {
   text-align: center;
 }
 
-/* A long list scrolls on its own, so a topic opens beside its row. */
+/*
+ * A long list scrolls on its own, so a topic opens beside its row. It has a wrapper, because WebKit lets
+ * a sticky grid item leave its row and cover the files below.
+ */
 .topic-list {
   position: sticky;
   top: var(--osa-space-4);
-  align-self: start;
   max-height: calc(100vh - 200px);
   overflow-y: auto;
 }
