@@ -36,7 +36,6 @@ export interface TopicFileInfo extends Omit<TopicFile, 'pages'> {
 
 export interface TopicMap {
   readonly madeBy: 'device' | 'model';
-  /** The files that it was made from. */
   readonly sources: readonly Pick<TopicFile, 'name' | 'addedAt'>[];
   /** Its subject has the id from `mapSubjectId`. `appliedAt` is when the map was made. */
   readonly set: StudySet;

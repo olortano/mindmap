@@ -39,8 +39,6 @@ export function isEmpty({ paragraphs, children }: Content): boolean {
   return paragraphs.length === 0 && children.length === 0;
 }
 
-// Lines
-
 interface Line {
   /** Empty when the line has no letter and no digit. */
   readonly text: string;
@@ -68,8 +66,6 @@ const MAX_POINT = 120;
 const isTableRow = (text: string) => text.includes(' | ');
 const canBePoint = (text: string) =>
   text.length <= MAX_POINT && !isTableRow(text) && /\p{L}/u.test(text);
-
-// Headings and text in reading order
 
 type Block =
   /** A lower rank is a higher heading. Only the order of the ranks matters. */
@@ -109,8 +105,6 @@ function nest(blocks: readonly Block[]): Content {
   }
   return root;
 }
-
-// Markdown
 
 const FENCE = /^\s{0,3}(?:```|~~~)/;
 const TABLE_RULE = /^[\s|:-]*-[\s|:-]*$/;
@@ -204,8 +198,6 @@ function withoutMarkup(text: string): string {
     .trim();
 }
 
-// Slides
-
 const CONTINUED =
   /[\s(–-]+(?:cd\.?|c\.\s?d\.|ciąg dalszy|cont\.?|cont['’]d|continued|\(?\d{1,2}(?:\s?\/\s?\d{1,2})?\))\s*\)?$/i;
 
@@ -240,8 +232,6 @@ function slideKey(title: string): string {
   const start = title.slice(0, 200);
   return fold(start.replace(CONTINUED, '') || start);
 }
-
-// PDF and plain text
 
 function readPlain(pages: readonly (readonly Line[])[]): Content {
   const inner = withoutMargins(pages.map((lines) => lines.map(({ text }) => text)));
@@ -332,7 +322,6 @@ interface Paragraph {
   readonly isApart: boolean;
 }
 
-/** Joins the lines of a paragraph again. */
 function unwrap(lines: readonly string[], { width, isSpaced }: Paper): readonly Paragraph[] {
   const paragraphs: Paragraph[] = [];
   let parts: string[] = [];
@@ -491,7 +480,6 @@ function rankNumbered(paragraphs: readonly Paragraph[]): readonly (number | null
   return ranks.filter((rank) => rank !== null).length > 1 ? ranks : ranks.map(() => null);
 }
 
-/** "1.3" comes after "1.2". */
 function isNextNumber(text: string, before: string): boolean {
   const [previous, next] = [before, text].map((item) => DECIMAL.exec(item)?.[1]?.split('.'));
   if (previous === undefined || previous.length !== next?.length) return false;
@@ -514,13 +502,10 @@ function findTitles(paragraphs: readonly Paragraph[]): readonly boolean[] {
   return count * 2 > paragraphs.length ? isTitle.map(() => false) : isTitle;
 }
 
-/** The lines of subtitles as one text. */
 function readSpeech(lines: readonly Line[]): Content {
   const text = lines.map((line) => line.text.replace(BULLET, '')).filter(hasText);
   return { ...EMPTY, paragraphs: text.length === 0 ? [] : [text.join(' ')] };
 }
-
-// Long text without headings
 
 /** A part of a file with no headings at all, and how many of them there may be. */
 const PART = 500;
@@ -575,7 +560,6 @@ function lengthOf(texts: readonly string[]): number {
   return texts.reduce((sum, { length }) => sum + length, 0);
 }
 
-/** Whole sentences, a few at a time. */
 function toPieces(paragraph: string, max: number): readonly string[] {
   const pieces: string[] = [];
   let rest = paragraph;
@@ -696,8 +680,6 @@ function phrasesOf(words: readonly Word[]): readonly Phrase[] {
   }).filter((phrase) => phrase.words.length > 1);
 }
 
-// Cutting text
-
 /** The abbreviations after which a sentence goes on, also before a capital letter or a number. */
 const ABBREVIATIONS = new Set([
   ...['np', 'm.in', 'tzn', 'tj', 'tzw', 'prof', 'dr', 'hab', 'mgr', 'inż', 'art', 'ust', 'pkt'],
@@ -706,7 +688,6 @@ const ABBREVIATIONS = new Set([
 ]);
 const SENTENCE_END = /[.!?…]["”»)]?(?=\s+["„«(]?[\p{Lu}\p{N}]|$)/gu;
 
-/** The places right after each sentence. */
 export function sentenceEnds(text: string): readonly number[] {
   return [...text.matchAll(SENTENCE_END)].flatMap(({ 0: mark, index }) => {
     const before = text.slice(Math.max(0, index - 10), index);

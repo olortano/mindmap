@@ -80,7 +80,7 @@ export function updateTopicWork(work: TopicWork, action: TopicWorkAction): Topic
   }
 }
 
-/** The name as it will be saved, and whether the topic has a file of that name already. */
+/** Compares the name as it will be saved, without an API key. */
 export function placeForFile(
   { files }: Pick<ListedTopic, 'files'>,
   fileName: string,
@@ -109,7 +109,7 @@ function foldName(name: string): string {
   return fold(name).trim().replace(/\s+/g, ' ');
 }
 
-/** The ids after one topic moved by a place, or null when there is no place to move to. */
+/** Null when there is no place to move to. */
 export function movedTopicIds(
   topics: readonly Pick<ListedTopic, 'id'>[],
   topicId: string,

@@ -473,13 +473,11 @@ function enterSubject(state: ReadyState, { mindMap, topics }: Subject): ReadySta
   return isEmpty ? showTopics(state, null) : showScreen(state, { name: 'map', isFull: false });
 }
 
-/** Of the subject being learned. Opens the first topic when none is asked for. */
 function showTopics(state: ReadyState, openId: string | null): ReadyState {
   const [first] = topicsOf(state);
   return showScreen(state, { name: 'topics', openId: openId ?? first?.id ?? null, panel: null });
 }
 
-/** From the map of a topic back to the topic, in the subject it belongs to. */
 function leaveTopicMap(state: ReadyState, topicId: string): ReadyState {
   return showTopics(withLearning(state, startLearning(ownerOf(state) ?? undefined)), topicId);
 }

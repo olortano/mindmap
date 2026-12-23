@@ -38,7 +38,7 @@ export function NewSubjectScreen({ locale, subjects, controls, onEscape }: NewSu
   }
 
   return (
-    <form className="organizer-card new-subject" noValidate {...{ onKeyDown }} onSubmit={submit}>
+    <form className="organizer-card new-subject" noValidate onKeyDown={onKeyDown} onSubmit={submit}>
       <div className="field">
         <label htmlFor="subject-name">{t('newSubject.name')}</label>
         <input

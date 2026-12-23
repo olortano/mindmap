@@ -229,7 +229,6 @@ const APPEAL_NOTES = {
   exercises: [],
 };
 
-/** What a student has after one lecture. The PDF beside them is a fixture. */
 export const LECTURE_SLIDES = [
   ['Elastyczność popytu', 'Wykład 3'],
   [

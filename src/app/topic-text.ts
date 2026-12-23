@@ -32,7 +32,6 @@ export function formatText({ format }: Pick<TopicFileInfo, 'format'>): string {
   return FORMATS[format];
 }
 
-/** Null for a text file, which has no pages to count. */
 export function pagesText(
   { format, pageCount: count }: Pick<TopicFileInfo, 'format' | 'pageCount'>,
   locale: Locale,

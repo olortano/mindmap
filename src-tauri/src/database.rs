@@ -398,7 +398,6 @@ mod tests {
         });
     }
 
-    /// Needs foreign keys too.
     #[test]
     fn deleting_a_topic_deletes_its_files_and_its_map() {
         block_on(async {

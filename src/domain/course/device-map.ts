@@ -71,8 +71,6 @@ function withoutOnlyChild(content: Content, parentTitle: string): Content {
   };
 }
 
-// From sections to nodes
-
 interface Branch {
   readonly section: Section;
   children: readonly Branch[];
@@ -212,7 +210,6 @@ function idOf(label: string): string {
   return redactApiKeys(numbered) === numbered ? slug : slug.replaceAll('-', '');
 }
 
-/** The paragraphs of a node: its own, then those of the sections that got no node. */
 function textOf(
   { title, isWritten, paragraphs }: Section,
   hidden: readonly Section[],

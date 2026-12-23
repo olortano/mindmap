@@ -7717,7 +7717,6 @@ async function rateCard(app: App): Promise<void> {
   );
 }
 
-/** Each opens a state of the topics again in every layout. */
 const TOPIC_VIEWS: readonly View[] = [
   {
     name: 'new-subject',
