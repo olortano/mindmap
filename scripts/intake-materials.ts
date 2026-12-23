@@ -465,10 +465,7 @@ export const OPEN_QUESTIONS: readonly AskedByModel[] = [
   },
 ];
 
-/**
- * One question about each passage in `asked`, in their order. About a passage that `OPEN_QUESTIONS`
- * leave out, the model asks what its first words mean.
- */
+/** About a passage that `OPEN_QUESTIONS` leave out, the model asks what its first words mean. */
 export function questionsAbout(asked: string, count: number, locale: 'pl' | 'en'): object {
   const passages = [
     ...asked.matchAll(/^<passage number="(\d+)">\nAbout: (.+)\n([\s\S]*?)\n<\/passage>$/gm),

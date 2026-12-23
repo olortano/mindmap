@@ -106,7 +106,6 @@ describe('the reply with questions', () => {
     terms: ['cena'],
     ...change,
   });
-  /** One place for each of `passages`. */
   const read = (reply: string) => parseQuestionsReply(reply, passages);
   const readItems = (...items: readonly unknown[]) => read(JSON.stringify({ questions: items }));
   const question = {

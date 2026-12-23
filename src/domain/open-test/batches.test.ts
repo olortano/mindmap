@@ -15,7 +15,6 @@ const sentences = (count: number, about = 'mówi') =>
   Array.from({ length: count }, (_, index) => `Zdanie ${index} ${about} o cenie.`).join(' ');
 const words = (text: string) => text.split(/\s+/).join(' ');
 
-/** What is sent between the tags of the passages. */
 function sentIn(batch: readonly Passage[]): string {
   const prompt = buildQuestionsPrompt({ title: 'x', passages: batch, earlier: [], locale: 'pl' });
   const text = prompt.messages.map((message) => message.text).join();

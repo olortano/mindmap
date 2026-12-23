@@ -249,7 +249,6 @@ function summaryOf(paragraphs: readonly string[]): string {
 /** In a quotation this mark stands for text that was left out. */
 const LEFT_OUT = '[…]';
 
-/** Whether the map holds less than the files that it was made from. */
 export function leavesTextOut({ madeBy, set }: TopicMap): boolean {
   return madeBy === 'device' && set.subject.topics.some(({ body }) => body.pl.endsWith(LEFT_OUT));
 }

@@ -66,7 +66,6 @@ const says = (content: unknown): MockAnswer => ({
     choices: [{ message: { content: JSON.stringify(content) }, finish_reason: 'stop' }],
   }),
 });
-/** What the passages of a request are about, in the order of their numbers. */
 function passagesIn(body: string): readonly string[] {
   const { messages } = JSON.parse(body) as { messages: { content: string }[] };
   const text = messages.at(-1)?.content ?? '';
@@ -75,7 +74,6 @@ function passagesIn(body: string): readonly string[] {
   );
 }
 
-/** A model with one question about each passage, unless `hasQuestion` says no. */
 function asking(hasQuestion = (_about: string, _request: number) => true) {
   let requests = 0;
   return ({ body }: ReceivedRequest): MockAnswer => {
@@ -97,7 +95,6 @@ function asking(hasQuestion = (_about: string, _request: number) => true) {
   };
 }
 
-/** Topics `Temat 0`, `Temat 1`… with a short text of their own, and nothing else. */
 function subjectOf(count: number): StudySubject {
   const [topic] = subject.topics;
   if (topic === undefined) throw new Error('expected a topic');

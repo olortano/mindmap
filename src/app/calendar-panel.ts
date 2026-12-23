@@ -304,7 +304,6 @@ function readWeight(text: string): number | null {
   return weight >= 1 && weight <= 100 ? weight : null;
 }
 
-/** The saved entry that the form changes. Null for a form that adds one. */
 export function editedEntry(
   form: EntryPanel,
   saved: readonly OrganizerEntry[],
@@ -327,7 +326,6 @@ export type Submission =
   | Extract<EntryAction, { readonly type: 'reject-entry' | 'confirm-entry' }>
   | { readonly type: 'save-entry'; readonly entry: OrganizerEntry };
 
-/** What sending the form leads to. */
 export function submissionOf(
   form: EntryPanel,
   saved: readonly OrganizerEntry[],

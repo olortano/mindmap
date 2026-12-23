@@ -38,7 +38,6 @@ beforeEach(async () => {
   }
 });
 
-/** Fills in the form, sends it and saves what comes out. */
 async function send(open: FormAction, fields: Partial<EntryFields>): Promise<void> {
   const form = [open, { type: 'edit-entry', fields } as const].reduce<EntryPanel | null>(
     updateForm,

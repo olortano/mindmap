@@ -3,7 +3,6 @@ import type { TestAction } from './open-test-state';
 export interface TestJob {
   readonly subjectId: string;
   readonly ifFailed: TestAction;
-  /** `tell` reports what happens before the end. */
   readonly work: (signal: AbortSignal, tell: (action: TestAction) => void) => Promise<TestAction>;
   readonly report: (action: TestAction) => void;
 }

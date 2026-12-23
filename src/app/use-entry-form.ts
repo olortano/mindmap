@@ -18,7 +18,6 @@ export interface FormControls {
   readonly submit: () => void;
 }
 
-/** Sends the form of an entry, on the calendar and among the assessments. */
 export function useEntrySubmit(
   ready: ReadyState | null,
   form: EntryPanel | null,
@@ -39,7 +38,6 @@ export function useEntrySubmit(
   };
 }
 
-/** The form among the assessments. */
 export function useAssessmentForm(
   state: AppState,
   now: number,

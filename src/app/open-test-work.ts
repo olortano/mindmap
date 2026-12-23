@@ -63,9 +63,7 @@ export interface ModelAccess {
 export type ModelReplies = Map<string, readonly (OpenQuestion | null)[]>;
 
 export interface QuestionsAccess extends ModelAccess {
-  /** Grows with every request that was of use. */
   readonly replies: ModelReplies;
-  /** Called before each batch. */
   readonly onProgress: (progress: TestProgress) => void;
 }
 
@@ -73,8 +71,7 @@ const TRIES = 2;
 
 /**
  * Sends the material of the scope to the provider in `settings`, so only a click on its own button
- * may lead here. One request after another, and a second one for what the first left out. After a
- * failure the student decides what to do.
+ * may lead here. After a failure the student decides what to do.
  */
 export async function questionsFromModel(
   wanted: QuestionsWanted,

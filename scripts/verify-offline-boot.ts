@@ -7886,10 +7886,7 @@ async function setSubjectFiles(app: App, isOpen: boolean): Promise<void> {
   await settle(app);
 }
 
-/**
- * Needs the topics of the subject on the screen, in Polish, with the files folded. Folds them out
- * with Return and in again with Space.
- */
+/** Needs the topics of the subject on the screen, in Polish, with the files folded. */
 async function checkSubjectFiles(app: App, when: string): Promise<void> {
   const folded = await app.evaluate<object>(SUBJECT_FILES);
   const foldedChevron = await app.evaluate<string>(FILES_CHEVRON);
@@ -8548,7 +8545,7 @@ async function saveRowForm(app: App, lost: string[]): Promise<void> {
   await settle(app);
 }
 
-/** Adds and edits on the screen of the assessments. Needs the entries of `checkFullGrid`. */
+/** Needs the entries of `checkFullGrid`. */
 async function checkGridForm(app: App): Promise<void> {
   await applyLayout(app, WALKTHROUGH_LAYOUT);
   await openAssessments(app);
@@ -8969,7 +8966,7 @@ function strayQuestions(
     .map(({ about, question }) => `"${question}" about ${about}`);
 }
 
-/** The places that no question asks about. A long text may be asked about in parts. */
+/** A long text may be asked about in parts. */
 const missedPlaces = (
   answers: readonly Record<string, unknown>[],
   places: readonly Askable[],
@@ -9149,7 +9146,7 @@ async function checkSubjectTest(app: App): Promise<void> {
   await checkQuitTest(app, first.id);
 }
 
-/** After a test of everything, and then one of the topic `scopeId`. */
+/** Needs a finished test of everything. */
 async function checkQuitTest(app: App, topicId: string): Promise<void> {
   await openTestSetup(app);
   await startTest(app, 'device', { scopeId: `kb:${topicId}` });
@@ -9404,7 +9401,6 @@ async function checkModelTest(app: App, mock: readonly MockRequest[]): Promise<v
   );
 }
 
-/** Judges what is left of a test from the question at `index` on. */
 async function finishWithoutAnswers(app: App, index: number): Promise<void> {
   const total = await questionTotal(app);
   for (let next = index; next < total; next += 1) {
@@ -9523,7 +9519,6 @@ async function takeEnglishTest(app: App): Promise<void> {
 }
 
 const layoutLocale = (app: App) => app.evaluate<Locale>('document.documentElement.lang');
-/** To the question on the screen. */
 async function typedAnswer(app: App): Promise<string> {
   const locale = await layoutLocale(app);
   const shown = await app.evaluate<string>(TEST_QUESTION_TEXT);

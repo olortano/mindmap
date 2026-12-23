@@ -51,7 +51,6 @@ export function finishedText({ finishedAt }: Pick<OpenTest, 'finishedAt'>, local
 
 const MAX_PLACES = 5;
 
-/** The first places, and how many more there are. */
 export function aboutText({ answers }: Pick<OpenTest, 'answers'>): string {
   const places = [...new Set(answers.map(({ question }) => question.about))];
   const rest = places.length - MAX_PLACES;

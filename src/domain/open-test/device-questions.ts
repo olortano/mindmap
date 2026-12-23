@@ -16,7 +16,6 @@ const WORDINGS: Readonly<
   },
 };
 
-/** One for each passage, up to the most that a test holds. */
 export function deviceQuestions(
   passages: readonly Passage[],
   locale: Locale,

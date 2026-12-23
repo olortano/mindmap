@@ -39,7 +39,6 @@ const show = (shown: readonly ListedTopic[], locale: Locale = 'pl') =>
 const textsIn = (html: string) =>
   [...html.matchAll(/>([^<]+)</g)].map(([, text]) => text?.trim() ?? '').filter(Boolean);
 
-/** Whether the toggle is unfolded, and the tag of the element that it names. */
 function toggleOf(html: string) {
   const [toggle = 'none'] =
     /<h2[^>]*><button[^>]*data-action="toggle-files"[^>]*>/.exec(html) ?? [];
