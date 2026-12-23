@@ -8,6 +8,7 @@ import type { StudyStep } from './app-state';
 import { SingleKeyHint, useSingleKeyShortcut } from './KeyHint';
 import { Paragraphs } from './Paragraphs';
 import { RatingButtons } from './RatingButtons';
+import { SourcePlace } from './SourcePlace';
 
 interface StudyScreenProps {
   readonly locale: Locale;
@@ -59,6 +60,8 @@ export function StudyScreen(props: StudyScreenProps) {
     );
   }
 
+  // A map of the student's files has one note for each node, and not a summary of it as well.
+  const isOneText = topic.place !== undefined;
   const terms = subject.glossary.filter(({ id }) => topic.glossaryIds.includes(id));
   const question = translate(
     locale,
@@ -67,12 +70,13 @@ export function StudyScreen(props: StudyScreenProps) {
   return (
     <>
       {title}
-      <p className="lead">{topic.summary[locale]}</p>
+      {!isOneText && <p className="lead">{topic.summary[locale]}</p>}
       <section className="reading">
         <h2 ref={explanation} tabIndex={-1}>
           {translate(locale, 'study.explanation')}
         </h2>
         <Paragraphs text={topic.body[locale]} />
+        <SourcePlace locale={locale} topic={topic} />
       </section>
       {terms.length > 0 && (
         <section className="key-terms">
