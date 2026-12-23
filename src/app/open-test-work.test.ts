@@ -42,7 +42,20 @@ const OLLAMA: ProviderSettings = {
 /** No prefix that `redactApiKeys` knows. */
 const KEY = 'T3stOnly0Pa1b2c3d4e5f6g7h8';
 const NOW = Date.parse('2026-12-23T10:00:00Z');
-const subject = studySubject();
+const both = (text: string) => ({ pl: text, en: text });
+const sample = studySubject();
+/** Its texts say something to ask about. */
+const subject: StudySubject = {
+  ...sample,
+  topics: sample.topics.map((topic) => ({
+    ...topic,
+    body: both('Ciało zwalnia, gdy działa na nie tarcie.'),
+  })),
+  glossary: sample.glossary.map((entry) => ({
+    ...entry,
+    definition: both('Droga podzielona przez czas, w którym ciało ją przebyło.'),
+  })),
+};
 
 const notes: TopicRecord = sampleTopic(1, {
   map: null,
@@ -53,7 +66,7 @@ const notes: TopicRecord = sampleTopic(1, {
       pages: [
         {
           number: 1,
-          text: '# Odwołanie\n\n## Termin\n\nTermin biegnie od doręczenia.\n\n## Organ\n\nSprawę bada organ wyższego stopnia.',
+          text: '# Odwołanie\n\n## Termin\n\nTermin biegnie od dnia, w którym strona dostała decyzję.\n\n## Organ\n\nSprawę rozpatruje organ wyższego stopnia, jeśli odwołanie jest ważne.',
         },
       ],
       addedAt: 200,
@@ -66,26 +79,33 @@ const says = (content: unknown): MockAnswer => ({
     choices: [{ message: { content: JSON.stringify(content) }, finish_reason: 'stop' }],
   }),
 });
-function passagesIn(body: string): readonly string[] {
+function sentIn(body: string): readonly { about: string; start: string }[] {
   const { messages } = JSON.parse(body) as { messages: { content: string }[] };
   const text = messages.at(-1)?.content ?? '';
-  return [...text.matchAll(/^<passage number="\d+">\nAbout: (.+)$/gm)].map(
-    ([, about = '']) => about,
-  );
+  const pattern =
+    /^<passage number="\d+">\nAbout: (.+)\n(?:Part of: .+\n)?(?:Terms: .+\n)?(?:Question .+\n)?(.+)/gm;
+  return [...text.matchAll(pattern)].map(([, about = '', line = '']) => ({
+    about,
+    start: line.split(' ').slice(0, 3).join(' '),
+  }));
 }
+const passagesIn = (body: string) => sentIn(body).map(({ about }) => about);
+/** Quotes the passage, so that it is about something in it. A letter stands for the request. */
+const questionOf = (start: string, request: number) =>
+  `Kiedy „${start}”, wersja ${String.fromCharCode(64 + request)}?`;
 
 function asking(hasQuestion = (_about: string, _request: number) => true) {
   let requests = 0;
   return ({ body }: ReceivedRequest): MockAnswer => {
     requests += 1;
     return says({
-      questions: passagesIn(body).flatMap((about, index) =>
+      questions: sentIn(body).flatMap(({ about, start }, index) =>
         hasQuestion(about, requests)
           ? [
               {
                 passage: index + 1,
-                question: `Co mówi „${about}” ${requests}?`,
-                reference: `Wzór: ${about}.`,
+                question: questionOf(start, requests),
+                reference: 'Gdy pada deszcz.',
                 terms: [],
               },
             ]
@@ -98,12 +118,11 @@ function asking(hasQuestion = (_about: string, _request: number) => true) {
 function subjectOf(count: number): StudySubject {
   const [topic] = subject.topics;
   if (topic === undefined) throw new Error('expected a topic');
-  const both = (text: string) => ({ pl: text, en: text });
   const topics = Array.from({ length: count }, (_, index) => ({
     ...topic,
     id: `t${index}`,
     title: both(`Temat ${index}`),
-    body: both(`To jest treść numer ${index}.`),
+    body: both(`Punkt P${index} działa, gdy pada deszcz.`),
     glossaryIds: [],
   }));
   return { ...subject, topics, glossary: [], flashcards: [] };
@@ -112,7 +131,11 @@ function subjectOf(count: number): StudySubject {
 const LARGE: StudySubject = {
   ...subjectOf(12),
   glossary: subject.glossary,
-  flashcards: sampleStudySet().flashcards,
+  flashcards: sampleStudySet().flashcards.map((card, index) => ({
+    ...card,
+    question: both(`Kiedy rower ${index} hamuje?`),
+    answer: both(`Rower ${index} hamuje, gdy klocki dotykają obręczy.`),
+  })),
 };
 const gradeReply = says({ score: 72, right: ['Dobry termin.'], missing: ['Brak organu.'] });
 
@@ -190,7 +213,15 @@ describe('questions from the device', () => {
   });
 
   it('use the map of a topic while it is up to date', async () => {
-    const mapped = sampleTopic(1);
+    const plain = sampleTopic(1);
+    if (plain.map === null) throw new Error('expected a map');
+    const { set } = plain.map;
+    const topics = set.subject.topics.map((topic) => ({
+      ...topic,
+      body: both('Ciało zwalnia, gdy działa na nie tarcie.'),
+    }));
+    const map = { ...plain.map, set: { ...set, subject: { ...set.subject, topics } } };
+    const mapped = { ...plain, map };
     const request = await wanted([mapped], { scopeId: courseScope(mapped.id) });
     const titles = mapped.map?.set.subject.topics.map(({ title }) => title.pl) ?? [];
     expect(await aboutOf(request)).toEqual(expect.arrayContaining(titles));
@@ -201,9 +232,11 @@ describe('questions from the device', () => {
     if (!outcome.ok) throw new Error('expected questions');
     const texts = outcome.value.map(({ text }) => text);
     expect(new Set(texts).size).toBe(texts.length);
-    for (const { title } of LARGE.topics) expect(texts.join()).toContain(`temat „${title.pl}”`);
-    for (const { term } of LARGE.glossary) expect(texts.join()).toContain(`pojęcie „${term.pl}”`);
+    const about = outcome.value.map((question) => question.about);
+    for (const { title } of LARGE.topics) expect(about).toContain(title.pl);
+    for (const { term } of LARGE.glossary) expect(about).toContain(term.pl);
     for (const { question } of LARGE.flashcards) expect(texts).toContain(question.pl);
+    expect(texts.join()).not.toMatch(/własnymi słowami|Co oznacza pojęcie/);
     const inFiles = 2;
     expect(texts).toHaveLength(
       LARGE.topics.length + LARGE.glossary.length + LARGE.flashcards.length + inFiles,
@@ -270,11 +303,11 @@ describe('questions from a model', () => {
     const outcome = await questionsFromModel(request, access(), environment());
     expect(outcome).toMatchObject({
       ok: true,
-      value: [{ text: 'Co mówi „Termin” 1?' }, { text: 'Co mówi „Organ” 1?' }],
+      value: [{ about: 'Termin' }, { about: 'Organ' }],
     });
     expect(server.requests).toHaveLength(1);
     const body = server.requests[0]?.body ?? '';
-    expect(body).toContain('Termin biegnie od doręczenia.');
+    expect(body).toContain('Termin biegnie od dnia');
     expect(body).toContain('Czym jest');
     expect(body).toContain('Ruch jednostajny');
   });
@@ -299,7 +332,44 @@ describe('questions from a model', () => {
     // The keychain can ask the student each time.
     expect(readKey).toHaveBeenCalledTimes(1);
     // The questions of this test come before those of the finished ones.
-    expect(server.requests[1]?.body).toContain('Co mówi „Temat 7” 1?');
+    expect(server.requests[1]?.body).toContain('Kiedy „Punkt P7 działa,”, wersja A?');
+  });
+
+  it('are asked for again when they only name the topic, and never reach the test', async () => {
+    const server = await modelSaying((request) => {
+      if (server.requests.length > 1) return asking()(request);
+      return says({
+        questions: passagesIn(request.body).map((about, index) => ({
+          passage: index + 1,
+          question: `Wyjaśnij własnymi słowami temat „${about}”.`,
+          reference: 'Punkt działa.',
+          terms: [],
+        })),
+      });
+    });
+    const request = await wanted([], { subject: subjectOf(3) });
+    const outcome = await questionsFromModel(request, access(), environment());
+    if (!outcome.ok) throw new Error(outcome.failure);
+    expect(outcome.value.map(({ text }) => text)).toEqual(
+      [0, 1, 2].map((index) => questionOf(`Punkt P${index} działa,`, 1)),
+    );
+    expect(server.requests[0]?.body).not.toContain('was refused');
+    expect(server.requests[1]?.body).toContain('was refused');
+  });
+
+  it('are about what says something first, and a list of links does not end the test', async () => {
+    const links = subjectOf(20).topics.map((topic, index) => ({
+      ...topic,
+      id: `l${index}`,
+      title: both(`Linki ${index}`),
+      body: both(`Zobacz też:\nhttps://example.com/strona/${index}`),
+    }));
+    const { topics, ...rest } = subjectOf(9);
+    const server = await modelSaying(asking((about) => about.startsWith('Temat')));
+    const request = await wanted([], { subject: { ...rest, topics: [...links, ...topics] } });
+    const outcome = await questionsFromModel(request, access(), environment());
+    expect(abouts(outcome)).toEqual(topics.map(({ title }) => title.pl));
+    expect(passagesIn(server.requests[0]?.body ?? '')[0]).toBe('Temat 0');
   });
 
   it('stop at a hundred', async () => {
@@ -346,13 +416,14 @@ describe('questions from a model', () => {
   });
 
   it('hold the same question once, also when it comes in two requests', async () => {
-    const question = { question: 'Ciągle to samo?', reference: 'Tak.', terms: [] };
+    const question = { question: 'Co działa, gdy pada deszcz?', reference: 'Punkt.', terms: [] };
     const same = await modelSaying(({ body }) =>
       says({
-        questions: passagesIn(body).map((about, index) => ({
+        questions: sentIn(body).map(({ about, start }, index) => ({
           passage: index + 1,
           ...question,
-          question: about === 'Temat 0' || about === 'Temat 8' ? question.question : `${about}?`,
+          question:
+            about === 'Temat 0' || about === 'Temat 8' ? question.question : `Kiedy „${start}”?`,
         })),
       }),
     );
