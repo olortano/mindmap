@@ -5,6 +5,8 @@ import type { CardProgress, KnowledgeState } from '../domain/progress/card-progr
 import { type Locale, translate } from '../i18n/translate';
 import type { MapState } from './map-state';
 import { NodePath } from './NodePath';
+import { Paragraphs } from './Paragraphs';
+import { SourcePlace } from './SourcePlace';
 import { StateBadge } from './StateBadge';
 import { formatWhen } from './when';
 
@@ -32,10 +34,12 @@ export function NodeDetails(props: NodeDetailsProps) {
       aria-label={translate(locale, 'details.label')}
       style={{ marginInlineEnd: clearance }}
     >
-      <div className="details-text">
+      {/* A new element for each node, or a long note would leave the next one scrolled down. */}
+      <div key={node.id} className="details-text">
         <NodePath locale={locale} outline={outline} map={map} />
         <h2>{node.label[locale]}</h2>
-        {summary && <p>{summary[locale]}</p>}
+        <SourcePlace locale={locale} topic={topic} />
+        {summary && <Paragraphs text={summary[locale]} />}
       </div>
       <div className="details-footer">
         <StateBadge locale={locale} state={state} />

@@ -1,0 +1,99 @@
+$ cargo test   # 830fcaf, macOS 27.2.1
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.39s
+     Running unittests src/lib.rs (target/debug/build/mindmap/1e778e3fe3d08474/out/mindmap_lib-1e778e3fe3d08474)
+
+running 78 tests
+test database::tests::numbers_from_the_ui_keep_every_digit ... ok
+test documents::tests::a_decomposed_file_name_is_composed ... ok
+test database::tests::registers_every_migration_file_in_order ... ok
+test documents::tests::a_failure_has_a_code_and_a_limit ... ok
+test documents::tests::a_file_that_grows_cannot_pass_the_limit ... ok
+test documents::tests::a_file_without_text_is_refused ... ok
+test documents::tests::a_file_on_disk_is_known_by_its_name_only ... ok
+test documents::tests::a_reader_panic_is_contained_and_does_not_quote_the_document ... ok
+test documents::tests::an_oversized_file_is_not_even_opened ... ok
+test documents::tests::a_reader_past_the_deadline_is_left_behind ... ok
+test documents::tests::files_of_another_kind_are_refused ... ok
+test documents::tests::markdown_and_text_match_the_shared_documents ... ok
+test documents::tests::pdf::a_damaged_pdf_is_refused ... ok
+test database::tests::there_is_one_study_set_in_progress_at_most ... ok
+test documents::tests::pdf::a_page_tree_that_contains_itself_is_refused ... ok
+test database::tests::applying_a_study_set_again_replaces_all_of_it ... ok
+test documents::tests::pdf::a_password_to_open_is_reported_and_a_password_to_edit_is_not_needed ... ok
+test documents::tests::pdf::a_pdf_page_that_lost_its_content_is_refused_instead_of_emptied ... ok
+test database::tests::a_file_or_a_map_without_a_topic_is_refused ... ok
+test documents::tests::pdf::a_pdf_that_lost_a_page_is_refused_instead_of_shortened ... ok
+test database::tests::deleting_a_topic_deletes_its_files_and_its_map ... ok
+test documents::tests::pdf::a_scanned_pdf_is_recognized ... ok
+test documents::tests::an_oversized_file_is_refused ... ok
+test documents::tests::pdf::colors_do_not_get_in_the_way_of_text ... ok
+test documents::tests::pdf::every_text_operator_is_read ... ok
+test database::tests::an_answer_without_an_open_test_is_refused ... ok
+test documents::tests::pdf::only_text_leaves_a_pdf ... ok
+test database::tests::deleting_an_open_test_deletes_its_answers ... ok
+test documents::tests::pdf::unusual_unicode_tables_are_read ... ok
+test documents::tests::pdf::pdf_matches_the_shared_document ... ok
+test documents::tests::pdf::pdf_printed_by_chrome_is_read ... ok
+test database::tests::migrating_again_changes_nothing ... ok
+test documents::tests::pptx::a_password_protected_presentation_is_reported ... ok
+test documents::tests::pdf::text_inside_forms_is_read ... ok
+test documents::tests::pptx::a_presentation_of_pictures_has_no_text ... ok
+test documents::tests::pptx::a_table_row_is_one_line ... ok
+test documents::tests::pptx::another_office_file_with_the_wrong_extension_is_refused ... ok
+test database::tests::an_open_test_is_saved_whole_or_not_at_all_and_only_once ... ok
+test documents::tests::pptx::only_text_leaves_a_pptx ... ok
+test documents::tests::pptx::formulas_keep_their_meaning_and_are_not_repeated ... ok
+test documents::tests::pptx::pptx_matches_the_shared_document ... ok
+test documents::tests::pptx::slide_numbers_dates_and_footers_are_skipped ... ok
+test documents::tests::pptx::slide_text_keeps_its_lines_and_characters ... ok
+test documents::tests::pptx::slides_follow_the_presentation_and_not_the_file_names ... ok
+test documents::tests::pptx::smartart_text_stands_where_the_diagram_is ... ok
+test documents::tests::pptx::a_damaged_presentation_is_refused ... ok
+test documents::tests::text_in_every_usual_encoding_reads_the_same ... ok
+test documents::tests::text_is_cleaned ... ok
+test files::tests::cancelling_writes_nothing ... ok
+test files::tests::chosen_file_holds_the_content ... ok
+test documents::tests::readers_stop_by_themselves_after_the_deadline ... ok
+test files::tests::drop_without_a_waiting_call_is_forgotten ... ok
+test files::tests::newer_call_takes_the_place_of_an_older_one ... ok
+test files::tests::dropped_file_is_refused_with_the_reasons_of_a_picked_one ... ok
+test files::tests::waiting_call_gets_the_first_dropped_file_without_its_path ... ok
+test files::tests::page_learns_nothing_about_a_drop_from_tauri_itself ... ok
+test files::tests::write_errors_are_returned ... ok
+test keychain::tests::key_can_be_saved_replaced_and_deleted ... ok
+test keychain::tests::keychain_stays_closed_until_a_key_is_needed ... ok
+test documents::tests::pdf::a_pdf_that_inflates_past_the_limit_is_refused ... ok
+test keychain::tests::longest_key_fits ... ok
+test keychain::tests::keyring_errors_cross_the_bridge_as_a_code_only ... ok
+test keychain::tests::malformed_keys_are_refused ... ok
+test keychain::tests::missing_or_crashing_keychain_is_reported_as_a_code ... ok
+test keychain::tests::only_the_main_window_reaches_the_keychain ... ok
+test tests::other_pages_and_files_do_not_open_outside_the_app ... ok
+test documents::tests::pdf::forms_that_never_end_are_refused ... ok
+test keychain::tests::every_account_has_its_own_key ... ok
+test keychain::tests::unknown_accounts_are_refused ... ok
+test tests::requests_through_rust_reach_only_github ... ok
+test database::tests::each_upgrade_adds_its_empty_tables_and_keeps_every_row ... ok
+test database::tests::a_failed_upgrade_leaves_the_version_before_it_untouched_and_can_be_retried ... ok
+test documents::tests::pptx::a_presentation_may_have_300_slides_and_no_more ... ok
+test documents::tests::pptx::a_damaged_pptx_never_ends_the_app ... ok
+test documents::tests::pptx::a_part_that_inflates_past_the_limit_is_refused ... ok
+test documents::tests::pdf::a_damaged_pdf_never_ends_the_app ... ok
+test documents::tests::pdf::a_pdf_may_have_300_pages_and_no_more ... ok
+test documents::tests::pptx::parts_that_inflate_past_the_limit_together_are_refused ... ok
+
+test result: ok. 78 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.05s
+
+     Running unittests src/main.rs (target/debug/build/mindmap/69b09521b3063563/out/mindmap-69b09521b3063563)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mindmap_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit 0

@@ -1,0 +1,307 @@
+$ pnpm check   # 830fcaf, macOS 27.2.1
+$ pnpm run --no-bail --aggregate-output "/^check:/"
+. check:i18n$ node scripts/check-i18n.ts
+. check:i18n: i18n: en.json and pl.json match
+. check:i18n: Done
+. check:theme$ node scripts/check-theme.ts
+. check:theme: theme: 19 color tokens are used correctly in both themes
+. check:theme: Done
+. check:types$ tsc -p tsconfig.json && tsc -p src/domain && tsc -p tsconfig.test.json && tsc -p scripts
+. check:types: Done
+. check:lint$ biome check .
+. check:lint: Checked 454 files in 1272ms. No fixes applied.
+. check:lint: Done
+. check:imports$ depcruise src --output-type err-long
+. check:imports: 
+. check:imports: ✔ no dependency violations found (440 modules, 2373 dependencies cruised)
+. check:imports: 
+. check:imports: Done
+. check:test$ vitest run
+. check:test: 
+. check:test:  RUN  v5.1.2 <repo>
+. check:test: 
+. check:test: 
+. check:test:  Test Files  132 passed (132)
+. check:test:       Tests  3469 passed (3469)
+. check:test:    Start at  22:19:31
+. check:test:    Duration  13.06s (tests 78%, import 15%, transform 7%, worker 1%)
+. check:test: 
+. check:test:     Isolate  132 workers spawned · ~188ms startup each (spawn + environment, per file)
+. check:test:              at least ~2.07s faster with isolate: false — reuses workers across files instead of one per file
+. check:test: 
+. check:test: Done
+. check:rust$ vite build && cd src-tauri && cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings && cargo test
+. check:rust: vite v8.4.4 building client environment for production...
+. check:rust: transforming...
+. check:rust: ✓ 413 modules transformed.
+. check:rust: rendering chunks...
+. check:rust: computing gzip size...
+. check:rust: dist/index.html                                                     0.39 kB │ gzip:   0.26 kB
+. check:rust: dist/assets/mistrz-spritesheet-9WN12T6f.png                         8.46 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-400-normal-C-AVHoYA.woff       11.75 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-600-normal-JWvFwMhV.woff       11.81 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-400-normal-VQZwGNOI.woff           13.11 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-600-normal-hF_k_r_K.woff           13.17 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-400-normal-BAy4Vx0-.woff2      13.35 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-600-normal-Zgpisk-P.woff2      14.32 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-400-normal-RBey6euL.woff       14.36 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-400-normal-B6RhGwqP.woff2          14.64 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-500-normal-D0aIdm-b.woff       14.73 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-600-normal-DIrixKbi.woff       14.77 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-600-normal-BIgdCK9e.woff2          15.58 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-400-normal-C5H60-Va.woff2      15.98 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-600-normal-DOrvGEcy.woff2      16.44 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-500-normal-DakdToA3.woff2      16.45 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-400-normal-B5LksYz5.woff2     17.84 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-600-normal-pa-C5Dkf.woff2     18.33 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-700-normal-D0Q30MFM.woff2     18.46 kB
+. check:rust: dist/assets/source-serif-4-latin-400-normal-DJ5YJwmz.woff2         20.08 kB
+. check:rust: dist/assets/source-serif-4-latin-600-normal-DouSKlru.woff2         21.53 kB
+. check:rust: dist/assets/source-serif-4-latin-700-normal-CGGdTIBe.woff2         21.71 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-400-normal-DKmgyNre.woff      21.96 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-400-normal-CYLoc0-x.woff           22.10 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-600-normal-B2fExS53.woff      22.56 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-400-normal-CDDApCn2.woff2          22.58 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-700-normal-PGcHY9mz.woff      22.62 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-600-normal-Cu4Hd6ag.woff           23.87 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-500-normal-BgVn5rGT.woff           23.91 kB
+. check:rust: dist/assets/source-serif-4-latin-400-normal-C1O10bxN.woff          24.11 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-500-normal-6ng42L7E.woff2          24.18 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-600-normal-CuJfVYMP.woff2          24.25 kB
+. check:rust: dist/assets/source-serif-4-latin-600-normal-DeJomR3S.woff          25.71 kB
+. check:rust: dist/assets/source-serif-4-latin-700-normal-C30JPKlG.woff          25.80 kB
+. check:rust: dist/assets/index-DR4FypOj.css                                     67.29 kB │ gzip:  11.25 kB
+. check:rust: dist/assets/index-BQOf-wKJ.js                                     944.28 kB │ gzip: 299.78 kB
+. check:rust: dist/assets/elk.bundled-BtwxS4yc.js                             1,452.65 kB │ gzip: 450.66 kB
+. check:rust: 
+. check:rust: ✓ built in 1.01s
+. check:rust:     Checking objc2-core-foundation v0.3.2
+. check:rust:     Checking ring v0.17.14
+. check:rust:    Compiling libsqlite3-sys v0.40.0
+. check:rust:     Checking objc2-foundation v0.3.2
+. check:rust:     Checking objc2-core-text v0.3.2
+. check:rust:     Checking objc2-core-graphics v0.3.2
+. check:rust:     Checking objc2-core-video v0.3.2
+. check:rust:     Checking objc2-security v0.3.2
+. check:rust:     Checking rustls-webpki v0.103.17
+. check:rust:     Checking rustls v0.23.49
+. check:rust:    Compiling sqlx-sqlite v0.9.1
+. check:rust:     Checking tokio-rustls v0.26.6
+. check:rust:     Checking hyper-rustls v0.27.11
+. check:rust:     Checking reqwest v0.12.28
+. check:rust:    Compiling sqlx-macros-core v0.9.1
+. check:rust:    Compiling sqlx-macros v0.9.1
+. check:rust:     Checking sqlx v0.9.1
+. check:rust:     Checking objc2-cloud-kit v0.3.2
+. check:rust:     Checking objc2-core-image v0.3.2
+. check:rust:     Checking objc2-quartz-core v0.3.2
+. check:rust:     Checking objc2-core-data v0.3.2
+. check:rust:     Checking objc2-uniform-type-identifiers v0.3.2
+. check:rust:     Checking objc2-app-kit v0.3.2
+. check:rust:     Checking objc2-web-kit v0.3.2
+. check:rust:     Checking tao v0.38.0
+. check:rust:     Checking muda v0.22.3
+. check:rust:     Checking window-vibrancy v0.8.1
+. check:rust:     Checking rfd v0.18.0
+. check:rust:     Checking wry v0.58.2
+. check:rust:     Checking tauri-runtime v2.13.1
+. check:rust:     Checking tauri-runtime-wry v2.14.0
+. check:rust:     Checking tauri v2.13.1
+. check:rust:     Checking tauri-plugin-fs v2.8.0
+. check:rust:     Checking tauri-plugin-opener v2.7.3
+. check:rust:     Checking tauri-plugin-sql v2.7.0
+. check:rust:     Checking tauri-plugin-dialog v2.9.0
+. check:rust:     Checking tauri-plugin-http v2.10.0
+. check:rust:     Checking mindmap v1.0.0 (<repo>/src-tauri)
+. check:rust:     Finished `dev` profile [unoptimized + debuginfo] target(s) in 32.91s
+. check:rust:    Compiling objc2-exception-helper v0.1.1
+. check:rust:    Compiling objc2 v0.6.5
+. check:rust:    Compiling ring v0.17.14
+. check:rust:    Compiling sqlx-sqlite v0.9.1
+. check:rust:    Compiling libsqlite3-sys v0.40.0
+. check:rust:    Compiling objc2-foundation v0.3.2
+. check:rust:    Compiling block2 v0.6.2
+. check:rust:    Compiling objc2-core-foundation v0.3.2
+. check:rust:    Compiling dispatch2 v0.3.1
+. check:rust:    Compiling wry v0.58.2
+. check:rust:    Compiling rustls-webpki v0.103.17
+. check:rust:    Compiling rustls v0.23.49
+. check:rust:    Compiling sqlx-macros-core v0.9.1
+. check:rust:    Compiling sqlx-macros v0.9.1
+. check:rust:    Compiling sqlx v0.9.1
+. check:rust:    Compiling tokio-rustls v0.26.6
+. check:rust:    Compiling hyper-rustls v0.27.11
+. check:rust:    Compiling reqwest v0.12.28
+. check:rust:    Compiling objc2-quartz-core v0.3.2
+. check:rust:    Compiling objc2-uniform-type-identifiers v0.3.2
+. check:rust:    Compiling objc2-app-kit v0.3.2
+. check:rust:    Compiling objc2-web-kit v0.3.2
+. check:rust:    Compiling tao v0.38.0
+. check:rust:    Compiling window-vibrancy v0.8.1
+. check:rust:    Compiling muda v0.22.3
+. check:rust:    Compiling rfd v0.18.0
+. check:rust:    Compiling tauri-runtime v2.13.1
+. check:rust:    Compiling tauri-runtime-wry v2.14.0
+. check:rust:    Compiling tauri v2.13.1
+. check:rust:    Compiling tauri-plugin-fs v2.8.0
+. check:rust:    Compiling tauri-plugin-sql v2.7.0
+. check:rust:    Compiling tauri-plugin-opener v2.7.3
+. check:rust:    Compiling tauri-plugin-http v2.10.0
+. check:rust:    Compiling tauri-plugin-dialog v2.9.0
+. check:rust:    Compiling mindmap v1.0.0 (<repo>/src-tauri)
+. check:rust:     Finished `test` profile [unoptimized + debuginfo] target(s) in 18.77s
+. check:rust:      Running unittests src/lib.rs (target/debug/build/mindmap/1e778e3fe3d08474/out/mindmap_lib-1e778e3fe3d08474)
+. check:rust: 
+. check:rust: running 78 tests
+. check:rust: test database::tests::numbers_from_the_ui_keep_every_digit ... ok
+. check:rust: test documents::tests::a_decomposed_file_name_is_composed ... ok
+. check:rust: test documents::tests::a_failure_has_a_code_and_a_limit ... ok
+. check:rust: test documents::tests::a_file_on_disk_is_known_by_its_name_only ... ok
+. check:rust: test database::tests::registers_every_migration_file_in_order ... ok
+. check:rust: test documents::tests::a_file_without_text_is_refused ... ok
+. check:rust: test documents::tests::a_file_that_grows_cannot_pass_the_limit ... ok
+. check:rust: test documents::tests::a_reader_panic_is_contained_and_does_not_quote_the_document ... ok
+. check:rust: test documents::tests::an_oversized_file_is_not_even_opened ... ok
+. check:rust: test documents::tests::a_reader_past_the_deadline_is_left_behind ... ok
+. check:rust: test documents::tests::files_of_another_kind_are_refused ... ok
+. check:rust: test documents::tests::markdown_and_text_match_the_shared_documents ... ok
+. check:rust: test documents::tests::pdf::a_damaged_pdf_is_refused ... ok
+. check:rust: test database::tests::there_is_one_study_set_in_progress_at_most ... ok
+. check:rust: test documents::tests::pdf::a_page_tree_that_contains_itself_is_refused ... ok
+. check:rust: test database::tests::applying_a_study_set_again_replaces_all_of_it ... ok
+. check:rust: test documents::tests::pdf::a_password_to_open_is_reported_and_a_password_to_edit_is_not_needed ... ok
+. check:rust: test documents::tests::pdf::a_pdf_page_that_lost_its_content_is_refused_instead_of_emptied ... ok
+. check:rust: test database::tests::a_file_or_a_map_without_a_topic_is_refused ... ok
+. check:rust: test documents::tests::pdf::a_pdf_that_lost_a_page_is_refused_instead_of_shortened ... ok
+. check:rust: test database::tests::deleting_a_topic_deletes_its_files_and_its_map ... ok
+. check:rust: test documents::tests::pdf::a_scanned_pdf_is_recognized ... ok
+. check:rust: test documents::tests::an_oversized_file_is_refused ... ok
+. check:rust: test documents::tests::pdf::every_text_operator_is_read ... ok
+. check:rust: test documents::tests::pdf::colors_do_not_get_in_the_way_of_text ... ok
+. check:rust: test database::tests::deleting_an_open_test_deletes_its_answers ... ok
+. check:rust: test database::tests::an_answer_without_an_open_test_is_refused ... ok
+. check:rust: test documents::tests::pdf::only_text_leaves_a_pdf ... ok
+. check:rust: test documents::tests::pdf::unusual_unicode_tables_are_read ... ok
+. check:rust: test documents::tests::pdf::pdf_matches_the_shared_document ... ok
+. check:rust: test documents::tests::pdf::text_inside_forms_is_read ... ok
+. check:rust: test documents::tests::pdf::pdf_printed_by_chrome_is_read ... ok
+. check:rust: test documents::tests::pptx::a_password_protected_presentation_is_reported ... ok
+. check:rust: test database::tests::migrating_again_changes_nothing ... ok
+. check:rust: test documents::tests::pptx::a_presentation_of_pictures_has_no_text ... ok
+. check:rust: test documents::tests::pptx::a_table_row_is_one_line ... ok
+. check:rust: test documents::tests::pptx::another_office_file_with_the_wrong_extension_is_refused ... ok
+. check:rust: test database::tests::an_open_test_is_saved_whole_or_not_at_all_and_only_once ... ok
+. check:rust: test documents::tests::pptx::formulas_keep_their_meaning_and_are_not_repeated ... ok
+. check:rust: test documents::tests::pptx::only_text_leaves_a_pptx ... ok
+. check:rust: test documents::tests::pptx::pptx_matches_the_shared_document ... ok
+. check:rust: test documents::tests::pptx::slide_numbers_dates_and_footers_are_skipped ... ok
+. check:rust: test documents::tests::pptx::slide_text_keeps_its_lines_and_characters ... ok
+. check:rust: test documents::tests::pptx::slides_follow_the_presentation_and_not_the_file_names ... ok
+. check:rust: test documents::tests::pptx::a_damaged_presentation_is_refused ... ok
+. check:rust: test documents::tests::pptx::smartart_text_stands_where_the_diagram_is ... ok
+. check:rust: test documents::tests::text_in_every_usual_encoding_reads_the_same ... ok
+. check:rust: test documents::tests::text_is_cleaned ... ok
+. check:rust: test files::tests::cancelling_writes_nothing ... ok
+. check:rust: test documents::tests::pdf::a_pdf_that_inflates_past_the_limit_is_refused ... ok
+. check:rust: test files::tests::chosen_file_holds_the_content ... ok
+. check:rust: test documents::tests::readers_stop_by_themselves_after_the_deadline ... ok
+. check:rust: test files::tests::drop_without_a_waiting_call_is_forgotten ... ok
+. check:rust: test files::tests::newer_call_takes_the_place_of_an_older_one ... ok
+. check:rust: test files::tests::dropped_file_is_refused_with_the_reasons_of_a_picked_one ... ok
+. check:rust: test files::tests::write_errors_are_returned ... ok
+. check:rust: test documents::tests::pdf::forms_that_never_end_are_refused ... ok
+. check:rust: test files::tests::page_learns_nothing_about_a_drop_from_tauri_itself ... ok
+. check:rust: test keychain::tests::keychain_stays_closed_until_a_key_is_needed ... ok
+. check:rust: test files::tests::waiting_call_gets_the_first_dropped_file_without_its_path ... ok
+. check:rust: test keychain::tests::key_can_be_saved_replaced_and_deleted ... ok
+. check:rust: test keychain::tests::longest_key_fits ... ok
+. check:rust: test keychain::tests::malformed_keys_are_refused ... ok
+. check:rust: test keychain::tests::missing_or_crashing_keychain_is_reported_as_a_code ... ok
+. check:rust: test keychain::tests::only_the_main_window_reaches_the_keychain ... ok
+. check:rust: test keychain::tests::keyring_errors_cross_the_bridge_as_a_code_only ... ok
+. check:rust: test tests::other_pages_and_files_do_not_open_outside_the_app ... ok
+. check:rust: test keychain::tests::unknown_accounts_are_refused ... ok
+. check:rust: test keychain::tests::every_account_has_its_own_key ... ok
+. check:rust: test tests::requests_through_rust_reach_only_github ... ok
+. check:rust: test documents::tests::pptx::a_presentation_may_have_300_slides_and_no_more ... ok
+. check:rust: test database::tests::each_upgrade_adds_its_empty_tables_and_keeps_every_row ... ok
+. check:rust: test database::tests::a_failed_upgrade_leaves_the_version_before_it_untouched_and_can_be_retried ... ok
+. check:rust: test documents::tests::pptx::a_part_that_inflates_past_the_limit_is_refused ... ok
+. check:rust: test documents::tests::pptx::a_damaged_pptx_never_ends_the_app ... ok
+. check:rust: test documents::tests::pdf::a_damaged_pdf_never_ends_the_app ... ok
+. check:rust: test documents::tests::pdf::a_pdf_may_have_300_pages_and_no_more ... ok
+. check:rust: test documents::tests::pptx::parts_that_inflate_past_the_limit_together_are_refused ... ok
+. check:rust: 
+. check:rust: test result: ok. 78 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.01s
+. check:rust: 
+. check:rust:      Running unittests src/main.rs (target/debug/build/mindmap/69b09521b3063563/out/mindmap-69b09521b3063563)
+. check:rust: 
+. check:rust: running 0 tests
+. check:rust: 
+. check:rust: test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+. check:rust: 
+. check:rust:    Doc-tests mindmap_lib
+. check:rust: 
+. check:rust: running 0 tests
+. check:rust: 
+. check:rust: test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+. check:rust: 
+. check:rust: Done
+. check:guards$ node scripts/check-guards.ts
+. check:guards: caught  fetch in src/domain/ (biome, exit 1)
+. check:guards: caught  fetch in src/app/ (biome, exit 1)
+. check:guards: caught  eval in src/domain/ (biome, exit 1)
+. check:guards: caught  new Function in src/domain/ (biome, exit 1)
+. check:guards: caught  globalThis.fetch in src/kb/ (biome, exit 1)
+. check:guards: caught  current time in src/domain/ (biome, exit 1)
+. check:guards: caught  Math.random in src/domain/ (biome, exit 1)
+. check:guards: caught  localStorage in src/secrets/ (biome, exit 1)
+. check:guards: caught  sessionStorage in src/secrets/ (biome, exit 1)
+. check:guards: caught  document.cookie in src/secrets/ (biome, exit 1)
+. check:guards: caught  API key unwrapped in src/app/ (biome, exit 1)
+. check:guards: caught  src/storage/ imported in src/kb/ (imports, exit 3)
+. check:guards: caught  src/secrets/ type imported in src/kb/ (imports, exit 2)
+. check:guards: caught  src/ai/ imported in src/kb/ (imports, exit 7)
+. check:guards: caught  src/secrets/ imported in src/domain/ (imports, exit 1)
+. check:guards: caught  src/secrets/ type imported in src/domain/ (imports, exit 1)
+. check:guards: caught  src/ai/ imported in src/domain/ (imports, exit 1)
+. check:guards: caught  src/secrets/ imported in src/storage/ (imports, exit 1)
+. check:guards: caught  SQL plugin imported in src/kb/ (imports, exit 1)
+. check:guards: caught  src/storage/ imported in src/files/ (imports, exit 1)
+. check:guards: caught  src/files/ imported in src/kb/ (imports, exit 1)
+. check:guards: caught  deadlines imported in src/kb/ (imports, exit 1)
+. check:guards: caught  deadlines reached from src/kb/ through the export format (imports, exit 11)
+. check:guards: caught  tutor conversations imported in src/kb/ (imports, exit 2)
+. check:guards: caught  answers of tests imported in src/kb/ (imports, exit 2)
+. check:guards: caught  src/storage/ imported in src/domain/kb-contrib/ (imports, exit 3)
+. check:guards: caught  src/secrets/ imported in src/domain/kb-contrib/ (imports, exit 3)
+. check:guards: caught  src/ai/ imported in src/domain/kb-contrib/ (imports, exit 7)
+. check:guards: caught  the keychain reached from src/domain/kb-contrib/ through another module (imports, exit 33)
+. check:guards: caught  deadlines imported in src/domain/kb-contrib/ (imports, exit 1)
+. check:guards: caught  flashcards imported in src/domain/kb-contrib/ (imports, exit 1)
+. check:guards: caught  course material imported in src/kb/ (imports, exit 2)
+. check:guards: caught  course material reached from src/kb/ through another module (imports, exit 33)
+. check:guards: caught  src/storage/ imported in src/domain/kb-intake/ (imports, exit 1)
+. check:guards: caught  src/secrets/ imported in src/domain/kb-intake/ (imports, exit 1)
+. check:guards: caught  src/ai/ imported in src/domain/kb-intake/ (imports, exit 1)
+. check:guards: caught  src/github/ imported in src/domain/kb-intake/ (imports, exit 1)
+. check:guards: caught  src/storage/ imported in src/github/ (imports, exit 1)
+. check:guards: caught  HTTP plugin imported in src/app/ (imports, exit 2)
+. check:guards: caught  node:fs imported in src/domain/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/domain/ (imports, exit 1)
+. check:guards: caught  react imported in src/domain/ (imports, exit 1)
+. check:guards: caught  src/storage/ imported in src/layout/ (imports, exit 1)
+. check:guards: caught  elkjs imported in src/app/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/ai/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/main.tsx (imports, exit 1)
+. check:guards: caught  AI SDK imported in src/app/ (imports, exit 3)
+. check:guards: caught  missing pl key (i18n, exit 1)
+. check:guards: caught  extra pl key (i18n, exit 1)
+. check:guards: caught  empty pl message (i18n, exit 1)
+. check:guards: caught  placeholder mismatch (i18n, exit 1)
+. check:guards: caught  hex color in src/app/app.css (theme, exit 1)
+. check:guards: caught  custom property without the --osa- prefix (theme, exit 1)
+. check:guards: caught  secondary text too faint in the dark theme (theme, exit 1)
+. check:guards: caught  decorative hairline around a button (theme, exit 1)
+. check:guards: Done
+exit 0

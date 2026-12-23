@@ -107,8 +107,9 @@ run and do not click the dialog.
     and a taken name are refused. Three topics get an optional number, one moves up, one is edited, and
     Escape closes a form or a question and gives the focus back. A PDF is dropped and a PPTX, MD and TXT
     file are chosen. Four broken files are refused in words and change nothing in SQLite. The map made on
-    the device sends no request, opens on the canvas, and is covered, read and reviewed. A restart keeps
-    all of it, and an export brings it to an empty install. Below the topics a card counts the files of
+    the device sends no request, opens on the canvas, and is covered, read and reviewed. No point is named
+    after a slide, and the panel of a point shows its whole note and its slide. A restart keeps all of it,
+    and an export brings it to an empty install. Below the topics a card counts the files of
     the subject. It starts folded. Return folds it out to every file with its type and its topic as in
     SQLite, and Space folds it in: without topics, without files, with files in one topic and in two, and
     after a topic is deleted. Seven more topics make their list as high as it gets, and no card may cover
@@ -200,7 +201,7 @@ made of page events, because the native click has no click count.
 | `topics have an optional number ...`, `a topic takes ...`, `a file that cannot be read ...`, `removing a file ...`                   | `src/app/use-topics.ts`, `src/app/TopicsScreen.tsx`, `src/storage/course-topics.ts`, migration 0010                                      |
 | `below the topics, a folded card ...`, `a long list of files ...`                                                                    | `src/app/SubjectFiles.tsx`, `subjectFiles` in `src/domain/course/topic.ts`                                                               |
 | `no card covers another ...`                                                                                                         | The sticky rules in `src/app/app.css`. The output names both cards and how far the page is scrolled                                      |
-| `a map from the files of a topic ...`, `the map of a model ...`, `topics send nothing ...`                                           | `src/app/topic-map.ts`, `src/domain/course/sections.ts`, `src/domain/course/device-map.ts`                                               |
+| `a map from the files of a topic ...`, `a point shows its whole note ...`, `the map of a model ...`, `topics send nothing ...`       | `docs/map-spec.md`, `src/app/topic-map.ts`, `src/ai/map-topic.ts`, `src/domain/course/`                                                  |
 | `Back leads from the map to its topic ...`                                                                                           | `screenBehind` and `ownerOf` in `src/app/app-state.ts`                                                                                   |
 | `a test of ... asks ...`, `the next test starts ...`, `the self-check shows ...`                                                     | `src/domain/open-test/`, `src/app/open-test-work.ts`, `src/app/open-test-scope.ts`                                                       |
 | `an answer in progress ...`, `Escape closes the question about giving up ...`, `cancelling a grade ...`                              | `src/app/use-open-tests.ts`, `src/app/open-test-state.ts`, `src/app/open-test-focus.ts`                                                  |

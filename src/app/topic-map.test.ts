@@ -27,7 +27,7 @@ import {
   mockAiServer,
 } from '../testing/mock-ai-server';
 import { mockKeychain } from '../testing/mock-keychain';
-import { appealReply } from '../testing/sample-study-set';
+import { APPEAL_NOTES, appealMapReply } from '../testing/sample-map-reply';
 import { sampleSubject } from '../testing/sample-subject';
 import { sampleTopic } from '../testing/sample-topics';
 import { type MapResult, makeDeviceMap, makeModelMap } from './topic-map';
@@ -43,10 +43,7 @@ const file = (name: string, text: string, addedAt = 200): TopicFile => ({
   pages: [{ number: 1, text }],
   addedAt,
 });
-const notes = file(
-  'notatki.md',
-  '# Odwołanie\n\nStrona ma 14 dni na odwołanie.\n\n## Termin\n\nTermin biegnie od doręczenia.\n\n## Organ\n\nSprawę bada organ wyższego stopnia.',
-);
+const notes = file('notatki.md', APPEAL_NOTES);
 
 const reply = (content: object): MockAnswer => ({
   body: JSON.stringify({
@@ -101,7 +98,7 @@ async function saved() {
 
 describe('a map made on the device', () => {
   it('comes from the files and says so, without a request, also with a provider set up', async () => {
-    const server = await modelSaying(reply(appealReply));
+    const server = await modelSaying(reply(appealMapReply));
     await saveSetting(database, 'tutor.provider', JSON.stringify(OPENAI));
     expect(await makeOnDevice()).toEqual({ status: 'made' });
     const made = await saved();
@@ -136,7 +133,7 @@ describe('a map made on the device', () => {
 
 describe('a map made by a model', () => {
   it('sends the text of the files once and keeps what comes back', async () => {
-    const server = await modelSaying(reply(appealReply));
+    const server = await modelSaying(reply(appealMapReply));
     const progress: object[] = [];
     expect(await askModel({}, undefined, (step) => progress.push(step))).toEqual({
       status: 'made',
@@ -150,8 +147,14 @@ describe('a map made by a model', () => {
       sources: [{ name: 'notatki.md', addedAt: 200 }],
       set: { appliedAt: NOW, subject: { id: mapSubjectId(topic.id) } },
     });
-    expect(map?.set.subject.topics.map(({ title }) => title.pl)).toEqual(['Odwołanie', 'Termin']);
-    expect(map?.set.flashcards).toHaveLength(2);
+    const { topics = [], glossary } = map?.set.subject ?? {};
+    expect(topics.map(({ title, place }) => [title.pl, place?.pl])).toEqual([
+      ['Odwołanie', 'notatki.md'],
+      ['Termin', 'notatki.md'],
+      ['Organ', 'notatki.md'],
+    ]);
+    expect(glossary).toHaveLength(1);
+    expect(map?.set.flashcards).toHaveLength(1);
   });
 
   it.each<[string, readonly MockAnswer[], object]>([
@@ -171,7 +174,7 @@ describe('a map made by a model', () => {
   });
 
   it('is not asked offline or without a key, and no map from the device takes its place', async () => {
-    const server = await modelSaying(reply(appealReply));
+    const server = await modelSaying(reply(appealMapReply));
     expect(await askModel({ isOnline: () => false })).toMatchObject({ code: 'offline' });
     expect(await askModel({ readKey: async () => null })).toMatchObject({ code: 'missing-key' });
     expect(server.requests).toEqual([]);
@@ -179,7 +182,7 @@ describe('a map made by a model', () => {
   });
 
   it('is not asked about files without text', async () => {
-    const server = await modelSaying(reply(appealReply));
+    const server = await modelSaying(reply(appealMapReply));
     await saveTopicFile(database, topic.id, file('notatki.md', '\n'));
     expect(await askModel()).toEqual({ status: 'empty' });
     expect(server.requests).toEqual([]);
@@ -198,7 +201,7 @@ describe('a map made by a model', () => {
     expect(await waiting).toMatchObject(cancelled);
     expect(await saved()).toEqual(before);
 
-    const server = await modelSaying(reply(appealReply));
+    const server = await modelSaying(reply(appealMapReply));
     const late = new AbortController();
     const result = await askModel({}, late.signal, ({ finished }) => {
       if (finished === 1) late.abort();
@@ -209,7 +212,7 @@ describe('a map made by a model', () => {
   });
 
   it('names the files that it read, not the ones that came while it worked', async () => {
-    await modelSaying(reply(appealReply));
+    await modelSaying(reply(appealMapReply));
     const result = await askModel({
       readKey: async () => {
         await saveTopicFile(database, topic.id, file('nowe.md', 'Nowy tekst.', 300));
@@ -224,7 +227,7 @@ describe('a map made by a model', () => {
   });
 
   it('does not bring back a topic that was deleted meanwhile', async () => {
-    await modelSaying(reply(appealReply));
+    await modelSaying(reply(appealMapReply));
     const readKey = async () => {
       await deleteTopic(database, topic.id);
       return new ApiKeySecret(KEY);
@@ -237,7 +240,7 @@ describe('a map made by a model', () => {
     const paragraph = 'Strona ma 14 dni na odwołanie od decyzji organu.\n\n';
     const count = Math.ceil((chunkCharacters(OPENAI) * 1.5) / paragraph.length);
     await saveTopicFile(database, topic.id, file('notatki.md', paragraph.repeat(count)));
-    const server = await modelSaying(reply(appealReply), reply(appealReply));
+    const server = await modelSaying(reply(appealMapReply), reply(appealMapReply));
     const progress: object[] = [];
     await askModel({}, undefined, (step) => progress.push(step));
     expect(server.requests).toHaveLength(2);
@@ -253,9 +256,9 @@ it('keeps the key in the keychain and in the header, even when it is in a file a
     topic.id,
     file(`${KEY}.md`, `# Klucz\n\nMój klucz to ${KEY}.\n\n## Termin\n\nMa ${KEY} dni.`),
   );
-  const summary = { pl: `Klucz ${KEY}`, en: `Key ${KEY}` };
-  const [first, ...others] = appealReply.topics;
-  const echo = { ...appealReply, topics: [{ ...first, summary }, ...others] };
+  const note = { pl: `Klucz ${KEY}`, en: `Key ${KEY}` };
+  const [first, ...others] = appealMapReply.topics;
+  const echo = { ...appealMapReply, topics: [{ ...first, note }, ...others] };
   const server = await modelSaying(
     { status: 401, body: JSON.stringify({ error: { message: `Incorrect key ${KEY}` } }) },
     reply(echo),

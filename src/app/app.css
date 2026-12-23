@@ -1077,6 +1077,12 @@ main[data-full="true"] .course {
   font-size: var(--osa-text-sm);
 }
 
+/* A note can hold a list with one item on each line. */
+.details-text p,
+.reading p {
+  white-space: pre-line;
+}
+
 .details-place {
   display: flex;
   justify-content: space-between;

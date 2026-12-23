@@ -12,6 +12,7 @@ import { SingleKeyHint, useSingleKeyShortcut } from './KeyHint';
 import { Paragraphs } from './Paragraphs';
 import { RatingButtons } from './RatingButtons';
 import { Solution } from './Solution';
+import { SourcePlace } from './SourcePlace';
 
 interface ReviewCardProps {
   readonly locale: Locale;
@@ -168,7 +169,12 @@ function Back({ locale, card, progress }: BackProps) {
         </div>
       );
     case 'topic':
-      return <p className="reading">{card.topic.summary[locale]}</p>;
+      return (
+        <div className="reading">
+          <Paragraphs text={card.topic.summary[locale]} />
+          <SourcePlace locale={locale} topic={card.topic} />
+        </div>
+      );
     case 'node':
       return <p className="reading">{card.node.label[locale]}</p>;
     case 'term':

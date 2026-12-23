@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { appealReply, elasticityExercise, elasticityReply } from '../../testing/sample-study-set';
+import { elasticityExercise } from '../../testing/sample-study-set';
 import { decode } from '../decoding/decoder';
-import { buildStudySet } from '../kb-intake/build-study-set';
-import { checkStudySet } from '../kb-intake/check-study-set';
 import { studySet } from '../kb-intake/decode-study-set';
-import type { ChunkContent } from '../kb-intake/reply';
-import type { StudySetContent } from '../kb-intake/study-set';
 import { toModelMap } from './model-map';
+import type { MapContent, ModelTopic } from './model-reply';
 import type { CourseTopic } from './topic';
 
 const topic: CourseTopic = {
@@ -18,48 +15,55 @@ const topic: CourseTopic = {
   updatedAt: 1,
 };
 const NOW = 1_767_225_600_000;
-const build = (content: ChunkContent): StudySetContent =>
-  buildStudySet(
-    [{ chunk: { text: 'material', firstPage: 1, lastPage: 1 }, content, copied: [] }],
-    [],
-  );
+const both = (text: string) => ({ pl: text, en: text });
+const node = (id: string, parentId: string | null, page: number): ModelTopic => ({
+  id,
+  parentId,
+  title: both(`Tytuł ${id}`),
+  note: both(`Opis ${id}`),
+  places: [{ kind: 'page', file: 'a.pdf', number: page }],
+});
+const content: MapContent = {
+  description: both('O popycie.'),
+  topics: [node('demand', null, 1), node('elasticity', 'demand', 2)],
+  flashcards: [
+    { topicId: 'elasticity', question: both('Co to?'), answer: both('Miara.') },
+    { topicId: 'demand', question: both('Co to?'), answer: both('Jeszcze raz.') },
+  ],
+  terms: [
+    { id: 'demand-term', topicId: 'demand', term: both('popyt'), definition: both('Chęć zakupu.') },
+  ],
+  exercises: [elasticityExercise, elasticityExercise],
+};
 
 describe('the map of a topic from a model', () => {
-  it('has the id and the name of the topic, and everything else from the model', () => {
-    const content = build(elasticityReply);
+  it('has the name of the topic, its nodes with their places, and what helps to learn them', () => {
     const map = toModelMap(topic, content, NOW);
-    const name = 'Wykład 3 · Elastyczność, dr Anna Nowak';
-    const [, ...branches] = content.subject.mindMap.nodes;
-    expect(map).toEqual({
-      subject: {
-        ...content.subject,
-        id: `topic-${topic.id}`,
-        title: { pl: name, en: name },
-        mindMap: {
-          nodes: [{ id: 'root', label: { pl: name, en: name }, parentId: null }, ...branches],
-        },
-      },
-      flashcards: content.flashcards,
-      appliedAt: NOW,
-    });
-    expect(map?.subject.exercises).toHaveLength(1);
     expect(decode(studySet, map)).toEqual({ ok: true, value: map });
+    const { subject, flashcards } = map;
+    expect([subject.id, subject.title.pl]).toEqual([
+      `topic-${topic.id}`,
+      'Wykład 3 · Elastyczność, dr Anna Nowak',
+    ]);
+    expect(subject.mindMap.nodes.map(({ id, parentId }) => [id, parentId])).toEqual([
+      ['root', null],
+      ['demand', 'root'],
+      ['elasticity', 'demand'],
+    ]);
+    expect(subject.topics.map(({ body, place }) => [body.pl, place?.pl])).toEqual([
+      ['Opis demand', 'strona 1'],
+      ['Opis elasticity', 'strona 2'],
+    ]);
+    expect(subject.topics[0]?.glossaryIds).toEqual(['demand-term']);
+    expect(subject.exercises.map(({ id }) => id)).toEqual([
+      'price-elasticity',
+      'price-elasticity-2',
+    ]);
+    expect(flashcards.map(({ answer }) => answer.pl)).toEqual(['Miara.']);
   });
 
-  it('loses the exercises when one of them breaks a rule', () => {
-    const answer = { ...elasticityExercise.answer, formula: 'dq / (dp - 5)' };
-    const content = build({ ...elasticityReply, exercises: [{ ...elasticityExercise, answer }] });
-    expect(checkStudySet(content).findings).not.toEqual([]);
-    const map = toModelMap(topic, content, NOW);
-    expect(map?.subject.exercises).toEqual([]);
-    expect(map?.subject.topics).toEqual(content.subject.topics);
-    expect(map?.flashcards).toEqual(content.flashcards);
-  });
-
-  it('is null when a text breaks a rule', () => {
-    const { subject } = appealReply;
-    const description = { pl: 'Pytania: jan.kowalski@example.edu', en: 'Questions by e-mail.' };
-    const content = build({ ...appealReply, subject: { ...subject, description } });
-    expect(toModelMap(topic, content, NOW)).toBeNull();
+  it('names its main branches when the model gave no description', () => {
+    const { subject } = toModelMap(topic, { ...content, description: null }, NOW);
+    expect(subject.description.pl).toBe('Obejmuje: Tytuł demand.');
   });
 });

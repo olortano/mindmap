@@ -8,7 +8,9 @@ import { Alert } from './Alert';
 import { KeyHint, SingleKeyHint, useSingleKeyShortcut } from './KeyHint';
 import { type CoverStep, coverPosition, isCovered, type MapState } from './map-state';
 import { NodePath } from './NodePath';
+import { Paragraphs } from './Paragraphs';
 import { RatingButtons } from './RatingButtons';
+import { SourcePlace } from './SourcePlace';
 
 interface CoverPanelProps {
   readonly locale: Locale;
@@ -116,13 +118,14 @@ export function CoverPanel(props: CoverPanelProps) {
       )}
       {view === 'open' && (
         <>
-          <div className="details-text">
+          <div key={node.id} className="details-text">
             {place}
             <h2 ref={heading} tabIndex={-1}>
               {node.label[locale]}
             </h2>
             {position === null && <p>{translate(locale, 'cover.rootHint')}</p>}
-            {topic && <p>{topic.summary[locale]}</p>}
+            <SourcePlace locale={locale} topic={topic} />
+            {topic && <Paragraphs text={topic.summary[locale]} />}
           </div>
           {step === 'failed' && <Alert>{translate(locale, 'rating.saveFailed')}</Alert>}
           {isRated && <p className="details-footer">{translate(locale, 'cover.rated')}</p>}

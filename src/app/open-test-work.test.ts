@@ -230,8 +230,12 @@ describe('questions from the device', () => {
       { name: 'a.md', format: 'markdown', pages: [{ number: 1, text }], addedAt: 1 },
     ] as const;
     const topic = sampleTopic(3, { files, map: null });
-    const set = buildDeviceMap(topic, files, NOW);
-    if (set === null) throw new Error('expected a map');
+    const whole = buildDeviceMap(topic, files, NOW);
+    if (whole === null) throw new Error('expected a map');
+    // How maps with a limit were saved.
+    const cut = { pl: 'Zdanie 0 mówi o popycie.\n\n[…]', en: 'Zdanie 0 mówi o popycie.\n\n[…]' };
+    const topics = whole.subject.topics.map(({ place: _, ...node }) => ({ ...node, body: cut }));
+    const set = { ...whole, subject: { ...whole.subject, topics } };
     const map = { madeBy: 'device', sources: [{ name: 'a.md', addedAt: 1 }], set } as const;
     const server = await modelSaying(asking());
     const request = await wanted([{ ...topic, map }], { scopeId: courseScope(topic.id) });

@@ -36,6 +36,8 @@ export interface Topic {
   readonly body: LocalizedText;
   readonly glossaryIds: readonly string[];
   readonly sourceRef: SourceRef;
+  /** Where in the files of the student: "slajdy 5–7". Only maps of topics have it. */
+  readonly place?: LocalizedText;
 }
 
 export interface GlossaryTerm {
