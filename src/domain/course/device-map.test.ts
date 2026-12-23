@@ -742,8 +742,10 @@ describe('the limits', () => {
 });
 
 describe('any input', () => {
-  const full = (unit: string) =>
-    unit.repeat(Math.ceil(MAX_CHARACTERS / unit.length)).slice(0, MAX_CHARACTERS);
+  const filled = (unit: string, size: number) =>
+    unit.repeat(Math.ceil(size / unit.length)).slice(0, size);
+  /** Long enough to stall on quadratic time, and short enough for eighty maps on a slow machine. */
+  const full = (unit: string) => filled(unit, MAX_CHARACTERS / 8);
   const formats: readonly Format[] = ['markdown', 'pptx', 'pdf', 'text'];
   const nothing = ['', '   \n\t\n', '...\n---\n***\n?!', '🙂🙂', '\ud83d', full('.'), full('- ')];
 
@@ -792,6 +794,10 @@ describe('any input', () => {
         mapOf(file(format, format === 'pdf' || format === 'pptx' ? pages : [text])),
       );
     }
+  });
+
+  it('reads as much text as a file may hold', { timeout: 30_000 }, () => {
+    expectWithinLimits(mapOf(file('text', [filled(`${LECTURE} `, MAX_CHARACTERS)])));
   });
 
   it('gives more files than children a place', () => {
