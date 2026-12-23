@@ -268,6 +268,212 @@ export function notesAbout(material: string): object {
   return part === 'A' ? VAT_NOTES : vatAudit(part);
 }
 
+interface OpenPoint {
+  /** One of these in an answer is enough for the model to find the point. */
+  readonly words: readonly string[];
+  readonly score: number;
+  readonly right: Text;
+  readonly missing: Text;
+}
+
+interface AskedByModel {
+  /** The title of the topic, or the term, that the passage is about. */
+  readonly about: Text;
+  readonly question: Text;
+  readonly reference: Text;
+  readonly terms: { readonly pl: readonly string[]; readonly en: readonly string[] };
+  /** The scores make 100. */
+  readonly points: readonly OpenPoint[];
+  readonly answer: Text;
+}
+
+/** Questions that a model writes about the topic of price elasticity in the starter subject. */
+export const OPEN_QUESTIONS: readonly AskedByModel[] = [
+  {
+    about: both('Elastyczność cenowa popytu', 'Price elasticity of demand'),
+    question: both(
+      'Piekarnia podnosi cenę chleba o 10%, a sprzedaż spada o 4%. Oceń, czy popyt jest elastyczny, i wyjaśnij, co stanie się z utargiem.',
+      'A bakery raises the price of bread by 10%, and sales fall by 4%. Decide whether demand is elastic, and explain what happens to revenue.',
+    ),
+    reference: both(
+      'Elastyczność cenowa wynosi −4% / 10% = −0,4. Jej wartość bezwzględna jest mniejsza od 1, więc popyt jest nieelastyczny: klienci reagują słabiej, niż zmieniła się cena. Utarg wzrośnie o około 6%, bo wyższa cena z nawiązką wyrównuje mniejszą sprzedaż.',
+      'Price elasticity is −4% / 10% = −0.4. Its absolute value is below 1, so demand is inelastic: customers react less than the price changed. Revenue rises by about 6%, because the higher price more than makes up for the lower sales.',
+    ),
+    terms: {
+      pl: ['popyt nieelastyczny', 'wartość bezwzględna', 'utarg'],
+      en: ['inelastic demand', 'absolute value', 'revenue'],
+    },
+    points: [
+      {
+        words: ['−0,4', '−0.4'],
+        score: 30,
+        right: both(
+          'Elastyczność jest policzona dobrze: −4% / 10% = −0,4.',
+          'The elasticity is right: −4% / 10% = −0.4.',
+        ),
+        missing: both(
+          'Brakuje obliczenia: −4% / 10% = −0,4.',
+          'The calculation is missing: −4% / 10% = −0.4.',
+        ),
+      },
+      {
+        words: ['nieelastyczny', 'inelastic'],
+        score: 35,
+        right: both(
+          'Popyt jest nieelastyczny, a przykład z chlebem dobrze to tłumaczy.',
+          'Demand is inelastic, and the example with bread explains it well.',
+        ),
+        missing: both('Popyt jest tu nieelastyczny.', 'Demand is inelastic here.'),
+      },
+      {
+        words: ['utarg wzrośnie', 'revenue will rise'],
+        score: 25,
+        right: both('Utarg rzeczywiście wzrośnie.', 'Revenue does rise.'),
+        missing: both(
+          'Utarg wzrośnie o około 6%, bo cena rośnie mocniej, niż spada sprzedaż.',
+          'Revenue rises by about 6%, because the price rises more than sales fall.',
+        ),
+      },
+      {
+        words: ['bezwzględn', 'absolute'],
+        score: 10,
+        right: both(
+          'Porównujesz z jedynką wartość bezwzględną.',
+          'You compare the absolute value with 1.',
+        ),
+        missing: both(
+          'O tym, czy popyt jest elastyczny, decyduje wartość bezwzględna, a nie znak.',
+          'The absolute value decides whether demand is elastic, not the sign.',
+        ),
+      },
+    ],
+    answer: both(
+      'Elastyczność to −4% podzielone przez 10%, czyli −0,4. Popyt jest nieelastyczny, bo ludzie potrzebują chleba codziennie i kupują go prawie tyle samo mimo wyższej ceny.\n\nUtarg raczej się nie zmieni.',
+      'The elasticity is −4% divided by 10%, so −0.4. Demand is inelastic, because people need bread every day and buy almost as much of it at the higher price.\n\nRevenue will probably stay the same.',
+    ),
+  },
+  {
+    about: both('popyt', 'demand'),
+    question: both(
+      'Dlaczego spadek ceny kawy nie przesuwa krzywej popytu na kawę, a spadek ceny herbaty może ją przesunąć?',
+      'Why does a lower price of coffee not shift the demand curve for coffee, while a lower price of tea can shift it?',
+    ),
+    reference: both(
+      'Krzywa popytu pokazuje ilości przy każdej cenie kawy, więc zmiana tej ceny oznacza tylko ruch wzdłuż krzywej. Cena herbaty jest jednym z pozostałych czynników. Gdy herbata tanieje, część osób zamienia na nią kawę i popyt na kawę maleje przy każdej cenie.',
+      'The demand curve shows the quantities at each price of coffee, so a change of that price is only a move along the curve. The price of tea is one of the other factors. When tea gets cheaper, some people swap coffee for it, and demand for coffee falls at every price.',
+    ),
+    terms: { pl: ['krzywa popytu', 'substytut'], en: ['demand curve', 'substitute'] },
+    points: [
+      {
+        words: ['wzdłuż', 'along'],
+        score: 50,
+        right: both(
+          'Dobrze odróżniasz ruch wzdłuż krzywej od jej przesunięcia.',
+          'You tell a move along the curve from a shift of it.',
+        ),
+        missing: both(
+          'Zmiana ceny kawy to ruch wzdłuż tej samej krzywej.',
+          'A change of the price of coffee is a move along the same curve.',
+        ),
+      },
+      {
+        words: ['substytut', 'substitute'],
+        score: 45,
+        right: both(
+          'Wiesz, że herbata jest substytutem kawy.',
+          'You know that tea is a substitute for coffee.',
+        ),
+        missing: both(
+          'Herbata jest substytutem, więc jej niższa cena zmniejsza popyt na kawę.',
+          'Tea is a substitute, so its lower price reduces demand for coffee.',
+        ),
+      },
+      {
+        words: ['w lewo', 'to the left'],
+        score: 5,
+        right: both('Kierunek przesunięcia jest podany.', 'The direction of the shift is there.'),
+        missing: both(
+          'Można dodać kierunek: krzywa przesuwa się w lewo.',
+          'You could add the direction: the curve shifts to the left.',
+        ),
+      },
+    ],
+    answer: both(
+      'Cena kawy jest na osi, więc jej zmiana to ruch wzdłuż krzywej. Herbata to substytut kawy: gdy tanieje, ludzie kupują mniej kawy przy każdej cenie.',
+      'The price of coffee is on the axis, so its change is a move along the curve. Tea is a substitute for coffee: when it gets cheaper, people buy less coffee at every price.',
+    ),
+  },
+  {
+    about: both('wzór łukowy', 'midpoint formula'),
+    question: both(
+      'Po co przy liczeniu elastyczności między dwoma punktami krzywej używa się wzoru łukowego?',
+      'Why is the midpoint formula used for the elasticity between two points of a curve?',
+    ),
+    reference: both(
+      'Zwykły procent zależy od tego, który punkt uznamy za początkowy, więc podwyżka i obniżka ceny dałyby różne wyniki. Wzór łukowy dzieli zmiany przez średnie z obu punktów, dlatego wynik jest ten sam w obie strony.',
+      'An ordinary percentage depends on which point counts as the first one, so a rise and a cut of the price would give different results. The midpoint formula divides the changes by the averages of both points, so the result is the same in both directions.',
+    ),
+    terms: { pl: ['średnia'], en: ['average'] },
+    points: [
+      {
+        words: ['średni', 'average'],
+        score: 100,
+        right: both(
+          'Dzielenie przez średnie to sedno tego wzoru.',
+          'Dividing by the averages is the point of this formula.',
+        ),
+        missing: both(
+          'Wzór dzieli zmiany przez średnie z obu punktów.',
+          'The formula divides the changes by the averages of both points.',
+        ),
+      },
+    ],
+    answer: both(
+      'Nie pamiętam tego wzoru dokładnie. Chodzi chyba o wygodniejsze liczenie.',
+      'I do not remember this formula well. It is probably easier to calculate.',
+    ),
+  },
+];
+
+/** Questions about the passages in `asked`, the first ones that the model has something to ask about. */
+export function questionsAbout(asked: string, count: number, locale: 'pl' | 'en'): object {
+  const passages = [...asked.matchAll(/^<passage number="(\d+)">\nAbout: (.+)$/gm)];
+  const questions = OPEN_QUESTIONS.flatMap(({ about, question, reference, terms }) => {
+    const passage = passages.find(([, , title]) => title === about[locale]);
+    return passage === undefined
+      ? []
+      : [
+          {
+            passage: Number(passage[1]),
+            question: question[locale],
+            reference: reference[locale],
+            terms: terms[locale],
+          },
+        ];
+  });
+  return { questions: questions.slice(0, count) };
+}
+
+/**
+ * The grade of the answer in `asked`, worked out from the points that the answer makes. To an answer
+ * without any point the model replies in plain words, which the app cannot use.
+ */
+export function gradeOf(asked: string, locale: 'pl' | 'en'): string {
+  const between = (tag: string) =>
+    new RegExp(`<${tag}>\\n(.*?)\\n</${tag}>`, 's').exec(asked)?.[1] ?? '';
+  const answer = between('answer');
+  const { points = [] } =
+    OPEN_QUESTIONS.find(({ question }) => question[locale] === between('question')) ?? {};
+  const isMade = ({ words }: OpenPoint) => words.some((word) => answer.includes(word));
+  const made = points.filter(isMade);
+  if (made.length === 0) return 'Nic nie szkodzi! Wróć do notatek i spróbuj jeszcze raz.';
+  return JSON.stringify({
+    score: made.reduce((sum, { score }) => sum + score, 0),
+    right: made.map(({ right }) => right[locale]),
+    missing: points.filter((point) => !isMade(point)).map(({ missing }) => missing[locale]),
+  });
+}
+
 /** The body of the copied topic in the student's own words. */
 export const REWRITTEN = 'Wyższy organ bada sprawę od nowa, jeśli wniosek przyjdzie na czas.';
 

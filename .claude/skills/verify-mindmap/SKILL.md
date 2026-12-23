@@ -1,13 +1,13 @@
 ---
 name: verify-mindmap
-description: Drive the real mindmap desktop app with the network cut off and confirm that studying, SQLite storage, export and import, the Tutor and the material studio with a mock model, a pull request to a mock GitHub, the pl/en and light/dark choices and the layout of every screen work. Use after changing UI, storage, i18n, the starter knowledge base, the Tauri config or Rust code, and before opening a pull request.
+description: Drive the real mindmap desktop app with the network cut off and confirm that studying, SQLite storage, export and import, the Tutor, the material studio and open-ended tests with a mock model, a pull request to a mock GitHub, the pl/en and light/dark choices and the layout of every screen work. Use after changing UI, storage, i18n, the starter knowledge base, the Tauri config or Rust code, and before opening a pull request.
 ---
 
 # Verify mindmap
 
 Needs macOS 14 or newer with a logged-in desktop session, and `cargo` on PATH
 (`export PATH="$HOME/.cargo/bin:$PATH"`). It does not change the machine's network connection, ask
-for permissions or touch the real app's data. The app window opens 20 times and takes focus, so
+for permissions or touch the real app's data. The app window opens 25 times and takes focus, so
 do not type or click until the script ends. The Tutor runs save a made-up API key in the login
 keychain under `io.github.olortano.mindmap.verify`, borrow the clipboard to paste it and put the
 clipboard's text back, and delete the key at the end. The studio run does the same with a made-up
@@ -110,10 +110,21 @@ run and do not click the dialog.
     all of it, and an export brings it to an empty install. With a model, nothing is sent before the
     question is confirmed, Cancel keeps the old map, and the new map opens. Last, a removed file marks the
     map as older than the files, and a deleted topic takes its files and its map along.
+12. **Open-ended tests**, on an empty install with the subject of step 11. Without a provider the tab
+    `Test otwarty AI` offers a test from the materials. One test asks about the whole starter subject and
+    one only about the topic with files, and the script finds each question and reference in SQLite. F, Z,
+    the digits, Space and Escape in the answer field do nothing else, and a typed answer waits while the
+    map or another subject shows. Escape closes the question about giving up, then leaves, and giving up
+    saves nothing. The self-check shows the reference and the terms used. A finished test is one row, with
+    each answer as typed and judged. The history opens it after a restart too, and an export brings it to
+    an empty install. A cloud provider is named and gets nothing until its button is pressed. With the
+    mock model each press sends one request. The questions, the score and the reasons are on the screen
+    and in SQLite as the mock gave them. A cancelled grade and a reply that is no grade keep the answer.
+    Last, the views of the tab pass the layout checks, and nothing in them ends up under the Professor.
 
 Every start also checks for console errors, Rust errors and a clean exit. The offline runs must send
-no network request, the loopback mock included. The runs of the Tutor, the studio and the topics must send every
-request to the mocks and none to the trap.
+no network request, the loopback mock included. The runs of the Tutor, the studio, the topics and the open-ended tests
+must send every request to the mocks and none to the trap.
 
 The mock GitHub stands in front of the Rust HTTP plugin, so neither that plugin nor GitHub is covered.
 The drag of a file and the native dialogs are not covered either. The double click on the Professor is
@@ -167,6 +178,11 @@ made of page events, because the native click has no click count.
 | `topics have an optional number ...`, `a topic takes ...`, `a file that cannot be read ...`, `removing a file ...`                   | `src/app/use-topics.ts`, `src/app/TopicsScreen.tsx`, `src/storage/course-topics.ts`, migration 0010                            |
 | `a map from the files of a topic ...`, `the map of a model ...`, `topics send nothing ...`                                           | `src/app/topic-map.ts`, `src/domain/course/sections.ts`, `src/domain/course/device-map.ts`                                     |
 | `Back leads from the map to its topic ...`                                                                                           | `screenBehind` and `ownerOf` in `src/app/app-state.ts`                                                                         |
+| `a test of ... asks ...`, `the next test starts ...`, `the self-check shows ...`                                                     | `src/domain/open-test/`, `src/app/open-test-work.ts`, `src/app/open-test-scope.ts`                                             |
+| `an answer in progress ...`, `Escape closes the question about giving up ...`, `cancelling a grade ...`                              | `src/app/use-open-tests.ts`, `src/app/open-test-state.ts`, `src/app/open-test-focus.ts`                                        |
+| `a finished test is one row ...`, `the history opens ...`, `an export brings the finished tests ...`                                 | `src/storage/open-tests.ts`, `src/app/OpenTestReview.tsx`, migration 0011                                                      |
+| `a model is asked for questions ...`, `an answer goes to the model ...`, `a reply that is no grade ...`                              | `src/domain/open-test/prompts.ts`, and `questionsAbout` and `gradeOf` in `scripts/intake-materials.ts`                         |
+| `everything in an open-ended test scrolls clear ...`                                                                                 | The rules for `.course` and `.open-test` in `src/app/app.css`                                                                  |
 | `before anything is sent ...`, `the approved sign-in ...`, `nothing that GitHub got ...`, `Disconnect ...`                           | `src/app/intake-delivery.ts`, `src/app/IntakeGithub.tsx`, `src/github/`, `src/testing/fake-github.ts`                          |
 | `the link to ... may open in the browser`                                                                                            | `opener:allow-open-url` in `src-tauri/capabilities/main.json`                                                                  |
 | `MM-04: one Professor is drawn 64x64 ...`                                                                                            | `src/app/Professor.tsx`, and the `.professor` and `.professor-header` rules in `src/app/app.css`                               |
