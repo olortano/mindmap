@@ -1,0 +1,884 @@
+$ pnpm check   # c779158, macOS 27.2.1
+$ pnpm run --no-bail --aggregate-output "/^check:/"
+. check:i18n$ node scripts/check-i18n.ts
+. check:i18n: i18n: en.json and pl.json match
+. check:i18n: Done
+. check:theme$ node scripts/check-theme.ts
+. check:theme: theme: 19 color tokens are used correctly in both themes
+. check:theme: Done
+. check:lint$ biome check .
+. check:lint: Checked 417 files in 507ms. No fixes applied.
+. check:lint: Done
+. check:types$ tsc -p tsconfig.json && tsc -p src/domain && tsc -p tsconfig.test.json && tsc -p scripts
+. check:types: Done
+. check:imports$ depcruise src --output-type err-long
+. check:imports: 
+. check:imports: ✔ no dependency violations found (409 modules, 2149 dependencies cruised)
+. check:imports: 
+. check:imports: Done
+. check:test$ vitest run
+. check:test: 
+. check:test:  RUN  v5.1.2 ~/mindmap
+. check:test: 
+. check:test: 
+. check:test:  Test Files  124 passed (124)
+. check:test:       Tests  3308 passed (3308)
+. check:test:    Start at  14:26:12
+. check:test:    Duration  19.15s (tests 75%, import 13%, transform 11%, worker 1%)
+. check:test: 
+. check:test:     Isolate  124 workers spawned · ~228ms startup each (spawn + environment, per file)
+. check:test:              at least ~2.34s faster with isolate: false — reuses workers across files instead of one per file
+. check:test: 
+. check:test: Done
+. check:guards$ node scripts/check-guards.ts
+. check:guards: caught  fetch in src/domain/ (biome, exit 1)
+. check:guards: caught  fetch in src/app/ (biome, exit 1)
+. check:guards: caught  eval in src/domain/ (biome, exit 1)
+. check:guards: caught  new Function in src/domain/ (biome, exit 1)
+. check:guards: caught  globalThis.fetch in src/kb/ (biome, exit 1)
+. check:guards: caught  current time in src/domain/ (biome, exit 1)
+. check:guards: caught  Math.random in src/domain/ (biome, exit 1)
+. check:guards: caught  localStorage in src/secrets/ (biome, exit 1)
+. check:guards: caught  sessionStorage in src/secrets/ (biome, exit 1)
+. check:guards: caught  document.cookie in src/secrets/ (biome, exit 1)
+. check:guards: caught  API key unwrapped in src/app/ (biome, exit 1)
+. check:guards: caught  src/storage/ imported in src/kb/ (imports, exit 3)
+. check:guards: caught  src/secrets/ type imported in src/kb/ (imports, exit 2)
+. check:guards: caught  src/ai/ imported in src/kb/ (imports, exit 7)
+. check:guards: caught  src/secrets/ imported in src/domain/ (imports, exit 1)
+. check:guards: caught  src/secrets/ type imported in src/domain/ (imports, exit 1)
+. check:guards: caught  src/ai/ imported in src/domain/ (imports, exit 1)
+. check:guards: caught  src/secrets/ imported in src/storage/ (imports, exit 1)
+. check:guards: caught  SQL plugin imported in src/kb/ (imports, exit 1)
+. check:guards: caught  src/storage/ imported in src/files/ (imports, exit 1)
+. check:guards: caught  src/files/ imported in src/kb/ (imports, exit 1)
+. check:guards: caught  deadlines imported in src/kb/ (imports, exit 1)
+. check:guards: caught  deadlines reached from src/kb/ through the export format (imports, exit 11)
+. check:guards: caught  tutor conversations imported in src/kb/ (imports, exit 2)
+. check:guards: caught  answers of tests imported in src/kb/ (imports, exit 2)
+. check:guards: caught  src/storage/ imported in src/domain/kb-contrib/ (imports, exit 3)
+. check:guards: caught  src/secrets/ imported in src/domain/kb-contrib/ (imports, exit 3)
+. check:guards: caught  src/ai/ imported in src/domain/kb-contrib/ (imports, exit 7)
+. check:guards: caught  the keychain reached from src/domain/kb-contrib/ through another module (imports, exit 33)
+. check:guards: caught  deadlines imported in src/domain/kb-contrib/ (imports, exit 1)
+. check:guards: caught  flashcards imported in src/domain/kb-contrib/ (imports, exit 1)
+. check:guards: caught  course material imported in src/kb/ (imports, exit 2)
+. check:guards: caught  course material reached from src/kb/ through another module (imports, exit 33)
+. check:guards: caught  src/storage/ imported in src/domain/kb-intake/ (imports, exit 1)
+. check:guards: caught  src/secrets/ imported in src/domain/kb-intake/ (imports, exit 1)
+. check:guards: caught  src/ai/ imported in src/domain/kb-intake/ (imports, exit 1)
+. check:guards: caught  src/github/ imported in src/domain/kb-intake/ (imports, exit 1)
+. check:guards: caught  src/storage/ imported in src/github/ (imports, exit 1)
+. check:guards: caught  HTTP plugin imported in src/app/ (imports, exit 2)
+. check:guards: caught  node:fs imported in src/domain/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/domain/ (imports, exit 1)
+. check:guards: caught  react imported in src/domain/ (imports, exit 1)
+. check:guards: caught  src/storage/ imported in src/layout/ (imports, exit 1)
+. check:guards: caught  elkjs imported in src/app/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/ai/ (imports, exit 1)
+. check:guards: caught  @tauri-apps/api imported in src/main.tsx (imports, exit 1)
+. check:guards: caught  AI SDK imported in src/app/ (imports, exit 3)
+. check:guards: caught  missing pl key (i18n, exit 1)
+. check:guards: caught  extra pl key (i18n, exit 1)
+. check:guards: caught  empty pl message (i18n, exit 1)
+. check:guards: caught  placeholder mismatch (i18n, exit 1)
+. check:guards: caught  hex color in src/app/app.css (theme, exit 1)
+. check:guards: caught  custom property without the --osa- prefix (theme, exit 1)
+. check:guards: caught  secondary text too faint in the dark theme (theme, exit 1)
+. check:guards: caught  decorative hairline around a button (theme, exit 1)
+. check:guards: Done
+. check:rust$ vite build && cd src-tauri && cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings && cargo test
+. check:rust: vite v8.4.4 building client environment for production...
+. check:rust: transforming...
+. check:rust: ✓ 392 modules transformed.
+. check:rust: rendering chunks...
+. check:rust: computing gzip size...
+. check:rust: dist/index.html                                                     0.39 kB │ gzip:   0.26 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-400-normal-C-AVHoYA.woff       11.75 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-600-normal-JWvFwMhV.woff       11.81 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-400-normal-VQZwGNOI.woff           13.11 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-600-normal-hF_k_r_K.woff           13.17 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-400-normal-BAy4Vx0-.woff2      13.35 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-ext-600-normal-Zgpisk-P.woff2      14.32 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-400-normal-RBey6euL.woff       14.36 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-400-normal-B6RhGwqP.woff2          14.64 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-500-normal-D0aIdm-b.woff       14.73 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-600-normal-DIrixKbi.woff       14.77 kB
+. check:rust: dist/assets/ibm-plex-mono-latin-600-normal-BIgdCK9e.woff2          15.58 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-400-normal-C5H60-Va.woff2      15.98 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-600-normal-DOrvGEcy.woff2      16.44 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-ext-500-normal-DakdToA3.woff2      16.45 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-400-normal-B5LksYz5.woff2     17.84 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-600-normal-pa-C5Dkf.woff2     18.33 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-700-normal-D0Q30MFM.woff2     18.46 kB
+. check:rust: dist/assets/source-serif-4-latin-400-normal-DJ5YJwmz.woff2         20.08 kB
+. check:rust: dist/assets/source-serif-4-latin-600-normal-DouSKlru.woff2         21.53 kB
+. check:rust: dist/assets/source-serif-4-latin-700-normal-CGGdTIBe.woff2         21.71 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-400-normal-DKmgyNre.woff      21.96 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-400-normal-CYLoc0-x.woff           22.10 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-600-normal-B2fExS53.woff      22.56 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-400-normal-CDDApCn2.woff2          22.58 kB
+. check:rust: dist/assets/source-serif-4-latin-ext-700-normal-PGcHY9mz.woff      22.62 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-600-normal-Cu4Hd6ag.woff           23.87 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-500-normal-BgVn5rGT.woff           23.91 kB
+. check:rust: dist/assets/source-serif-4-latin-400-normal-C1O10bxN.woff          24.11 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-500-normal-6ng42L7E.woff2          24.18 kB
+. check:rust: dist/assets/ibm-plex-sans-latin-600-normal-CuJfVYMP.woff2          24.25 kB
+. check:rust: dist/assets/source-serif-4-latin-600-normal-DeJomR3S.woff          25.71 kB
+. check:rust: dist/assets/source-serif-4-latin-700-normal-C30JPKlG.woff          25.80 kB
+. check:rust: dist/assets/index-CwsGduUt.css                                     64.91 kB │ gzip:  10.85 kB
+. check:rust: dist/assets/index-B7vZ0iJR.js                                     893.06 kB │ gzip: 286.06 kB
+. check:rust: dist/assets/elk.bundled-DG0yjmj5.js                             1,452.65 kB │ gzip: 450.66 kB
+. check:rust: 
+. check:rust: ✓ built in 1.05s
+. check:rust:    Compiling proc-macro2 v1.0.107
+. check:rust:    Compiling quote v1.0.47
+. check:rust:    Compiling unicode-ident v1.0.27
+. check:rust:    Compiling serde_core v1.0.230
+. check:rust:    Compiling libc v0.2.192
+. check:rust:    Compiling serde v1.0.230
+. check:rust:    Compiling shlex v2.0.1
+. check:rust:    Compiling find-msvc-tools v0.1.18
+. check:rust:    Compiling icu_properties_data v2.4.0
+. check:rust:    Compiling icu_normalizer_data v2.4.0
+. check:rust:    Compiling zmij v1.0.23
+. check:rust:    Compiling cc v1.15.0
+. check:rust:    Compiling memchr v2.8.4
+. check:rust:    Compiling stable_deref_trait v1.2.1
+. check:rust:    Compiling cfg-if v1.0.5
+. check:rust:    Compiling smallvec v1.16.7
+. check:rust:    Compiling autocfg v1.5.2
+. check:rust:    Compiling thiserror v2.0.21
+. check:rust:    Compiling siphasher v1.0.5
+. check:rust:    Compiling parking_lot_core v0.9.12
+. check:rust:    Compiling phf_shared v0.14.0
+. check:rust:    Compiling itoa v1.0.19
+. check:rust:    Compiling fastrand v2.5.0
+. check:rust:    Compiling time-core v0.1.9
+. check:rust:    Compiling num-conv v0.2.2
+. check:rust:    Compiling scopeguard v1.2.0
+. check:rust:    Compiling writeable v0.6.4
+. check:rust:    Compiling serde_json v1.0.157
+. check:rust:    Compiling phf_generator v0.14.0
+. check:rust:    Compiling lock_api v0.4.14
+. check:rust:    Compiling utf_types v1.0.0
+. check:rust:    Compiling time-macros v0.2.32
+. check:rust:    Compiling litemap v0.8.3
+. check:rust:    Compiling utf8_iter v1.1.0
+. check:rust:    Compiling getrandom v0.4.4
+. check:rust:    Compiling log v0.4.35
+. check:rust:    Compiling syn v3.0.10
+. check:rust:    Compiling syn v2.0.119
+. check:rust:    Compiling typeid v1.0.3
+. check:rust:    Compiling ident_case v1.0.1
+. check:rust:    Compiling equivalent v1.0.3
+. check:rust:    Compiling bitflags v2.13.2
+. check:rust:    Compiling strsim v0.11.1
+. check:rust:    Compiling percent-encoding v2.3.2
+. check:rust:    Compiling parking_lot v0.12.5
+. check:rust:    Compiling form_urlencoded v1.2.3
+. check:rust:    Compiling bytes v1.12.2
+. check:rust:    Compiling erased-serde v0.4.12
+. check:rust:    Compiling foldhash v0.2.0
+. check:rust:    Compiling deranged v0.5.9
+. check:rust:    Compiling new_debug_unreachable v1.0.6
+. check:rust:    Compiling powerfmt v0.2.1
+. check:rust:    Compiling hashbrown v0.17.2
+. check:rust:    Compiling string_cache_codegen v0.11.2
+. check:rust:    Compiling phf_codegen v0.14.0
+. check:rust:    Compiling precomputed-hash v0.1.1
+. check:rust:    Compiling anyhow v1.0.105
+. check:rust:    Compiling objc2 v0.6.5
+. check:rust:     Checking objc2-encode v4.1.0
+. check:rust:    Compiling objc2-exception-helper v0.1.1
+. check:rust:    Compiling winnow v1.0.5
+. check:rust:    Compiling string_cache v0.11.0
+. check:rust:    Compiling toml_writer v1.2.0+spec-1.1.0
+. check:rust:    Compiling web_atoms v0.3.0
+. check:rust:    Compiling dtoa v1.0.11
+. check:rust:    Compiling tendril v0.5.1
+. check:rust:    Compiling dtoa-short v0.3.5
+. check:rust:    Compiling aho-corasick v1.1.5
+. check:rust:    Compiling indexmap v1.9.3
+. check:rust:    Compiling indexmap v2.15.0
+. check:rust:    Compiling toml_parser v1.1.7+spec-1.1.0
+. check:rust:    Compiling regex-syntax v0.8.12
+. check:rust:    Compiling camino v1.2.6
+. check:rust:    Compiling alloc-no-stdlib v3.0.0
+. check:rust:    Compiling version_check v0.9.5
+. check:rust:    Compiling uuid v1.29.3
+. check:rust:    Compiling semver v1.0.28
+. check:rust:    Compiling time v0.3.55
+. check:rust:    Compiling toml_datetime v1.1.3+spec-1.1.0
+. check:rust:    Compiling serde_spanned v1.1.3
+. check:rust:    Compiling alloc-stdlib v0.3.0
+. check:rust:    Compiling toml v1.2.3+spec-1.1.0
+. check:rust:    Compiling servo_arc v0.5.0
+. check:rust:    Compiling hashbrown v0.12.3
+. check:rust:    Compiling web-time v1.1.0
+. check:rust:    Compiling fnv v1.0.7
+. check:rust:    Compiling rustc-hash v2.1.5
+. check:rust:    Compiling bit-vec v0.10.2
+. check:rust:    Compiling schemars v0.8.22
+. check:rust:    Compiling bit-set v0.11.1
+. check:rust:    Compiling cfb v0.14.0
+. check:rust:    Compiling brotli-decompressor v6.4.2
+. check:rust:    Compiling cargo-platform v0.3.3
+. check:rust:    Compiling quick-xml v0.42.0
+. check:rust:    Compiling dunce v1.0.5
+. check:rust:    Compiling dyn-clone v1.0.20
+. check:rust:    Compiling tauri-utils v2.11.1
+. check:rust:    Compiling base64 v0.23.1
+. check:rust:    Compiling base64 v0.21.7
+. check:rust:    Compiling same-file v1.0.6
+. check:rust:    Compiling walkdir v2.5.1
+. check:rust:    Compiling serde-untagged v0.1.9
+. check:rust:    Compiling regex-automata v0.4.19
+. check:rust:    Compiling serde_derive_internals v0.29.1
+. check:rust:    Compiling infer v0.22.0
+. check:rust:     Checking objc2-core-foundation v0.3.2
+. check:rust:    Compiling http v1.6.0
+. check:rust:    Compiling glob v0.3.4
+. check:rust:     Checking pin-project-lite v0.2.19
+. check:rust:    Compiling ctor v1.0.15
+. check:rust:    Compiling brotli v9.1.6
+. check:rust:    Compiling synstructure v0.14.0
+. check:rust:    Compiling darling_core v0.24.1
+. check:rust:     Checking typenum v1.20.1
+. check:rust:     Checking block2 v0.6.2
+. check:rust:    Compiling crossbeam-utils v0.8.23
+. check:rust:    Compiling phf_macros v0.14.0
+. check:rust:    Compiling derive_more-impl v2.1.1
+. check:rust:    Compiling schemars_derive v0.8.22
+. check:rust:     Checking futures-core v0.3.34
+. check:rust:     Checking objc2-foundation v0.3.2
+. check:rust:     Checking socket2 v0.6.7
+. check:rust:     Checking mio v1.2.6
+. check:rust:    Compiling cpufeatures v0.3.2
+. check:rust:    Compiling phf v0.14.0
+. check:rust:    Compiling crc32fast v1.5.6
+. check:rust:     Checking core-foundation-sys v0.8.7
+. check:rust:    Compiling zerofrom-derive v0.1.8
+. check:rust:    Compiling yoke-derive v0.8.4
+. check:rust:    Compiling serde_derive v1.0.230
+. check:rust:    Compiling zerovec-derive v0.11.7
+. check:rust:    Compiling displaydoc v0.2.7
+. check:rust:    Compiling thiserror-impl v2.0.21
+. check:rust:    Compiling cssparser-macros v0.7.1
+. check:rust:    Compiling cssparser v0.38.0
+. check:rust:    Compiling markup5ever v0.40.0
+. check:rust:    Compiling derive_more v2.1.1
+. check:rust:    Compiling regex v1.13.2
+. check:rust:    Compiling html5ever v0.40.1
+. check:rust:    Compiling zerofrom v0.1.8
+. check:rust:    Compiling tokio-macros v2.7.2
+. check:rust:    Compiling yoke v0.8.4
+. check:rust:    Compiling selectors v0.41.0
+. check:rust:     Checking tokio v1.54.2
+. check:rust:    Compiling heck v0.5.0
+. check:rust:    Compiling zerovec v0.11.9
+. check:rust:    Compiling zerotrie v0.2.5
+. check:rust:     Checking core-foundation v0.10.1
+. check:rust:    Compiling darling_macro v0.24.1
+. check:rust:    Compiling num-traits v0.2.19
+. check:rust:    Compiling dom_query v0.30.0
+. check:rust:    Compiling hybrid-array v0.4.16
+. check:rust:    Compiling darling v0.24.1
+. check:rust:     Checking futures-sink v0.3.34
+. check:rust:    Compiling tracing-attributes v0.1.32
+. check:rust:    Compiling tinystr v0.8.5
+. check:rust:    Compiling potential_utf v0.1.6
+. check:rust:    Compiling serde_with_macros v3.25.0
+. check:rust:    Compiling icu_collections v2.4.0
+. check:rust:    Compiling icu_locale_core v2.4.0
+. check:rust:    Compiling jsonptr v0.8.2
+. check:rust:    Compiling swift-rs v1.0.9
+. check:rust:    Compiling cargo_metadata v0.23.1
+. check:rust:    Compiling plist v1.10.5
+. check:rust:     Checking icu_provider v2.4.0
+. check:rust:    Compiling serde_with v3.25.0
+. check:rust:    Compiling json-patch v5.0.0
+. check:rust:     Checking icu_properties v2.4.0
+. check:rust:     Checking icu_normalizer v2.4.0
+. check:rust:    Compiling crypto-common v0.2.2
+. check:rust:    Compiling block-buffer v0.12.3
+. check:rust:     Checking objc2-core-graphics v0.3.2
+. check:rust:     Checking objc2-core-video v0.3.2
+. check:rust:     Checking objc2-core-text v0.3.2
+. check:rust:    Compiling generic-array v0.14.7
+. check:rust:     Checking simd-adler32 v0.3.10
+. check:rust:    Compiling const-oid v0.10.3
+. check:rust:     Checking idna_adapter v1.2.2
+. check:rust:     Checking slab v0.4.12
+. check:rust:    Compiling digest v0.11.3
+. check:rust:     Checking idna v1.1.0
+. check:rust:     Checking adler2 v2.0.1
+. check:rust:    Compiling sha2 v0.11.3
+. check:rust:     Checking miniz_oxide v0.9.1
+. check:rust:     Checking url v2.5.9
+. check:rust:    Compiling pkg-config v0.3.34
+. check:rust:     Checking futures-io v0.3.34
+. check:rust:     Checking raw-window-handle v0.6.2
+. check:rust:     Checking futures-task v0.3.34
+. check:rust:    Compiling vcpkg v0.2.15
+. check:rust:     Checking futures-util v0.3.34
+. check:rust:     Checking dpi v0.1.2
+. check:rust:    Compiling urlpattern v0.6.0
+. check:rust:    Compiling cookie v0.18.4
+. check:rust:     Checking flate2 v1.1.11
+. check:rust:    Compiling rustversion v1.0.23
+. check:rust:     Checking tracing-core v0.1.37
+. check:rust:     Checking tracing v0.1.45
+. check:rust:    Compiling miniz_oxide v0.8.9
+. check:rust:    Compiling fdeflate v0.3.7
+. check:rust:    Compiling foreign-types-macros v0.2.4
+. check:rust:     Checking objc2-security v0.3.2
+. check:rust:    Compiling zeroize_derive v1.5.0
+. check:rust:     Checking objc2-javascript-core v0.3.2
+. check:rust:     Checking option-ext v0.2.0
+. check:rust:     Checking foreign-types-shared v0.3.1
+. check:rust:     Checking foreign-types v0.5.0
+. check:rust:     Checking zeroize v1.9.2
+. check:rust:     Checking dirs-sys v0.5.0
+. check:rust:    Compiling png v0.18.1
+. check:rust:    Compiling wry v0.58.2
+. check:rust:     Checking crypto-common v0.1.7
+. check:rust:     Checking crossbeam-channel v0.5.17
+. check:rust:     Checking core-graphics-types v0.2.0
+. check:rust:     Checking dispatch2 v0.3.1
+. check:rust:    Compiling ring v0.17.14
+. check:rust:    Compiling tauri-runtime v2.13.1
+. check:rust:    Compiling byteorder v1.5.1
+. check:rust:    Compiling ico v0.6.0
+. check:rust:     Checking core-graphics v0.25.0
+. check:rust:     Checking dirs v7.0.0
+. check:rust:     Checking futures-channel v0.3.34
+. check:rust:     Checking objc2-uniform-type-identifiers v0.3.2
+. check:rust:     Checking objc2-cloud-kit v0.3.2
+. check:rust:     Checking objc2-core-image v0.3.2
+. check:rust:     Checking objc2-quartz-core v0.3.2
+. check:rust:     Checking objc2-core-data v0.3.2
+. check:rust:    Compiling muda v0.22.3
+. check:rust:    Compiling rust_decimal v1.43.0
+. check:rust:    Compiling tauri-runtime-wry v2.14.0
+. check:rust:    Compiling getrandom v0.3.4
+. check:rust:    Compiling allocator-api2 v0.2.22
+. check:rust:     Checking objc2-app-kit v0.3.2
+. check:rust:     Checking rustls-pki-types v1.16.0
+. check:rust:    Compiling libsqlite3-sys v0.40.0
+. check:rust:    Compiling hashbrown v0.16.1
+. check:rust:     Checking block-padding v0.3.3
+. check:rust:     Checking keyboard-types v0.8.3
+. check:rust:     Checking http-body v1.1.0
+. check:rust:    Compiling serialize-to-javascript-impl v0.1.2
+. check:rust:     Checking getrandom v0.2.17
+. check:rust:    Compiling arrayvec v0.7.9
+. check:rust:    Compiling httparse v1.10.1
+. check:rust:    Compiling parking v2.2.1
+. check:rust:    Compiling system-configuration-sys v0.6.0
+. check:rust:     Checking untrusted v0.9.0
+. check:rust:    Compiling crc-catalog v2.5.0
+. check:rust:    Compiling crc v3.4.0
+. check:rust:     Checking serialize-to-javascript v0.1.2
+. check:rust:    Compiling event-listener v5.4.2
+. check:rust:    Compiling hashlink v0.11.1
+. check:rust:    Compiling crossbeam-queue v0.3.14
+. check:rust:     Checking inout v0.1.4
+. check:rust:    Compiling futures-intrusive v0.5.0
+. check:rust:     Checking tokio-util v0.7.20
+. check:rust:    Compiling either v1.19.0
+. check:rust:    Compiling serde_repr v0.1.21
+. check:rust:     Checking sync_wrapper v1.0.3
+. check:rust:    Compiling spin v0.9.9
+. check:rust:     Checking rand_core v0.10.1
+. check:rust:     Checking try-lock v0.2.5
+. check:rust:     Checking atomic-waker v1.1.2
+. check:rust:     Checking base64 v0.22.1
+. check:rust:    Compiling rustls v0.23.49
+. check:rust:     Checking mime v0.3.18
+. check:rust:     Checking embed_plist v1.2.2
+. check:rust:     Checking tower-service v0.3.3
+. check:rust:     Checking h2 v0.4.21
+. check:rust:     Checking want v0.3.2
+. check:rust:    Compiling flume v0.12.0
+. check:rust:    Compiling futures-executor v0.3.34
+. check:rust:     Checking cipher v0.4.4
+. check:rust:    Compiling atoi v2.0.0
+. check:rust:     Checking block-buffer v0.10.4
+. check:rust:    Compiling rustc_version v0.4.1
+. check:rust:    Compiling tokio-stream v0.1.19
+. check:rust:     Checking subtle v2.6.1
+. check:rust:     Checking rustls-webpki v0.103.17
+. check:rust:     Checking once_cell v1.21.4
+. check:rust:    Compiling sqlx-core v0.9.1
+. check:rust:    Compiling embed-resource v3.0.12
+. check:rust:     Checking digest v0.10.7
+. check:rust:    Compiling tauri-plugin v2.8.1
+. check:rust:    Compiling tauri-codegen v2.8.1
+. check:rust:     Checking system-configuration v0.8.0
+. check:rust:    Compiling encoding_rs v0.8.44
+. check:rust:     Checking cpufeatures v0.2.17
+. check:rust:     Checking tinyvec v1.13.3
+. check:rust:     Checking ipnet v2.12.3
+. check:rust:    Compiling cfg_aliases v0.2.2
+. check:rust:    Compiling hex v0.4.3
+. check:rust:    Compiling dotenvy v0.15.7
+. check:rust:     Checking tower-layer v0.3.3
+. check:rust:    Compiling nix v0.32.0
+. check:rust:     Checking unicode-normalization v0.1.26
+. check:rust:     Checking tower v0.5.3
+. check:rust:    Compiling tauri-winres v0.3.7
+. check:rust:     Checking hyper v1.13.1
+. check:rust:     Checking chacha20 v0.10.2
+. check:rust:     Checking webpki-roots v1.0.12
+. check:rust:    Compiling constant_time_eq v0.6.2
+. check:rust:    Compiling cargo_toml v1.0.1
+. check:rust:     Checking security-framework-sys v2.17.0
+. check:rust:     Checking ryu v1.0.23
+. check:rust:    Compiling rfd v0.18.0
+. check:rust:     Checking simdutf8 v0.1.5
+. check:rust:     Checking tokio-rustls v0.26.6
+. check:rust:    Compiling multiversion_no_op v1.0.0
+. check:rust:     Checking unicode-bidi v0.3.18
+. check:rust:    Compiling static_vcruntime v3.0.0
+. check:rust:    Compiling sqlx-sqlite v0.9.1
+. check:rust:     Checking unicode-properties v0.1.5
+. check:rust:     Checking pom v1.1.0
+. check:rust:     Checking serde_urlencoded v0.7.1
+. check:rust:     Checking stringprep v0.1.5
+. check:rust:     Checking hyper-util v0.1.22
+. check:rust:     Checking security-framework v3.7.0
+. check:rust:     Checking rand v0.10.5
+. check:rust:     Checking tower-http v0.6.11
+. check:rust:    Compiling tauri-build v2.8.1
+. check:rust:     Checking sha2 v0.10.9
+. check:rust:     Checking aes v0.8.4
+. check:rust:     Checking md-5 v0.10.6
+. check:rust:     Checking cbc v0.1.2
+. check:rust:     Checking ecb v0.1.2
+. check:rust:     Checking http-body-util v0.1.5
+. check:rust:     Checking keyring-core v1.1.0
+. check:rust:     Checking nom v8.0.0
+. check:rust:     Checking weezl v0.1.12
+. check:rust:     Checking ttf-parser v0.25.1
+. check:rust:     Checking rangemap v1.10.0
+. check:rust:     Checking apple-native-keyring-store v1.0.3
+. check:rust:     Checking hyper-rustls v0.27.11
+. check:rust:     Checking adobe-cmap-parser v0.4.1
+. check:rust:     Checking type1-encoding-parser v0.1.1
+. check:rust:     Checking euclid v0.20.14
+. check:rust:     Checking reqwest v0.12.28
+. check:rust:     Checking open v5.4.5
+. check:rust:    Compiling sqlx-macros-core v0.9.1
+. check:rust:     Checking postscript v0.14.1
+. check:rust:     Checking data-url v0.3.2
+. check:rust:     Checking typed-path v0.13.0
+. check:rust:     Checking cff-parser v0.2.0
+. check:rust:     Checking keyring v4.2.0
+. check:rust:     Checking zip v9.10.0
+. check:rust:    Compiling tauri v2.13.1
+. check:rust:    Compiling tauri-plugin-fs v2.8.0
+. check:rust:    Compiling tauri-macros v2.8.1
+. check:rust:    Compiling tauri-plugin-dialog v2.9.0
+. check:rust:    Compiling tauri-plugin-http v2.10.0
+. check:rust:    Compiling tauri-plugin-opener v2.7.3
+. check:rust:    Compiling tauri-plugin-sql v2.7.0
+. check:rust:     Checking lopdf v0.42.0
+. check:rust:    Compiling mindmap v1.0.0 (~/mindmap/src-tauri)
+. check:rust:    Compiling sqlx-macros v0.9.1
+. check:rust:     Checking sqlx v0.9.1
+. check:rust:     Checking pdf-extract v0.12.1
+. check:rust:     Checking objc2-web-kit v0.3.2
+. check:rust:     Checking tao v0.38.0
+. check:rust:     Checking window-vibrancy v0.8.1
+. check:rust:     Finished `dev` profile [unoptimized + debuginfo] target(s) in 55.40s
+. check:rust:    Compiling cfg-if v1.0.5
+. check:rust:    Compiling memchr v2.8.4
+. check:rust:    Compiling itoa v1.0.19
+. check:rust:    Compiling litemap v0.8.3
+. check:rust:    Compiling writeable v0.6.4
+. check:rust:    Compiling utf_types v1.0.0
+. check:rust:    Compiling serde_core v1.0.230
+. check:rust:    Compiling libc v0.2.192
+. check:rust:    Compiling bytes v1.12.2
+. check:rust:    Compiling zerofrom v0.1.8
+. check:rust:    Compiling log v0.4.35
+. check:rust:    Compiling equivalent v1.0.3
+. check:rust:    Compiling icu_normalizer_data v2.4.0
+. check:rust:    Compiling icu_properties_data v2.4.0
+. check:rust:    Compiling percent-encoding v2.3.2
+. check:rust:    Compiling utf8_iter v1.1.0
+. check:rust:    Compiling scopeguard v1.2.0
+. check:rust:    Compiling zmij v1.0.23
+. check:rust:    Compiling hashbrown v0.17.2
+. check:rust:    Compiling siphasher v1.0.5
+. check:rust:    Compiling yoke v0.8.4
+. check:rust:    Compiling lock_api v0.4.14
+. check:rust:    Compiling form_urlencoded v1.2.3
+. check:rust:    Compiling phf_shared v0.14.0
+. check:rust:    Compiling serde v1.0.230
+. check:rust:    Compiling thiserror v2.0.21
+. check:rust:    Compiling zerovec v0.11.9
+. check:rust:    Compiling time-core v0.1.9
+. check:rust:    Compiling num-conv v0.2.2
+. check:rust:    Compiling powerfmt v0.2.1
+. check:rust:    Compiling deranged v0.5.9
+. check:rust:    Compiling phf_generator v0.14.0
+. check:rust:    Compiling zerotrie v0.2.5
+. check:rust:    Compiling serde_json v1.0.157
+. check:rust:    Compiling http v1.6.0
+. check:rust:    Compiling parking_lot_core v0.9.12
+. check:rust:    Compiling time-macros v0.2.32
+. check:rust:    Compiling fnv v1.0.7
+. check:rust:    Compiling phf_macros v0.14.0
+. check:rust:    Compiling typenum v1.20.1
+. check:rust:    Compiling parking_lot v0.12.5
+. check:rust:    Compiling getrandom v0.4.4
+. check:rust:    Compiling winnow v1.0.5
+. check:rust:    Compiling tinystr v0.8.5
+. check:rust:    Compiling potential_utf v0.1.6
+. check:rust:    Compiling icu_collections v2.4.0
+. check:rust:    Compiling icu_locale_core v2.4.0
+. check:rust:    Compiling uuid v1.29.3
+. check:rust:    Compiling base64 v0.23.1
+. check:rust:    Compiling toml_writer v1.2.0+spec-1.1.0
+. check:rust:    Compiling toml_parser v1.1.7+spec-1.1.0
+. check:rust:    Compiling pin-project-lite v0.2.19
+. check:rust:    Compiling typeid v1.0.3
+. check:rust:    Compiling aho-corasick v1.1.5
+. check:rust:    Compiling web-time v1.1.0
+. check:rust:    Compiling regex-syntax v0.8.12
+. check:rust:    Compiling phf v0.14.0
+. check:rust:    Compiling indexmap v2.15.0
+. check:rust:    Compiling phf_codegen v0.14.0
+. check:rust:    Compiling string_cache_codegen v0.11.2
+. check:rust:    Compiling futures-core v0.3.34
+. check:rust:    Compiling alloc-no-stdlib v3.0.0
+. check:rust:    Compiling time v0.3.55
+. check:rust:    Compiling bitflags v2.13.2
+. check:rust:    Compiling alloc-stdlib v0.3.0
+. check:rust:    Compiling quick-xml v0.42.0
+. check:rust:    Compiling icu_provider v2.4.0
+. check:rust:    Compiling stable_deref_trait v1.2.1
+. check:rust:    Compiling brotli-decompressor v6.4.2
+. check:rust:    Compiling web_atoms v0.3.0
+. check:rust:    Compiling string_cache v0.11.0
+. check:rust:    Compiling serde_spanned v1.1.3
+. check:rust:    Compiling toml_datetime v1.1.3+spec-1.1.0
+. check:rust:    Compiling same-file v1.0.6
+. check:rust:    Compiling icu_properties v2.4.0
+. check:rust:    Compiling icu_normalizer v2.4.0
+. check:rust:    Compiling dunce v1.0.5
+. check:rust:    Compiling toml v1.2.3+spec-1.1.0
+. check:rust:    Compiling walkdir v2.5.1
+. check:rust:    Compiling anyhow v1.0.105
+. check:rust:    Compiling glob v0.3.4
+. check:rust:    Compiling brotli v9.1.6
+. check:rust:    Compiling regex-automata v0.4.19
+. check:rust:    Compiling ctor v1.0.15
+. check:rust:    Compiling cssparser v0.38.0
+. check:rust:    Compiling swift-rs v1.0.9
+. check:rust:    Compiling smallvec v1.16.7
+. check:rust:    Compiling idna_adapter v1.2.2
+. check:rust:    Compiling selectors v0.41.0
+. check:rust:    Compiling indexmap v1.9.3
+. check:rust:    Compiling idna v1.1.0
+. check:rust:    Compiling cfb v0.14.0
+. check:rust:    Compiling erased-serde v0.4.12
+. check:rust:    Compiling jsonptr v0.8.2
+. check:rust:    Compiling url v2.5.9
+. check:rust:    Compiling objc2-encode v4.1.0
+. check:rust:    Compiling serde-untagged v0.1.9
+. check:rust:    Compiling json-patch v5.0.0
+. check:rust:    Compiling infer v0.22.0
+. check:rust:    Compiling cargo_metadata v0.23.1
+. check:rust:    Compiling plist v1.10.5
+. check:rust:    Compiling serde_with v3.25.0
+. check:rust:    Compiling schemars v0.8.22
+. check:rust:    Compiling markup5ever v0.40.0
+. check:rust:    Compiling regex v1.13.2
+. check:rust:    Compiling html5ever v0.40.1
+. check:rust:    Compiling objc2-exception-helper v0.1.1
+. check:rust:    Compiling objc2 v0.6.5
+. check:rust:    Compiling hybrid-array v0.4.16
+. check:rust:    Compiling urlpattern v0.6.0
+. check:rust:    Compiling socket2 v0.6.7
+. check:rust:    Compiling mio v1.2.6
+. check:rust:    Compiling dom_query v0.30.0
+. check:rust:    Compiling core-foundation-sys v0.8.7
+. check:rust:    Compiling block-buffer v0.12.3
+. check:rust:    Compiling crypto-common v0.2.2
+. check:rust:    Compiling simd-adler32 v0.3.10
+. check:rust:    Compiling crossbeam-utils v0.8.23
+. check:rust:    Compiling futures-task v0.3.34
+. check:rust:    Compiling block2 v0.6.2
+. check:rust:    Compiling tokio v1.54.2
+. check:rust:    Compiling objc2-core-foundation v0.3.2
+. check:rust:    Compiling adler2 v2.0.1
+. check:rust:    Compiling futures-io v0.3.34
+. check:rust:    Compiling core-foundation v0.10.1
+. check:rust:    Compiling futures-sink v0.3.34
+. check:rust:    Compiling crc32fast v1.5.6
+. check:rust:    Compiling miniz_oxide v0.9.1
+. check:rust:    Compiling tauri-utils v2.11.1
+. check:rust:    Compiling option-ext v0.2.0
+. check:rust:    Compiling tracing-core v0.1.37
+. check:rust:    Compiling digest v0.11.3
+. check:rust:    Compiling tracing v0.1.45
+. check:rust:    Compiling cpufeatures v0.3.2
+. check:rust:    Compiling slab v0.4.12
+. check:rust:    Compiling objc2-foundation v0.3.2
+. check:rust:    Compiling sha2 v0.11.3
+. check:rust:    Compiling generic-array v0.14.7
+. check:rust:    Compiling num-traits v0.2.19
+. check:rust:    Compiling miniz_oxide v0.8.9
+. check:rust:    Compiling flate2 v1.1.11
+. check:rust:    Compiling fdeflate v0.3.7
+. check:rust:    Compiling raw-window-handle v0.6.2
+. check:rust:    Compiling allocator-api2 v0.2.22
+. check:rust:    Compiling futures-util v0.3.34
+. check:rust:    Compiling dpi v0.1.2
+. check:rust:    Compiling arrayvec v0.7.9
+. check:rust:    Compiling foreign-types-shared v0.3.1
+. check:rust:    Compiling foreign-types v0.5.0
+. check:rust:    Compiling zeroize v1.9.2
+. check:rust:    Compiling cookie v0.18.4
+. check:rust:    Compiling png v0.18.1
+. check:rust:    Compiling crypto-common v0.1.7
+. check:rust:    Compiling core-graphics-types v0.2.0
+. check:rust:    Compiling dirs-sys v0.5.0
+. check:rust:    Compiling crossbeam-channel v0.5.17
+. check:rust:    Compiling wry v0.58.2
+. check:rust:    Compiling dispatch2 v0.3.1
+. check:rust:    Compiling parking v2.2.1
+. check:rust:    Compiling crc-catalog v2.5.0
+. check:rust:    Compiling semver v1.0.28
+. check:rust:    Compiling crc v3.4.0
+. check:rust:    Compiling ico v0.6.0
+. check:rust:    Compiling event-listener v5.4.2
+. check:rust:    Compiling dirs v7.0.0
+. check:rust:    Compiling core-graphics v0.25.0
+. check:rust:    Compiling futures-channel v0.3.34
+. check:rust:    Compiling crossbeam-queue v0.3.14
+. check:rust:    Compiling spin v0.9.9
+. check:rust:    Compiling tauri-runtime-wry v2.14.0
+. check:rust:    Compiling rustls-pki-types v1.16.0
+. check:rust:    Compiling hashbrown v0.16.1
+. check:rust:    Compiling block-padding v0.3.3
+. check:rust:    Compiling keyboard-types v0.8.3
+. check:rust:    Compiling http-body v1.1.0
+. check:rust:    Compiling getrandom v0.2.17
+. check:rust:    Compiling untrusted v0.9.0
+. check:rust:    Compiling ring v0.17.14
+. check:rust:    Compiling serialize-to-javascript v0.1.2
+. check:rust:    Compiling inout v0.1.4
+. check:rust:    Compiling hashlink v0.11.1
+. check:rust:    Compiling getrandom v0.3.4
+. check:rust:    Compiling rust_decimal v1.43.0
+. check:rust:    Compiling tokio-util v0.7.20
+. check:rust:    Compiling atoi v2.0.0
+. check:rust:    Compiling sync_wrapper v1.0.3
+. check:rust:    Compiling futures-intrusive v0.5.0
+. check:rust:    Compiling either v1.19.0
+. check:rust:    Compiling base64 v0.22.1
+. check:rust:    Compiling rand_core v0.10.1
+. check:rust:    Compiling tower-service v0.3.3
+. check:rust:    Compiling objc2-uniform-type-identifiers v0.3.2
+. check:rust:    Compiling objc2-quartz-core v0.3.2
+. check:rust:    Compiling foldhash v0.2.0
+. check:rust:    Compiling mime v0.3.18
+. check:rust:    Compiling embed_plist v1.2.2
+. check:rust:    Compiling try-lock v0.2.5
+. check:rust:    Compiling atomic-waker v1.1.2
+. check:rust:    Compiling want v0.3.2
+. check:rust:    Compiling rustls-webpki v0.103.17
+. check:rust:    Compiling h2 v0.4.21
+. check:rust:    Compiling cipher v0.4.4
+. check:rust:    Compiling objc2-app-kit v0.3.2
+. check:rust:    Compiling system-configuration-sys v0.6.0
+. check:rust:    Compiling httparse v1.10.1
+. check:rust:    Compiling flume v0.12.0
+. check:rust:    Compiling futures-executor v0.3.34
+. check:rust:    Compiling block-buffer v0.10.4
+. check:rust:    Compiling once_cell v1.21.4
+. check:rust:    Compiling subtle v2.6.1
+. check:rust:    Compiling embed-resource v3.0.12
+. check:rust:    Compiling digest v0.10.7
+. check:rust:    Compiling rustls v0.23.49
+. check:rust:    Compiling system-configuration v0.8.0
+. check:rust:    Compiling tauri-plugin v2.8.1
+. check:rust:    Compiling tauri-codegen v2.8.1
+. check:rust:    Compiling tokio-stream v0.1.19
+. check:rust:    Compiling cpufeatures v0.2.17
+. check:rust:    Compiling tower-layer v0.3.3
+. check:rust:    Compiling tinyvec v1.13.3
+. check:rust:    Compiling ipnet v2.12.3
+. check:rust:    Compiling sqlx-core v0.9.1
+. check:rust:    Compiling tower v0.5.3
+. check:rust:    Compiling unicode-normalization v0.1.26
+. check:rust:    Compiling tauri-winres v0.3.7
+. check:rust:    Compiling libsqlite3-sys v0.40.0
+. check:rust:    Compiling chacha20 v0.10.2
+. check:rust:    Compiling webpki-roots v1.0.12
+. check:rust:    Compiling security-framework-sys v2.17.0
+. check:rust:    Compiling cargo_toml v1.0.1
+. check:rust:    Compiling unicode-bidi v0.3.18
+. check:rust:    Compiling unicode-properties v0.1.5
+. check:rust:    Compiling pom v1.1.0
+. check:rust:    Compiling ryu v1.0.23
+. check:rust:    Compiling simdutf8 v0.1.5
+. check:rust:    Compiling encoding_rs v0.8.44
+. check:rust:    Compiling hyper v1.13.1
+. check:rust:    Compiling serde_urlencoded v0.7.1
+. check:rust:    Compiling stringprep v0.1.5
+. check:rust:    Compiling security-framework v3.7.0
+. check:rust:    Compiling rand v0.10.5
+. check:rust:    Compiling hyper-util v0.1.22
+. check:rust:    Compiling tokio-rustls v0.26.6
+. check:rust:    Compiling sqlx-sqlite v0.9.1
+. check:rust:    Compiling tauri-build v2.8.1
+. check:rust:    Compiling tower-http v0.6.11
+. check:rust:    Compiling sha2 v0.10.9
+. check:rust:    Compiling aes v0.8.4
+. check:rust:    Compiling objc2-web-kit v0.3.2
+. check:rust:    Compiling tao v0.38.0
+. check:rust:    Compiling window-vibrancy v0.8.1
+. check:rust:    Compiling muda v0.22.3
+. check:rust:    Compiling hyper-rustls v0.27.11
+. check:rust:    Compiling md-5 v0.10.6
+. check:rust:    Compiling cbc v0.1.2
+. check:rust:    Compiling sqlx-macros-core v0.9.1
+. check:rust:    Compiling ecb v0.1.2
+. check:rust:    Compiling tauri-runtime v2.13.1
+. check:rust:    Compiling tauri v2.13.1
+. check:rust:    Compiling tauri-plugin-fs v2.8.0
+. check:rust:    Compiling tauri-macros v2.8.1
+. check:rust:    Compiling tauri-plugin-http v2.10.0
+. check:rust:    Compiling tauri-plugin-opener v2.7.3
+. check:rust:    Compiling tauri-plugin-sql v2.7.0
+. check:rust:    Compiling tauri-plugin-dialog v2.9.0
+. check:rust:    Compiling http-body-util v0.1.5
+. check:rust:    Compiling nom v8.0.0
+. check:rust:    Compiling keyring-core v1.1.0
+. check:rust:    Compiling weezl v0.1.12
+. check:rust:    Compiling rangemap v1.10.0
+. check:rust:    Compiling ttf-parser v0.25.1
+. check:rust:    Compiling sqlx-macros v0.9.1
+. check:rust:    Compiling apple-native-keyring-store v1.0.3
+. check:rust:    Compiling reqwest v0.12.28
+. check:rust:    Compiling mindmap v1.0.0 (~/mindmap/src-tauri)
+. check:rust:    Compiling rfd v0.18.0
+. check:rust:    Compiling nix v0.32.0
+. check:rust:    Compiling constant_time_eq v0.6.2
+. check:rust:    Compiling type1-encoding-parser v0.1.1
+. check:rust:    Compiling adobe-cmap-parser v0.4.1
+. check:rust:    Compiling euclid v0.20.14
+. check:rust:    Compiling open v5.4.5
+. check:rust:    Compiling typed-path v0.13.0
+. check:rust:    Compiling sqlx v0.9.1
+. check:rust:    Compiling postscript v0.14.1
+. check:rust:    Compiling cff-parser v0.2.0
+. check:rust:    Compiling data-url v0.3.2
+. check:rust:    Compiling lopdf v0.42.0
+. check:rust:    Compiling keyring v4.2.0
+. check:rust:    Compiling zip v9.10.0
+. check:rust:    Compiling pdf-extract v0.12.1
+. check:rust:     Finished `test` profile [unoptimized + debuginfo] target(s) in 52.33s
+. check:rust:      Running unittests src/lib.rs (target/debug/build/mindmap/1e778e3fe3d08474/out/mindmap_lib-1e778e3fe3d08474)
+. check:rust: 
+. check:rust: running 78 tests
+. check:rust: test database::tests::numbers_from_the_ui_keep_every_digit ... ok
+. check:rust: test documents::tests::a_decomposed_file_name_is_composed ... ok
+. check:rust: test documents::tests::a_failure_has_a_code_and_a_limit ... ok
+. check:rust: test documents::tests::a_file_on_disk_is_known_by_its_name_only ... ok
+. check:rust: test database::tests::registers_every_migration_file_in_order ... ok
+. check:rust: test documents::tests::a_file_without_text_is_refused ... ok
+. check:rust: test documents::tests::a_file_that_grows_cannot_pass_the_limit ... ok
+. check:rust: test documents::tests::a_reader_panic_is_contained_and_does_not_quote_the_document ... ok
+. check:rust: test documents::tests::an_oversized_file_is_not_even_opened ... ok
+. check:rust: test documents::tests::a_reader_past_the_deadline_is_left_behind ... ok
+. check:rust: test documents::tests::files_of_another_kind_are_refused ... ok
+. check:rust: test documents::tests::markdown_and_text_match_the_shared_documents ... ok
+. check:rust: test documents::tests::pdf::a_damaged_pdf_is_refused ... ok
+. check:rust: test database::tests::there_is_one_study_set_in_progress_at_most ... ok
+. check:rust: test documents::tests::pdf::a_page_tree_that_contains_itself_is_refused ... ok
+. check:rust: test database::tests::applying_a_study_set_again_replaces_all_of_it ... ok
+. check:rust: test documents::tests::pdf::a_password_to_open_is_reported_and_a_password_to_edit_is_not_needed ... ok
+. check:rust: test database::tests::a_file_or_a_map_without_a_topic_is_refused ... ok
+. check:rust: test documents::tests::pdf::a_pdf_page_that_lost_its_content_is_refused_instead_of_emptied ... ok
+. check:rust: test documents::tests::pdf::a_pdf_that_lost_a_page_is_refused_instead_of_shortened ... ok
+. check:rust: test documents::tests::pdf::a_scanned_pdf_is_recognized ... ok
+. check:rust: test database::tests::deleting_a_topic_deletes_its_files_and_its_map ... ok
+. check:rust: test documents::tests::pdf::colors_do_not_get_in_the_way_of_text ... ok
+. check:rust: test documents::tests::pdf::every_text_operator_is_read ... ok
+. check:rust: test database::tests::an_answer_without_an_open_test_is_refused ... ok
+. check:rust: test database::tests::deleting_an_open_test_deletes_its_answers ... ok
+. check:rust: test documents::tests::pdf::only_text_leaves_a_pdf ... ok
+. check:rust: test documents::tests::an_oversized_file_is_refused ... ok
+. check:rust: test documents::tests::pdf::unusual_unicode_tables_are_read ... ok
+. check:rust: test documents::tests::pdf::pdf_matches_the_shared_document ... ok
+. check:rust: test documents::tests::pdf::text_inside_forms_is_read ... ok
+. check:rust: test documents::tests::pdf::pdf_printed_by_chrome_is_read ... ok
+. check:rust: test documents::tests::pptx::a_password_protected_presentation_is_reported ... ok
+. check:rust: test database::tests::migrating_again_changes_nothing ... ok
+. check:rust: test documents::tests::pptx::a_presentation_of_pictures_has_no_text ... ok
+. check:rust: test documents::tests::pptx::a_table_row_is_one_line ... ok
+. check:rust: test documents::tests::pptx::another_office_file_with_the_wrong_extension_is_refused ... ok
+. check:rust: test database::tests::an_open_test_is_saved_whole_or_not_at_all_and_only_once ... ok
+. check:rust: test documents::tests::pptx::only_text_leaves_a_pptx ... ok
+. check:rust: test documents::tests::pptx::formulas_keep_their_meaning_and_are_not_repeated ... ok
+. check:rust: test documents::tests::pptx::pptx_matches_the_shared_document ... ok
+. check:rust: test documents::tests::pptx::slide_numbers_dates_and_footers_are_skipped ... ok
+. check:rust: test documents::tests::pptx::slide_text_keeps_its_lines_and_characters ... ok
+. check:rust: test documents::tests::pptx::slides_follow_the_presentation_and_not_the_file_names ... ok
+. check:rust: test documents::tests::pptx::a_damaged_presentation_is_refused ... ok
+. check:rust: test documents::tests::pptx::smartart_text_stands_where_the_diagram_is ... ok
+. check:rust: test documents::tests::text_in_every_usual_encoding_reads_the_same ... ok
+. check:rust: test documents::tests::text_is_cleaned ... ok
+. check:rust: test files::tests::cancelling_writes_nothing ... ok
+. check:rust: test files::tests::chosen_file_holds_the_content ... ok
+. check:rust: test documents::tests::readers_stop_by_themselves_after_the_deadline ... ok
+. check:rust: test files::tests::dropped_file_is_refused_with_the_reasons_of_a_picked_one ... ok
+. check:rust: test files::tests::drop_without_a_waiting_call_is_forgotten ... ok
+. check:rust: test files::tests::newer_call_takes_the_place_of_an_older_one ... ok
+. check:rust: test files::tests::page_learns_nothing_about_a_drop_from_tauri_itself ... ok
+. check:rust: test files::tests::write_errors_are_returned ... ok
+. check:rust: test documents::tests::pdf::a_pdf_that_inflates_past_the_limit_is_refused ... ok
+. check:rust: test files::tests::waiting_call_gets_the_first_dropped_file_without_its_path ... ok
+. check:rust: test keychain::tests::key_can_be_saved_replaced_and_deleted ... ok
+. check:rust: test keychain::tests::keychain_stays_closed_until_a_key_is_needed ... ok
+. check:rust: test keychain::tests::longest_key_fits ... ok
+. check:rust: test keychain::tests::malformed_keys_are_refused ... ok
+. check:rust: test keychain::tests::keyring_errors_cross_the_bridge_as_a_code_only ... ok
+. check:rust: test keychain::tests::only_the_main_window_reaches_the_keychain ... ok
+. check:rust: test keychain::tests::missing_or_crashing_keychain_is_reported_as_a_code ... ok
+. check:rust: test tests::other_pages_and_files_do_not_open_outside_the_app ... ok
+. check:rust: test documents::tests::pdf::forms_that_never_end_are_refused ... ok
+. check:rust: test keychain::tests::every_account_has_its_own_key ... ok
+. check:rust: test keychain::tests::unknown_accounts_are_refused ... ok
+. check:rust: test tests::requests_through_rust_reach_only_github ... ok
+. check:rust: test database::tests::each_upgrade_adds_its_empty_tables_and_keeps_every_row ... ok
+. check:rust: test database::tests::a_failed_upgrade_leaves_the_version_before_it_untouched_and_can_be_retried ... ok
+. check:rust: test documents::tests::pptx::a_presentation_may_have_300_slides_and_no_more ... ok
+. check:rust: test documents::tests::pptx::a_damaged_pptx_never_ends_the_app ... ok
+. check:rust: test documents::tests::pptx::a_part_that_inflates_past_the_limit_is_refused ... ok
+. check:rust: test documents::tests::pdf::a_damaged_pdf_never_ends_the_app ... ok
+. check:rust: test documents::tests::pdf::a_pdf_may_have_300_pages_and_no_more ... ok
+. check:rust: test documents::tests::pptx::parts_that_inflate_past_the_limit_together_are_refused ... ok
+. check:rust: 
+. check:rust: test result: ok. 78 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.08s
+. check:rust: 
+. check:rust:      Running unittests src/main.rs (target/debug/build/mindmap/69b09521b3063563/out/mindmap-69b09521b3063563)
+. check:rust: 
+. check:rust: running 0 tests
+. check:rust: 
+. check:rust: test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+. check:rust: 
+. check:rust:    Doc-tests mindmap_lib
+. check:rust: 
+. check:rust: running 0 tests
+. check:rust: 
+. check:rust: test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+. check:rust: 
+. check:rust: Done
+exit 0
