@@ -192,7 +192,7 @@ h1 {
   font-size: var(--osa-text-2xl);
 }
 
-/* The space at the end keeps the last line clear of the Professor in the corner. */
+/* The space at the end keeps the last line clear of the Master in the corner. */
 .page {
   display: flex;
   flex-direction: column;
@@ -216,7 +216,7 @@ main[data-screen="intake"] .page {
   max-width: 84rem;
 }
 
-/* Two columns, as wide as they can be beside the Professor in a window of 1280 pixels. */
+/* Two columns, as wide as they can be beside the Master in a window of 1280 pixels. */
 main[data-screen="assessments"] .page {
   max-width: calc(56rem + 2 * var(--osa-space-8));
 }
@@ -2013,7 +2013,7 @@ tr > :last-child {
   font-weight: var(--osa-weight-semibold);
 }
 
-/* The margin keeps the last button clear of the Professor when the form is scrolled into view. */
+/* The margin keeps the last button clear of the Master when the form is scrolled into view. */
 .entry-form {
   display: grid;
   gap: var(--osa-space-3);
@@ -2246,29 +2246,52 @@ tr > :last-child {
   color: var(--osa-text-secondary);
 }
 
+/* Above the chat, whose shadow would darken the pixels of the sprite. */
 .corner {
   position: fixed;
   right: 22px;
   bottom: 0;
-  z-index: 2;
+  z-index: 3;
 }
 
-/* The sprite brings its own bronze frame, so the button around it has none. */
-.professor {
-  width: 80px;
-  height: 80px;
+/* The sprite brings its own bronze frame, so the ground around it has none. */
+.professor,
+.professor-header img {
   padding: var(--osa-space-2);
   background-color: var(--osa-bg-subtle);
-  border: 0;
   border-radius: var(--osa-radius-sm);
 }
 
-/* Exactly the size of the sprite: any other scale would blur the pixel art. */
+.professor {
+  width: 80px;
+  height: 80px;
+  border: 0;
+}
+
+/*
+ * One sprite of the sheet, cut out by the content box and drawn at its own size: any other scale would
+ * blur the pixel art.
+ */
 img[data-professor] {
   display: block;
+  box-sizing: content-box;
   width: 64px;
   height: 64px;
+  object-fit: none;
+  object-position: 0 0;
   image-rendering: pixelated;
+}
+
+img[data-professor="explaining"] {
+  object-position: -64px 0;
+}
+
+img[data-professor="encouraging"] {
+  object-position: -128px 0;
+}
+
+img[data-professor="quiz_challenging"] {
+  object-position: -192px 0;
 }
 
 /* Only a fallback, so pixelated wins wherever it is known. */
@@ -2283,7 +2306,7 @@ img[data-professor] {
   position: fixed;
   right: 22px;
   bottom: 88px;
-  z-index: 3;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   min-width: 320px;
@@ -2951,7 +2974,7 @@ main[data-screen="intake"] {
     position: sticky;
     top: var(--osa-space-4);
     align-self: start;
-    /* Ends above the Professor in the corner. */
+    /* Ends above the Master in the corner. */
     max-height: calc(100cqb - var(--osa-space-4) - 88px);
     overflow-y: auto;
     padding-bottom: 90px;
@@ -3621,7 +3644,7 @@ main[data-screen="topics"] .course-content {
   opacity: 1;
 }
 
-/* A control that takes the focus scrolls clear of the Professor. */
+/* A control that takes the focus scrolls clear of the Master. */
 .topic-detail [data-action],
 .open-test :is(button, select, textarea) {
   scroll-margin-block-end: 6rem;
@@ -3629,7 +3652,7 @@ main[data-screen="topics"] .course-content {
 
 /* Open-ended test */
 
-/* As wide as it can be beside the Professor in a window of 1280 pixels. */
+/* As wide as it can be beside the Master in a window of 1280 pixels. */
 main[data-screen="open-test"] .course-content {
   align-items: stretch;
   max-width: 56rem;

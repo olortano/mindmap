@@ -41,7 +41,7 @@ export function focusAfter(before: TestMoment, after: TestMoment): FocusMove | n
   if (after.panel !== null) {
     if (JSON.stringify(after.panel) === JSON.stringify(before.panel)) return null;
     if (after.panel.type === 'quit') return { selectors: ['[data-topic-panel]'], isAsked: true };
-    // A test that was just saved opens by itself, and the student may be writing to the Professor.
+    // A test that was just saved opens by itself, and the student may be writing to the Master.
     return { selectors: [heading('review')], isAsked: before.view === 'setup' };
   }
   if (before.panel?.type === 'test') {

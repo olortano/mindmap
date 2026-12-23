@@ -842,7 +842,7 @@ describe('chat', () => {
   });
 });
 
-describe('the page of the Professor', () => {
+describe('the page of the Master', () => {
   const expand: AppAction = { type: 'open-professor' };
   const back: AppAction = { type: 'back' };
   const file = { fileName: 'a.json', snapshot: {} as Snapshot, preview: {} as ImportPreview };
@@ -1275,7 +1275,7 @@ describe('the open-ended test', () => {
     }
   });
 
-  it('is still open behind the page of the Professor, but does not ask about leaving again', () => {
+  it('is still open behind the page of the Master, but does not ask about leaving again', () => {
     for (const [shown, after] of [
       [reading, reading],
       [quit, null],
