@@ -35,7 +35,7 @@ function show(shown: Shown = {}): string {
       subject: of,
       topics,
       tests,
-      setup: { scopeId: null, count: 3 },
+      setup: { scopeId: null },
       panel,
       controls: {
         state,
@@ -100,6 +100,22 @@ describe('the start', () => {
     expect(button(offline, 'start-device-test')).not.toContain('aria-disabled');
   });
 
+  it.each([
+    ['pl', 'cały materiał', 'najwyżej 100', 'kilku częściach'],
+    ['en', 'all the material', 'at most 100', 'several parts'],
+  ] as const)(
+    'covers the whole scope and asks for no number in %s',
+    (locale, whole, most, parts) => {
+      const html = show({ locale, provider: OPENAI });
+      expect(html.match(/<select/g)).toHaveLength(1);
+      expect(html).not.toMatch(/test-count|Liczba pytań|Number of questions/i);
+      expect(html).toContain(whole);
+      expect(html).toMatch(/<select[^>]*aria-describedby="open-test-scope-hint"/);
+      expect(html).toMatch(new RegExp(`id="open-test-scope-hint"[^>]*>[^<]*${most}`));
+      expect(html).toMatch(new RegExp(`data-notice="cloud".*${parts}`, 's'));
+    },
+  );
+
   it('offers the topics with files and those of the knowledge base', () => {
     const topics = [sampleTopic(1), sampleTopic(2, { files: [], map: null })].map(listed);
     const html = show({ topics });
@@ -120,6 +136,27 @@ describe('the start', () => {
     const html = show({ state: { status: 'idle', failure: 'timeout' }, provider: OPENAI });
     expect(html).toMatch(/data-test-failure="timeout"><div role="alert"/);
     expect(button(html, 'start-model-test')).not.toBe('');
+  });
+});
+
+describe('the work on the questions', () => {
+  const preparing = (finished: number, total: number) =>
+    show({
+      state: [
+        { type: 'prepare', provider: OPENAI } as const,
+        { type: 'progress', progress: { finished, total } } as const,
+      ].reduce(updateTest, NO_TEST),
+    });
+
+  it('says which part of the material a model reads, also to a screen reader', () => {
+    const html = preparing(1, 5);
+    expect(html).toMatch(/role="status"[^>]*>Pytania układa OpenAI… Część 2 z 5\.</);
+    expect(html).toContain('<strong>Pytania układa OpenAI… Część 2 z 5.</strong>');
+    expect(button(html, 'cancel-test-request')).not.toBe('');
+  });
+
+  it('counts no parts when there is only one', () => {
+    expect(preparing(0, 1)).toContain('<strong>Pytania układa OpenAI…</strong>');
   });
 });
 

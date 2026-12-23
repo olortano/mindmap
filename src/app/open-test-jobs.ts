@@ -3,14 +3,15 @@ import type { TestAction } from './open-test-state';
 export interface TestJob {
   readonly subjectId: string;
   readonly ifFailed: TestAction;
-  readonly work: (signal: AbortSignal) => Promise<TestAction>;
+  /** `tell` reports what happens before the end. */
+  readonly work: (signal: AbortSignal, tell: (action: TestAction) => void) => Promise<TestAction>;
   readonly report: (action: TestAction) => void;
 }
 
 export interface TestJobs {
   /** False while the subject has another job, which goes on. */
   readonly start: (job: TestJob) => boolean;
-  /** Aborts the job. Whatever it still ends with is not reported. */
+  /** Aborts the job. Whatever it still tells or ends with is not reported. */
   readonly stop: (subjectId: string) => void;
 }
 
@@ -22,7 +23,10 @@ export function createTestJobs(): TestJobs {
       if (running.has(subjectId)) return false;
       const controller = new AbortController();
       running.set(subjectId, controller);
-      void work(controller.signal)
+      const tell = (action: TestAction) => {
+        if (!controller.signal.aborted) report(action);
+      };
+      void work(controller.signal, tell)
         .catch((): TestAction => {
           // The error can quote the material or the answer, so the log gets none of it.
           console.error('An open-ended test stopped');

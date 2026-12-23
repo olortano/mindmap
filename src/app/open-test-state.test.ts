@@ -93,9 +93,24 @@ it('says why it did not start, until the student leaves or starts again', () => 
   expect(updateTest(failed, { type: 'prepare', provider: null })).toEqual({
     status: 'preparing',
     provider: null,
+    progress: null,
   });
   const running = begun(write('Droga.'));
   expect(updateTest(running, { type: 'leave' })).toBe(running);
+});
+
+it('counts the requests while it is prepared, and ignores a late report', () => {
+  const report: TestAction = { type: 'progress', progress: { finished: 1, total: 5 } };
+  const preparing = reach({ type: 'prepare', provider: OPENAI }, report);
+  expect(preparing).toEqual({
+    status: 'preparing',
+    provider: OPENAI,
+    progress: { finished: 1, total: 5 },
+  });
+  const cancelled = updateTest(preparing, { type: 'not-prepared', failure: null });
+  expect(updateTest(cancelled, report)).toBe(cancelled);
+  const running = begun();
+  expect(updateTest(running, report)).toBe(running);
 });
 
 describe('an answer', () => {
@@ -150,7 +165,11 @@ it('keeps one test for each subject', () => {
     (states, action) => updateTests(states, { subjectId: 'physics', action }),
     updateTests(new Map(), { subjectId: 'law', action: { type: 'prepare', provider: OPENAI } }),
   );
-  expect(both.get('law')).toEqual({ status: 'preparing', provider: OPENAI });
+  expect(both.get('law')).toEqual({
+    status: 'preparing',
+    provider: OPENAI,
+    progress: null,
+  });
   expect(both.get('physics')?.status).toBe('running');
   expect(updateTests(both, { subjectId: 'art', action: { type: 'leave' } })).toBe(both);
 });

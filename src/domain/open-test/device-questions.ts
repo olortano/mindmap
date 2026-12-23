@@ -1,5 +1,5 @@
 import type { Locale } from '../tutor/words';
-import type { OpenQuestion } from './open-test';
+import { MAX_QUESTIONS, type OpenQuestion } from './open-test';
 import type { Passage } from './passages';
 import { referenceOf } from './reference';
 
@@ -16,12 +16,12 @@ const WORDINGS: Readonly<
   },
 };
 
+/** One for each passage, up to the most that a test holds. */
 export function deviceQuestions(
   passages: readonly Passage[],
-  count: number,
   locale: Locale,
 ): readonly OpenQuestion[] {
-  return passages.slice(0, count).map(({ about, kind, text, terms, question }) => ({
+  return passages.slice(0, MAX_QUESTIONS).map(({ about, kind, text, terms, question }) => ({
     about,
     text: question ?? WORDINGS[locale][kind](about),
     reference: referenceOf(text),

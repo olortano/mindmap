@@ -49,8 +49,13 @@ export function finishedText({ finishedAt }: Pick<OpenTest, 'finishedAt'>, local
   return format.format(finishedAt);
 }
 
+const MAX_PLACES = 5;
+
+/** The first places, and how many more there are. */
 export function aboutText({ answers }: Pick<OpenTest, 'answers'>): string {
-  return [...new Set(answers.map(({ question }) => question.about))].join(' · ');
+  const places = [...new Set(answers.map(({ question }) => question.about))];
+  const rest = places.length - MAX_PLACES;
+  return [...places.slice(0, MAX_PLACES), ...(rest > 0 ? [`+${rest}`] : [])].join(' · ');
 }
 
 export function tallyText(answers: readonly OpenAnswer[], locale: Locale): string {

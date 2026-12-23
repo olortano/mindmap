@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { recordConsole } from '../testing/github-harness';
-import { createTestJobs } from './open-test-jobs';
+import { createTestJobs, type TestJob } from './open-test-jobs';
 import type { TestAction } from './open-test-state';
 
 const FAILED: TestAction = { type: 'not-prepared', failure: 'unexpected' };
@@ -19,7 +19,7 @@ function pending() {
 function harness() {
   const jobs = createTestJobs();
   const reported: TestAction[] = [];
-  const start = (work: (signal: AbortSignal) => Promise<TestAction>, subjectId = 'physics') =>
+  const start = (work: TestJob['work'], subjectId = 'physics') =>
     jobs.start({ subjectId, ifFailed: FAILED, work, report: (action) => reported.push(action) });
   return { jobs, reported, start };
 }
@@ -50,6 +50,23 @@ it('reports nothing from a job that was stopped, also when another took its plac
   expect(start(async () => DONE)).toBe(false);
   second.resolve(DONE);
   await vi.waitFor(() => expect(reported).toEqual([DONE]));
+});
+
+it('passes on what a job tells before its end, until it is stopped', async () => {
+  const { jobs, reported, start } = harness();
+  const progress = (finished: number): TestAction => ({
+    type: 'progress',
+    progress: { finished, total: 3 },
+  });
+  let tell: (action: TestAction) => void = () => undefined;
+  start((_signal, given) => {
+    tell = given;
+    return pending().promise;
+  });
+  tell(progress(0));
+  jobs.stop('physics');
+  tell(progress(1));
+  expect(reported).toEqual([progress(0)]);
 });
 
 it('says that a job broke, and prints nothing of the error', async () => {

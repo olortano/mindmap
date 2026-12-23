@@ -26,7 +26,7 @@ it('counts the verdicts in words, with the mean score of what a model graded', (
   expect(meanScore([self])).toBeNull();
 });
 
-it('names each place that a test asked about once', () => {
+it('names each place that a test asked about once, and only counts them after the fifth', () => {
   const about = (name: string) => {
     const answer = sampleAnswer({});
     return { ...answer, question: { ...answer.question, about: name } };
@@ -34,6 +34,9 @@ it('names each place that a test asked about once', () => {
   expect(aboutText({ answers: [about('Popyt'), about('Podaż'), about('Popyt')] })).toBe(
     'Popyt · Podaż',
   );
+  const places = (...names: readonly string[]) => aboutText({ answers: names.map(about) });
+  expect(places('A', 'B', 'C', 'D', 'E')).toBe('A · B · C · D · E');
+  expect(places('A', 'B', 'A', 'C', 'D', 'E', 'F', 'G')).toBe('A · B · C · D · E · +2');
 });
 
 it('tells apart two tests of one day', () => {

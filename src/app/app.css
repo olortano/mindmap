@@ -3693,6 +3693,11 @@ main[data-screen="open-test"] .course-content {
   max-width: 56rem;
 }
 
+/* The names of topics fit, and the arrow stays near them. */
+.open-test-scope > .select {
+  max-width: 28rem;
+}
+
 /* Nothing beside the list says that a row opens. */
 .open-test .topic-row {
   border-color: var(--osa-border-default);

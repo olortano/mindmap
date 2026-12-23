@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askModel } from '../ai/ask-model';
 import { parseCivilDate } from '../domain/calendar/civil-date';
 import type { KbDraft } from '../domain/kb-contrib/draft';
+import { passageParts, questionBatches } from '../domain/open-test/batches';
 import { deviceQuestions } from '../domain/open-test/device-questions';
 import { type Passage, passagesOf } from '../domain/open-test/passages';
 import {
@@ -292,15 +293,12 @@ describe.each(Object.entries(SECRETS).filter(([name]) => name !== 'custom'))(
         terms: [pasted],
         question: pasted,
       };
-      const prompts = [1, 10].map((count) =>
-        buildQuestionsPrompt({
-          title: pasted,
-          passages: [passage, { ...passage, text: pasted }],
-          earlier: [pasted],
-          count,
-          locale: 'pl',
-          maxCharacters: 4000,
-        }),
+      // One word around the place where a long text is cut.
+      const long = { ...passage, text: `${'x'.repeat(980)},${secret},${'x'.repeat(900)}` };
+      const parts = passageParts([passage, { ...passage, text: pasted }, long], 4000);
+      expect(parts.length).toBeGreaterThan(3);
+      const prompts = questionBatches(parts, 4000).map((passages) =>
+        buildQuestionsPrompt({ title: pasted, passages, earlier: [pasted], locale: 'pl' }),
       );
       const question = { about: pasted, text: pasted, reference: pasted, terms: [pasted] };
       const sent = [...prompts, buildGradingPrompt(question, pasted, 'pl')].map(
@@ -313,12 +311,11 @@ describe.each(Object.entries(SECRETS).filter(([name]) => name !== 'custom'))(
     it('keeps no piece of it from a reply, an answer or a file', async () => {
       const passages = passagesOf([studySubject(sampleStudySet().subject)], 'pl');
       const reply = { passage: 1, question: pasted, reference: pasted, terms: [pasted] };
-      const [question] =
-        parseQuestionsReply(JSON.stringify({ questions: [reply] }), { passages }, 1) ?? [];
+      const [question] = parseQuestionsReply(JSON.stringify({ questions: [reply] }), passages);
       const grade = parseGradeReply(
         JSON.stringify({ score: 50, right: [pasted], missing: pasted }),
       );
-      const [own] = deviceQuestions(passages, 1, 'pl');
+      const [own] = deviceQuestions(passages, 'pl');
       if (!question || !grade || !own) throw new Error('expected two questions and a grade');
       expect(leaksIn(JSON.stringify([question, grade]))).toEqual([]);
 

@@ -87,10 +87,7 @@ export type OpenTestPanel =
 export interface OpenTestSetup {
   /** From `open-test-scope.ts`. Null is the whole subject. */
   readonly scopeId: string | null;
-  readonly count: number;
 }
-
-const OPEN_TEST_COUNT = 3;
 
 type BaseScreen =
   | { readonly name: 'assessments' }
@@ -494,7 +491,6 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
           return showScreen(topicId === null ? state : withOwner(state), {
             name: section,
             scopeId: topicId === null ? null : courseScope(topicId),
-            count: OPEN_TEST_COUNT,
             panel: null,
           });
         }

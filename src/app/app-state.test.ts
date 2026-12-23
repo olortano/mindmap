@@ -1264,19 +1264,18 @@ describe('the open-ended test', () => {
   const onTest = (scopeId: string | null = null, shown: OpenTestPanel | null = null) => ({
     name: 'open-test',
     scopeId,
-    count: 3,
     panel: shown,
   });
 
   it('starts with the whole subject and keeps what the student chooses', () => {
     const state = run([learn(subject), go('open-test')]);
     expect(state.screen).toEqual(onTest());
-    const chosen = run([setup({ count: 10 }), setup({ scopeId: 'kb:motion' })], state);
-    expect(chosen.screen).toEqual({ ...onTest('kb:motion'), count: 10 });
+    const chosen = run([setup({ scopeId: 'kb:motion' })], state);
+    expect(chosen.screen).toEqual(onTest('kb:motion'));
     expect(run([go('open-test')], chosen)).toBe(chosen);
     expect(isActive(chosen, { subject })).toBe(true);
     const elsewhere = run([go('calendar')]);
-    expect(run([setup({ count: 5 }), panel(quit)], elsewhere)).toEqual(elsewhere);
+    expect(run([setup({ scopeId: 'kb:motion' }), panel(quit)], elsewhere)).toEqual(elsewhere);
   });
 
   it('is about the topic when it is opened from the map of that topic', () => {
