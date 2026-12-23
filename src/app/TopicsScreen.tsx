@@ -4,6 +4,7 @@ import { type Locale, type MessageKey, translate } from '../i18n/translate';
 import { Alert } from './Alert';
 import type { TopicsPanel } from './app-state';
 import { Glyph } from './Glyph';
+import { SubjectFiles } from './SubjectFiles';
 import { TopicFiles } from './TopicFiles';
 import { TopicForm } from './TopicForm';
 import { progressText, TopicMapCard } from './TopicMapCard';
@@ -105,6 +106,7 @@ export function TopicsScreen(props: TopicsScreenProps) {
           <Alert>{refusalText(shown.refusal, locale)}</Alert>
         </div>
       )}
+      <SubjectFiles locale={locale} topics={topics} />
       <section className="organizer-card topic-list" aria-labelledby="topics-title">
         <div className="topic-list-heading">
           <h2 id="topics-title">{t('nav.topics')}</h2>

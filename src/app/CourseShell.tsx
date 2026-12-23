@@ -13,6 +13,8 @@ interface CourseShellProps {
   /** From 0 to 1. */
   readonly mastery: number;
   readonly tab: CourseTab;
+  /** In all topics of the subject. */
+  readonly fileCount: number;
   /** The map takes the whole window and shows the title itself. */
   readonly isFull: boolean;
   readonly onBack: () => void;
@@ -30,6 +32,7 @@ export function CourseShell(props: CourseShellProps) {
     titleRef,
     mastery,
     tab,
+    fileCount,
     isFull,
     onBack,
     onClose,
@@ -60,7 +63,12 @@ export function CourseShell(props: CourseShellProps) {
                 aria-current={name === tab ? 'page' : undefined}
                 onClick={() => onTab(name)}
               >
-                {translate(locale, `nav.${name}`)}
+                {translate(locale, `nav.${name}`)}{' '}
+                {name === 'topics' && fileCount > 0 && (
+                  <span className="course-tab-count" data-file-total={fileCount}>
+                    {translate(locale, 'topics.status.count', { count: fileCount })}
+                  </span>
+                )}
               </button>
             ))}
           </nav>

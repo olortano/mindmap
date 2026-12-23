@@ -36,7 +36,7 @@ it('counts slides and pages, but nothing in a text file', () => {
   }
   expect(
     (['pptx', 'pdf', 'text', 'markdown'] as const).map((format) => formatText({ format })),
-  ).toEqual(['PPTX', 'PDF', 'TXT', 'MD']);
+  ).toEqual(['.pptx', '.pdf', '.txt', '.md']);
 });
 
 describe.each(LOCALES)('in %s', (locale) => {

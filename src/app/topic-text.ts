@@ -26,7 +26,7 @@ export function topicStatusText(topic: ListedTopic, locale: Locale): string {
   return `${translate(locale, 'topics.status.count', { count: topic.files.length })} · ${text}`;
 }
 
-const FORMATS = { pdf: 'PDF', pptx: 'PPTX', markdown: 'MD', text: 'TXT' } as const;
+const FORMATS = { pdf: '.pdf', pptx: '.pptx', markdown: '.md', text: '.txt' } as const;
 
 export function formatText({ format }: Pick<TopicFileInfo, 'format'>): string {
   return FORMATS[format];

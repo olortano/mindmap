@@ -216,6 +216,11 @@ main[data-screen="intake"] .page {
   max-width: 84rem;
 }
 
+/* Two columns, as wide as they can be beside the Professor in a window of 1280 pixels. */
+main[data-screen="assessments"] .page {
+  max-width: calc(56rem + 2 * var(--osa-space-8));
+}
+
 main[data-screen="calendar"] .page {
   align-items: stretch;
   max-width: none;
@@ -478,6 +483,14 @@ button[aria-pressed="true"]:hover,
   color: var(--osa-text-primary);
   border-bottom-color: var(--osa-accent-primary);
   font-weight: var(--osa-weight-semibold);
+}
+
+.course-tab-count {
+  margin-inline-start: var(--osa-space-1);
+  color: var(--osa-text-secondary);
+  font-family: var(--osa-font-mono);
+  font-size: var(--osa-text-xs);
+  font-weight: var(--osa-weight-regular);
 }
 
 .icon {
@@ -1628,8 +1641,36 @@ tr > :last-child {
   border-bottom: 1px solid var(--osa-border-subtle);
 }
 
+/* The table keeps its own display values, because WebKit drops the roles of cells without them. */
+.subject-table {
+  table-layout: fixed;
+}
+
+.subject-table :is(th, td) {
+  padding-inline: var(--osa-space-3);
+  text-align: start;
+  vertical-align: top;
+}
+
+.subject-table [scope="rowgroup"] {
+  background-color: var(--osa-bg-subtle);
+  border-bottom: 0;
+  font-weight: var(--osa-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.subject-table td {
+  padding-block: 0;
+}
+
+/* The line stays beside an empty cell, so it reads as a place with nothing in it. */
+.subject-table :is(th, td) + :is(th, td) {
+  border-inline-start: 1px solid var(--osa-border-subtle);
+}
+
 .entry {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
 }
 
 .check {
@@ -1714,7 +1755,6 @@ tr > :last-child {
 .entry-status {
   font-size: var(--osa-text-sm);
   font-weight: var(--osa-weight-semibold);
-  text-align: end;
 }
 
 .risk-bar {
@@ -3413,6 +3453,40 @@ main[data-screen="topics"] .course-content {
 /* Out of the grid while it has nothing to show, or it would leave a gap. */
 .topics-status:not(:has(> :not(.visually-hidden))) {
   position: absolute;
+}
+
+.subject-files {
+  grid-column: 1 / -1;
+}
+
+/* The topics below stay near the top of the window, however many files there are. */
+.subject-files-list {
+  max-height: 40vh;
+  overflow-y: auto;
+  border-radius: var(--osa-radius-sm);
+}
+
+.subject-files-list ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+  gap: var(--osa-space-3) var(--osa-space-6);
+}
+
+.subject-file {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--osa-space-2);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.file-badge {
+  padding-block: 2px;
+  background-color: var(--osa-bg-subtle);
+  border: 1px solid var(--osa-border-default);
+  border-radius: var(--osa-radius-sm);
+  text-align: center;
 }
 
 /* A long list scrolls on its own, so a topic opens beside its row. */

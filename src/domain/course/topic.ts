@@ -64,6 +64,16 @@ export function topicName({ label, title }: Pick<CourseTopic, 'label' | 'title'>
   return label === '' ? title : `${label} · ${title}`;
 }
 
+export interface SubjectFile {
+  readonly topic: ListedTopic;
+  readonly file: TopicFileInfo;
+}
+
+/** Every file of the topics of a subject, in the order of the topics. */
+export function subjectFiles(topics: readonly ListedTopic[]): readonly SubjectFile[] {
+  return topics.flatMap((topic) => topic.files.map((file) => ({ topic, file })));
+}
+
 /** Without files there is nothing to make a map from, even when an earlier map is still here. */
 export function topicStatus({ files, map }: ListedTopic): TopicStatus {
   if (files.length === 0) return 'no-files';
