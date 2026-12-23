@@ -7763,13 +7763,6 @@ const TOPIC_VIEWS: readonly View[] = [
     name: 'topic-map',
     open: openTopicMap,
   },
-  {
-    name: 'topic-map-whole',
-    open: async (app) => {
-      await openTopicMap(app);
-      await app.click('[data-action="zoom-fit"]');
-    },
-  },
 ];
 
 const MODEL_VIEWS: readonly View[] = [
@@ -7791,6 +7784,20 @@ const WORKING_VIEWS: readonly View[] = [
     },
   },
 ];
+
+/** Not one of the views, because the audit measures the points of a map at 100%. */
+async function photographWholeMap(app: App): Promise<void> {
+  for (const layout of LAYOUTS.filter(
+    ({ width, locale }) => width > MIN_WIDTH && locale === 'pl',
+  )) {
+    await applyLayout(app, layout);
+    await openTopicMap(app);
+    await app.click('[data-action="zoom-fit"]');
+    await settle(app);
+    const { width, height, theme } = layout;
+    await saveScreenshot(app, `topic-map-whole-${width}x${height}-${theme}-pl`, layout);
+  }
+}
 
 async function askForModelMap(app: App): Promise<void> {
   await app.click('[data-action="make-model-map"]');
@@ -7907,6 +7914,7 @@ async function checkCourseTopics(
     await checkTopicFiles(app);
     await checkDeviceMap(app, mock, requests);
     await checkLayouts(app, exported, TOPIC_VIEWS, ' in the topics of a subject');
+    await photographWholeMap(app);
     await applyLayout(app, WALKTHROUGH_LAYOUT);
     return exportTo(app, path);
   });
