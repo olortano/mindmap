@@ -58,7 +58,7 @@ export function reviewsByDay(
 export type AssessmentColumn = 'exams' | 'projects';
 
 /** A record, so that a new kind of entry does not compile until it has a column. */
-export const COLUMN_OF: Readonly<Record<EntryKind, AssessmentColumn>> = {
+const COLUMN_OF: Readonly<Record<EntryKind, AssessmentColumn>> = {
   exam: 'exams',
   credit: 'exams',
   test: 'exams',
@@ -67,7 +67,7 @@ export const COLUMN_OF: Readonly<Record<EntryKind, AssessmentColumn>> = {
   project: 'projects',
 };
 
-export interface SubjectRow extends Readonly<Record<AssessmentColumn, readonly Assessment[]>> {
+interface SubjectRow extends Readonly<Record<AssessmentColumn, readonly Assessment[]>> {
   /** Null for all entries that name no subject in the app. */
   readonly subject: Subject | null;
 }

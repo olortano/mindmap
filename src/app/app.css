@@ -1659,8 +1659,9 @@ tr > :last-child {
   overflow-wrap: anywhere;
 }
 
+/* The checkbox is inset in its target, so it stands under the first letter of the heading. */
 .subject-table td {
-  padding-block: 0;
+  padding: 0;
 }
 
 /* The line stays beside an empty cell, so it reads as a place with nothing in it. */
@@ -1753,6 +1754,7 @@ tr > :last-child {
 }
 
 .entry-status {
+  margin-top: 2px;
   font-size: var(--osa-text-sm);
   font-weight: var(--osa-weight-semibold);
 }
@@ -3464,6 +3466,16 @@ main[data-screen="topics"] .course-content {
   max-height: 40vh;
   overflow-y: auto;
   border-radius: var(--osa-radius-sm);
+}
+
+/* Always in sight, because the last row in view can look like the end of the list. */
+.subject-files-list::-webkit-scrollbar {
+  width: 10px;
+}
+
+.subject-files-list::-webkit-scrollbar-thumb {
+  border: 5px solid var(--osa-border-default);
+  border-radius: var(--osa-radius-pill);
 }
 
 .subject-files-list ul {

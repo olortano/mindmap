@@ -52,7 +52,6 @@ function FileList({ files }: { readonly files: readonly SubjectFile[] }) {
             className="subject-file"
             data-subject-file={file.name}
             data-format={file.format}
-            data-of-topic={topic.id}
           >
             <span className="topic-format file-badge" data-file-badge>
               {formatText(file)}
