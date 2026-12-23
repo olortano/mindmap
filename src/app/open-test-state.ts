@@ -28,11 +28,22 @@ export interface TestRun extends NewRun {
   readonly step: TestStep;
 }
 
+/** Requests to a model for the questions of one test. */
+export interface TestProgress {
+  readonly finished: number;
+  readonly total: number;
+}
+
 export type TestState =
   /** `failure` is why the last test did not start. */
   | { readonly status: 'idle'; readonly failure: TestFailure | null }
-  /** Null writes the questions on the device. */
-  | { readonly status: 'preparing'; readonly provider: ProviderSettings | null }
+  | {
+      readonly status: 'preparing';
+      /** Null writes the questions on the device. */
+      readonly provider: ProviderSettings | null;
+      /** Null until the first request to a model. */
+      readonly progress: TestProgress | null;
+    }
   | { readonly status: 'running'; readonly run: TestRun };
 
 /** By the id of the subject, so that a test waits while the student works on another one. */
@@ -40,6 +51,7 @@ export type TestStates = ReadonlyMap<string, TestState>;
 
 export type TestAction =
   | { readonly type: 'prepare'; readonly provider: ProviderSettings | null }
+  | { readonly type: 'progress'; readonly progress: TestProgress }
   /** Null when the student cancelled it. The same goes for `not-graded`. */
   | { readonly type: 'not-prepared'; readonly failure: TestFailure | null }
   | { readonly type: 'prepared'; readonly run: NewRun }
@@ -71,7 +83,11 @@ export function updateTests(
 export function updateTest(state: TestState, action: TestAction): TestState {
   switch (action.type) {
     case 'prepare':
-      return state.status === 'idle' ? { status: 'preparing', provider: action.provider } : state;
+      return state.status === 'idle'
+        ? { status: 'preparing', provider: action.provider, progress: null }
+        : state;
+    case 'progress':
+      return state.status === 'preparing' ? { ...state, progress: action.progress } : state;
     case 'not-prepared':
       return state.status === 'preparing' ? { status: 'idle', failure: action.failure } : state;
     case 'prepared': {
@@ -93,7 +109,7 @@ export function updateTest(state: TestState, action: TestAction): TestState {
 
 type RunAction = Exclude<
   TestAction,
-  { type: 'prepare' | 'not-prepared' | 'prepared' | 'end' | 'leave' }
+  { type: 'prepare' | 'progress' | 'not-prepared' | 'prepared' | 'end' | 'leave' }
 >;
 
 function updateRun(run: TestRun, action: RunAction): TestRun {

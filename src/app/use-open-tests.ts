@@ -14,6 +14,7 @@ import {
   NO_TEST,
   openQuestion,
   type TestAction,
+  type TestProgress,
   type TestState,
   type TestStates,
   updateTests,
@@ -21,6 +22,7 @@ import {
 import {
   gradeWithModel,
   hasPastedKey,
+  type ModelReplies,
   type QuestionsWanted,
   questionsFromDevice,
   questionsFromModel,
@@ -59,6 +61,8 @@ export function useOpenTests(
   const [states, act] = useReducer(updateTests, NO_TESTS);
   const current = (subject && states.get(subject.id)) ?? NO_TEST;
   const [jobs] = useState(createTestJobs);
+  /** By the id of the subject, from tests that did not start. */
+  const [savedReplies] = useState(() => new Map<string, ModelReplies>());
 
   const isShown = ready?.screen.name === 'open-test';
   const subjectId = subject?.id ?? null;
@@ -74,14 +78,18 @@ export function useOpenTests(
   /** `started` shows at once what the job does. */
   function run(
     ifFailed: TestAction,
-    work: (database: LocalDatabase, signal: AbortSignal) => Promise<TestAction>,
+    work: (
+      database: LocalDatabase,
+      signal: AbortSignal,
+      tell: (action: TestAction) => void,
+    ) => Promise<TestAction>,
     started?: TestAction,
   ): void {
     if (ready === null || subject === null) return;
     const isStarted = jobs.start({
       subjectId: subject.id,
       ifFailed,
-      work: (signal) => work(ready.session.database, signal),
+      work: (signal, tell) => work(ready.session.database, signal, tell),
       report: change,
     });
     if (isStarted && started !== undefined) change(started);
@@ -96,12 +104,12 @@ export function useOpenTests(
   function start(madeBy: 'device' | 'model') {
     if (ready === null || subject === null || ready.screen.name !== 'open-test') return;
     if (current.status !== 'idle' || (madeBy === 'model' && !canAsk)) return;
-    const { scopeId, count } = ready.screen;
+    const { scopeId } = ready.screen;
     const { openTests } = ready.session.saved;
     const settings = madeBy === 'model' ? provider : null;
     run(
       { type: 'not-prepared', failure: 'unexpected' },
-      async (database, signal) => {
+      async (database, signal, tell) => {
         const startedAt = Date.now();
         const wanted: QuestionsWanted = {
           database,
@@ -109,15 +117,22 @@ export function useOpenTests(
           topics: topicsOf(ready),
           earlier: openTests.filter((test) => test.subjectId === subject.id),
           scopeId,
-          count,
           locale,
           now: startedAt,
         };
+        const replies: ModelReplies = savedReplies.get(subject.id) ?? new Map();
+        savedReplies.set(subject.id, replies);
+        const onProgress = (progress: TestProgress) => tell({ type: 'progress', progress });
         const outcome =
           settings === null
             ? await questionsFromDevice(wanted)
-            : await questionsFromModel(wanted, { settings, signal }, ENVIRONMENT);
+            : await questionsFromModel(
+                wanted,
+                { settings, signal, replies, onProgress },
+                ENVIRONMENT,
+              );
         if (!outcome.ok) return { type: 'not-prepared', failure: outcome.failure };
+        if (!signal.aborted) savedReplies.delete(subject.id);
         const id = crypto.randomUUID();
         const questions = outcome.value;
         const run = { id, subjectId: subject.id, locale, madeBy, startedAt, questions };

@@ -46,9 +46,7 @@ function subjectOf(
 
 const testAbout = (passages: readonly Passage[]): OpenTest =>
   sampleOpenTest(1, {
-    answers: deviceQuestions(passages, passages.length, 'pl').map((question) =>
-      sampleAnswer({ question }),
-    ),
+    answers: deviceQuestions(passages, 'pl').map((question) => sampleAnswer({ question })),
   });
 const abouts = (passages: readonly Passage[]) => passages.map(({ about }) => about);
 
@@ -114,6 +112,18 @@ describe('passagesOf', () => {
     expect(passagesOf([first, second], 'pl')).toEqual(passages);
   });
 
+  it('holds an exact copy once, and everything that differs', () => {
+    const twice = subjectOf(['A'], ['t'], [['A', 'a1']]);
+    const other = subjectOf(['A'], [], [['A', 'a2']]);
+    const passages = passagesOf([twice, twice, other], 'pl');
+    expect(passages.map(({ about, question }) => [about, question])).toEqual([
+      ['A', 'a1'],
+      ['t', null],
+      ['A', 'a2'],
+      ['A', null],
+    ]);
+  });
+
   it('skips what holds nothing to ask about', () => {
     const blank = subjectOf(['A', '…'], ['—']);
     const [topic] = blank.topics;
@@ -154,6 +164,30 @@ describe('leastAsked', () => {
       'B',
       'A',
     ]);
+  });
+
+  const cards: [string, string][] = [
+    ['A', 'a0'],
+    ['A', 'a1'],
+    ['A', 'a2'],
+  ];
+
+  it('puts what was never asked first, also in a place that was asked about a lot', () => {
+    const all = passagesOf([subjectOf(['A', 'B'], [], cards)], 'pl');
+    expect(abouts(all)).toEqual(['A', 'B', 'A', 'A', 'A']);
+    const next = leastAsked(all, [testAbout(all.slice(0, 3))]);
+    expect(next).toEqual([all[3], all[4], all[1], all[0], all[2]]);
+  });
+
+  it('takes the questions of a model about one place for its passages in their order', () => {
+    const all = passagesOf([subjectOf(['A'], ['t'], cards)], 'pl');
+    const place = all.filter(({ about }) => about === 'A');
+    const byModel = (text: string) =>
+      sampleAnswer({ question: sampleQuestion({ about: 'A', text, reference: `Wzór: ${text}` }) });
+    const first = sampleOpenTest(1, { answers: [byModel('Jeden?'), byModel('Dwa?')] });
+    expect(leastAsked(place, [first])).toEqual([place[2], place[3], place[0], place[1]]);
+    const second = sampleOpenTest(2, { answers: [byModel('Trzy?')] });
+    expect(leastAsked(place, [second, first])[0]).toEqual(place[3]);
   });
 
   it('counts a question of a model by what it is about', () => {

@@ -13,7 +13,10 @@ const PAGE_BREAK = '\n\n';
 const CUTS = [/(?<=\n[ \t]*\n)/, /(?<=\n)/, /(?<=[.!?…]\s)/, /(?<=\s)/];
 
 /** Keeps pages whole, unless one is over the limit by itself. The same document gives the same chunks. */
-export function chunkDocument({ pages }: SourceDocument, maxCharacters: number): readonly Chunk[] {
+export function chunkDocument(
+  { pages }: Pick<SourceDocument, 'pages'>,
+  maxCharacters: number,
+): readonly Chunk[] {
   const chunks: Chunk[] = [];
   for (const { number, text } of pages) {
     for (const piece of splitText(text.trim(), maxCharacters, CUTS)) {

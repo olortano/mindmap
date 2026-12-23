@@ -70,13 +70,21 @@ export function createEntry(draft: EntryDraft, id: string, now: number): Organiz
   return { ...draft, id, isCompleted: false, updatedAt: now };
 }
 
-/** After the clock was set back, the change still counts as later than the version before it. */
 export function withCompletion(
   entry: OrganizerEntry,
   isCompleted: boolean,
   now: number,
 ): OrganizerEntry {
-  return { ...entry, isCompleted, updatedAt: Math.max(now, entry.updatedAt + 1) };
+  return { ...entry, isCompleted, updatedAt: changedAt(entry, now) };
+}
+
+export function withDraft(entry: OrganizerEntry, draft: EntryDraft, now: number): OrganizerEntry {
+  return { ...entry, ...draft, updatedAt: changedAt(entry, now) };
+}
+
+/** After the clock was set back, the change still counts as later than the version before it. */
+function changedAt({ updatedAt }: OrganizerEntry, now: number): number {
+  return Math.max(now, updatedAt + 1);
 }
 
 export function topicTaskId(subjectId: string, topicId: string): string {

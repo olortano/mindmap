@@ -1,14 +1,21 @@
 import type { AiFailureCode } from '../ai/ask-model';
-import { type CivilDate, parseCivilDate } from '../domain/calendar/civil-date';
+import {
+  type CivilDate,
+  type ClockTime,
+  clockTime,
+  parseCivilDate,
+} from '../domain/calendar/civil-date';
 import { MAX_LINES_PER_REQUEST } from '../domain/organizer/ai-lines';
 import type { ReadLine, UnreadLine } from '../domain/organizer/dated-lines';
 import { type Duplicate, findDuplicates } from '../domain/organizer/duplicates';
 import {
+  createEntry,
   DEFAULT_WEIGHTS,
   ENTRY_KINDS,
   type EntryDraft,
   type EntryKind,
   type OrganizerEntry,
+  withDraft,
 } from '../domain/organizer/entry';
 
 export interface EntryFields {
@@ -17,9 +24,13 @@ export interface EntryFields {
   readonly kind: EntryKind;
   /** What the date field holds: `YYYY-MM-DD`, or empty while the date is not complete. */
   readonly date: string;
+  /** As typed. Empty for an entry without an hour. */
+  readonly time: string;
+  /** As typed. Null until then, and the usual share of the kind counts. */
+  readonly weight: string | null;
 }
 
-export type EntryProblem = 'no-date' | 'no-name';
+export type EntryProblem = 'no-date' | 'no-name' | 'bad-time' | 'bad-weight';
 
 export type EntryStep =
   | { readonly name: 'typing' | 'saving' | 'failed' }
@@ -27,6 +38,7 @@ export type EntryStep =
   /** The student sees what the entry repeats. Only from here does a repeated one get saved. */
   | { readonly name: 'confirming' };
 
+/** The form of one entry. It edits when an entry with its id is saved, and adds one otherwise. */
 export interface EntryPanel {
   readonly type: 'entry';
   /** The id the entry is saved under, so that another try after a failure cannot add it twice. */
@@ -79,21 +91,28 @@ export interface ReadFile {
   readonly unread: readonly UnreadLine[];
 }
 
-export type PanelAction =
-  /** Opens the form, or gives another date to the one that is open. `id` is for a new form. */
+export type EntryAction =
   | { readonly type: 'open-entry'; readonly id: string; readonly date: CivilDate }
   | { readonly type: 'edit-entry'; readonly fields: Partial<EntryFields> }
   | { readonly type: 'reject-entry'; readonly problem: EntryProblem }
   | { readonly type: 'confirm-entry' }
   | { readonly type: 'save-entry' }
+  | { readonly type: 'close' };
+
+/** On the calendar, `open-entry` gives another date to a form that is open already. */
+export type PanelAction =
+  | EntryAction
   | { readonly type: 'open-import'; readonly file: ReadFile }
   | { readonly type: 'choose-row'; readonly id: string; readonly isChosen: boolean }
   | { readonly type: 'choose-subject'; readonly id: string; readonly subjectId: string | null }
   | { readonly type: 'save-import' }
   | { readonly type: 'ask-ai'; readonly requestId: string; readonly lines: readonly number[] }
   | { readonly type: 'ai-ended'; readonly requestId: string; readonly result: AiResult }
-  | { readonly type: 'cancel-ai' }
-  | { readonly type: 'close' };
+  | { readonly type: 'cancel-ai' };
+
+/** Among the assessments, `open-entry` with the id of the open form only asks for the focus. */
+export type FormAction =
+  EntryAction | { readonly type: 'open-saved'; readonly entry: OrganizerEntry };
 
 export function isSaving(panel: CalendarPanel): boolean {
   return panel?.step.name === 'saving';
@@ -119,15 +138,51 @@ export function updatePanel(panel: CalendarPanel, action: PanelAction): Calendar
   return panel.type === 'entry' ? updateEntry(panel, action) : updateImport(panel, action);
 }
 
+export function updateForm(form: EntryPanel | null, action: FormAction): EntryPanel | null {
+  if (isSaving(form)) return form;
+  switch (action.type) {
+    case 'open-entry':
+      return form?.id === action.id
+        ? { ...form, focusRequests: form.focusRequests + 1 }
+        : newForm(action.id, action.date);
+    case 'open-saved':
+      return formOf(action.entry);
+    case 'close':
+      return null;
+  }
+  return form && updateEntry(form, action);
+}
+
 type EditAction = Exclude<PanelAction, { readonly type: 'open-entry' | 'open-import' | 'close' }>;
 
 function openEntry(panel: CalendarPanel, id: string, date: CivilDate): CalendarPanel {
   if (panel?.type === 'import') return panel;
+  const form = panel ?? newForm(id, date);
+  return {
+    ...form,
+    focusRequests: form.focusRequests + 1,
+    fields: { ...form.fields, date },
+    step: { name: 'typing' },
+  };
+}
+
+function newForm(id: string, date: CivilDate): EntryPanel {
   return {
     type: 'entry',
-    id: panel?.id ?? id,
-    focusRequests: (panel?.focusRequests ?? 0) + 1,
-    fields: { title: '', subjectId: null, kind: ENTRY_KINDS[0], ...panel?.fields, date },
+    id,
+    focusRequests: 0,
+    fields: { title: '', subjectId: null, kind: ENTRY_KINDS[0], date, time: '', weight: null },
+    step: { name: 'typing' },
+  };
+}
+
+/** The saved share is written out, so that another kind does not change it. */
+function formOf({ id, note, subjectId, kind, date, time, weight }: OrganizerEntry): EntryPanel {
+  return {
+    type: 'entry',
+    id,
+    focusRequests: 0,
+    fields: { title: note, subjectId, kind, date, time: time ?? '', weight: String(weight) },
     step: { name: 'typing' },
   };
 }
@@ -221,24 +276,72 @@ export type EntryReading =
   | { readonly ok: true; readonly draft: EntryDraft }
   | { readonly ok: false; readonly problem: EntryProblem };
 
-export function readEntry({ title, subjectId, kind, date }: EntryFields): EntryReading {
-  const day = parseCivilDate(date);
-  if (day === null) return { ok: false, problem: 'no-date' };
-  const note = title.trim().replace(/\s+/g, ' ');
+export function readEntry(fields: EntryFields): EntryReading {
+  const { subjectId, kind } = fields;
+  const date = parseCivilDate(fields.date);
+  if (date === null) return { ok: false, problem: 'no-date' };
+  const note = fields.title.trim().replace(/\s+/g, ' ');
   if (note === '' && subjectId === null && kind === 'deadline') {
     return { ok: false, problem: 'no-name' };
   }
-  const weight = DEFAULT_WEIGHTS[kind];
-  return { ok: true, draft: { subjectId, kind, note, date: day, time: null, weight } };
+  const time = readTime(fields.time);
+  if (time === undefined) return { ok: false, problem: 'bad-time' };
+  const weight = fields.weight === null ? DEFAULT_WEIGHTS[kind] : readWeight(fields.weight);
+  if (weight === null) return { ok: false, problem: 'bad-weight' };
+  return { ok: true, draft: { subjectId, kind, note, date, time, weight } };
+}
+
+/** Null without an hour, and undefined when no clock shows it. */
+function readTime(text: string): ClockTime | null | undefined {
+  if (text.trim() === '') return null;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
+  return (match && clockTime(Number(match[1]), Number(match[2]))) ?? undefined;
+}
+
+function readWeight(text: string): number | null {
+  const [, digits] = /^(\d+) ?%?$/.exec(text.trim()) ?? [];
+  const weight = Number(digits);
+  return weight >= 1 && weight <= 100 ? weight : null;
+}
+
+export function editedEntry(
+  form: EntryPanel,
+  saved: readonly OrganizerEntry[],
+): OrganizerEntry | null {
+  return saved.find(({ id }) => id === form.id) ?? null;
 }
 
 /** What the entry in the form repeats. Null also while the form cannot be saved. */
 export function duplicateOfEntry(
-  fields: EntryFields,
+  { id, fields }: Pick<EntryPanel, 'id' | 'fields'>,
   saved: readonly OrganizerEntry[],
 ): Duplicate | null {
   const reading = readEntry(fields);
-  return reading.ok ? (findDuplicates([reading.draft], saved)[0] ?? null) : null;
+  if (!reading.ok) return null;
+  const others = saved.filter((entry) => entry.id !== id);
+  return findDuplicates([reading.draft], others)[0] ?? null;
+}
+
+export type Submission =
+  | Extract<EntryAction, { readonly type: 'reject-entry' | 'confirm-entry' }>
+  | { readonly type: 'save-entry'; readonly entry: OrganizerEntry };
+
+export function submissionOf(
+  form: EntryPanel,
+  saved: readonly OrganizerEntry[],
+  now: number,
+): Submission {
+  const reading = readEntry(form.fields);
+  if (!reading.ok) return { type: 'reject-entry', problem: reading.problem };
+  if (form.step.name !== 'confirming' && duplicateOfEntry(form, saved) !== null) {
+    return { type: 'confirm-entry' };
+  }
+  const edited = editedEntry(form, saved);
+  const entry =
+    edited === null
+      ? createEntry(reading.draft, form.id, now)
+      : withDraft(edited, reading.draft, now);
+  return { type: 'save-entry', entry };
 }
 
 export interface CheckedRow {

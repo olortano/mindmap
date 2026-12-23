@@ -87,10 +87,7 @@ export type OpenTestPanel =
 export interface OpenTestSetup {
   /** From `open-test-scope.ts`. Null is the whole subject. */
   readonly scopeId: string | null;
-  readonly count: number;
 }
-
-const OPEN_TEST_COUNT = 3;
 
 type BaseScreen =
   | { readonly name: 'assessments' }
@@ -494,7 +491,6 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
           return showScreen(topicId === null ? state : withOwner(state), {
             name: section,
             scopeId: topicId === null ? null : courseScope(topicId),
-            count: OPEN_TEST_COUNT,
             panel: null,
           });
         }
@@ -687,6 +683,7 @@ export function isWriting({ screen, learning, organizer, chat }: ReadyState): bo
     (screen.name === 'exercise' && screen.exercise?.input === 'saving') ||
     organizer.input.name === 'saving' ||
     isSaving(organizer.panel) ||
+    isSaving(organizer.form) ||
     (screen.name === 'intake' && screen.applying === 'saving') ||
     (screen.name === 'data' && screen.importing.status === 'importing') ||
     chat.tutor.exchange.step === 'saving' ||
@@ -742,6 +739,9 @@ function closeTopmost(
   }
   if (screen.name === 'calendar' && organizer.panel !== null) {
     return { type: 'organizer', action: { type: 'panel', action: { type: 'close' } } };
+  }
+  if (screen.name === 'assessments' && organizer.form !== null) {
+    return { type: 'organizer', action: { type: 'form', action: { type: 'close' } } };
   }
   if (screen.name === 'topics' && screen.panel !== null) {
     return { type: 'topics-panel', panel: null };

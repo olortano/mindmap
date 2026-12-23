@@ -1,20 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { type CivilDate, parseCivilDate } from '../domain/calendar/civil-date';
+import { type CivilDate, parseCivilDate, parseClockTime } from '../domain/calendar/civil-date';
 import { MAX_LINES_PER_REQUEST } from '../domain/organizer/ai-lines';
 import type { ReadLine } from '../domain/organizer/dated-lines';
-import { createEntry, type EntryDraft } from '../domain/organizer/entry';
+import {
+  createEntry,
+  type EntryDraft,
+  type OrganizerEntry,
+  withCompletion,
+} from '../domain/organizer/entry';
 import {
   type AiResult,
   afterImport,
   type CalendarPanel,
   checkRows,
   duplicateOfEntry,
+  type EntryFields,
   type EntryPanel,
+  type FormAction,
   type ImportPanel,
   linesForAi,
   type PanelAction,
   readEntry,
+  submissionOf,
   toRows,
+  updateForm,
   updatePanel,
 } from './calendar-panel';
 
@@ -94,7 +103,14 @@ describe('the form of a new entry', () => {
   });
 
   it('needs a real day, and something that names the entry', () => {
-    const blank = { title: '  ', subjectId: null, kind: 'deadline', date: '2026-12-25' } as const;
+    const blank: EntryFields = {
+      title: '  ',
+      subjectId: null,
+      kind: 'deadline',
+      date: '2026-12-25',
+      time: '',
+      weight: null,
+    };
     expect(readEntry({ ...blank, date: '' })).toEqual({ ok: false, problem: 'no-date' });
     expect(readEntry({ ...blank, date: '2026-02-30' })).toEqual({ ok: false, problem: 'no-date' });
     expect(readEntry(blank)).toEqual({ ok: false, problem: 'no-name' });
@@ -108,8 +124,11 @@ describe('the form of a new entry', () => {
   });
 
   it('becomes an entry without an hour and with the usual share of the grade', () => {
-    const title = '  Fale   i optyka ';
-    expect(readEntry({ title, subjectId: 'physics', kind: 'test', date: '2026-12-25' })).toEqual({
+    const { fields } = entryAfter(
+      [{ type: 'edit-entry', fields: { title: '  Fale   i optyka ' } }],
+      filled,
+    );
+    expect(readEntry(fields)).toEqual({
       ok: true,
       draft: {
         subjectId: 'physics',
@@ -126,10 +145,163 @@ describe('the form of a new entry', () => {
     const reading = readEntry(filled.fields);
     if (!reading.ok) throw new Error('Expected an entry');
     const saved = [createEntry(reading.draft, 'saved', NOW)];
-    expect(duplicateOfEntry(filled.fields, saved)).toMatchObject({ match: 'exact' });
-    expect(duplicateOfEntry({ ...filled.fields, title: 'fale' }, saved)).not.toBeNull();
-    expect(duplicateOfEntry({ ...filled.fields, date: '2027-01-20' }, saved)).toBeNull();
-    expect(duplicateOfEntry({ ...filled.fields, date: '' }, saved)).toBeNull();
+    const duplicateWith = (fields: Partial<EntryFields>) =>
+      duplicateOfEntry({ id: filled.id, fields: { ...filled.fields, ...fields } }, saved);
+    expect(duplicateWith({})).toMatchObject({ match: 'exact' });
+    expect(duplicateWith({ title: 'fale' })).not.toBeNull();
+    expect(duplicateWith({ date: '2027-01-20' })).toBeNull();
+    expect(duplicateWith({ date: '' })).toBeNull();
+  });
+});
+
+describe('the form among the assessments', () => {
+  const exam: OrganizerEntry = withCompletion(
+    createEntry(
+      {
+        subjectId: 'physics',
+        kind: 'exam',
+        note: 'fale',
+        date: day('2026-12-25'),
+        time: null,
+        weight: 45,
+      },
+      'exam',
+      NOW,
+    ),
+    true,
+    NOW,
+  );
+  const other: OrganizerEntry = { ...exam, id: 'other', note: 'optyka', isCompleted: false };
+  const saved = [exam, other];
+
+  function formAfter(actions: readonly FormAction[], from: EntryPanel | null = null): EntryPanel {
+    const form = actions.reduce(updateForm, from);
+    if (form === null) throw new Error('Expected the form');
+    return form;
+  }
+  const edit = (fields: Partial<EntryFields>): FormAction => ({ type: 'edit-entry', fields });
+  const openNew: FormAction = { type: 'open-entry', id: 'new', date: TODAY };
+  const openExam: FormAction = { type: 'open-saved', entry: exam };
+  const blank = formAfter([openNew]);
+
+  it('takes the usual share of the grade from the kind until the student types one', () => {
+    const weightAfter = (...actions: FormAction[]) => {
+      const reading = readEntry(formAfter(actions, blank).fields);
+      return reading.ok ? reading.draft.weight : reading.problem;
+    };
+    expect(weightAfter()).toBe(60);
+    expect(weightAfter(edit({ kind: 'project' }))).toBe(30);
+    expect(weightAfter(edit({ weight: '25' }), edit({ kind: 'project' }))).toBe(25);
+  });
+
+  it.each([
+    ['1', 1],
+    [' 100 ', 100],
+    ['30%', 30],
+    ['0', 'bad-weight'],
+    ['101', 'bad-weight'],
+    ['33,3', 'bad-weight'],
+    ['-5', 'bad-weight'],
+    ['dużo', 'bad-weight'],
+    ['', 'bad-weight'],
+  ])('reads the share of the grade "%s" as %s', (weight, expected) => {
+    const reading = readEntry({ ...blank.fields, weight });
+    expect(reading.ok ? reading.draft.weight : reading.problem).toBe(expected);
+  });
+
+  it.each([
+    ['', null],
+    ['  ', null],
+    ['10:00', '10:00'],
+    [' 9:30 ', '09:30'],
+    ['24:00', 'bad-time'],
+    ['10:60', 'bad-time'],
+    ['10', 'bad-time'],
+    ['rano', 'bad-time'],
+  ])('reads the hour "%s" as %s', (time, expected) => {
+    const reading = readEntry({ ...blank.fields, time });
+    expect(reading.ok ? reading.draft.time : reading.problem).toBe(expected);
+  });
+
+  it('opens filled from an entry, whose share of the grade does not follow another kind', () => {
+    expect(
+      formAfter([{ type: 'open-saved', entry: { ...exam, time: parseClockTime('09:30') } }]),
+    ).toMatchObject({
+      id: 'exam',
+      fields: {
+        title: 'fale',
+        subjectId: 'physics',
+        kind: 'exam',
+        date: '2026-12-25',
+        time: '09:30',
+        weight: '45',
+      },
+    });
+    const moved = readEntry(formAfter([openExam, edit({ kind: 'project' })]).fields);
+    expect(moved).toMatchObject({ ok: true, draft: { kind: 'project', time: null, weight: 45 } });
+  });
+
+  it('keeps what is typed when it is asked for again, but not for another entry', () => {
+    const typed = formAfter([edit({ title: 'Raport' })], blank);
+    const again = formAfter([openNew], typed);
+    expect(again.fields).toEqual(typed.fields);
+    expect(again.focusRequests).toBeGreaterThan(typed.focusRequests);
+    expect(formAfter([openExam], typed)).toMatchObject({ id: 'exam', fields: { title: 'fale' } });
+    expect(formAfter([openNew], formAfter([openExam])).fields).toEqual(blank.fields);
+  });
+
+  it('changes nothing while it is being saved', () => {
+    const saving = formAfter([{ type: 'save-entry' }], blank);
+    for (const action of [openNew, openExam, edit({ title: 'x' }), { type: 'close' }] as const) {
+      expect(updateForm(saving, action)).toBe(saving);
+    }
+  });
+
+  it('adds an entry under its own id, and changes a saved one as it is now', () => {
+    expect(submissionOf(formAfter([edit({ title: 'Raport' })], blank), saved, NOW)).toEqual({
+      type: 'save-entry',
+      entry: {
+        id: 'new',
+        subjectId: null,
+        kind: 'exam',
+        note: 'Raport',
+        date: '2026-12-20',
+        time: null,
+        weight: 60,
+        isCompleted: false,
+        updatedAt: NOW,
+      },
+    });
+    const form = formAfter([openExam, edit({ subjectId: null })]);
+    const reopened = withCompletion(exam, false, NOW + 10);
+    expect(submissionOf(form, [reopened, other], NOW + 5)).toEqual({
+      type: 'save-entry',
+      entry: { ...exam, subjectId: null, isCompleted: false, updatedAt: reopened.updatedAt + 1 },
+    });
+  });
+
+  it('keeps the subject that is no longer in the app when nobody chose another', () => {
+    const orphan = { ...exam, subjectId: 'gone' };
+    const form = formAfter([{ type: 'open-saved', entry: orphan }, edit({ title: 'Fale II' })]);
+    expect(submissionOf(form, [orphan], NOW)).toMatchObject({
+      entry: { subjectId: 'gone', note: 'Fale II' },
+    });
+  });
+
+  it('asks before it repeats another entry, but never takes an entry for its own copy', () => {
+    expect(submissionOf(formAfter([openExam]), saved, NOW)).toMatchObject({ type: 'save-entry' });
+    const repeated = formAfter([openExam, edit({ title: 'Optyka' })]);
+    expect(submissionOf(repeated, saved, NOW)).toEqual({ type: 'confirm-entry' });
+    const confirmed = formAfter([{ type: 'confirm-entry' }], repeated);
+    expect(submissionOf(confirmed, saved, NOW)).toMatchObject({
+      type: 'save-entry',
+      entry: { id: 'exam', note: 'Optyka' },
+    });
+  });
+
+  it('says what is wrong instead of saving', () => {
+    const form = formAfter([openExam, edit({ time: '25:00' })]);
+    expect(submissionOf(form, saved, NOW)).toEqual({ type: 'reject-entry', problem: 'bad-time' });
   });
 });
 

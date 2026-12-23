@@ -1,10 +1,17 @@
 import { type AiEnvironment, askModel } from '../ai/ask-model';
-import { chunkCharacters } from '../ai/distill';
-import { buildDeviceMap } from '../domain/course/device-map';
+import { chunkCharacters, readingOnce } from '../ai/distill';
+import { buildDeviceMap, leavesTextOut } from '../domain/course/device-map';
 import { type ListedTopic, topicStatus } from '../domain/course/topic';
 import type { StudySubject } from '../domain/kb-intake/study-set';
+import { fold } from '../domain/knowledge/fold';
+import { passageParts, questionBatches } from '../domain/open-test/batches';
 import { deviceQuestions } from '../domain/open-test/device-questions';
-import type { Grade, OpenQuestion, OpenTest } from '../domain/open-test/open-test';
+import {
+  type Grade,
+  MAX_QUESTIONS,
+  type OpenQuestion,
+  type OpenTest,
+} from '../domain/open-test/open-test';
 import { leastAsked, type Passage, passagesOf } from '../domain/open-test/passages';
 import {
   buildGradingPrompt,
@@ -17,7 +24,7 @@ import type { Locale } from '../i18n/translate';
 import { readTopicFiles } from '../storage/course-topics';
 import type { LocalDatabase } from '../storage/database';
 import { scopeOf, scopeTitle, topicsWithFiles } from './open-test-scope';
-import type { TestFailure } from './open-test-state';
+import type { TestFailure, TestProgress } from './open-test-state';
 import { keyIn } from './pasted-key';
 
 export type Outcome<Value> =
@@ -31,7 +38,6 @@ export interface QuestionsWanted {
   /** The finished ones about the subject, newest first. */
   readonly earlier: readonly OpenTest[];
   readonly scopeId: string | null;
-  readonly count: number;
   readonly locale: Locale;
   readonly now: number;
 }
@@ -40,7 +46,8 @@ export interface QuestionsWanted {
 export async function questionsFromDevice(
   wanted: QuestionsWanted,
 ): Promise<Outcome<readonly OpenQuestion[]>> {
-  const questions = deviceQuestions(await passagesFor(wanted), wanted.count, wanted.locale);
+  const passages = leastAsked(await passagesFor(wanted), wanted.earlier);
+  const questions = deviceQuestions(passages, wanted.locale);
   return questions.length === 0 ? failed('nothing-to-ask') : { ok: true, value: questions };
 }
 
@@ -50,29 +57,74 @@ export interface ModelAccess {
 }
 
 /**
- * Sends pieces of the material to the provider in `settings`, so only a click on its own button may
- * lead here. One request. After a failure the student decides what to do.
+ * What a model wrote for each request, by the settings and the prompt. Another try after a failure
+ * takes it from here instead of asking again. It quotes the material, so it stays in memory only.
+ */
+export type ModelReplies = Map<string, readonly (OpenQuestion | null)[]>;
+
+export interface QuestionsAccess extends ModelAccess {
+  readonly replies: ModelReplies;
+  readonly onProgress: (progress: TestProgress) => void;
+}
+
+const TRIES = 2;
+
+/**
+ * Sends the material of the scope to the provider in `settings`, so only a click on its own button
+ * may lead here. After a failure the student decides what to do.
  */
 export async function questionsFromModel(
   wanted: QuestionsWanted,
-  { settings, signal }: ModelAccess,
+  { settings, signal, replies, onProgress }: QuestionsAccess,
   environment: AiEnvironment,
 ): Promise<Outcome<readonly OpenQuestion[]>> {
-  const { subject, topics, earlier, scopeId, count, locale } = wanted;
-  const passages = await passagesFor(wanted);
-  if (passages.length === 0) return failed('nothing-to-ask');
-  const prompt = buildQuestionsPrompt({
-    title: scopeTitle(scopeOf(scopeId, subject, topics), subject, locale),
-    passages,
-    earlier: earlier.flatMap(({ answers }) => answers.map(({ question }) => question.text)),
-    count,
-    locale,
-    maxCharacters: chunkCharacters(settings),
-  });
-  const reply = await askModel({ settings, prompt, signal }, environment);
-  if (!reply.ok) return failed(reply.code);
-  const questions = parseQuestionsReply(reply.text, prompt, count);
-  return questions === null ? failed('unusable-reply') : { ok: true, value: questions };
+  const { subject, topics, earlier, scopeId, locale } = wanted;
+  const maxCharacters = chunkCharacters(settings);
+  const parts = leastAsked(passageParts(await passagesFor(wanted), maxCharacters), earlier).slice(
+    0,
+    MAX_QUESTIONS,
+  );
+  if (parts.length === 0) return failed('nothing-to-ask');
+  const title = scopeTitle(scopeOf(scopeId, subject, topics), subject, locale);
+  const inEarlierTests = earlier.flatMap(({ answers }) =>
+    answers.map(({ question }) => question.text),
+  );
+  const asking = { ...environment, readKey: readingOnce(environment.readKey) };
+  const made = new Map<Passage, OpenQuestion>();
+  const hasQuestion = (part: Passage) => made.has(part);
+
+  const batches = questionBatches(parts, maxCharacters);
+  for (const [finished, batch] of batches.entries()) {
+    onProgress({ finished, total: batches.length });
+    for (let attempt = 0; attempt < TRIES && !batch.every(hasQuestion); attempt += 1) {
+      const passages = batch.filter((part) => !hasQuestion(part));
+      const inThisTest = [...made.values()].map(({ text }) => text).reverse();
+      const prompt = buildQuestionsPrompt({
+        title,
+        passages,
+        earlier: [...inThisTest, ...inEarlierTests],
+        locale,
+      });
+      const request = JSON.stringify([settings, prompt]);
+      let found = replies.get(request);
+      if (found === undefined) {
+        const reply = await askModel({ settings, prompt, signal }, asking);
+        if (!reply.ok) return failed(reply.code);
+        found = parseQuestionsReply(reply.text, passages);
+      }
+      const taken = new Set(inThisTest.map(fold));
+      for (const [index, part] of passages.entries()) {
+        const question = found[index];
+        if (question && !taken.has(fold(question.text))) made.set(part, question);
+      }
+      // Also when a second try added nothing, or the requests after it would not be the same again.
+      if (batch.some(hasQuestion)) replies.set(request, found);
+    }
+    // One passage alone may hold nothing to ask about.
+    if (batch.length > 1 && !batch.some(hasQuestion)) return failed('unusable-reply');
+  }
+  if (made.size === 0) return failed('unusable-reply');
+  return { ok: true, value: parts.flatMap((part) => made.get(part) ?? []) };
 }
 
 export interface AnswerToGrade {
@@ -111,10 +163,8 @@ export async function hasPastedKey(
   return settings !== null && (await keyIn(settings, text, readKey)) === 'pasted-key';
 }
 
-/** The ones that were asked about least come first. */
 async function passagesFor(wanted: QuestionsWanted): Promise<readonly Passage[]> {
-  const sources = await sourcesOf(wanted);
-  return leastAsked(passagesOf(sources, wanted.locale), wanted.earlier);
+  return passagesOf(await sourcesOf(wanted), wanted.locale);
 }
 
 async function sourcesOf(wanted: QuestionsWanted): Promise<readonly StudySubject[]> {
@@ -127,17 +177,25 @@ async function sourcesOf(wanted: QuestionsWanted): Promise<readonly StudySubject
   return scope.type === 'subject' ? [subject, ...found] : found;
 }
 
-/** Its map, or one made of its files for this test alone. Null when the files hold no text. */
+/**
+ * Its map, or one with the whole text of its files for this test alone. Null when the files hold no
+ * text.
+ */
 async function materialOf(
   database: LocalDatabase,
   topic: ListedTopic,
   now: number,
 ): Promise<StudySubject | null> {
-  const isReady = topicStatus(topic) === 'ready';
-  const set =
-    isReady && topic.map !== null
-      ? topic.map.set
-      : buildDeviceMap(topic, await readTopicFiles(database, topic.id), now);
+  const { map } = topic;
+  const isWhole = topicStatus(topic) === 'ready' && map !== null && !leavesTextOut(map);
+  const set = isWhole
+    ? map.set
+    : buildDeviceMap(
+        topic,
+        await readTopicFiles(database, topic.id),
+        now,
+        Number.POSITIVE_INFINITY,
+      );
   return set && { ...set.subject, flashcards: set.flashcards };
 }
 

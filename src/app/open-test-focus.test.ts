@@ -57,7 +57,7 @@ it('opens an earlier test at its heading, and goes back to its row', () => {
 });
 
 it('shows a panel only when there is something in it', () => {
-  const preparing: TestState = { status: 'preparing', provider: null };
+  const preparing: TestState = { status: 'preparing', provider: null, progress: null };
   expect(testMoment(NO_TEST, quit, false)).toEqual(at('setup'));
   expect(testMoment(NO_TEST, test, false)).toEqual(at('setup'));
   expect(testMoment(NO_TEST, test, true)).toEqual(at('review', { panel: test }));

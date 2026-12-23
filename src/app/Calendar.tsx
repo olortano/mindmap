@@ -43,7 +43,7 @@ interface CalendarProps extends CalendarScreenProps {
 }
 
 export function Calendar(props: CalendarProps) {
-  const { locale, subjects, state, view, controls, form, onAction } = props;
+  const { locale, subjects, entries, state, view, controls, form, onAction } = props;
   const { today } = view;
   const { message, refusal } = state;
   const chosen = state.day ?? today;
@@ -168,7 +168,18 @@ export function Calendar(props: CalendarProps) {
             ✓ {messageText(message, subjects, locale)}
           </p>
         )}
-        {form !== null && <EntryForm {...props} panel={form} />}
+        {form !== null && (
+          <EntryForm
+            locale={locale}
+            subjects={subjects}
+            entries={entries}
+            today={today}
+            panel={form}
+            hasDetails={false}
+            onAction={controls.onPanel}
+            onSubmit={controls.submitEntry}
+          />
+        )}
         <Agenda
           locale={locale}
           subjects={subjects}

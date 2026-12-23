@@ -165,8 +165,8 @@ function newFindings(done: readonly FinishedChunk[], finished: FinishedChunk): r
   return after.filter((finding) => !known.has(JSON.stringify(finding)));
 }
 
-/** The keychain may ask the student for permission each time, and a lecture takes many requests. */
-function readingOnce(readKey: AiEnvironment['readKey']): AiEnvironment['readKey'] {
+/** The keychain may ask the student for permission each time, and a lecture or a test takes many requests. */
+export function readingOnce(readKey: AiEnvironment['readKey']): AiEnvironment['readKey'] {
   let saved: Promise<ApiKeySecret | null> | null = null;
   return (account) => {
     saved ??= readKey(account);

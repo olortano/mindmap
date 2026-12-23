@@ -14,7 +14,10 @@ export interface Passage {
   readonly question: string | null;
 }
 
-/** Takes turns between the sources and kinds, and comes back to a place only after all the others. */
+/**
+ * Every different piece of the material once. Takes turns between the sources and kinds, and comes
+ * back to a place only after all the others.
+ */
 export function passagesOf(sources: readonly StudySubject[], locale: Locale): readonly Passage[] {
   const inTurns = interleave(
     sources.map((source) =>
@@ -26,7 +29,7 @@ export function passagesOf(sources: readonly StudySubject[], locale: Locale): re
     ),
   ).filter(({ about, text }) => hasText(about) && hasText(text));
   const met = new Map<string, number>();
-  return inTurns
+  return withoutCopies(inTurns)
     .map((passage) => {
       const round = met.get(passage.about) ?? 0;
       met.set(passage.about, round + 1);
@@ -34,6 +37,17 @@ export function passagesOf(sources: readonly StudySubject[], locale: Locale): re
     })
     .sort((a, b) => a.round - b.round)
     .map(({ passage }) => passage);
+}
+
+/** Two topics of a subject can hold the same file. */
+function withoutCopies(passages: readonly Passage[]): readonly Passage[] {
+  const met = new Set<string>();
+  return passages.filter(({ about, question, text }) => {
+    const key = JSON.stringify([about, question, text]);
+    if (met.has(key)) return false;
+    met.add(key);
+    return true;
+  });
 }
 
 function flashcardPassages({ flashcards, topics }: StudySubject, locale: Locale): Passage[] {
@@ -85,25 +99,41 @@ function interleave<T>(lists: readonly (readonly T[])[]): readonly T[] {
 }
 
 /**
- * The places that earlier tests of the subject asked about least come first. Within one of them so
- * does a passage that was not used yet, or the second flashcard of a topic would never be asked.
+ * What earlier tests of the subject, newest first, asked about least comes first, or a test with the
+ * most questions would hide the rest of the material for good. Among equals so does the place that
+ * was asked about least.
  */
 export function leastAsked(
   passages: readonly Passage[],
   tests: readonly OpenTest[],
 ): readonly Passage[] {
-  const places = new Map<string, number>();
-  const references = new Map<string, number>();
-  for (const { question } of tests.flatMap(({ answers }) => answers)) {
-    places.set(question.about, (places.get(question.about) ?? 0) + 1);
-    references.set(question.reference, (references.get(question.reference) ?? 0) + 1);
+  const counted = passages.map((passage) => ({
+    passage,
+    reference: referenceOf(passage.text),
+    used: 0,
+  }));
+  const places = new Map<string, typeof counted>();
+  for (const item of counted) {
+    const place = places.get(item.passage.about);
+    if (place === undefined) places.set(item.passage.about, [item]);
+    else place.push(item);
   }
-  return passages
-    .map((passage) => ({
-      passage,
-      asked: places.get(passage.about) ?? 0,
-      used: references.get(referenceOf(passage.text)) ?? 0,
-    }))
-    .sort((a, b) => a.asked - b.asked || a.used - b.used)
+  for (const { question } of tests.toReversed().flatMap(({ answers }) => answers)) {
+    const place = places.get(question.about) ?? [];
+    const own = place.find(
+      ({ passage, reference }) =>
+        reference === question.reference &&
+        (passage.question === null || passage.question === question.text),
+    );
+    // A model writes a reference of its own, but it was given the passages of a place in this order.
+    const asked = own ?? place.toSorted((a, b) => a.used - b.used)[0];
+    if (asked !== undefined) asked.used += 1;
+  }
+  const askedAbout = new Map(
+    [...places].map(([about, place]) => [about, place.reduce((sum, { used }) => sum + used, 0)]),
+  );
+  return counted
+    .map((item) => ({ ...item, asked: askedAbout.get(item.passage.about) ?? 0 }))
+    .sort((a, b) => a.used - b.used || a.asked - b.asked)
     .map(({ passage }) => passage);
 }

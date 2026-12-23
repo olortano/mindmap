@@ -1,5 +1,8 @@
 import type { Locale } from '../tutor/words';
 
+/** Nobody finishes a longer test. The next one goes on with the rest. */
+export const MAX_QUESTIONS = 100;
+
 export const VERDICTS = ['correct', 'partial', 'incorrect'] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
