@@ -1,0 +1,261 @@
+import { describe, expect, it } from 'vitest';
+import type { Locale } from '../tutor/words';
+import { factsOf } from './facts';
+import type { Passage } from './passages';
+
+const passage = (text: string, about = 'Wypożyczalnia rowerów'): Passage => ({
+  about,
+  kind: 'topic',
+  text,
+  terms: [],
+  question: null,
+});
+const first = (text: string, locale: Locale = 'pl', about?: string) =>
+  factsOf(passage(text, about), locale)[0];
+
+describe('what a question can ask about', () => {
+  it.each([
+    [
+      'condition',
+      'Kaucja wraca do klienta, jeśli rower nie ma uszkodzeń.',
+      'Kaucja wraca do klienta',
+    ],
+    [
+      'requirement',
+      'Aby wypożyczyć rower dziecięcy, klient pokazuje dowód opiekuna.',
+      'Aby wypożyczyć rower dziecięcy',
+    ],
+    [
+      'outcome',
+      'Gdy klient spóźni się o godzinę, płaci podwójną stawkę.',
+      'Gdy klient spóźni się o godzinę',
+    ],
+    [
+      'exception',
+      'Serwis naprawia każdy model z wyjątkiem hulajnóg elektrycznych.',
+      'Serwis naprawia każdy model',
+    ],
+    [
+      'number',
+      'Klub liczy obecnie 340 osób z całego miasta.',
+      'Klub liczy obecnie ___ osób z całego miasta.',
+    ],
+    [
+      'reason',
+      'Zimą punkt jest zamknięty, ponieważ ścieżki są oblodzone.',
+      'Zimą punkt jest zamknięty',
+    ],
+    [
+      'purpose',
+      'Mechanik notuje przebieg roweru, aby zaplanować przegląd.',
+      'Mechanik notuje przebieg roweru',
+    ],
+    ['value', 'Miejsce zwrotu: dworzec albo rynek.', 'Miejsce zwrotu'],
+    [
+      'items',
+      'Każda umowa wypożyczenia roweru zawiera następujące dane:\n- dane klienta\n- numer ramy',
+      'Każda umowa wypożyczenia roweru zawiera następujące dane',
+    ],
+    [
+      'ending',
+      'Regulamin nie dotyczy rowerów prywatnych, lecz tylko sprzętu klubowego.',
+      'Regulamin nie dotyczy rowerów prywatnych, lecz ___',
+    ],
+  ])('is a %s', (ask, text, quote) => {
+    const fact = first(text);
+    expect(fact).toMatchObject({ ask, quote });
+    expect(fact?.reference).toBe(text);
+  });
+
+  it.each([
+    [
+      'condition',
+      'The deposit returns to the client if the bike has no damage.',
+      'The deposit returns to the client',
+    ],
+    [
+      'outcome',
+      'If the client is an hour late, the rate doubles.',
+      'If the client is an hour late',
+    ],
+    [
+      'exception',
+      'The shop repairs every model except electric scooters.',
+      'The shop repairs every model',
+    ],
+    [
+      'number',
+      'The club has 340 people from the whole city.',
+      'The club has ___ people from the whole city.',
+    ],
+    [
+      'reason',
+      'The point is closed in winter because the paths are icy.',
+      'The point is closed in winter',
+    ],
+    [
+      'purpose',
+      'Mechanics note the mileage in order to plan a service.',
+      'Mechanics note the mileage',
+    ],
+    ['value', 'Place of return: the station or the market.', 'Place of return'],
+  ])('is a %s in English', (ask, text, quote) => {
+    expect(first(text, 'en', 'Bike rental')).toMatchObject({ ask, quote, reference: text });
+  });
+
+  it('comes from the rows of a table with the name of the column', () => {
+    const table = 'Rower | Cena za dzień\nMiejski | 40 zł\nGórski | 70 zł';
+    expect(factsOf(passage(table), 'pl')).toEqual([
+      { ask: 'value', quote: 'Miejski · Cena za dzień', reference: 'Miejski | 40 zł' },
+      { ask: 'value', quote: 'Górski · Cena za dzień', reference: 'Górski | 70 zł' },
+    ]);
+    expect(first('Rower: Miejski | Cena: 40 zł')?.quote).toBe('Miejski · Cena');
+  });
+
+  it('comes with the most specific one first', () => {
+    const text =
+      'Punkt stoi obok dworca kolejowego i parku miejskiego. Klub liczy obecnie 340 osób. Kaucja wraca, jeśli rower jest cały.';
+    const asks = factsOf(passage(text), 'pl').map(({ ask }) => ask);
+    expect(asks.slice(0, 3)).toEqual(['condition', 'number', 'ending']);
+  });
+});
+
+describe('the reference', () => {
+  it('is a piece of the material, without bullets and references to slides', () => {
+    const text = 'Wstęp\n\n• **Kaucja** wraca do klienta, jeśli rower jest cały. (slajdy 5–7)';
+    const fact = first(text);
+    expect(fact?.quote).toBe('Kaucja wraca do klienta');
+    expect(fact?.reference).toBe('**Kaucja** wraca do klienta, jeśli rower jest cały.');
+    expect(text).toContain(fact?.reference);
+  });
+
+  it('holds a sentence that a page broke in two', () => {
+    const text =
+      'Kaucja wraca do klienta w dniu zwrotu na podane konto,\njeśli rower nie ma żadnych uszkodzeń.';
+    expect(first(text)).toEqual({
+      ask: 'condition',
+      quote: 'Kaucja wraca do klienta w dniu zwrotu na podane konto',
+      reference: text,
+    });
+  });
+});
+
+describe('nothing to ask about', () => {
+  it.each([
+    ['the title again', 'Wypożyczalnia rowerów'],
+    ['a question', 'Dlaczego klienci tak często wybierają rower zamiast auta?'],
+    ['a slide in capitals', 'WYPOŻYCZALNIA KASK ROWER PLAN SEZONU'],
+    ['a source', 'Źródło: raport klubu z 2024 roku, wydanie drugie'],
+    ['a book', 'Nowak, J., Lis, A. (2021), Historia roweru w mieście, Wydawnictwo Koło.'],
+    ['a link', 'https://example.com/rowery'],
+    ['a file', 'regulamin-wypozyczalni.pdf'],
+    ['missing data', 'Brak danych o cenach roweru.'],
+    ['a time without a name', '15 min'],
+    ['a greeting', 'Dzień dobry\nPlan zajęć\nDobre rady'],
+    ['the sheets of a file', 'Arkusz1\nPrzykład 1\nPrzykład 2'],
+    ['a code in a plan', 'Grupa | Zajęcia\nPoranna | ćw01'],
+  ])('is in %s', (_name, text) => {
+    expect(factsOf(passage(text), 'pl')).toEqual([]);
+  });
+
+  it('is what the title or the name of the subject says already', () => {
+    const text = 'Rowery: naprawa w 24 godziny';
+    expect(factsOf(passage(text, 'Naprawa w 24 godziny'), 'pl')).toEqual([]);
+    expect(factsOf(passage(text, 'Informacje'), 'pl')).toHaveLength(1);
+    expect(factsOf(passage(text, 'Informacje'), 'pl', 'Rowery: naprawa w 24 godziny')).toEqual([]);
+  });
+
+  it.each([
+    ['the headings of a lecture', 'kask\nzapięcie\npompka'],
+    ['a heading of one line', 'Rodzaje rowerów, ich budowa i sposoby naprawy'],
+    ['the first of many points', 'Klub wypożycza rowery w kolorach:\n1. Czerwony'],
+    ['a sentence about something named before', 'Klub zna tę trasę od 15 lat i ją poleca.'],
+    ['a heading in capitals', 'Hamulce – DZIAŁAJĄ NA OBA KOŁA'],
+    ['the name of a report', 'Trendy: raport klubu o rowerach miejskich 2026'],
+    ['a slogan', 'Rower na zawsze – przyszłość miasta w ruchu!'],
+    ['two lists side by side', 'Zalety | Wady\nCicha jazda | Mały bagaż'],
+    ['a subtitle after a colon', 'Rowery: naprawa i serwis'],
+    ['a label that sets a question', 'Hamulce: jak działają klocki i linki.'],
+    ['what comes next', 'Teraz sprawdzimy, jak klub naprawia hamulce rowerów.'],
+    ['the source of a text', 'Poradnik rowerowy klubu z Gdyni, Wydawnictwo Koło, 2024.'],
+    ['what a lecture announces', 'Naprawa a przegląd – definicje i różnice.'],
+    ['what a slide says of itself', 'Slajd wymienia cztery rowery klubu i ich ceny za dzień.'],
+    ['how far the student is', 'Naprawa hamulców: klocki, linki i dźwignie — nietknięty'],
+    ['a sentence about the one before', 'Ta polisa chroni klub, gdy rower zginie w trasie.'],
+    ['a sentence without its link', 'Zgłoś szkodę na https://example.com/a, jeśli rower ma rysę.'],
+    ['the middle of a sentence', 'Rowerów, które stoją w hali, jeśli klub tak ustali.'],
+    ['a table with nameless columns', 'Rower | Cena | Dni\nMiejski | 40 zł | 3 dni | tak'],
+    ['an end that says nothing', 'Klub dokładnie wyjaśnia, dlaczego ceny rosną.'],
+  ])('is in %s', (_name, text) => {
+    expect(factsOf(passage(text), 'pl')).toEqual([]);
+  });
+
+  it.each(['Plan zajęć', 'Lektury', 'Mapa myśli: rowery', 'Przykład 2', 'Course content'])(
+    'is in a part that lists what a course holds: %s',
+    (about) => {
+      expect(factsOf(passage('Klub liczy 340 osób z miasta.', about), 'pl')).toEqual([]);
+    },
+  );
+
+  it.each([
+    'Przepis zawiera art. 12 ustawy o ruchu drogowym.',
+    'Deklarację składa się na druku PIT-28 w urzędzie.',
+    'Szczegóły opisuje rozdział 7 regulaminu klubu.',
+    'Klub korzysta z programu Windows 11 na recepcji.',
+  ])('is in the number of a name or of a chapter: %s', (text) => {
+    expect(factsOf(passage(text), 'pl').map(({ ask }) => ask)).not.toContain('number');
+  });
+
+  it('is a condition that belongs to another part of the sentence', () => {
+    const asks = (text: string) => factsOf(passage(text), 'pl').map(({ ask }) => ask);
+    expect(asks('Latem punkt działa dłużej, podczas gdy zimą jest zamknięty.')).not.toContain(
+      'condition',
+    );
+    expect(asks('Punkt jest otwarty, nawet jeśli pada deszcz.')).not.toContain('condition');
+  });
+});
+
+it('shows a readable quote of a long sentence, or does not ask', () => {
+  const long = 'klient zwraca rower czysty, z kompletem kluczy, '.repeat(8);
+  expect(first(`Zwykle ${long}jeśli umowa tak stanowi.`)).toBeUndefined();
+  const quote = first(`Klub liczy 340 osób, a ${long}co widać.`)?.quote ?? '';
+  expect(quote.length).toBeLessThanOrEqual(221);
+  expect(quote).toMatch(/^Klub liczy ___ osób.*…$/);
+  expect(first('Hasło „Dwa kółka” wraca co roku, bo „lubią je” dzieci.')?.quote).toBe(
+    'Hasło «Dwa kółka» wraca co roku',
+  );
+});
+
+it('does not ask when the material says something', () => {
+  const asks = (text: string) => factsOf(passage(text), 'pl').map(({ ask }) => ask);
+  expect(asks('Dzwonek działa, jeśli bateria jest naładowana.')).toContain('condition');
+  expect(asks('Lampka pokazuje, jeśli bateria jest słaba.')).not.toContain('condition');
+});
+
+it.each([
+  ['Popyt sztywny', 'Klienci kupują mimo wyższej ceny.'],
+  ['Hamulce', '• klocki trzeba wymienić przed każdym sezonem'],
+])('asks about a short statement under its title: %s', (about, text) => {
+  expect(factsOf(passage(text, about), 'pl')).not.toEqual([]);
+});
+
+it('is no list made of the cells of a table that lost its rows', () => {
+  const asks = (lines: readonly string[]) =>
+    factsOf(passage(['Trasa:', ...lines.map((line) => `• ${line}`)].join('\n'), 'Trasa'), 'pl').map(
+      ({ ask }) => ask,
+    );
+  expect(asks(['leśna', 'górska', 'krótka', 'długa'])).toContain('list');
+  const cells = ['łatwa', 'trudna', 'łatwa', 'łatwa', 'trudna', 'trudna', 'łatwa', 'trudna'];
+  expect(asks(['leśna', ...cells])).not.toContain('list');
+});
+
+it('ends an answer before the next label of the line', () => {
+  const text = 'Miejski: kosztuje 40 zł za dzień. Górski: kosztuje 60 zł za dzień.';
+  const value = factsOf(passage(text), 'pl').find(({ ask }) => ask === 'value');
+  expect(value?.reference).toBe('Miejski: kosztuje 40 zł za dzień.');
+});
+
+it('does not cut a fixed phrase in half', () => {
+  const quotes = factsOf(passage('Klub uczy młodzież z miasta na temat bezpiecznej jazdy.'), 'pl');
+  expect(quotes.filter(({ quote }) => quote.endsWith('na ___'))).toEqual([]);
+});
