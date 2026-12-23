@@ -176,7 +176,6 @@ function remarks(value: unknown, most: number, max: number): readonly string[] {
   return [...new Set(texts)].slice(0, most);
 }
 
-/** Empty when it is no text. */
 function remark(value: unknown, max: number): string {
   return typeof value === 'string' ? shorten(clean(value).replace(/\s+/g, ' ').trim(), max) : '';
 }

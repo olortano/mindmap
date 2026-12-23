@@ -4,6 +4,7 @@ import { LOCALES } from '../i18n/translate';
 import { sampleAnswer, sampleOpenTest } from '../testing/sample-open-tests';
 import type { TestFailure } from './open-test-state';
 import {
+  aboutText,
   finishedText,
   meanScore,
   resultsText,
@@ -23,6 +24,16 @@ it('counts the verdicts in words, with the mean score of what a model graded', (
     'Questions: 1 · ✓ Good: 1 · ▲ Partly: 0 · ◆ To review: 0',
   );
   expect(meanScore([self])).toBeNull();
+});
+
+it('names each place that a test asked about once', () => {
+  const about = (name: string) => {
+    const answer = sampleAnswer({});
+    return { ...answer, question: { ...answer.question, about: name } };
+  };
+  expect(aboutText({ answers: [about('Popyt'), about('Podaż'), about('Popyt')] })).toBe(
+    'Popyt · Podaż',
+  );
 });
 
 it('tells apart two tests of one day', () => {

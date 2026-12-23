@@ -49,7 +49,10 @@ export function finishedText({ finishedAt }: Pick<OpenTest, 'finishedAt'>, local
   return format.format(finishedAt);
 }
 
-/** "✓ Dobrze: 2 · ▲ Częściowo: 1 · ◆ Do powtórki: 0". */
+export function aboutText({ answers }: Pick<OpenTest, 'answers'>): string {
+  return [...new Set(answers.map(({ question }) => question.about))].join(' · ');
+}
+
 export function tallyText(answers: readonly OpenAnswer[], locale: Locale): string {
   const verdicts = answers.map(({ grade }) => verdictOf(grade));
   return VERDICTS.map((verdict) => {
@@ -58,14 +61,12 @@ export function tallyText(answers: readonly OpenAnswer[], locale: Locale): strin
   }).join(' · ');
 }
 
-/** Of the answers that a model graded. Null when there is none. */
 export function meanScore(answers: readonly OpenAnswer[]): number | null {
   const scores = answers.flatMap(({ grade }) => (grade.by === 'model' ? [grade.score] : []));
   if (scores.length === 0) return null;
   return Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length);
 }
 
-/** "Pytania: 3 · ✓ Dobrze: 2 · … · średnio 72/100". */
 export function resultsText({ answers }: Pick<OpenTest, 'answers'>, locale: Locale): string {
   const score = meanScore(answers);
   return [

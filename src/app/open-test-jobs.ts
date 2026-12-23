@@ -2,7 +2,6 @@ import type { TestAction } from './open-test-state';
 
 export interface TestJob {
   readonly subjectId: string;
-  /** What happens when SQLite or the app fails. */
   readonly ifFailed: TestAction;
   readonly work: (signal: AbortSignal) => Promise<TestAction>;
   readonly report: (action: TestAction) => void;

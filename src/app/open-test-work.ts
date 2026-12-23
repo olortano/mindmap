@@ -27,7 +27,6 @@ export type Outcome<Value> =
 export interface QuestionsWanted {
   readonly database: LocalDatabase;
   readonly subject: StudySubject;
-  /** Those of the subject. */
   readonly topics: readonly ListedTopic[];
   /** The finished ones about the subject, newest first. */
   readonly earlier: readonly OpenTest[];

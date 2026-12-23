@@ -356,7 +356,6 @@ it('keeps everything that a student does with the map of a topic', async () => {
 const text = (value: unknown) => `'${String(value).replaceAll("'", "''")}'`;
 const json = (value: unknown) => text(JSON.stringify(value));
 
-/** One row of each kind that version 9 of the database can hold. */
 function rowsOfVersion9() {
   const [draft] = sampleKbDrafts('statistics');
   if (draft === undefined) throw new Error('expected a draft');

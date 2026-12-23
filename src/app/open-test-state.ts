@@ -9,7 +9,6 @@ export type TestStep =
   | { readonly name: 'answering'; readonly failure: TestFailure | null }
   /** Who gets the answer, also when the student chooses another provider meanwhile. */
   | { readonly name: 'grading'; readonly provider: ProviderSettings }
-  /** The student sees the reference and decides. */
   | { readonly name: 'comparing' }
   /** The last one of `answers` is on the screen. The same goes for the steps below. */
   | { readonly name: 'graded' }
@@ -123,7 +122,7 @@ function updateRun(run: TestRun, action: RunAction): TestRun {
       return { ...run, answers: [...run.answers, answer], step: { name: 'graded' } };
     }
     case 'next':
-      if (step.name !== 'graded' || isLast(run)) return run;
+      if (step.name !== 'graded' || isFullyGraded(run)) return run;
       return { ...run, draft: '', step: { name: 'answering', failure: null } };
     case 'save':
       return canSave(run) ? to({ name: 'saving' }) : run;
@@ -149,13 +148,12 @@ export function positionOf(run: TestRun): number {
   return run.answers.length + (openQuestion(run) === null ? 0 : 1);
 }
 
-/** Whether every question has a grade. */
-export function isLast({ questions, answers }: TestRun): boolean {
+export function isFullyGraded({ questions, answers }: TestRun): boolean {
   return answers.length === questions.length;
 }
 
 export function canSave(run: TestRun): boolean {
-  return isLast(run) && (run.step.name === 'graded' || run.step.name === 'not-saved');
+  return isFullyGraded(run) && (run.step.name === 'graded' || run.step.name === 'not-saved');
 }
 
 /** The clock of the computer may have been set back since the start. */

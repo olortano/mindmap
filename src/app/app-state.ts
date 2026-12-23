@@ -528,7 +528,6 @@ function leaveTopicMap(state: ReadyState, topicId: string): ReadyState {
   return showTopics(withOwner(state), topicId);
 }
 
-/** From the map of a topic to the subject of the topic. */
 function withOwner(state: ReadyState): ReadyState {
   return withLearning(state, startLearning(ownerOf(state) ?? undefined));
 }

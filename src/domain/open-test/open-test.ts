@@ -3,8 +3,6 @@ import type { Locale } from '../tutor/words';
 export const VERDICTS = ['correct', 'partial', 'incorrect'] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
-export const MAX_QUESTIONS = 10;
-
 /** Holds its own texts, because the subject or the files it came from can change later. */
 export interface OpenQuestion {
   /** The topic, term or section that it asks about. */
@@ -40,7 +38,6 @@ export interface OpenTest {
   readonly subjectId: string;
   /** The language of the questions. */
   readonly locale: Locale;
-  /** Who wrote the questions. */
   readonly madeBy: 'device' | 'model';
   /** Epoch milliseconds. */
   readonly startedAt: number;

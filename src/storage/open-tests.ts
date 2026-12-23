@@ -33,7 +33,6 @@ const SAVE_TEST = `
     (id, subject_id, locale, made_by, started_at, finished_at, answers)
   VALUES (?, ?, ?, ?, ?, ?, ?)`;
 
-/** The newest first. */
 export async function readOpenTests(database: LocalDatabase): Promise<readonly OpenTest[]> {
   const tests = await database.select<TestRow[]>(
     'SELECT * FROM open_tests ORDER BY finished_at DESC, id',
@@ -74,7 +73,6 @@ export async function saveOpenTest(database: LocalDatabase, test: OpenTest): Pro
   return saved;
 }
 
-/** A finished test never changes, so one that is here already stays. */
 export async function importOpenTest(database: LocalDatabase, test: OpenTest): Promise<void> {
   await saveOpenTest(database, test);
 }

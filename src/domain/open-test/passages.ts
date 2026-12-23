@@ -6,7 +6,6 @@ import { referenceOf } from './reference';
 
 /** A piece of the material that one question can ask about. */
 export interface Passage {
-  /** The title of the topic or section, or the term. */
   readonly about: string;
   readonly kind: 'topic' | 'term';
   readonly text: string;
@@ -49,13 +48,22 @@ function flashcardPassages({ flashcards, topics }: StudySubject, locale: Locale)
 }
 
 function topicPassages({ topics, glossary }: StudySubject, locale: Locale): Passage[] {
-  return topics.map(({ title, body, glossaryIds }) => ({
-    about: title[locale],
-    kind: 'topic',
-    text: body[locale],
-    terms: glossary.filter(({ id }) => glossaryIds.includes(id)).map(({ term }) => term[locale]),
-    question: null,
-  }));
+  return topics
+    .filter(({ body }) => saysSomething(body[locale]))
+    .map(({ title, body, glossaryIds }) => ({
+      about: title[locale],
+      kind: 'topic',
+      text: body[locale],
+      terms: glossary.filter(({ id }) => glossaryIds.includes(id)).map(({ term }) => term[locale]),
+      question: null,
+    }));
+}
+
+const MIN_WORDS = 3;
+
+/** The first slide of a lecture often holds only "Wykład 3" under its title. */
+function saysSomething(text: string): boolean {
+  return (text.match(/\p{L}{2,}/gu)?.length ?? 0) >= MIN_WORDS;
 }
 
 function termPassages({ glossary }: StudySubject, locale: Locale): Passage[] {

@@ -16,7 +16,6 @@ const WORDINGS: Readonly<
   },
 };
 
-/** The first `count` passages as questions, without a model, a network or chance. */
 export function deviceQuestions(
   passages: readonly Passage[],
   count: number,

@@ -3535,7 +3535,7 @@ main[data-screen="topics"] .course-content {
   opacity: 1;
 }
 
-/* A button that takes the focus scrolls clear of the Professor. */
+/* A control that takes the focus scrolls clear of the Professor. */
 .topic-detail [data-action],
 .open-test :is(button, select, textarea) {
   scroll-margin-block-end: 6rem;
@@ -3556,6 +3556,12 @@ main[data-screen="open-test"] .course-content {
 
 .open-test .topic-row:hover {
   border-color: var(--osa-text-primary);
+}
+
+.open-test-about {
+  font-size: var(--osa-text-sm);
+  font-weight: var(--osa-weight-regular);
+  overflow-wrap: anywhere;
 }
 
 .open-test,
@@ -3649,6 +3655,11 @@ main[data-screen="open-test"] .course-content {
 .open-test-judge {
   display: grid;
   gap: var(--osa-space-2);
+}
+
+/* The gap of a grid leaves out a legend. */
+.open-test-judge > legend {
+  margin-bottom: var(--osa-space-2);
 }
 
 .open-test-reason {

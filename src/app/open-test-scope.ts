@@ -5,7 +5,6 @@ import type { Locale } from '../i18n/translate';
 export const courseScope = (topicId: string) => `course:${topicId}`;
 export const kbScope = (topicId: string) => `kb:${topicId}`;
 
-/** What a test can be about. */
 export type TestScope =
   | { readonly type: 'subject' }
   | { readonly type: 'course'; readonly topic: ListedTopic }

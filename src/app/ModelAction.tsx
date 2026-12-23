@@ -13,10 +13,9 @@ interface ModelActionProps {
   readonly action: string;
   readonly label: string;
   readonly isPrimary?: boolean;
-  /** Why the button waits, or what else there is to know before pressing it. */
   readonly isDisabled: boolean;
+  /** Why the button waits, or what else there is to know before pressing it. */
   readonly children?: ReactNode;
-  /** Who gets what. The name is that of the receiver. */
   readonly noticeOf: (place: ProviderPlace, name: string) => string;
   readonly onAct: () => void;
   readonly onOpenProvider: () => void;

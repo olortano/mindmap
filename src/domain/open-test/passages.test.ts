@@ -30,7 +30,7 @@ function subjectOf(
       ...topic,
       id: title.toLowerCase(),
       title: both(title),
-      body: both(`Tekst ${title}.`),
+      body: both(`To jest tekst ${title}.`),
       glossaryIds: [],
     })),
     glossary: terms.map((name) => ({ ...term, id: name, term: both(name) })),
@@ -126,6 +126,14 @@ describe('passagesOf', () => {
     expect(
       passagesOf([{ ...studySubject(sampleSubject()), topics: [], glossary: [] }], 'pl'),
     ).toEqual([]);
+  });
+
+  it('leaves out a topic with only a few words, as the title slide of a lecture', () => {
+    const { topics, ...rest } = subjectOf(['Tytuł', 'Treść']);
+    const [first, second] = topics;
+    if (!first || !second) throw new Error('expected two topics');
+    const slide = { ...first, body: { pl: 'Wykład 3, 12.03', en: 'Lecture 3, 12.03' } };
+    expect(abouts(passagesOf([{ ...rest, topics: [slide, second] }], 'pl'))).toEqual(['Treść']);
   });
 });
 

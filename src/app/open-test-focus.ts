@@ -5,11 +5,9 @@ import type { TestState, TestStep } from './open-test-state';
 /** What the screen shows. The end-to-end check reads the same names. */
 export type TestView = 'setup' | 'preparing' | 'review' | TestStep['name'];
 
-/** What decides which controls are on the screen. */
 export interface TestMoment {
   readonly view: TestView;
   readonly panel: OpenTestPanel | null;
-  /** Who is writing the questions. Null while nobody is. */
   readonly preparing: 'device' | 'model' | null;
 }
 
