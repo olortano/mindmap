@@ -38,7 +38,7 @@ run and do not click the dialog.
    script puts two ticks into SQLite itself to see them through the restart, the export and the import.
 2. **Restart**: choices and the state of every point are still there, and SQLite is unchanged. The
    exercise still shows that its flashcard waits, and deadlines and ticks are kept. Then an empty
-   install: a click on the Professor opens the Tutor, which is off with a calm card, also on its page,
+   install: a click on the Master opens the Tutor, which is off with a calm card, also on its page,
    and the views without deadlines and the Tutor without a provider pass the layout checks. The same
    install then gets entries in the calendar. A click with the real mouse on a day opens the form with
    its date, F, Z and 3 are only text in the title, Escape closes only the form, and saving leads the
@@ -58,8 +58,8 @@ run and do not click the dialog.
 5. **Layout** of every view at 960x640, 1280x800 and 1440x900, in both themes and languages: overflow,
    44x44 targets, gaps and cut text on the map, a calendar form in view with its buttons, 56px rating
    buttons, 8 countable segments in each risk bar, control borders, focus ring, bundled fonts. On the
-   page of the Professor only the conversation may scroll, and the portrait, the bar and the question
-   field stay in view.
+   page of the Master only the conversation may scroll, and the portrait, the bar and the question
+   field stay in view. In every view he is called `Mistrz` or `Master` in all texts and labels.
 6. **Tutor with a mock model**, on an empty install. A local server on `127.0.0.1:47812` answers
    like an OpenAI-compatible model, the same answer for the same request. The provider is set up in
    the UI and saved in SQLite. A made-up key without a known prefix is pasted into the masked field,
@@ -69,15 +69,15 @@ run and do not click the dialog.
    model links to a topic pins that one. Prościej, Na przykładzie and Analogia send their instructions
    from `build-prompt.ts`. A term in an answer opens its definition, and Escape closes it and returns
    the focus. The same question again starts a quiz without a request, a wrong answer is an Again
-   review of the term's card, and the Professor goes from neutral to explaining, quiz_challenging and
+   review of the term's card, and the Master goes from neutral to explaining, quiz_challenging and
    encouraging. A pasted key, alone or in a sentence, is blocked: no request, no message, nothing in
-   SQLite. Then the conversation moves from the floating chat to the page of the Professor and back while
+   SQLite. Then the conversation moves from the floating chat to the page of the Master and back while
    the model still thinks: the messages, the subject, the draft and the provider form go along, and each
-   answer arrives with one request. A double click on the Professor over an open chat does not stop it
+   answer arrives with one request. A double click on the Master over an open chat does not stop it
    either. The export holds the provider and the threads and no piece of the key.
 7. **Tutor after a restart**: messages, the pinned topic, the quiz answers and the key status are
-   kept. Then the Tutor's views pass the layout checks, with the Professor drawn in whole pixels of
-   the 64x64 sprite, in the corner on `bg-subtle` without a border. One click on the Professor toggles the
+   kept. Then the Tutor's views pass the layout checks, with the Master drawn in whole pixels of
+   the 64x64 sprite, on 8 pixels of `bg-subtle` without a border, in the corner and on his page. One click on the Master toggles the
    floating chat, and a double click or Enter on ⤢ opens the page. Back leads to the screen behind as it
    was, or to the map of the subject chosen on the page. Escape closes a definition, then the page with
    the chat. Last, Remove key deletes the keychain entry.
@@ -127,15 +127,20 @@ run and do not click the dialog.
     an empty install. A cloud provider is named and gets nothing until its button is pressed. With the
     mock model each press sends one request. The questions, the score and the reasons are on the screen
     and in SQLite as the mock gave them. A cancelled grade and a reply that is no grade keep the answer.
-    Last, the views of the tab pass the layout checks. Nothing in them ends up under the Professor, and
+    Last, the views of the tab pass the layout checks. Nothing in them ends up under the Master, and
     nothing on the assessments and the topics does either.
+
+Every photograph of the run, before it is halved, is compared with the spritesheet: each pixel of the
+Master is one square of one color, and each color of the sheet is one color of its own. The snapshot has
+the color profile of the display, so the colors themselves are not compared. Every mood has to appear in
+both themes.
 
 Every start also checks for console errors, Rust errors and a clean exit. The offline runs must send
 no network request, the loopback mock included. The runs of the Tutor, the studio, the topics and the open-ended tests
 must send every request to the mocks and none to the trap.
 
 The mock GitHub stands in front of the Rust HTTP plugin, so neither that plugin nor GitHub is covered.
-The drag of a file and the native dialogs are not covered either. The double click on the Professor is
+The drag of a file and the native dialogs are not covered either. The double click on the Master is
 made of page events, because the native click has no click count.
 
 ## When it fails
@@ -167,12 +172,12 @@ made of page events, because the native click has no click count.
 | `Command+1 ...`, `Command+2 ...`, `the arrow keys ...`, `F shows ...`, `keys typed ...`, `... single-key shortcuts ...`              | `src/app/shortcuts.ts`, `src/app/sections.ts`, and the app menu, which sees Command keys first                                 |
 | `typing into the filter ...`, `the filter ignores ...`, `a filtered row ...`, `a filter without a match ...`, `the clear button ...` | `subjectRows` in `src/app/sections.ts`, `src/app/Sidebar.tsx`                                                                  |
 | `bundled fonts cover Polish letters`                                                                                                 | The `@fontsource` imports in `src/app/app.css`                                                                                 |
-| `a mouse click on the Professor ...`, `the thread, its topic ...`                                                                    | `src/app/ChatPanel.tsx`, `src/app/Conversation.tsx`, `src/app/tutor-state.ts`, `src/storage/tutor.ts`                          |
-| `one click on the Professor ...`, `a double click on the Professor ...`                                                              | `src/app/AssistantCorner.tsx`                                                                                                  |
-| `... page of the Professor ...`, `Back leads from the page ...`, `a question asked before a switch ...`                              | `src/app/ProfessorScreen.tsx`, `src/app/Chat.tsx`, `open-professor` in `src/app/app-state.ts`                                  |
+| `a mouse click on the Master ...`, `the thread, its topic ...`                                                                       | `src/app/ChatPanel.tsx`, `src/app/Conversation.tsx`, `src/app/tutor-state.ts`, `src/storage/tutor.ts`                          |
+| `one click on the Master ...`, `a double click on the Master ...`                                                                    | `src/app/AssistantCorner.tsx`                                                                                                  |
+| `... page of the Master ...`, `Back leads from the page ...`, `a question asked before a switch ...`                                 | `src/app/ProfessorScreen.tsx`, `src/app/Chat.tsx`, `open-professor` in `src/app/app-state.ts`                                  |
 | `the provider chosen ...`, `a key without a known prefix ...`, `Remove key ...`, `Test connection ...`                               | `src/app/ProviderView.tsx`, `src/app/use-tutor.ts`, `src-tauri/src/keychain.rs`. The mock's request log is in memory only      |
 | `... topics ...`, `... pins that topic`, `Prościej ...`, `a term in an answer ...`                                                   | `src/domain/tutor/`, `src/app/tutor-session.ts`, and `mockAnswer` in the script, which reads the prompt of `build-prompt.ts`   |
-| `... starts a quiz ...`, `a wrong quiz answer ...`, `a finished quiz ...`, `the Professor changes ...`                               | `src/domain/tutor/tutor-machine.ts`, `src/domain/tutor/quiz.ts`, `answerQuiz` in `src/app/tutor-session.ts`                    |
+| `... starts a quiz ...`, `a wrong quiz answer ...`, `a finished quiz ...`, `the Master changes ...`                                  | `src/domain/tutor/tutor-machine.ts`, `src/domain/tutor/quiz.ts`, `answerQuiz` in `src/app/tutor-session.ts`                    |
 | `a pasted API key ...`                                                                                                               | `keyIn` in `src/app/tutor-session.ts`, `src/secrets/api-key-secret.ts`. Command+V needs the app's Edit menu                    |
 | `the material studio ...`, `one click opens manual mode ...`, `the focus stays ...`                                                  | `src/app/IntakeScreen.tsx`, `src/app/IntakeSource.tsx`, `src/app/intake-focus.ts`, `src/domain/kb-intake/edit-intake.ts`       |
 | `the text of a .pdf file ...`, `no path and no bytes ...`                                                                            | `src-tauri/src/files.rs`, `src-tauri/src/documents/`, `src/files/extract-document.ts`                                          |
@@ -195,7 +200,9 @@ made of page events, because the native click has no click count.
 | `everything on the assessments, on the topics and in an open-ended test ...`                                                         | The rules for `.page`, `.course` and `.open-test` in `src/app/app.css`                                                         |
 | `before anything is sent ...`, `the approved sign-in ...`, `nothing that GitHub got ...`, `Disconnect ...`                           | `src/app/intake-delivery.ts`, `src/app/IntakeGithub.tsx`, `src/github/`, `src/testing/fake-github.ts`                          |
 | `the link to ... may open in the browser`                                                                                            | `opener:allow-open-url` in `src-tauri/capabilities/main.json`                                                                  |
-| `MM-04: one Professor is drawn 64x64 ...`                                                                                            | `src/app/Professor.tsx`, and the `.professor` and `.professor-header` rules in `src/app/app.css`                               |
+| `MM-04: one Master is drawn 64x64 ...`                                                                                               | `src/app/Professor.tsx`, and the `.professor` and `.professor-header` rules in `src/app/app.css`                               |
+| `zero mixels: ...`                                                                                                                   | `src/app/mistrz/`, and the `img[data-professor]` rules and the `z-index` of `.corner` in `src/app/app.css`                     |
+| `the Master is called ...`                                                                                                           | The `tutor.*` and `settings.provider*` texts in `src/i18n/`, and `NAMES` in the script                                         |
 | `... went to the loopback mock ...`, `no request reached the loopback mock while offline`                                            | The output names the method, host and path. Another process on port 47812 also breaks it                                       |
 | `Timed out waiting for [innerWidth, innerHeight] ...`                                                                                | `Resize` in `src-tauri/src/verify.rs`                                                                                          |
 | `no console errors`                                                                                                                  | The message in the output. `CSP blocked` means the page tried to load something remote or inline                               |
