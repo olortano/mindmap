@@ -112,8 +112,8 @@ run and do not click the dialog.
     the subject. It starts folded. Return folds it out to every file with its type and its topic as in
     SQLite, and Space folds it in: without topics, without files, with files in one topic and in two, and
     after a topic is deleted. Seven more topics make their list as high as it gets, and no card may cover
-    another at the top, in the middle and at the end of the page. Thirty more files, written to SQLite by hand, scroll in
-    40% of the window with Page Down. On the install that got the export, the assessments get a
+    another at the top, in the middle and at the end of the page. Thirty more files, written to SQLite
+    by hand, scroll in 40% of the window with Page Down. On the install that got the export, the assessments get a
     subject with an exam alone, one with a project alone, one with both, and two entries without a subject.
     Each cell is measured against the heading of its column, and an empty one stays in its place. There an
     assessment is also added with an hour and a weight, then edited: to the other column, to a subject and
