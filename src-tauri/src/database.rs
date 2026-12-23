@@ -65,6 +65,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0010_course_topics.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 11,
+            description: "store finished open-ended tests",
+            sql: include_str!("../migrations/0011_open_tests.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -94,7 +100,7 @@ mod tests {
         last: &'static str,
     }
 
-    const UPGRADES: [Upgrade; 5] = [
+    const UPGRADES: [Upgrade; 6] = [
         Upgrade {
             version: 6,
             adds: &[
@@ -136,11 +142,17 @@ mod tests {
             helpers: &[],
             last: "topic_maps",
         },
+        Upgrade {
+            version: 11,
+            adds: &["open_test_answers", "open_tests"],
+            helpers: &["finished_open_tests", "save_open_test"],
+            last: "finished_open_tests",
+        },
     ];
 
     /// One row in every table that a version has added, version 5 with all before it. The values are
     /// ones that a careless copy would change.
-    const ROWS: [(i64, &str); 6] = [
+    const ROWS: [(i64, &str); 7] = [
         (
             5,
             r#"
@@ -201,6 +213,17 @@ mod tests {
                 ('topic-1', 'żółć 1.pdf', 'pdf', '[{"number":  1, "text": "s = v · t"}]', 1760000000010);
             INSERT INTO topic_maps VALUES
                 ('topic-1', 'device', '[{"name":  "żółć 1.pdf"}]', '{"id":  "topic-1"}', '[]', 1760000000011);
+            "#,
+        ),
+        (
+            11,
+            r#"
+            INSERT INTO finished_open_tests VALUES
+                ('test-1', 'physics', 'pl', 'model', 1760000000012, 1760000000013, '[
+                  {"question": {"about": "Ruch ½", "text": "Czym jest \"ruch\"?", "reference": "Zmianą położenia.",
+                    "terms": ["położenie"]}, "text": "", "grade": {"by": "self", "verdict": "partial"}},
+                  {"question": {"about": "Siła", "text": "Co robi siła?", "reference": "Zmienia ruch.", "terms": []},
+                    "text": "Żółć 🤔", "grade": {"by": "model", "score": 72, "right": ["Ruch"], "missing": []}}]');
             "#,
         ),
     ];
@@ -434,6 +457,69 @@ mod tests {
                 let reason = refused.to_string();
                 assert!(reason.contains("FOREIGN KEY constraint failed"), "{reason}");
             }
+        });
+    }
+
+    #[test]
+    fn deleting_an_open_test_deletes_its_answers() {
+        block_on(async {
+            let mut database = database_of_version(11).await;
+            raw_sql(
+                "INSERT INTO open_tests VALUES ('test-2', 'physics', 'en', 'device', 1, 2);
+                 INSERT INTO open_test_answers
+                     SELECT 'test-2', position, about, question, reference, terms, answer,
+                         verdict, score, strengths, gaps FROM open_test_answers;
+                 DELETE FROM open_tests WHERE id = 'test-1'",
+            )
+            .execute(&mut database)
+            .await
+            .unwrap();
+            let left = "SELECT 'test ' || id FROM open_tests
+                UNION ALL SELECT 'answer ' || test_id || ' ' || position FROM open_test_answers";
+            assert_eq!(
+                texts(&mut database, left.to_owned()).await,
+                ["test test-2", "answer test-2 0", "answer test-2 1"]
+            );
+        });
+    }
+
+    #[test]
+    fn an_answer_without_an_open_test_is_refused() {
+        block_on(async {
+            let mut database = database_of_version(11).await;
+            let orphan = "INSERT INTO open_test_answers
+                VALUES ('other', 0, 'a', 'b', 'c', '[]', '', 'correct', NULL, NULL, NULL)";
+            let refused = raw_sql(orphan).execute(&mut database).await.unwrap_err();
+            let reason = refused.to_string();
+            assert!(reason.contains("FOREIGN KEY constraint failed"), "{reason}");
+        });
+    }
+
+    #[test]
+    fn an_open_test_is_saved_whole_or_not_at_all_and_only_once() {
+        block_on(async {
+            let mut database = database_of_version(11).await;
+            let before = contents(&mut database).await;
+            let good = r#"{"question": {"about": "a", "text": "b", "reference": "c", "terms": []},
+                "text": "", "grade": {"by": "self", "verdict": "correct"}}"#;
+            let broken = good.replace("correct", "perfect");
+            let save = |id: &str, answers: String| {
+                AssertSqlSafe(format!(
+                    "INSERT INTO finished_open_tests VALUES ('{id}', 'physics', 'pl', 'device', 1, 2, '[{answers}]')"
+                ))
+            };
+
+            let refused = raw_sql(save("test-2", format!("{good}, {broken}")))
+                .execute(&mut database)
+                .await;
+            assert!(refused.is_err());
+            assert_eq!(contents(&mut database).await, before);
+
+            raw_sql(save("test-1", good.to_owned()))
+                .execute(&mut database)
+                .await
+                .unwrap();
+            assert_eq!(contents(&mut database).await, before);
         });
     }
 

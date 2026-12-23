@@ -97,10 +97,10 @@ export default {
     {
       name: 'student-data-in-kb',
       comment:
-        'Deadlines and tutor conversations belong to one student and must not reach KB exports. Fix: keep them in src/storage/ and combine them with subjects in src/app/.',
+        'Deadlines, tutor conversations and answers of tests belong to one student and must not reach KB exports. Fix: keep them in src/storage/ and combine them with subjects in src/app/.',
       severity: 'error',
       from: { path: '^src/(?:kb|domain/kb-contrib)/' },
-      to: { path: '^src/domain/(?:organizer|tutor)/', reachable: true },
+      to: { path: '^src/domain/(?:organizer|tutor|open-test)/', reachable: true },
     },
     {
       name: 'private-layer-in-kb',

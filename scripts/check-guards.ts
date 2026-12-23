@@ -215,6 +215,13 @@ const VIOLATIONS: readonly Violation[] = [
     expected: ['student-data-in-kb', 'Fix: keep them in src/storage/'],
   },
   {
+    name: 'answers of tests imported in src/kb/',
+    tool: 'imports',
+    file: 'src/kb/violation.ts',
+    content: "export type { OpenTest } from '../domain/open-test/open-test';\n",
+    expected: ['student-data-in-kb', 'Fix: keep them in src/storage/'],
+  },
+  {
     name: 'src/storage/ imported in src/domain/kb-contrib/',
     tool: 'imports',
     file: 'src/domain/kb-contrib/violation.ts',

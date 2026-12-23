@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyExerciseDraft, sampleKbDrafts } from '../../testing/sample-kb-drafts';
+import { openTestId, sampleOpenTest } from '../../testing/sample-open-tests';
 import { sampleStudySet } from '../../testing/sample-study-set';
 import { sampleSubject } from '../../testing/sample-subject';
 import { sampleTopic, sampleTopicFile, sampleTopicMap } from '../../testing/sample-topics';
@@ -87,7 +88,7 @@ const tutor = (): TutorData => ({
 });
 
 const sample = (): Snapshot => ({
-  schemaVersion: 8,
+  schemaVersion: 9,
   exportedAt: '2026-01-31T12:00:00.000Z',
   settings: { locale: 'pl' },
   subjects: [sampleSubject()],
@@ -120,6 +121,7 @@ const sample = (): Snapshot => ({
   kbDrafts: [...sampleKbDrafts(), emptyExerciseDraft()],
   studySets: [sampleStudySet('optics'), sampleStudySet('physics')],
   topics: [sampleTopic(1), sampleTopic(2, { label: '', files: [], map: null })],
+  openTests: [sampleOpenTest(1), sampleOpenTest(2, { madeBy: 'device' })],
 });
 
 /** Applies `edits` (path to new value, undefined deletes) to the JSON of a valid file. */
@@ -147,7 +149,7 @@ describe('serializeSnapshot and parseSnapshot', () => {
   });
 
   it('writes readable JSON that ends with a newline', () => {
-    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 8,\n[\s\S]*\n\}\n$/);
+    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 9,\n[\s\S]*\n\}\n$/);
   });
 
   it('accepts an export of an empty database', () => {
@@ -162,6 +164,7 @@ describe('serializeSnapshot and parseSnapshot', () => {
       kbDrafts: [],
       studySets: [],
       topics: [],
+      openTests: [],
     };
     expect(parseSnapshot(serializeSnapshot(empty))).toEqual({ ok: true, snapshot: empty });
   });
@@ -183,8 +186,8 @@ describe('rejecting a file', () => {
     ['[]', ' wrong-type'],
     ['null', ' wrong-type'],
     ['{}', 'schemaVersion missing'],
-    ['{"schemaVersion": 9, "cards": []}', 'schemaVersion unsupported-version'],
-    ['{"schemaVersion": "8"}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": 10, "cards": []}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": "9"}', 'schemaVersion unsupported-version'],
     ['{"__proto__": {"schemaVersion": 1}}', 'schemaVersion missing'],
   ])('reports one problem for %j', (json, expected) => {
     expect(problemsOf(json)).toEqual([expected]);
@@ -326,6 +329,9 @@ describe('rejecting a file', () => {
     ['topics.0.title', ' ', 'topics[0].title bad-format'],
     ['topics.0.files.0.bytes', 'JVBERi0', 'topics[0].files[0].bytes unknown-field'],
     ['topics.0.map', sampleTopicMap(2), 'topics[0].map.set.subject.id out-of-range'],
+    ['openTests', undefined, 'openTests missing'],
+    ['openTests.1.id', openTestId(1), 'openTests[1].id duplicate'],
+    ['openTests.0.answers.0.grade.score', 101, 'openTests[0].answers[0].grade.score out-of-range'],
     ['subjects.1', sampleSubject(), 'subjects[1].id duplicate'],
     [
       'subjects.0.mindMap.nodes.1.parentId',
@@ -390,10 +396,11 @@ describe('files of earlier versions', () => {
     tutor: TutorData = { provider: null, threads: [] },
     kbDrafts: readonly KbDraft[] = [],
     studySets: readonly StudySet[] = [],
+    topics: readonly TopicRecord[] = [],
   ) => ({
     ok: true,
     snapshot: {
-      schemaVersion: 8,
+      schemaVersion: 9,
       exportedAt: '2026-01-31T12:00:00.000Z',
       settings: { locale: 'pl' },
       subjects: [],
@@ -409,7 +416,8 @@ describe('files of earlier versions', () => {
       tutor,
       kbDrafts,
       studySets,
-      topics: [],
+      topics,
+      openTests: [],
     },
   });
 
@@ -508,6 +516,23 @@ describe('files of earlier versions', () => {
     );
   });
 
+  const version8 = (title: string) =>
+    `${version7(5).replace('7', '8')}, "topics": ${JSON.stringify([sampleTopic(1, { title })])}`;
+
+  it('reads version 8 as a file without open-ended tests', () => {
+    expect(parseSnapshot(`${version8('Ruch')}}`)).toEqual(
+      upgraded(
+        ['exercise:average-speed'],
+        [attempt({ answer: 2.5 })],
+        { entries: [entry()], checks: [check('topic:physics/motion')] },
+        { provider: null, threads: [thread({ messages: [], quizzes: [] })] },
+        [emptyExerciseDraft()],
+        [sampleStudySet('optics', 5)],
+        [sampleTopic(1, { title: 'Ruch' })],
+      ),
+    );
+  });
+
   it('checks each version by its own rules', () => {
     const topics = ['motion', 'topic:motion', 'motion'].map(
       (topicId) => `{"subjectId": "physics", "topicId": "${topicId}", ${review}}`,
@@ -545,6 +570,10 @@ describe('files of earlier versions', () => {
     ]);
     expect(problemsOf(`${version7(-1)}}`)).toEqual(['studySets[0].appliedAt out-of-range']);
     expect(problemsOf(`${version7(5)}, "topics": []}`)).toEqual(['topics unknown-field']);
+    expect(problemsOf(`${version8(' ')}}`)).toEqual(['topics[0].title bad-format']);
+    expect(problemsOf(`${version8('Ruch')}, "openTests": []}`)).toEqual([
+      'openTests unknown-field',
+    ]);
   });
 });
 
@@ -565,6 +594,7 @@ describe('previewImport', () => {
       tutor: { provider: null, threads: ['a', 'b'].map((id) => thread({ id })) },
       kbDrafts: ['a', 'b', 'c'].map((id) => draft(id, 10)),
       studySets: ['a', 'b', 'c'].map((id) => ownSet(id)),
+      openTests: [sampleOpenTest(1)],
     };
     const incoming = {
       ...sample(),
@@ -609,6 +639,7 @@ describe('previewImport', () => {
         sampleStudySet('d', 0),
         sampleStudySet('e', 0),
       ],
+      openTests: [sampleOpenTest(1, { finishedAt: 999 }), sampleOpenTest(2), sampleOpenTest(3)],
     };
     expect(previewImport(current, incoming)).toEqual({
       subjects: { added: 1, kept: 1 },
@@ -620,6 +651,7 @@ describe('previewImport', () => {
       drafts: { added: 1, updated: 1, kept: 2 },
       studySets: { added: 2, updated: 1, kept: 2 },
       topics: { added: 0, updated: 0, kept: 2 },
+      openTests: { added: 2, kept: 1 },
       replacedSets: [current.studySets[2]?.subject.title],
       settings: { added: 2, kept: 2 },
     });

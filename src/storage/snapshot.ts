@@ -3,6 +3,7 @@ import { importAttempt, readAttempts } from './attempts';
 import { importTopic, readTopicRecords } from './course-topics';
 import type { LocalDatabase } from './database';
 import { importKbDraft, readKbDrafts } from './kb-drafts';
+import { importOpenTest, readOpenTests } from './open-tests';
 import { importCheck, importEntry, readOrganizer } from './organizer';
 import { importProgress, readProgress } from './progress';
 import { importSetting, readSettings } from './settings';
@@ -13,7 +14,7 @@ import { importProvider, importThread, readTutor } from './tutor';
 /** Reads everything in a fixed order, so equal databases give equal exports. */
 export async function readSnapshot(database: LocalDatabase, now: number): Promise<Snapshot> {
   return {
-    schemaVersion: 8,
+    schemaVersion: 9,
     exportedAt: new Date(now).toISOString(),
     settings: await readSettings(database),
     subjects: await readSubjects(database),
@@ -24,6 +25,7 @@ export async function readSnapshot(database: LocalDatabase, now: number): Promis
     kbDrafts: await readKbDrafts(database),
     studySets: await readStudySets(database),
     topics: await readTopicRecords(database),
+    openTests: await readOpenTests(database),
   };
 }
 
@@ -49,4 +51,5 @@ export async function importSnapshot(database: LocalDatabase, snapshot: Snapshot
   for (const draft of snapshot.kbDrafts) await importKbDraft(database, draft);
   for (const set of snapshot.studySets) await importStudySet(database, set);
   for (const topic of snapshot.topics) await importTopic(database, topic);
+  for (const test of snapshot.openTests) await importOpenTest(database, test);
 }

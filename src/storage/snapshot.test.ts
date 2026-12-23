@@ -9,6 +9,7 @@ import { previewImport, type Snapshot, serializeSnapshot } from '../domain/snaps
 import type { Quiz, TutorMessage, TutorThread } from '../domain/tutor/thread';
 import { inMemoryDatabase } from '../testing/in-memory-database';
 import { emptyExerciseDraft } from '../testing/sample-kb-drafts';
+import { sampleOpenTest } from '../testing/sample-open-tests';
 import { sampleStudySet } from '../testing/sample-study-set';
 import { sampleSubject } from '../testing/sample-subject';
 import { sampleTopic, sampleTopicFile, sampleTopicMap } from '../testing/sample-topics';
@@ -98,7 +99,7 @@ const studySet = (id: string, appliedAt: number, cards: number): StudySet => {
 };
 
 const snapshot = (content: Partial<Snapshot>): Snapshot => ({
-  schemaVersion: 8,
+  schemaVersion: 9,
   exportedAt: '2026-01-01T00:00:00.000Z',
   settings: {},
   subjects: [],
@@ -109,6 +110,7 @@ const snapshot = (content: Partial<Snapshot>): Snapshot => ({
   kbDrafts: [],
   studySets: [],
   topics: [],
+  openTests: [],
   ...content,
 });
 
@@ -135,6 +137,7 @@ const local = snapshot({
   kbDrafts: [draft(1, 200), draft(2, 200), draft(3, 200)],
   studySets: [studySet('newer', 200, 2), studySet('older', 200, 2), studySet('same', 200, 2)],
   topics: [sampleTopic(1), sampleTopic(2)],
+  openTests: [sampleOpenTest(1)],
 });
 
 const flashcard = { ...progress('', 150), cardId: 'exercise:average-speed' };
@@ -198,6 +201,7 @@ const file = snapshot({
     }),
     sampleTopic(3, { updatedAt: 1 }),
   ],
+  openTests: [sampleOpenTest(1, { finishedAt: 999 }), sampleOpenTest(2, { finishedAt: 300 })],
 });
 
 async function databaseWith(content: Snapshot): Promise<LocalDatabase> {
@@ -276,6 +280,7 @@ describe('importSnapshot', () => {
           }),
           sampleTopic(3, { updatedAt: 1 }),
         ],
+        openTests: [sampleOpenTest(2, { finishedAt: 300 }), sampleOpenTest(1)],
       }),
     );
   });
@@ -309,10 +314,13 @@ describe('importSnapshot', () => {
     await importSnapshot(counting, file);
     const expected = await readSnapshot(complete, NOW);
     // 17 rows of study data and settings, 3 threads, 4 messages, 6 quiz questions, 1 provider,
-    // 4 drafts, 4 study sets, 3 topics, 4 files, 3 maps.
-    expect(statements).toBe(49);
+    // 4 drafts, 4 study sets, 3 topics, 4 files, 3 maps, 2 open-ended tests.
+    expect(statements).toBe(51);
+    // Going back is much faster than a new database for each statement.
+    const database = await databaseWith(local);
+    await database.execute('SAVEPOINT untouched');
     for (let allowed = 0; allowed < statements; allowed += 1) {
-      const database = await databaseWith(local);
+      await database.execute('ROLLBACK TO untouched');
       let left = allowed;
       const failing: LocalDatabase = {
         ...database,
@@ -353,6 +361,7 @@ describe('importSnapshot', () => {
       drafts: { added: 1, updated: 1, kept: 2 },
       studySets: { added: 1, updated: 1, kept: 2 },
       topics: { added: 1, updated: 1, kept: 1 },
+      openTests: { added: after.openTests.length - before.openTests.length, kept: 1 },
       replacedSets: [before.studySets.find(({ subject }) => subject.id === 'newer')?.subject.title],
       settings: {
         added: Object.keys(after.settings).length - Object.keys(before.settings).length,
@@ -404,6 +413,7 @@ describe('importSnapshot', () => {
       drafts: { added: 0, updated: 0, kept: 4 },
       studySets: { added: 0, updated: 0, kept: 4 },
       topics: { added: 0, updated: 0, kept: 3 },
+      openTests: { added: 0, kept: 2 },
       settings: { added: 0, kept: 3 },
     });
   });
@@ -473,6 +483,7 @@ describe('readSnapshot', () => {
       topics: [...file.topics]
         .reverse()
         .map((topic) => ({ ...topic, files: [...topic.files].reverse() })),
+      openTests: [...file.openTests].reverse(),
     });
     const exportOf = async (content: Snapshot) =>
       serializeSnapshot(await readSnapshot(await databaseWith(content), NOW));
