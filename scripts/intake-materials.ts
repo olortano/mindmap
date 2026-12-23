@@ -404,6 +404,36 @@ export const OPEN_QUESTIONS: readonly AskedByModel[] = [
     ),
   },
   {
+    about: both('elastyczność cenowa popytu', 'price elasticity of demand'),
+    question: both(
+      'Cena biletu rośnie o 5%, a liczba widzów spada o 15%. Co mówi o tym elastyczność cenowa popytu?',
+      'The price of a ticket rises by 5%, and the audience falls by 15%. What does the price elasticity of demand say about it?',
+    ),
+    reference: both(
+      'To stosunek procentowej zmiany wielkości popytu do procentowej zmiany ceny, czyli −15% / 5% = −3. Widzowie reagują trzy razy mocniej, niż zmieniła się cena, więc popyt jest elastyczny.',
+      'It is the ratio of the percentage change in quantity demanded to the percentage change in price, so −15% / 5% = −3. The audience reacts three times as strongly as the price changed, so demand is elastic.',
+    ),
+    terms: { pl: ['stosunek zmian'], en: ['ratio of changes'] },
+    points: [
+      {
+        words: ['−3'],
+        score: 60,
+        right: both('Wynik −3 jest poprawny.', 'The result of −3 is right.'),
+        missing: both('Brakuje wyniku: −15% / 5% = −3.', 'The result is missing: −15% / 5% = −3.'),
+      },
+      {
+        words: ['elastyczny', 'elastic'],
+        score: 40,
+        right: both('Wiesz, że popyt jest tu elastyczny.', 'You know that demand is elastic here.'),
+        missing: both('Popyt jest tu elastyczny.', 'Demand is elastic here.'),
+      },
+    ],
+    answer: both(
+      'Dzielę −15% przez 5% i mam −3, więc popyt jest elastyczny.',
+      'I divide −15% by 5% and get −3, so demand is elastic.',
+    ),
+  },
+  {
     about: both('wzór łukowy', 'midpoint formula'),
     question: both(
       'Po co przy liczeniu elastyczności między dwoma punktami krzywej używa się wzoru łukowego?',
@@ -435,21 +465,37 @@ export const OPEN_QUESTIONS: readonly AskedByModel[] = [
   },
 ];
 
-/** Questions about the passages in `asked`, the first ones that the model has something to ask about. */
+/**
+ * One question about each passage in `asked`, in their order. About a passage that `OPEN_QUESTIONS`
+ * leave out, the model asks what its first words mean.
+ */
 export function questionsAbout(asked: string, count: number, locale: 'pl' | 'en'): object {
-  const passages = [...asked.matchAll(/^<passage number="(\d+)">\nAbout: (.+)$/gm)];
-  const questions = OPEN_QUESTIONS.flatMap(({ about, question, reference, terms }) => {
-    const passage = passages.find(([, , title]) => title === about[locale]);
-    return passage === undefined
-      ? []
-      : [
-          {
-            passage: Number(passage[1]),
-            question: question[locale],
-            reference: reference[locale],
-            terms: terms[locale],
-          },
-        ];
+  const passages = [
+    ...asked.matchAll(/^<passage number="(\d+)">\nAbout: (.+)\n([\s\S]*?)\n<\/passage>$/gm),
+  ];
+  const questions = passages.map(([, number, about, rest = ''], index) => {
+    const isFirstPart = passages.findIndex(([, , other]) => other === about) === index;
+    const known = OPEN_QUESTIONS.find((one) => one.about[locale] === about);
+    if (isFirstPart && known !== undefined) {
+      const { question, reference, terms } = known;
+      return {
+        passage: Number(number),
+        question: question[locale],
+        reference: reference[locale],
+        terms: terms[locale],
+      };
+    }
+    const text = rest.replace(/^(?:Terms|Question on a flashcard): .+\n/gm, '').trim();
+    const opening = text.split(/\s+/).slice(0, 8).join(' ');
+    return {
+      passage: Number(number),
+      question: both(
+        `Wyjaśnij własnymi słowami fragment „${opening}…”.`,
+        `Explain in your own words the passage "${opening}…".`,
+      )[locale],
+      reference: text.slice(0, 400),
+      terms: [about],
+    };
   });
   return { questions: questions.slice(0, count) };
 }

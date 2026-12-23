@@ -1170,6 +1170,7 @@ const FOCUSED_DAY = 'document.activeElement?.dataset.day ?? null';
 /** What was typed and chosen before stays between the screens, so each starts from the same state. */
 async function openAssessments(app: App): Promise<void> {
   await goTo(app, GROUND);
+  await closeCalendarPanel(app);
   await typeInto(app, 'quick-add', '');
 }
 
@@ -7313,7 +7314,7 @@ const inEditor = (tab: string, open?: (app: App) => Promise<unknown>): View => (
     await open?.(app);
   },
 });
-const scrollTo = (app: App, selector: string, block: 'start' | 'end') =>
+const scrollTo = (app: App, selector: string, block: 'start' | 'end' | 'nearest') =>
   app.evaluate(`document.querySelector('${selector}').scrollIntoView({ block: '${block}' })`);
 
 const NO_PROVIDER_VIEWS: readonly View[] = [{ name: 'intake-no-provider', open: openIntake }];
@@ -7838,8 +7839,10 @@ interface ShownFile {
 const SUBJECT_FILES = `(() => {
   const card = document.querySelector('[data-subject-files]');
   const text = (element) => element.innerText.replace(/\\s+/g, ' ').trim();
+  const { top } = card.getBoundingClientRect();
   return {
-    title: text(card.querySelector('h2')),
+    title: text(card.querySelector('h2')).replace(/^[^\\p{L}]+/u, ''),
+    isOpen: card.querySelector('h2 [aria-expanded]').ariaExpanded === 'true',
     hint: card.querySelector('.hint')?.innerText ?? null,
     files: [...card.querySelectorAll('[data-subject-file]')].map((file) => ({
       name: text(file.querySelector('.row-title')),
@@ -7848,7 +7851,8 @@ const SUBJECT_FILES = `(() => {
       topic: text(file.querySelector('.row-meta')),
     })),
     tab: ${dataOf('fileTotal')},
-    isFirst: document.querySelector('.topics .organizer-card') === card,
+    isBelow: [...document.querySelectorAll('.topics .organizer-card')].every(
+      (other) => other === card || other.getBoundingClientRect().bottom <= top),
     isStop: card.querySelector('[tabindex]') !== null,
   };
 })()`;
@@ -7872,11 +7876,37 @@ const savedSubjectFiles = (): ShownFile[] =>
       })),
     );
 
-/** Needs the topics of the subject on the screen, in Polish. */
+const FILES_TOGGLE = '[data-action="toggle-files"]';
+const FILES_OPEN = `(document.querySelector('${FILES_TOGGLE}')?.ariaExpanded === 'true')`;
+const FILES_CHEVRON = `document.querySelector('${FILES_TOGGLE}').firstElementChild.outerHTML`;
+
+async function setSubjectFiles(app: App, isOpen: boolean): Promise<void> {
+  if ((await app.evaluate<boolean>(FILES_OPEN)) !== isOpen) await app.click(FILES_TOGGLE);
+  await app.waitForValue(FILES_OPEN, isOpen);
+  await settle(app);
+}
+
+/**
+ * Needs the topics of the subject on the screen, in Polish, with the files folded. Folds them out
+ * with Return and in again with Space.
+ */
 async function checkSubjectFiles(app: App, when: string): Promise<void> {
-  const shown = await app.evaluate<{ files: ShownFile[]; hint: string | null }>(SUBJECT_FILES);
+  const folded = await app.evaluate<object>(SUBJECT_FILES);
+  const foldedChevron = await app.evaluate<string>(FILES_CHEVRON);
+  await app.evaluate(`document.querySelector('${FILES_TOGGLE}').focus()`);
+  await app.send(KEYS.enter);
+  await app.waitForValue(FILES_OPEN, true);
+  await settle(app);
+  const shown = await app.evaluate<object>(SUBJECT_FILES);
+  const openChevron = await app.evaluate<string>(FILES_CHEVRON);
+  await app.send(KEYS.space);
+  await app.waitForValue(FILES_OPEN, false);
+  const isFocused = await app.evaluate<boolean>(
+    `document.activeElement === document.querySelector('${FILES_TOGGLE}')`,
+  );
   const files = savedSubjectFiles();
   const expected = {
+    isOpen: true,
     title: `Wszystkie pliki: ${files.length}`,
     hint:
       files.length === 0
@@ -7884,17 +7914,25 @@ async function checkSubjectFiles(app: App, when: string): Promise<void> {
         : null,
     files,
     tab: files.length === 0 ? null : String(files.length),
-    isFirst: true,
+    isBelow: true,
     isStop: false,
   };
+  const expectedFolded = { ...expected, isOpen: false, hint: null, files: [] };
   checkAll(
-    `the topics start with every file of the subject, its type and its topic ${when}`,
+    `below the topics, a folded card counts the files and shows each with its type and its topic ${when}`,
     files.map(({ badge, name, topic }) => `${badge} ${name} (${topic})`).join(' | ') ||
       expected.hint ||
       '',
-    isDeepStrictEqual(shown, expected)
-      ? []
-      : [`shown ${JSON.stringify(shown)}, not ${JSON.stringify(expected)}`],
+    [
+      ...(isDeepStrictEqual(folded, expectedFolded)
+        ? []
+        : [`folded ${JSON.stringify(folded)}, not ${JSON.stringify(expectedFolded)}`]),
+      ...(isDeepStrictEqual(shown, expected)
+        ? []
+        : [`shown ${JSON.stringify(shown)}, not ${JSON.stringify(expected)}`]),
+      ...(foldedChevron === openChevron ? ['the chevron does not change'] : []),
+      ...(isFocused ? [] : ['the focus leaves the button']),
+    ],
   );
 }
 
@@ -7913,7 +7951,9 @@ async function checkFilesOfTwoTopics(app: App): Promise<void> {
     topics.size === 2 && new Set(savedSubjectFiles().map(({ badge }) => badge)).size === 4,
     [...topics].join(', '),
   );
+  await setSubjectFiles(app, true);
   await photographStep(app, 'subject-files');
+  await setSubjectFiles(app, false);
 }
 
 const MANY_FILES = 30;
@@ -7938,14 +7978,16 @@ async function checkManyFiles(app: App): Promise<void> {
   await app.evaluate(INSTALL_AUDIT);
   await applyLayout(app, WALKTHROUGH_LAYOUT);
   await openSubjectTopics(app);
+  await setSubjectFiles(app, true);
   await app.waitForValue(`${list}?.tabIndex`, 0);
-  await app.evaluate(`[...document.querySelectorAll('[data-course-tab]')].at(-1).focus()`);
+  await app.evaluate(`document.querySelector('${FILES_TOGGLE}').focus()`);
   await pressAndSettle(app, KEYS.tab);
   const reached = await app.evaluate<object>(`({
     isOnList: document.activeElement === ${list},
     hasRing: window.__audit.hasRing(),
     role: ${list}.role,
-    name: document.getElementById(${list}.getAttribute('aria-labelledby'))?.innerText,
+    name: document.getElementById(${list}.getAttribute('aria-labelledby'))?.innerText
+      .replace(/^[^\\p{L}]+/u, '').trim(),
     height: ${list}.clientHeight,
     top: ${list}.scrollTop,
   })`);
@@ -7982,6 +8024,7 @@ async function openTopics(app: App, title: string = FULL_TOPIC.title): Promise<v
   await app.evaluate(`document.querySelector('[data-action="cancel-topic"]')?.click()`);
   await app.evaluate(`document.querySelector('[data-action="cancel-panel"]')?.click()`);
   await app.waitForValue(TOPIC_PANEL, null);
+  await setSubjectFiles(app, false);
 }
 
 /** A subject without content opens on its topics at once. */
@@ -8289,6 +8332,21 @@ const TOPIC_VIEWS: readonly View[] = [
     },
   },
   {
+    name: 'topics-files-folded',
+    open: async (app) => {
+      await openTopics(app);
+      await scrollTo(app, FILES_TOGGLE, 'end');
+    },
+  },
+  {
+    name: 'topics-files-open',
+    open: async (app) => {
+      await openTopics(app);
+      await setSubjectFiles(app, true);
+      await scrollTo(app, '[data-subject-files]', 'end');
+    },
+  },
+  {
     name: 'topics-map-card',
     open: async (app) => {
       await openTopics(app);
@@ -8474,6 +8532,159 @@ const GRID_VIEWS: readonly View[] = [
   },
 ];
 
+const EDITED_ENTRY = `(document.activeElement?.closest('[data-entry-id]')?.dataset.entryId ?? null)`;
+const rowButton = (id: unknown, action: string) =>
+  `[data-entry-id="${id}"] [data-action="${action}"]`;
+
+async function openRowForm(app: App, id: unknown, lost: string[] = []): Promise<void> {
+  await press(app, rowButton(id, 'edit-entry'), lost);
+  await app.waitForValue(CALENDAR_PANEL, 'entry');
+  await app.waitForValue(`document.activeElement === ${TITLE_FIELD}`, true);
+}
+
+async function saveRowForm(app: App, lost: string[]): Promise<void> {
+  await press(app, '[data-action="save-assessment"]', lost);
+  await app.waitForValue(CALENDAR_PANEL, null);
+  await settle(app);
+}
+
+/** Adds and edits on the screen of the assessments. Needs the entries of `checkFullGrid`. */
+async function checkGridForm(app: App): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openAssessments(app);
+  const lost: string[] = [];
+  const before = savedEntries();
+  await press(app, '[data-action="add-assessment"]', lost);
+  await app.waitForValue(CALENDAR_PANEL, 'entry');
+  await app.waitForValue(`document.activeElement === ${TITLE_FIELD}`, true);
+  const date = await app.evaluate<string>(
+    `document.querySelector('[data-action="entry-date"]').value`,
+  );
+  const due = inDays(12);
+  await fillEntry(app, { title: 'Kampania marki', subject: '', kind: 'project' });
+  await typeInto(app, 'entry-date', isoDay(due));
+  await typeInto(app, 'entry-time', '9:30');
+  await typeInto(app, 'entry-weight', '25');
+  await photographStep(app, 'assessments-add');
+  await saveRowForm(app, lost);
+  const [added, ...more] = entriesSince(before);
+  if (added === undefined) throw new Error('The form of the assessments saved nothing');
+  const after = await app.evaluate<object>(
+    `({ message: ${SAVED_MESSAGE}, focused: ${EDITED_ENTRY}, action: ${FOCUSED_ACTION} })`,
+  );
+  check(
+    'an assessment added on the assessments is saved without a subject, with its hour and weight',
+    date === isoDay(new Date()) &&
+      more.length === 0 &&
+      describeEntry(added) === plainEntry(null, 'project', 'Kampania marki', due, 25, '09:30') &&
+      isDeepStrictEqual(after, {
+        message: '✓ Zapisano: Kampania marki: Projekt',
+        focused: added.id,
+        action: 'edit-entry',
+      }),
+    `${describeEntry(added)}, then ${JSON.stringify(after)}`,
+  );
+  const open = () => savedEntries().filter(({ is_completed }) => is_completed === 0);
+  await checkGrid(app, 'after one is added on the screen', open());
+
+  const steps = [
+    { title: 'Kampania marki', subject: 'statistics', kind: 'exam' },
+    { title: 'Kampania marki 2', subject: 'statistics', kind: 'project' },
+    { title: 'Kampania marki 2', subject: '', kind: 'exam' },
+  ];
+  const problems: string[] = [];
+  const others = () => savedEntries().filter(({ id }) => id !== added.id);
+  const untouched = others();
+  for (const step of steps) {
+    await openRowForm(app, added.id, lost);
+    await fillEntry(app, step);
+    if (step.kind === 'exam' && step.subject !== '') await photographStep(app, 'assessments-edit');
+    await saveRowForm(app, lost);
+    const row = savedEntries().find(({ id }) => id === added.id);
+    const expected = plainEntry(step.subject || null, step.kind, step.title, due, 25, '09:30');
+    const shown = row === undefined ? 'nothing' : describeEntry(row);
+    if (shown !== expected) problems.push(`${shown} instead of ${expected}`);
+    if (!isDeepStrictEqual(others(), untouched)) problems.push(`${expected} changed another row`);
+    const focused = await app.evaluate<string | null>(EDITED_ENTRY);
+    if (focused !== added.id) problems.push(`${expected} leaves the focus on ${focused}`);
+    await checkGrid(
+      app,
+      `after an edit to ${step.kind} with ${step.subject || 'no subject'}`,
+      open(),
+    );
+  }
+  checkAll(
+    'an edit moves an assessment between the columns, to a subject and back to none, and keeps the rest',
+    steps.map(({ subject, kind }) => `${kind} with ${subject || 'no subject'}`).join(', '),
+    problems,
+  );
+
+  const unchanged = readDatabase();
+  await openRowForm(app, added.id, lost);
+  await typeInto(app, 'entry-weight', '0');
+  await press(app, '[data-action="save-assessment"]', lost);
+  const refused = await app.evaluate<unknown[]>(
+    `[${CALENDAR_PANEL}, ${ALERT_COUNT}, document.querySelector('[data-action="entry-weight"]').ariaInvalid]`,
+  );
+  await app.evaluate(`${TITLE_FIELD}.focus()`);
+  for (const key of [KEYS.f, KEYS.z, KEYS.good]) await pressAndSettle(app, key);
+  const typed = await app.evaluate<string>(`${TITLE_FIELD}.value`);
+  await pressAndSettle(app, KEYS.escape);
+  const left = await app.evaluate<unknown[]>(
+    `[${SCREEN}, ${CALENDAR_PANEL}, ${EDITED_ENTRY}, ${FOCUSED_ACTION}]`,
+  );
+  check(
+    'a weight of 0 is refused with an alert, and Escape in a field closes the form and writes nothing',
+    isDeepStrictEqual(refused, ['entry', 1, 'true']) &&
+      typed.includes('fz3') &&
+      isDeepStrictEqual(left, ['assessments', null, added.id, 'edit-entry']) &&
+      isDeepStrictEqual(readDatabase(), unchanged),
+    `${refused}, "${typed}", then ${left}`,
+  );
+
+  const done = savedEntries().find(({ is_completed }) => is_completed === 1);
+  await app.evaluate(`document.querySelector('[data-completed]').setAttribute('open', '')`);
+  await openRowForm(app, done?.id, lost);
+  await typeInto(app, 'entry-title', 'Oddany w terminie');
+  await saveRowForm(app, lost);
+  const edited = savedEntries().find(({ id }) => id === done?.id);
+  check(
+    'an edited assessment stays completed, and no form loses the focus',
+    edited?.note === 'Oddany w terminie' && edited.is_completed === 1 && lost.length === 0,
+    `${edited === undefined ? 'nothing' : describeEntry(edited)}, lost on ${lost.join(', ') || 'nothing'}`,
+  );
+}
+
+const newestEntry = () => {
+  const entry = savedEntries().find(({ note }) => note.startsWith('Kampania marki'));
+  if (entry === undefined) throw new Error('The entry of checkGridForm is not saved');
+  return entry.id;
+};
+
+const FORM_VIEWS: readonly View[] = [
+  {
+    name: 'assessments-add',
+    open: async (app) => {
+      await openAssessments(app);
+      await scrollToTop(app);
+      await app.click('[data-action="add-assessment"]');
+      await app.waitForValue(CALENDAR_PANEL, 'entry');
+      await settle(app);
+      await scrollTo(app, '[data-panel="entry"]', 'nearest');
+    },
+  },
+  {
+    name: 'assessments-edit',
+    open: async (app) => {
+      await openAssessments(app);
+      await app.click(rowButton(newestEntry(), 'edit-entry'));
+      await app.waitForValue(CALENDAR_PANEL, 'entry');
+      await settle(app);
+      await scrollTo(app, '[data-panel="entry"]', 'nearest');
+    },
+  },
+];
+
 /** A subject with an exam alone, one with a project alone, one with both, and entries without one. */
 async function checkFullGrid(app: App, exported: ExportFile): Promise<void> {
   await applyLayout(app, WALKTHROUGH_LAYOUT);
@@ -8570,7 +8781,8 @@ async function checkCourseTopics(
   });
 
   rmSync(APP_DATA, { recursive: true });
-  await runApp('topics from a file', null, async (app) => {
+  const gridPath = join(ARTIFACTS, 'export-assessments.json');
+  const grid = await runApp('topics from a file', gridPath, async (app) => {
     await goTo(app, 'data');
     await chooseFile(app, 'backup.json', JSON.stringify(file));
     await app.waitForValue(IMPORT_STATE, 'ready');
@@ -8583,11 +8795,22 @@ async function checkCourseTopics(
     );
     await openTopicMap(app);
     await checkFullGrid(app, exported);
+    await checkGridForm(app);
+    await checkLayouts(app, exported, FORM_VIEWS, ' in the form on the assessments');
+    await applyLayout(app, WALKTHROUGH_LAYOUT);
+    return exportTo(app, gridPath);
   });
+  checkExport(grid, readDatabase());
 
   saveProvider('openai', 'gpt-5-mini', null);
   await runApp('topics with a cloud provider', null, async (app) => {
     await applyLayout(app, WALKTHROUGH_LAYOUT);
+    await openAssessments(app);
+    await checkGrid(
+      app,
+      'after a restart with edited ones',
+      savedEntries().filter(({ is_completed }) => is_completed === 0),
+    );
     await openTopics(app);
     const notice = await app.evaluate<string>(
       `document.querySelector('main').innerText.replace(/\\s+/g, ' ')`,
@@ -8662,10 +8885,9 @@ async function openTestSetup(app: App, subjectId?: string): Promise<void> {
 async function startTest(
   app: App,
   madeBy: 'device' | 'model',
-  { scopeId = '', count = 3 } = {},
+  { scopeId = '' } = {},
 ): Promise<void> {
   await chooseOption(app, '[data-action="test-scope"]', scopeId);
-  await chooseOption(app, '[data-action="test-count"]', String(count));
   await app.click(`[data-action="start-${madeBy}-test"]`);
   await app.waitForValue(TEST_VIEW, 'answering');
 }
@@ -8747,6 +8969,28 @@ function strayQuestions(
     .map(({ about, question }) => `"${question}" about ${about}`);
 }
 
+/** The places that no question asks about. A long text may be asked about in parts. */
+const missedPlaces = (
+  answers: readonly Record<string, unknown>[],
+  places: readonly Askable[],
+): string[] =>
+  places
+    .filter(
+      ({ about, text }) =>
+        !answers.some(
+          (row) =>
+            row.about === about &&
+            text.trim().startsWith(String(row.reference).replace(/…$/, '').slice(0, 40)),
+        ),
+    )
+    .map(({ about }) => `no question about ${about}`);
+
+const starterSubject = () =>
+  JSON.parse(String(query(TABLES.subjects).find(({ id }) => id === OPEN_TEST_SUBJECT)?.content));
+
+const questionTotal = async (app: App) =>
+  Number((await app.evaluate<string>(TEST_POSITION)).split('/')[1]);
+
 async function checkOfflineSetup(app: App): Promise<void> {
   await openTestSetup(app);
   const text = await app.evaluate<string>(MAIN_TEXT);
@@ -8756,6 +9000,20 @@ async function checkOfflineSetup(app: App): Promise<void> {
     alerts: ${ALERT_COUNT},
     tests: ${TEST_ROWS}.length,
   })`);
+  const choices = await app.evaluate<string[]>(
+    `[...document.querySelectorAll('main select, main input')].map(({ dataset }) => dataset.action)`,
+  );
+  const hint = await app.evaluate<string | null>(`(() => {
+    const id = document.querySelector('[data-action="test-scope"]').getAttribute('aria-describedby');
+    return document.getElementById(id)?.innerText ?? null;
+  })()`);
+  check(
+    'a new test asks only for its scope, and says that it covers all of the material there',
+    isDeepStrictEqual(choices, ['test-scope']) &&
+      !text.includes('Liczba pytań') &&
+      (hint ?? '').includes('100'),
+    `${choices.join(', ')}: ${hint}`,
+  );
   check(
     'without a provider an open-ended test is offered calmly, from the materials and offline',
     isDeepStrictEqual(shown, { device: true, model: false, alerts: 0, tests: 0 }) &&
@@ -8771,6 +9029,7 @@ const TYPED_KEYS = [KEYS.f, KEYS.z, KEYS.again, KEYS.hard, KEYS.good, KEYS.easy,
 async function checkDraftOfTest(app: App): Promise<void> {
   const field = `document.querySelector('[data-action="test-answer"]')`;
   const progress = query(TABLES.progress);
+  const position = `1/${await questionTotal(app)}`;
   await app.evaluate(`${field}.focus()`);
   for (const key of TYPED_KEYS) await app.send(key);
   await app.waitForValue(TEST_DRAFT, 'fz1234 ');
@@ -8798,7 +9057,7 @@ async function checkDraftOfTest(app: App): Promise<void> {
   check(
     'an answer in progress is kept on the way to the map and to another subject',
     elsewhere === 'setup' &&
-      kept.every((one) => isDeepStrictEqual(one, ['1/3', 'answering', draft])),
+      kept.every((one) => isDeepStrictEqual(one, [position, 'answering', draft])),
     `the other subject shows ${elsewhere}, then ${JSON.stringify(kept)}`,
   );
 
@@ -8819,7 +9078,7 @@ async function checkDraftOfTest(app: App): Promise<void> {
       lost.length === 0 &&
       isDeepStrictEqual(closed, ['open-test', null, 'quit-test', draft]) &&
       left === GROUND &&
-      isDeepStrictEqual(kept[2], ['1/3', 'answering', draft]),
+      isDeepStrictEqual(kept[2], [position, 'answering', draft]),
     `${asked}, then ${JSON.stringify(closed)}, then ${left}, back at ${JSON.stringify(kept[2])}`,
   );
   await typeInto(app, 'test-answer', '');
@@ -8830,10 +9089,9 @@ async function checkSubjectTest(app: App): Promise<void> {
   await startTest(app, 'device');
   await checkDraftOfTest(app);
 
-  const subject = JSON.parse(
-    String(query(TABLES.subjects).find(({ id }) => id === OPEN_TEST_SUBJECT)?.content),
-  );
+  const subject = starterSubject();
   const [first] = subject.topics;
+  const total = await questionTotal(app);
   const terms: string[] = subject.glossary
     .filter(({ id }: { id: string }) => first.glossaryIds.includes(id))
     .map(({ term }: { term: LocalizedText }) => term.pl);
@@ -8845,6 +9103,10 @@ async function checkSubjectTest(app: App): Promise<void> {
   given.push(
     await selfCheck(app, "Własnymi słowami: to działa <b>tak</b> & 'nie inaczej'.", 'correct'),
   );
+  for (let index = given.length; index < total; index += 1) {
+    await goToNextQuestion(app);
+    given.push(await selfCheck(app, '', 'partial'));
+  }
   const early = query(TABLES.openTests).length;
   const saved = await finishTest(app);
   const answers = answersOf(saved.id);
@@ -8858,9 +9120,13 @@ async function checkSubjectTest(app: App): Promise<void> {
     `${given[0]?.terms.map(([term, isUsed]) => `${term}: ${isUsed}`).join(', ')}, references of ${given.map(({ reference }) => reference.length).join(', ')} characters`,
   );
   checkAll(
-    'a test of a whole starter subject asks about its topics and terms, with their texts',
-    answers.map(({ about }) => about).join(', '),
-    strayQuestions(answers, placesOf(subject)),
+    'a test of a whole starter subject asks about each of its topics and terms, with their texts',
+    `${answers.length} questions: ${answers.map(({ about }) => about).join(', ')}`,
+    [
+      ...strayQuestions(answers, placesOf(subject)),
+      ...missedPlaces(answers, placesOf(subject)),
+      ...(answers.length === placesOf(subject).length ? [] : [`${answers.length} questions`]),
+    ],
   );
   check(
     'a finished test is one row, with every answer as typed and judged',
@@ -8872,21 +9138,33 @@ async function checkSubjectTest(app: App): Promise<void> {
         given.map(({ question, verdict }, index) => [
           index,
           question,
-          [answer, '', "Własnymi słowami: to działa <b>tak</b> & 'nie inaczej'."][index]?.trim(),
+          [answer, '', "Własnymi słowami: to działa <b>tak</b> & 'nie inaczej'."][index]?.trim() ??
+            '',
           verdict,
           null,
         ]),
       ),
     `${early} tests before the end, then ${answers.length} answers: ${answers.map(({ verdict }) => verdict).join(', ')}`,
   );
-  await checkQuitTest(app, answers);
+  await checkQuitTest(app, first.id);
 }
 
-async function checkQuitTest(app: App, asked: readonly Record<string, unknown>[]): Promise<void> {
+/** After a test of everything, and then one of the topic `scopeId`. */
+async function checkQuitTest(app: App, topicId: string): Promise<void> {
+  await openTestSetup(app);
+  await startTest(app, 'device', { scopeId: `kb:${topicId}` });
+  const total = await questionTotal(app);
+  for (let index = 0; index < total; index += 1) {
+    if (index > 0) await goToNextQuestion(app);
+    await selfCheck(app, '', 'correct');
+  }
+  const asked = answersOf((await finishTest(app)).id);
+
   const before = readDatabase();
   await openTestSetup(app);
   await startTest(app, 'device');
   const question = await app.evaluate<string>(TEST_QUESTION_TEXT);
+  const whole = await questionTotal(app);
   await selfCheck(app, 'Odpowiedź, która zniknie.', 'correct');
   await goToNextQuestion(app);
   await app.click('[data-action="quit-test"]');
@@ -8900,13 +9178,14 @@ async function checkQuitTest(app: App, asked: readonly Record<string, unknown>[]
   await app.waitForValue(TEST_VIEW, 'setup');
   check(
     'giving a test up is asked about first, and saves nothing',
-    isDeepStrictEqual(kept, ['2/3', 'answering']) && isDeepStrictEqual(readDatabase(), before),
-    `Cancel stays at ${kept}, then SQLite is unchanged with ${before.openTests.length} test`,
+    isDeepStrictEqual(kept, [`2/${whole}`, 'answering']) &&
+      isDeepStrictEqual(readDatabase(), before),
+    `Cancel stays at ${kept}, then SQLite is unchanged with ${before.openTests.length} tests`,
   );
   check(
-    'the next test starts with something that was not asked about yet',
-    asked.every((row) => row.question !== question),
-    question,
+    'the next test starts with what was asked about least, and still covers everything',
+    asked.every((row) => row.question !== question) && whole === placesOf(starterSubject()).length,
+    `${asked.length} questions about ${topicId}, then 1 of ${whole}: ${question}`,
   );
 }
 
@@ -8919,8 +9198,12 @@ async function checkTopicTest(app: App): Promise<void> {
   const withFiles = query(TABLES.topics)
     .filter(({ id }) => filesOf(String(id)).length > 0)
     .map(({ id }) => `course:${id}`);
-  await startTest(app, 'device', { scopeId: `course:${topicId}`, count: 5 });
-  const verdicts = ['correct', 'partial', 'incorrect', 'correct', 'partial'] as const;
+  await startTest(app, 'device', { scopeId: `course:${topicId}` });
+  const round = ['correct', 'partial', 'incorrect'] as const;
+  const verdicts = Array.from(
+    { length: await questionTotal(app) },
+    (_, index) => round[index % round.length] ?? 'correct',
+  );
   for (const [index, verdict] of verdicts.entries()) {
     if (index > 0) await goToNextQuestion(app);
     await selfCheck(app, `Odpowiedź numer ${index + 1}.`, verdict);
@@ -8930,10 +9213,14 @@ async function checkTopicTest(app: App): Promise<void> {
   const map = mapOf(topicId);
   const places = placesOf(JSON.parse(String(map?.subject)), JSON.parse(String(map?.flashcards)));
   checkAll(
-    'a test of one topic with files asks only about that topic',
+    'a test of one topic with files asks about everything in that topic, and about nothing else',
     `the scopes are ${scopes.map((scope) => scope || 'all').join(', ')}, asked about ${answers.map(({ about }) => about).join(', ')}`,
     [
       ...strayQuestions(answers, places),
+      ...missedPlaces(
+        answers,
+        places.filter(({ text }) => (text.match(/\p{L}{2,}/gu)?.length ?? 0) >= 3),
+      ),
       ...(isDeepStrictEqual(scopes, ['', ...withFiles]) ? [] : [`scopes ${scopes}`]),
       ...(isDeepStrictEqual(
         answers.map(({ verdict }) => verdict),
@@ -9026,8 +9313,10 @@ async function gradeAnswer(app: App, answer: string): Promise<void> {
 }
 
 async function checkModelTest(app: App, mock: readonly MockRequest[]): Promise<void> {
-  const [first, second, third] = OPEN_QUESTIONS;
-  if (first === undefined || second === undefined || third === undefined) return;
+  const [first, second, third, last] = OPEN_QUESTIONS;
+  if (first === undefined || second === undefined || third === undefined || last === undefined) {
+    return;
+  }
   await applyLayout(app, WALKTHROUGH_LAYOUT);
   await openTestSetup(app);
   await chooseOption(app, '[data-action="test-scope"]', `kb:${ASKED_TOPIC}`);
@@ -9073,7 +9362,10 @@ async function checkModelTest(app: App, mock: readonly MockRequest[]): Promise<v
   const best = await app.evaluate<string>(TEST_VERDICT);
 
   await goToNextQuestion(app);
-  const wasted = await countPosts(mock, () => gradeAnswer(app, third.answer.pl));
+  await gradeAnswer(app, third.answer.pl);
+
+  await goToNextQuestion(app);
+  const wasted = await countPosts(mock, () => gradeAnswer(app, last.answer.pl));
   const failed = await app.evaluate<unknown[]>(
     `[${TEST_VIEW}, ${TEST_FAILURE}, ${ALERT_COUNT}, ${TEST_DRAFT}]`,
   );
@@ -9082,12 +9374,13 @@ async function checkModelTest(app: App, mock: readonly MockRequest[]): Promise<v
   });
   check(
     'a reply that is no grade gives an alert, keeps the answer and leaves the self-check',
-    isDeepStrictEqual(failed, ['answering', 'unusable-reply', 1, third.answer.pl]) &&
+    isDeepStrictEqual(failed, ['answering', 'unusable-reply', 1, last.answer.pl]) &&
       wasted === 1 &&
       checking === 0,
     `${failed.slice(0, 3)}, ${wasted} request, then ${checking} for the self-check`,
   );
 
+  await finishWithoutAnswers(app, OPEN_QUESTIONS.length);
   const saved = await finishTest(app);
   const answers = answersOf(saved.id);
   check(
@@ -9095,7 +9388,9 @@ async function checkModelTest(app: App, mock: readonly MockRequest[]): Promise<v
     saved.made_by === 'model' &&
       best === 'correct' &&
       isDeepStrictEqual(
-        answers.map((row) => [row.about, row.question, row.reference, row.answer]),
+        answers
+          .slice(0, OPEN_QUESTIONS.length)
+          .map((row) => [row.about, row.question, row.reference, row.answer]),
         OPEN_QUESTIONS.map((one) => [one.about, one.question, one.reference, one.answer]).map(
           (texts) => texts.map(({ pl }) => pl),
         ),
@@ -9104,9 +9399,74 @@ async function checkModelTest(app: App, mock: readonly MockRequest[]): Promise<v
         [answers[0]?.score, answers[0]?.strengths, answers[0]?.gaps, answers[0]?.verdict],
         [expected.score, JSON.stringify(expected.right), JSON.stringify(expected.missing), null],
       ) &&
-      isDeepStrictEqual([answers[2]?.score, answers[2]?.verdict], [null, 'incorrect']),
+      isDeepStrictEqual([answers[3]?.score, answers[3]?.verdict], [null, 'incorrect']),
     answers.map(({ about, score, verdict }) => `${about}: ${score ?? verdict}`).join(', '),
   );
+}
+
+/** Judges what is left of a test from the question at `index` on. */
+async function finishWithoutAnswers(app: App, index: number): Promise<void> {
+  const total = await questionTotal(app);
+  for (let next = index; next < total; next += 1) {
+    await goToNextQuestion(app);
+    await selfCheck(app, '', 'incorrect');
+  }
+}
+
+/** The whole subject does not fit one request to a local model. */
+async function checkLongTest(app: App, mock: readonly MockRequest[]): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openTestSetup(app);
+  const before = posted(mock).length;
+  let reply = () => {};
+  heldAnswer = new Promise((resolve) => {
+    reply = resolve;
+  });
+  let progress = '';
+  try {
+    await app.click('[data-action="start-model-test"]');
+    await waitFor(
+      'the first request for questions',
+      () => posted(mock).length,
+      (count) => count === before + 1,
+    );
+    await app.waitForValue(TEST_VIEW, 'preparing');
+    progress = await app.evaluate<string>(MAIN_TEXT);
+    await photographStep(app, 'open-test-preparing');
+  } finally {
+    reply();
+    heldAnswer = null;
+  }
+  await app.waitForValue(TEST_VIEW, 'answering');
+  const sent = posted(mock).slice(before);
+  const asked = sent.map(({ body }) => [...body.matchAll(/<passage number=/g)].length);
+  const material = sent
+    .map(({ body }) => {
+      const messages: { role: string; content: string }[] = JSON.parse(body).messages;
+      return messages.findLast(({ role }) => role === 'user')?.content ?? '';
+    })
+    .join('\n')
+    .replace(/\s+/g, ' ');
+  const total = await questionTotal(app);
+  const [, parts] = /\b1 z (\d+)/.exec(progress) ?? [];
+  checkAll(
+    'a model is asked about a whole subject in several requests, which hold all of its material',
+    `${asked.join(' + ')} passages, ${total} questions, "1 z ${parts}"`,
+    [
+      ...placesOf(starterSubject()).flatMap(({ about, text }) =>
+        text
+          .split(/\n+/)
+          .map((paragraph) => paragraph.replace(/\s+/g, ' ').trim())
+          .filter((paragraph) => !material.includes(paragraph.slice(0, 60)))
+          .map((paragraph) => `${about}: "${paragraph.slice(0, 60)}" was not sent`),
+      ),
+      ...(sent.length > 1 && String(sent.length) === parts
+        ? []
+        : [`${sent.length} requests, the screen says ${parts}`]),
+      ...(total === asked.reduce((sum, count) => sum + count, 0) ? [] : [`${total} questions`]),
+    ],
+  );
+  await photographStep(app, 'open-test-long');
 }
 
 async function checkCancelledGrade(
@@ -9155,18 +9515,33 @@ async function takeEnglishTest(app: App): Promise<void> {
   await startModelTest(app);
   for (const [index, { answer }] of OPEN_QUESTIONS.entries()) {
     if (index > 0) await goToNextQuestion(app);
-    if (index < 2) await gradeAnswer(app, answer.en);
+    if (index < 3) await gradeAnswer(app, answer.en);
     else await selfCheck(app, answer.en, 'incorrect');
   }
+  await finishWithoutAnswers(app, OPEN_QUESTIONS.length);
   await finishTest(app);
 }
 
 const layoutLocale = (app: App) => app.evaluate<Locale>('document.documentElement.lang');
-/** Of the first question. */
-const typedAnswer = async (app: App) => OPEN_QUESTIONS[0]?.answer[await layoutLocale(app)] ?? '';
+/** To the question on the screen. */
+async function typedAnswer(app: App): Promise<string> {
+  const locale = await layoutLocale(app);
+  const shown = await app.evaluate<string>(TEST_QUESTION_TEXT);
+  const asked = OPEN_QUESTIONS.find(({ question }) => question[locale] === shown);
+  if (asked === undefined) throw new Error(`No answer to "${shown}"`);
+  return asked.answer[locale];
+}
 
 const OFFLINE_TEST_VIEWS: readonly View[] = [
   { name: 'open-test-setup-offline', open: (app) => openTestSetup(app) },
+  {
+    name: 'open-test-question-offline',
+    open: async (app) => {
+      await openTestSetup(app);
+      await startTest(app, 'device');
+      await scrollToTop(app);
+    },
+  },
 ];
 /** The feedback goes on from the question. */
 const MODEL_TEST_VIEWS: readonly View[] = [
@@ -9224,6 +9599,19 @@ const MODEL_TEST_VIEWS: readonly View[] = [
   },
 ];
 
+/**
+ * A test starts with what the earlier ones asked about least, and the checks of the model need the
+ * order of the material. Only while the app is closed.
+ */
+function forgetOpenTests(): void {
+  const sqlite = new DatabaseSync(join(APP_DATA, 'mindmap.db'));
+  try {
+    sqlite.exec('PRAGMA foreign_keys = ON; DELETE FROM open_tests');
+  } finally {
+    sqlite.close();
+  }
+}
+
 /** Starts with the export of `checkCourseTopics`, which has a topic with files and its map. */
 async function checkOpenTests(
   exported: ExportFile,
@@ -9263,7 +9651,7 @@ async function checkOpenTests(
     await importFile(app, 'backup.json', file);
     check(
       'an export brings the finished tests to an empty install',
-      isDeepStrictEqual(readDatabase(), saved) && saved.openTests.length === 2,
+      isDeepStrictEqual(readDatabase(), saved) && saved.openTests.length === 3,
       countRows(readDatabase()),
     );
     await checkTestHistory(app, ' after an import');
@@ -9278,8 +9666,10 @@ async function checkOpenTests(
   );
 
   saveProvider('custom', 'mock-notes', `${MOCK_ORIGIN}/v1`);
+  forgetOpenTests();
   await runApp('open tests with a mock model', null, async (app) => {
     await checkModelTest(app, mock);
+    await checkLongTest(app, mock);
     await takeEnglishTest(app);
     await checkLayouts(app, exported, MODEL_TEST_VIEWS, ' in an open-ended test');
   });
