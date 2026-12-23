@@ -106,48 +106,50 @@ export function TopicsScreen(props: TopicsScreenProps) {
           <Alert>{refusalText(shown.refusal, locale)}</Alert>
         </div>
       )}
-      <section className="organizer-card topic-list" aria-labelledby="topics-title">
-        <div className="topic-list-heading">
-          <h2 id="topics-title">{t('nav.topics')}</h2>
-          <button
-            type="button"
-            className={topics.length === 0 ? 'primary' : undefined}
-            data-action="new-topic"
-            aria-disabled={isBusy}
-            onClick={() => controls.openPanel({ type: 'form', topicId: null })}
-          >
-            {t('topics.add')}
-          </button>
-        </div>
-        {form?.topicId === null && (
-          <TopicForm
-            locale={locale}
-            topic={null}
-            isBusy={isBusy}
-            hasFailed={hasTopicFailed}
-            onSave={(fields) => controls.saveTopic(null, fields)}
-            onCancel={closePanel}
-          />
-        )}
-        {topics.length === 0 ? (
-          <p className="hint">{t('topics.empty')}</p>
-        ) : (
-          <ol className="topic-rows">
-            {topics.map((row) => (
-              <li key={row.id}>
-                <TopicRow
-                  locale={locale}
-                  topic={row}
-                  isOpen={row.id === openId}
-                  onOpen={() => {
-                    if (row.id !== openId) onOpen(row.id);
-                  }}
-                />
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      <div>
+        <section className="organizer-card topic-list" aria-labelledby="topics-title">
+          <div className="topic-list-heading">
+            <h2 id="topics-title">{t('nav.topics')}</h2>
+            <button
+              type="button"
+              className={topics.length === 0 ? 'primary' : undefined}
+              data-action="new-topic"
+              aria-disabled={isBusy}
+              onClick={() => controls.openPanel({ type: 'form', topicId: null })}
+            >
+              {t('topics.add')}
+            </button>
+          </div>
+          {form?.topicId === null && (
+            <TopicForm
+              locale={locale}
+              topic={null}
+              isBusy={isBusy}
+              hasFailed={hasTopicFailed}
+              onSave={(fields) => controls.saveTopic(null, fields)}
+              onCancel={closePanel}
+            />
+          )}
+          {topics.length === 0 ? (
+            <p className="hint">{t('topics.empty')}</p>
+          ) : (
+            <ol className="topic-rows">
+              {topics.map((row) => (
+                <li key={row.id}>
+                  <TopicRow
+                    locale={locale}
+                    topic={row}
+                    isOpen={row.id === openId}
+                    onOpen={() => {
+                      if (row.id !== openId) onOpen(row.id);
+                    }}
+                  />
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </div>
       {topic !== null && (
         <TopicDetail
           {...props}

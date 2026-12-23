@@ -7,7 +7,7 @@ description: Drive the real mindmap desktop app with the network cut off and con
 
 Needs macOS 14 or newer with a logged-in desktop session, and `cargo` on PATH
 (`export PATH="$HOME/.cargo/bin:$PATH"`). It does not change the machine's network connection, ask
-for permissions or touch the real app's data. The app window opens 26 times and takes focus, so
+for permissions or touch the real app's data. The app window opens 27 times and takes focus, so
 do not type or click until the script ends. The Tutor runs save a made-up API key in the login
 keychain under `io.github.olortano.mindmap.verify`, borrow the clipboard to paste it and put the
 clipboard's text back, and delete the key at the end. The studio run does the same with a made-up
@@ -111,8 +111,9 @@ run and do not click the dialog.
     all of it, and an export brings it to an empty install. Below the topics a card counts the files of
     the subject. It starts folded. Return folds it out to every file with its type and its topic as in
     SQLite, and Space folds it in: without topics, without files, with files in one topic and in two, and
-    after a topic is deleted. Thirty more files, written to SQLite by hand, scroll in
-    40% of the window with Page Down. On the install that got the export, the assessments get a
+    after a topic is deleted. Seven more topics make their list as high as it gets, and no card may cover
+    another at the top, in the middle and at the end of the page. Thirty more files, written to SQLite
+    by hand, scroll in 40% of the window with Page Down. On the install that got the export, the assessments get a
     subject with an exam alone, one with a project alone, one with both, and two entries without a subject.
     Each cell is measured against the heading of its column, and an empty one stays in its place. There an
     assessment is also added with an hour and a weight, then edited: to the other column, to a subject and
@@ -198,6 +199,7 @@ made of page events, because the native click has no click count.
 | `a new subject needs ...`, `a subject made in the app ...`                                                                           | `src/app/NewSubjectScreen.tsx`, `src/domain/course/new-subject.ts`, `saveNewSubject` in `src/storage/subjects.ts`                        |
 | `topics have an optional number ...`, `a topic takes ...`, `a file that cannot be read ...`, `removing a file ...`                   | `src/app/use-topics.ts`, `src/app/TopicsScreen.tsx`, `src/storage/course-topics.ts`, migration 0010                                      |
 | `below the topics, a folded card ...`, `a long list of files ...`                                                                    | `src/app/SubjectFiles.tsx`, `subjectFiles` in `src/domain/course/topic.ts`                                                               |
+| `no card covers another ...`                                                                                                         | The sticky rules in `src/app/app.css`. The output names both cards and how far the page is scrolled                                      |
 | `a map from the files of a topic ...`, `the map of a model ...`, `topics send nothing ...`                                           | `src/app/topic-map.ts`, `src/domain/course/sections.ts`, `src/domain/course/device-map.ts`                                               |
 | `Back leads from the map to its topic ...`                                                                                           | `screenBehind` and `ownerOf` in `src/app/app-state.ts`                                                                                   |
 | `a test of ... asks ...`, `the next test starts ...`, `the self-check shows ...`                                                     | `src/domain/open-test/`, `src/app/open-test-work.ts`, `src/app/open-test-scope.ts`                                                       |

@@ -27,7 +27,7 @@
  * GitHub token, which arrives from the mock.
  */
 import { type ChildProcessWithoutNullStreams, spawn, spawnSync } from 'node:child_process';
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
 import { createServer, type Server } from 'node:net';
@@ -4122,6 +4122,22 @@ const INSTALL_AUDIT = `(() => {
     main.scrollTo({ top, behavior: 'instant' });
     return covered;
   };
+  /** A sticky card moves over the page as it scrolls, so one position proves nothing. */
+  const stackedProblems = () => {
+    const main = document.querySelector('main');
+    const cards = [...main.querySelectorAll('.organizer-card, .intake-card')].filter(isVisible);
+    const top = main.scrollTop;
+    const stacked = [0, 0.5, 1].flatMap((place) => {
+      main.scrollTo({ top: place * (main.scrollHeight - main.clientHeight), behavior: 'instant' });
+      return cards.flatMap((card, index) =>
+        cards.slice(index + 1)
+          .filter((other) => !card.contains(other) && !other.contains(card) &&
+            areOverlapping(card.getBoundingClientRect(), other.getBoundingClientRect()))
+          .map((other) => \`\${describe(card)} and \${describe(other)} overlap with the page scrolled by \${main.scrollTop}px\`));
+    });
+    main.scrollTo({ top, behavior: 'instant' });
+    return stacked;
+  };
   const hasFocusRing = (element) => {
     const { outlineStyle, outlineWidth, outlineOffset, outlineColor } = getComputedStyle(element);
     return (
@@ -4167,6 +4183,7 @@ const INSTALL_AUDIT = `(() => {
       form: formProblems(),
       page: pageProblems(),
       covered: coveredProblems(),
+      stacked: stackedProblems(),
       corner: [...cornerProblems(), ...chatProblems()],
     }),
     detailsProblems,
@@ -4243,6 +4260,7 @@ const PROBLEM_KINDS = [
   'form',
   'page',
   'covered',
+  'stacked',
 ] as const;
 type PageProblems = Record<(typeof PROBLEM_KINDS)[number], string[]>;
 
@@ -4546,6 +4564,7 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
     form: [],
     page: [],
     covered: [],
+    stacked: [],
   };
   const ring: string[] = [];
   const wrongSizes: string[] = [];
@@ -4654,6 +4673,7 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
       problems.covered,
     );
   }
+  checkAll(`no card covers another while the page scrolls${of}`, views, problems.stacked);
   checkAll(
     `Tab reaches every control and shows the focus ring${of}`,
     `${focusStops} stops in both themes`,
@@ -7953,6 +7973,36 @@ async function checkFilesOfTwoTopics(app: App): Promise<void> {
   await setSubjectFiles(app, false);
 }
 
+const MANY_TOPICS = 7;
+const MATERIALS_TITLE = 'Materiały z zajęć (PDF)';
+
+/** Enough for a list as high as it gets. Written by hand to save time, only while the app is closed. */
+function saveManyTopics(): void {
+  const sqlite = new DatabaseSync(join(APP_DATA, 'mindmap.db'));
+  try {
+    const topic = sqlite.prepare('INSERT INTO course_topics VALUES (?, ?, ?, ?, ?, ?)');
+    const file = sqlite.prepare('INSERT INTO topic_files VALUES (?, ?, ?, ?, ?)');
+    for (let index = 1; index <= MANY_TOPICS; index += 1) {
+      const id = randomUUID();
+      const label = `Zajęcia ${index + 3}`;
+      topic.run(id, OWN_SUBJECT.id, label, MATERIALS_TITLE, OWN_TOPICS.length + index, index);
+      const pages = JSON.stringify([{ number: 1, text: 'Notatka.' }]);
+      file.run(id, `materialy-${twoDigits(index)}.pdf`, 'pdf', pages, index);
+    }
+  } finally {
+    sqlite.close();
+  }
+}
+
+const MANY_TOPICS_VIEWS: readonly View[] = [false, true].map((isOpen) => ({
+  name: `topics-many-files-${isOpen ? 'open' : 'folded'}`,
+  open: async (app) => {
+    await openTopics(app, MATERIALS_TITLE);
+    await setSubjectFiles(app, isOpen);
+    await scrollTo(app, '[data-subject-files]', 'end');
+  },
+}));
+
 const MANY_FILES = 30;
 
 /** Written by hand, because a topic takes ten files from the app. Only while the app is closed. */
@@ -8830,6 +8880,10 @@ async function checkCourseTopics(
     await checkModelMap(app, exported, mock);
     await checkTopicRemoval(app);
   });
+  saveManyTopics();
+  await runApp('topics with a long list', null, (app) =>
+    checkLayouts(app, exported, MANY_TOPICS_VIEWS, ' beside a long list of topics'),
+  );
   saveManyFiles();
   await runApp('topics with many files', null, checkManyFiles);
   checkMockTraffic('the topics', mock, requests.slice(trapped));
