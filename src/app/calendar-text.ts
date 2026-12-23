@@ -10,7 +10,6 @@ import {
 import { at } from '../domain/decoding/json';
 import type { DroppedFile } from './use-dropped-file';
 
-/** A plan of a whole degree is far below both. */
 export const MAX_TEXT_BYTES = 512 * 1024;
 export const MAX_LINES = 500;
 
@@ -32,10 +31,7 @@ const extracted: Decoder<Extracted> = object<Extracted>({
   pages: list(object({ number: integer((value) => value >= 1), text: string() }), { min: 1 }),
 });
 
-/**
- * Reads what `extractDocument` resolves to. `readExtraction` is for study material: it takes out
- * personal data and time marks, which can be a part of a deadline. Null when the dialog was closed.
- */
+/** Reads what `extractDocument` resolves to. Null when the dialog was closed. */
 export function readTextFile(data: unknown): TextFile | null {
   if (data === null) return null;
   const result = decode(extracted, data);

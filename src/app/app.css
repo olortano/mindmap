@@ -87,7 +87,9 @@ kbd {
   white-space: nowrap;
 }
 
-:focus-visible {
+/* In WebKit the focus is on a part inside a date field, and the field is never :focus-visible. */
+:focus-visible,
+input[type="date"]:focus {
   outline: 2px solid var(--osa-focus-ring);
   outline-offset: 2px;
 }
@@ -1994,8 +1996,6 @@ tr > :last-child {
   color: var(--osa-state-weak-fg);
   background-color: var(--osa-state-weak-bg);
 }
-
-/* Import preview */
 
 .import-card {
   gap: var(--osa-space-4);

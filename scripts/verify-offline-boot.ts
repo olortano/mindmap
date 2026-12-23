@@ -1,7 +1,7 @@
 /**
  * Drives the real desktop app with the network cut off and checks what a user would see: the first
  * start, recalling a covered map, a review session, numeric exercises, the assessments and the
- * calendar, a restart, moving all data to an empty install, the sidebar and its filter, the full-screen
+ * calendar, entries from a day of the calendar and from a .txt file, a restart, moving all data to an empty install, the sidebar and its filter, the full-screen
  * map, the Professor's chat in the corner and on its own page, the AI Tutor and the material studio
  * against a local mock model, a pull request against a mock GitHub, and the layout of every screen.
  * Writes screenshots,
@@ -631,6 +631,16 @@ async function fillIn(app: App, selector: string, text: string): Promise<void> {
   );
 }
 
+/** Picks an option of a select the way a person does, so that React notices. */
+async function chooseOption(app: App, selector: string, value: string): Promise<void> {
+  await app.evaluate(`(() => {
+    const picker = document.querySelector(${JSON.stringify(selector)});
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(picker, ${JSON.stringify(value)});
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await settle(app);
+}
+
 async function openCover(app: App): Promise<void> {
   await openMap(app);
   await app.click('[data-action="cover"]');
@@ -1145,6 +1155,7 @@ async function openAssessments(app: App): Promise<void> {
 
 async function openCalendar(app: App): Promise<void> {
   await goTo(app, 'calendar');
+  await closeCalendarPanel(app);
   await app.click('[data-calendar-view="month"]');
   await app.click('[data-action="calendar-today"]');
 }
@@ -1582,6 +1593,588 @@ async function checkCalendar(app: App): Promise<void> {
   await photographStep(app, 'calendar-week');
 }
 
+const CALENDAR_PANEL = "(document.querySelector('[data-panel]')?.dataset.panel ?? null)";
+const PANEL_STEP = "(document.querySelector('[data-panel]')?.dataset.step ?? null)";
+const CHOSEN_DAY = `document.querySelector('[aria-selected="true"] > [data-day]')?.dataset.day`;
+const SAVED_MESSAGE = `(document.querySelector('[data-message]')?.innerText.trim() ?? null)`;
+const DUPLICATE_MATCH = "(document.querySelector('[data-duplicate]')?.dataset.duplicate ?? null)";
+const TITLE_FIELD = `document.querySelector('[data-action="entry-title"]')`;
+const dayCell = (day: string) => `[data-day="${day}"]`;
+
+/** An open form or preview outlives a change of the screen. */
+async function closeCalendarPanel(app: App): Promise<void> {
+  await app.evaluate(
+    `document.querySelector('[data-action="cancel-assessment"], [data-action="cancel-import"]')?.click()`,
+  );
+  await app.waitForValue(CALENDAR_PANEL, null);
+}
+
+/** Days of the next month, which are always ahead and which the calendar shows after one step. */
+const nextMonthDay = (day: number) => {
+  const month = plusMonth(new Date(), 1);
+  return new Date(month.getFullYear(), month.getMonth(), day, 12);
+};
+
+const WEEKDAYS = ['Niedz', 'Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob'];
+const dayWithYear = (date: Date) =>
+  `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS.pl[date.getMonth()]} ${date.getFullYear()}`;
+
+/** A row of SQLite as `describeEntry` writes it, not completed. */
+const plainEntry = (
+  subject: string | null,
+  kind: string,
+  note: string,
+  date: Date,
+  weight: number,
+  time: string | null = null,
+) => [subject, kind, note, isoDay(date), time, weight, 0].join(', ');
+
+/** The entries that were not there before, in the order of their days. */
+const entriesSince = (before: readonly EntryRow[]) =>
+  savedEntries().filter(({ id }) => before.every((known) => known.id !== id));
+
+const ENTRY_FORM = `({
+  panel: ${CALENDAR_PANEL},
+  step: ${PANEL_STEP},
+  title: ${TITLE_FIELD}?.value,
+  date: document.querySelector('[data-action="entry-date"]')?.value,
+  isInTitle: document.activeElement === ${TITLE_FIELD},
+  chosen: ${CHOSEN_DAY},
+})`;
+/** What the calendar shows once the form or the preview is closed. */
+const AFTER_PANEL = `({
+  panel: ${CALENDAR_PANEL},
+  screen: ${SCREEN},
+  chosen: ${CHOSEN_DAY},
+  focused: ${FOCUSED_DAY},
+  message: ${SAVED_MESSAGE},
+})`;
+
+async function fillEntry(
+  app: App,
+  { title, subject, kind }: { title: string; subject: string; kind: string },
+): Promise<void> {
+  await typeInto(app, 'entry-title', title);
+  await chooseOption(app, '[data-action="entry-subject"]', subject);
+  await chooseOption(app, '[data-action="entry-kind"]', kind);
+}
+
+/** Ends with two entries of the same assessment, on the 15th and the 16th of the next month. */
+async function checkDirectEntry(app: App): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openCalendar(app);
+  await app.click('[data-action="calendar-next"]');
+  const day = nextMonthDay(15);
+  const empty = readDatabase();
+  await waitInFront(app, 'document.hasFocus()', 'document.hasFocus()');
+  await clickAt(app, dayCell(isoDay(day)));
+  await app.waitForValue(CALENDAR_PANEL, 'entry');
+  const opened = await app.evaluate<object>(ENTRY_FORM);
+  const fresh = {
+    panel: 'entry',
+    step: 'typing',
+    title: '',
+    date: isoDay(day),
+    isInTitle: true,
+    chosen: isoDay(day),
+  };
+  check(
+    'a mouse click on a day opens the form with its date and the focus in the title, and writes nothing',
+    isDeepStrictEqual(opened, fresh) && isDeepStrictEqual(readDatabase(), empty),
+    JSON.stringify(opened),
+  );
+  await photographStep(app, 'calendar-form');
+  await app.evaluate(`${TITLE_FIELD}.focus()`);
+
+  for (const key of [KEYS.f, KEYS.z, KEYS.good]) await pressAndSettle(app, key);
+  const typed = await app.evaluate<object>(
+    `({ ...${ENTRY_FORM}, screen: ${SCREEN}, full: ${IS_FULL} })`,
+  );
+  await pressAndSettle(app, KEYS.escape);
+  const left = await app.evaluate<object>(AFTER_PANEL);
+  check(
+    'F, Z and 3 are text in the title, and Escape there closes only the form',
+    isDeepStrictEqual(typed, { ...fresh, title: 'fz3', screen: 'calendar', full: false }) &&
+      isDeepStrictEqual(left, {
+        panel: null,
+        screen: 'calendar',
+        chosen: isoDay(day),
+        focused: isoDay(day),
+        message: null,
+      }) &&
+      isDeepStrictEqual(readDatabase(), empty),
+    `${JSON.stringify(typed)}, then ${JSON.stringify(left)}`,
+  );
+
+  await clickAt(app, '[data-action="add-assessment"]');
+  await app.waitForValue(CALENDAR_PANEL, 'entry');
+  const byButton = await app.evaluate<object>(ENTRY_FORM);
+  check(
+    '+ Dodaj zaliczenie opens an empty form for the chosen day',
+    isDeepStrictEqual(byButton, fresh),
+    JSON.stringify(byButton),
+  );
+
+  await fillEntry(app, { title: 'Źródła i łańcuchy', subject: 'statistics', kind: 'test' });
+  await clickAt(app, '[data-action="save-assessment"]');
+  await app.waitForValue(CALENDAR_PANEL, null);
+  await settle(app);
+  const added = entriesSince([]).map(describeEntry);
+  const after = await app.evaluate<object>(AFTER_PANEL);
+  check(
+    'the form saves the entry, and the calendar names it and leads the focus back to its day',
+    isDeepStrictEqual(added, [plainEntry('statistics', 'test', 'Źródła i łańcuchy', day, 40)]) &&
+      isDeepStrictEqual(after, {
+        panel: null,
+        screen: 'calendar',
+        chosen: isoDay(day),
+        focused: isoDay(day),
+        message: '✓ Dodano: Statystyka: Kolokwium Źródła i łańcuchy',
+      }),
+    `${added.join(' | ')}, then ${JSON.stringify(after)}`,
+  );
+  await photographStep(app, 'calendar-form-saved');
+
+  const saved = savedEntries();
+  const nextDay = nextMonthDay(16);
+  await clickAt(app, dayCell(isoDay(nextDay)));
+  await app.waitForValue(CALENDAR_PANEL, 'entry');
+  await fillEntry(app, { title: 'zrodla I LANCUCHY', subject: 'statistics', kind: 'test' });
+  await clickAt(app, '[data-action="save-assessment"]');
+  await app.waitForValue(PANEL_STEP, 'confirming');
+  await settle(app);
+  const warning = await app.evaluate<object>(`({
+    match: ${DUPLICATE_MATCH},
+    text: document.querySelector('[data-duplicate]').innerText.replace(/\\s+/g, ' '),
+    isAlert: document.querySelector('[data-duplicate]').closest('[role="alert"]') !== null,
+    button: document.querySelector('[data-action="save-assessment"]').innerText,
+  })`);
+  const isKept = isDeepStrictEqual(savedEntries(), saved);
+  await photographStep(app, 'calendar-form-duplicate');
+  check(
+    'an entry a day later, in other case and without Polish letters, is held back with a warning',
+    isKept &&
+      isDeepStrictEqual(warning, {
+        match: 'similar',
+        text: `▲ Duplikat Podobne do zapisanego: Statystyka: Kolokwium Źródła i łańcuchy, ${dayWithYear(day)}`,
+        isAlert: true,
+        button: 'Dodaj mimo to',
+      }),
+    `${JSON.stringify(warning)}, ${savedEntries().length} entry in SQLite`,
+  );
+
+  await clickAt(app, '[data-action="save-assessment"]');
+  await app.waitForValue(CALENDAR_PANEL, null);
+  const forced = entriesSince(saved).map(describeEntry);
+  check(
+    'the second press adds the entry anyway',
+    isDeepStrictEqual(forced, [plainEntry('statistics', 'test', 'zrodla I LANCUCHY', nextDay, 40)]),
+    forced.join(' | '),
+  );
+}
+
+const DEADLINE_FOLDER = join(ARTIFACTS, 'deadlines');
+const deadlineFile = (name: string) => join(DEADLINE_FOLDER, name);
+
+function writeDeadlines(name: string, content: string | Buffer): string {
+  mkdirSync(DEADLINE_FOLDER, { recursive: true });
+  const path = deadlineFile(name);
+  writeFileSync(path, content);
+  return path;
+}
+
+async function chooseDeadlines(app: App, path: string): Promise<void> {
+  await app.send({ command: 'choose', path });
+  await app.click('[data-action="choose-text-file"]');
+}
+
+interface ShownRow {
+  readonly line: number;
+  readonly source: string;
+  readonly isChecked: boolean;
+  readonly date: string;
+  readonly subject: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly duplicate: string | null;
+  readonly status: string;
+}
+
+/** `isChecked` is what both the row and its checkbox say. */
+const SHOWN_ROWS = `[...document.querySelectorAll('[data-import-row]')].map((row) => {
+  const [choice, date, subject, kind, title, status] = row.cells;
+  const text = (element) => element.innerText.replace(/\\s+/g, ' ').trim();
+  const { checked } = choice.querySelector('input');
+  return {
+    line: Number(row.dataset.importRow),
+    source: row.dataset.source,
+    isChecked: String(checked) === row.dataset.checked ? checked : 'the box and the row differ',
+    date: text(date),
+    subject: subject.querySelector('select').value,
+    kind: text(kind),
+    title: text(title.querySelector('p')),
+    duplicate: row.querySelector('[data-duplicate]')?.dataset.duplicate ?? null,
+    status: text(status),
+  };
+})`;
+const UNREAD_LINES = `[...document.querySelectorAll('[data-unread-line]')].map((line) =>
+  [line.dataset.unreadLine, line.dataset.problem, line.innerText.replace(/\\s+/g, ' ').trim()].join(' / '))`;
+const IMPORT_BUTTON = `(() => {
+  const { innerText, ariaDisabled } = document.querySelector('[data-action="import-entries"]');
+  return innerText.trim() + (ariaDisabled === 'true' ? ', off' : '');
+})()`;
+const HAS_AI_BUTTON = `document.querySelector('[data-action="read-with-ai"]') !== null`;
+
+function wrongRows(shown: readonly ShownRow[], expected: readonly ShownRow[]): string[] {
+  const wrong = expected.flatMap((row) => {
+    const found = shown.find(({ line }) => line === row.line);
+    return isDeepStrictEqual(found, row)
+      ? []
+      : [`${JSON.stringify(found)} instead of ${JSON.stringify(row)}`];
+  });
+  return shown.length === expected.length
+    ? wrong
+    : [...wrong, `${shown.length} rows instead of ${expected.length}`];
+}
+
+/**
+ * The file a student could have, and what a person reads in it. Nothing here comes from the parser
+ * of the app. It needs the two entries of `checkDirectEntry`.
+ */
+function deadlinesOfStudent() {
+  const [d14, d15, d20, d22, d23, d25] = [14, 15, 20, 22, 23, 25].map(nextMonthDay) as [
+    Date,
+    Date,
+    Date,
+    Date,
+    Date,
+    Date,
+  ];
+  const past = inDays(-20);
+  const inPolish = new Intl.DateTimeFormat('pl', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const withMark = (date: Date, mark: string) =>
+    [twoDigits(date.getDate()), twoDigits(date.getMonth() + 1), date.getFullYear()].join(mark);
+  const lines = [
+    'Terminy zaliczeń, semestr zimowy',
+    '',
+    `${isoDay(d15)} | Statystyka | Kolokwium | Źródła i łańcuchy`,
+    `- ${withMark(d14, '.')} – statystyka – kolokwium: zrodla i lancuchy`,
+    `2) ${withMark(d20, '/')}; Mikroekonomia; egzamin; popyt i podaż`,
+    `* ${inPolish.format(d22)}: projekt - mikroekonomia - rynek kawy`,
+    `${d23.getDate()} ${MONTHS.en[d23.getMonth()]} ${d23.getFullYear()}\tStatistics\tquiz\tBayes`,
+    `${isoDay(d20)}: MIKROEKONOMIA — Egzamin — Popyt i podaz`,
+    `${withMark(past, '.')}, Statystyka, zaliczenie, stare ćwiczenia`,
+    `• ${withMark(d25, '.').slice(0, 5)} Historia sztuki - prezentacja: Barok`,
+    `31.02.${d15.getFullYear()} | Statystyka | egzamin`,
+  ];
+  const isNew = { source: 'file', isChecked: true, duplicate: null, status: '✓ Nowe' };
+  const repeats = (duplicate: string, status: string) =>
+    ({ source: 'file', isChecked: false, duplicate, status: `▲ Duplikat ${status}` }) as const;
+  const first = `Statystyka: Kolokwium Źródła i łańcuchy, ${dayWithYear(d15)}`;
+  const demand = `Mikroekonomia: Egzamin popyt i podaż, ${dayWithYear(d20)}`;
+  const rows: readonly ShownRow[] = [
+    {
+      ...{ line: 3, date: dayWithYear(d15), subject: 'statistics', kind: 'Kolokwium' },
+      title: 'Źródła i łańcuchy',
+      ...repeats('exact', `Już zapisane: ${first}`),
+    },
+    {
+      ...{ line: 4, date: dayWithYear(d14), subject: 'statistics', kind: 'Kolokwium' },
+      title: 'Zrodla i lancuchy',
+      ...repeats('similar', `Podobne do zapisanego: ${first}`),
+    },
+    {
+      ...{ line: 5, date: dayWithYear(d20), subject: 'microeconomics', kind: 'Egzamin' },
+      title: 'Popyt i podaż',
+      ...isNew,
+    },
+    {
+      ...{ line: 6, date: dayWithYear(d22), subject: 'microeconomics', kind: 'Projekt' },
+      title: 'Rynek kawy',
+      ...isNew,
+    },
+    {
+      ...{ line: 7, date: dayWithYear(d23), subject: 'statistics', kind: 'Wejściówka' },
+      title: 'Bayes',
+      ...isNew,
+    },
+    {
+      ...{ line: 8, date: dayWithYear(d20), subject: 'microeconomics', kind: 'Egzamin' },
+      title: 'Popyt i podaz',
+      ...repeats('exact', `Powtarza linię 5: ${demand}`),
+    },
+    {
+      ...{ line: 9, date: dayWithYear(past), subject: 'statistics', kind: 'Zaliczenie' },
+      title: 'Stare ćwiczenia',
+      ...isNew,
+      ...{ isChecked: false, status: 'Termin już minął' },
+    },
+    {
+      ...{ line: 10, date: dayWithYear(d25), subject: '', kind: 'Projekt' },
+      title: 'Historia sztuki - prezentacja: Barok',
+      ...isNew,
+    },
+  ];
+  const unread = [
+    '1 / no-date / Linia 1 · Terminy zaliczeń, semestr zimowy ▲ Nie ma tu daty.',
+    `11 / bad-date / Linia 11 · 31.02.${d15.getFullYear()} | Statystyka | egzamin ▲ Takiego dnia nie ma w kalendarzu.`,
+  ];
+  /** Line 4 is there because the student checks it by hand. */
+  const added = [
+    plainEntry('statistics', 'test', 'zrodla i lancuchy', d14, 40),
+    plainEntry('microeconomics', 'exam', 'popyt i podaż', d20, 60),
+    plainEntry('microeconomics', 'project', 'rynek kawy', d22, 30),
+    plainEntry('statistics', 'quiz', 'Bayes', d23, 10),
+    plainEntry(null, 'project', 'Historia sztuki - prezentacja: Barok', d25, 30),
+  ];
+  return { text: `${lines.join('\n')}\n`, lines, rows, unread, added, firstDay: isoDay(d14) };
+}
+
+async function checkTextImport(app: App): Promise<void> {
+  const { text, lines, rows, unread, added, firstDay } = deadlinesOfStudent();
+  const path = writeDeadlines('terminy.txt', text);
+  const before = readDatabase();
+  await chooseDeadlines(app, path);
+  await app.waitForValue(CALENDAR_PANEL, 'import');
+  await settle(app);
+  const readRows = () => app.evaluate<ShownRow[]>(SHOWN_ROWS);
+  checkAll(
+    'a .txt file from the open dialog shows a preview with each date, subject, type, title and duplicate',
+    `${lines.length} lines, ${rows.length} rows, ${rows.filter(({ duplicate }) => duplicate).length} duplicates and 1 past date unchecked`,
+    wrongRows(await readRows(), rows),
+  );
+  const shown = await app.evaluate<{ unread: string[] }>(`({
+    unread: ${UNREAD_LINES},
+    button: ${IMPORT_BUTTON},
+    ai: ${HAS_AI_BUTTON},
+    isOnTitle: document.activeElement.matches('[data-import-title]'),
+  })`);
+  check(
+    'the preview lists the lines it could not read with the reason, writes nothing and offers no AI without a provider',
+    isDeepStrictEqual(shown, {
+      unread,
+      button: 'Dodaj zaznaczone (4)',
+      ai: false,
+      isOnTitle: true,
+    }) && isDeepStrictEqual(readDatabase(), before),
+    JSON.stringify(shown),
+  );
+  await photographStep(app, 'calendar-import');
+
+  const eighth = async () => (await readRows()).find(({ line }) => line === 8);
+  const subjectOfEighth = '[data-import-row="8"] [data-action="import-subject"]';
+  await chooseOption(app, subjectOfEighth, 'statistics');
+  const moved = await eighth();
+  await chooseOption(app, subjectOfEighth, 'microeconomics');
+  const back = await eighth();
+  check(
+    'another subject for a row takes its duplicate away, and the first subject brings it back',
+    moved?.duplicate === null &&
+      moved.isChecked === true &&
+      moved.status === '✓ Nowe' &&
+      isDeepStrictEqual(
+        back,
+        rows.find(({ line }) => line === 8),
+      ),
+    `line 8 in ${moved?.subject}: ${moved?.status}, in ${back?.subject}: ${back?.status}`,
+  );
+
+  await clickAt(app, '[data-import-row="4"] [data-action="choose-import-row"]');
+  await app.waitForValue(IMPORT_BUTTON, 'Dodaj zaznaczone (5)');
+  const stillSame = isDeepStrictEqual(readDatabase(), before);
+  await app.click('[data-action="import-entries"]');
+  await app.waitForValue(CALENDAR_PANEL, null);
+  await settle(app);
+  const saved = entriesSince(before.entries as unknown as EntryRow[]).map(describeEntry);
+  const after = await app.evaluate<object>(AFTER_PANEL);
+  check(
+    'only the checked rows are saved, with the duplicate that was checked by hand',
+    stillSame &&
+      isDeepStrictEqual(saved, added) &&
+      isDeepStrictEqual(after, {
+        panel: null,
+        screen: 'calendar',
+        chosen: firstDay,
+        focused: firstDay,
+        message: '✓ Dodane terminy: 5',
+      }),
+    `${saved.join(' | ')}, then ${JSON.stringify(after)}`,
+  );
+  await photographStep(app, 'calendar-imported');
+
+  await checkSameFileAgain(app, path, rows);
+}
+
+/** The second time the file is dropped on the calendar. */
+async function checkSameFileAgain(
+  app: App,
+  path: string,
+  rows: readonly ShownRow[],
+): Promise<void> {
+  const before = readDatabase();
+  await dropFile(app, path);
+  await app.waitForValue(CALENDAR_PANEL, 'import');
+  await settle(app);
+  const again = await app.evaluate<ShownRow[]>(SHOWN_ROWS);
+  const button = await app.evaluate<string>(IMPORT_BUTTON);
+  // Every line but the past one, which was never added, is in SQLite now.
+  const wrong = again.filter(
+    ({ line, duplicate, isChecked, status }) =>
+      isChecked !== false ||
+      (line === 9
+        ? duplicate !== null
+        : duplicate !== 'exact' || !status.startsWith('▲ Duplikat Już zapisane: ')),
+  );
+  checkAll(
+    'the same file dropped on the calendar again shows every saved row as an unchecked duplicate',
+    `${again.length} rows, ${button}`,
+    [
+      ...wrong.map((row) => JSON.stringify(row)),
+      ...(again.length === rows.length ? [] : [`${again.length} rows`]),
+      ...(button === 'Dodaj zaznaczone (0), off' ? [] : [button]),
+    ],
+  );
+  await photographStep(app, 'calendar-import-again');
+
+  await clickAt(app, '[data-import-row="5"] [data-action="choose-import-row"]');
+  await app.waitForValue(IMPORT_BUTTON, 'Dodaj zaznaczone (1)');
+  await app.click('[data-action="cancel-import"]');
+  await app.waitForValue(CALENDAR_PANEL, null);
+  await settle(app);
+  const focused = await app.evaluate<string>('document.activeElement.dataset.action ?? null');
+  check(
+    'Cancel closes the preview and writes nothing, even with a row checked',
+    isDeepStrictEqual(readDatabase(), before) && focused === 'choose-text-file',
+    `SQLite unchanged, focus on ${focused}`,
+  );
+}
+
+const TEXT_REFUSAL = "(document.querySelector('[data-text-refusal]')?.dataset.textRefusal ?? null)";
+
+async function checkRefusedText(app: App): Promise<void> {
+  const line = `${isoDay(nextMonthDay(15))} Statystyka egzamin\n`;
+  const files = [
+    ['pusty.txt', '', 'empty', 'W tym pliku nie ma żadnego tekstu.'],
+    ['za-duzy.txt', line.repeat(Math.ceil((512 * 1024 + 1) / line.length)), 'too-large', '512 KB'],
+    ['terminy.md', line, 'not-text', 'To nie jest plik .txt.'],
+    ['pusty.txt', '', 'empty', 'W tym pliku nie ma żadnego tekstu.'],
+    ['tablica.png', '', 'not-text', 'To nie jest plik .txt.'],
+  ] as const;
+  const before = readDatabase();
+  await openCalendar(app);
+  await app.click('[data-action="add-assessment"]');
+  await typeInto(app, 'entry-title', 'Szkic');
+  const form = await app.evaluate<object>(ENTRY_FORM);
+  const problems: string[] = [];
+  const said: string[] = [];
+  for (const [index, [name, content, refusal, words]] of files.entries()) {
+    const path = writeDeadlines(name, content);
+    // The second empty file is dropped. A picture dropped on the calendar is for the studio.
+    if (index === 3) await dropFile(app, path);
+    else await chooseDeadlines(app, path);
+    await app.waitForValue(TEXT_REFUSAL, refusal);
+    const text = await app.evaluate<string>(
+      `document.querySelector('[data-text-refusal] [role="alert"]').innerText.replace(/\\s+/g, ' ')`,
+    );
+    said.push(`${name}: ${text}`);
+    if (!text.startsWith('⚠') || !text.includes(words)) problems.push(`${name} says "${text}"`);
+    const kept = await app.evaluate<object>(ENTRY_FORM);
+    if (!isDeepStrictEqual({ ...kept, isInTitle: true }, { ...form, isInTitle: true })) {
+      problems.push(`the form after ${name}: ${JSON.stringify(kept)}`);
+    }
+    if (index === 0) await photographStep(app, 'calendar-refused');
+  }
+  if (!isDeepStrictEqual(readDatabase(), before)) problems.push('SQLite has changed');
+  checkAll(
+    'an empty file, one over 512 KB and one that is not .txt are refused, and the open form stays',
+    said.join(' | '),
+    problems,
+  );
+  await closeCalendarPanel(app);
+}
+
+const AI_STEP = "(document.querySelector('[data-ai-step]')?.dataset.aiStep ?? null)";
+const AI_TEXT = `document.querySelector('[data-ai-step]').innerText.replace(/\\s+/g, ' ')`;
+
+/** Needs a provider. The app reads the first line of the file, and the mock one of the other two. */
+async function checkLinesForAi(app: App, mock: readonly MockRequest[]): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openCalendar(app);
+  const oral = nextMonthDay(15);
+  const retake = inDays(RETAKE.inDays);
+  const unread = [RETAKE.line, 'Dni wolne ogłosi rektor'];
+  const text = [`${isoDay(oral)} | Statystyka | egzamin | część ustna`, ...unread].join('\n');
+  const before = savedEntries();
+  const sent = mock.length;
+  await chooseDeadlines(app, writeDeadlines('terminy-dla-ai.txt', text));
+  await app.waitForValue(CALENDAR_PANEL, 'import');
+  await app.waitForValue(HAS_AI_BUTTON, true);
+  await sleep(500);
+  const early = mock.length - sent;
+  const offer = await app.evaluate<string>(AI_TEXT);
+  await photographStep(app, 'calendar-import-offers-ai');
+  await clickAt(app, '[data-action="read-with-ai"]');
+  await app.waitForValue(AI_STEP, 'done');
+  await settle(app);
+  const requests = posted(mock.slice(sent));
+  const body = requests[0]?.body ?? '';
+  check(
+    'unread lines go to the model only after a press on the button, and the lines that were read never do',
+    early === 0 &&
+      requests.length === 1 &&
+      offer.includes('Odczytaj z AI (linie: 2)') &&
+      unread.every((line) => body.includes(line)) &&
+      !body.includes('część ustna'),
+    `${early} requests before the press and ${requests.length} after it. ${offer}`,
+  );
+
+  const rows = await app.evaluate<ShownRow[]>(SHOWN_ROWS);
+  const left = await app.evaluate<string[]>(UNREAD_LINES);
+  const said = await app.evaluate<string>(AI_TEXT);
+  const isKept = isDeepStrictEqual(savedEntries(), before);
+  await photographStep(app, 'calendar-import-from-ai');
+  checkAll(
+    'a line read by the model is a marked row of the preview, and nothing is saved yet',
+    `${rows.map(({ line, source, status }) => `line ${line} from ${source}: ${status}`).join(', ')}. ${said}`,
+    [
+      ...wrongRows(rows, [
+        {
+          ...{ line: 1, source: 'file', isChecked: true, date: dayWithYear(oral) },
+          ...{ subject: 'statistics', kind: 'Egzamin', title: 'Część ustna' },
+          ...{ duplicate: null, status: '✓ Nowe' },
+        },
+        {
+          ...{ line: 2, source: 'ai', isChecked: true, date: `${dayWithYear(retake)} · 09:00` },
+          ...{ subject: 'microeconomics', kind: 'Egzamin', title: 'Poprawka' },
+          ...{ duplicate: null, status: '◆ Odczytane przez AI, sprawdź' },
+        },
+      ]),
+      ...(left.length === 1 && left[0]?.startsWith('3 / no-date / ') ? [] : left),
+      ...(said.includes('Linie odczytane przez AI: 1. Sprawdź je w tabeli.') ? [] : [said]),
+      ...(isKept ? [] : ['SQLite has changed']),
+    ],
+  );
+
+  await app.click('[data-action="import-entries"]');
+  await app.waitForValue(CALENDAR_PANEL, null);
+  const added = entriesSince(before).map(describeEntry);
+  check(
+    'the row from the model is saved with the others once the student adds them, without another request',
+    isDeepStrictEqual(
+      [...added].sort(),
+      [
+        plainEntry('statistics', 'exam', 'część ustna', oral, 60),
+        plainEntry('microeconomics', 'exam', 'Poprawka', retake, 60, '09:00'),
+      ].sort(),
+    ) && posted(mock.slice(sent)).length === 1,
+    added.join(' | '),
+  );
+}
+
 async function checkDateOfToday(app: App): Promise<void> {
   const parts = new Intl.DateTimeFormat('pl', {
     weekday: 'long',
@@ -1992,6 +2585,28 @@ const materialOf = (body: string): string => {
   const asked = messages.find(({ role }) => role === 'user')?.content ?? '';
   return /<material>\n(.*)\n<\/material>/s.exec(asked)?.[1] ?? '';
 };
+
+/** The first words of the prompt in src/domain/organizer/ai-lines.ts. */
+const LINES_TASK = "You read dates of assessments from lines of a student's file.";
+/** The one line that the mock can read, and what it answers. */
+const RETAKE = { line: 'Poprawka z mikroekonomii w drugi wtorek po sesji', inDays: 40 };
+
+/** Leaves out every other line, as the prompt asks for a line without a clear date. */
+function readLinesAsked(asked: string): object {
+  const today = /^Today is (\d{4}-\d{2}-\d{2})\.$/m.exec(asked)?.[1];
+  const [, lines = ''] = /<lines>\n(.*)\n<\/lines>/s.exec(asked) ?? [];
+  const date = isoDay(inDays(RETAKE.inDays, new Date(`${today}T12:00:00`)));
+  const items = lines.split('\n').flatMap((line) => {
+    const [number, text] = line.split(/: (.*)/s);
+    if (text !== RETAKE.line) return [];
+    const subjectId = /^- (\S+): Mikroekonomia /m.exec(asked)?.[1] ?? null;
+    return [
+      { line: Number(number), date, time: '09:00', kind: 'exam', subjectId, title: 'Poprawka' },
+    ];
+  });
+  return { items };
+}
+
 /** Makes the mock think about one piece of material until it is told to go on. */
 let heldNotes: { readonly startsWith: string; readonly until: Promise<void> } | null = null;
 
@@ -2006,6 +2621,9 @@ function mockAnswer(body: string): MockAnswer {
   const messages: { role: string; content: string }[] = JSON.parse(body).messages;
   const system = messages.find(({ role }) => role === 'system')?.content ?? '';
   const last = messages.findLast(({ role }) => role === 'user')?.content ?? '';
+  if (system.startsWith(LINES_TASK)) {
+    return { content: JSON.stringify(readLinesAsked(last)), named: null };
+  }
   if (last === TEST_QUESTION) return { content: 'OK', named: null };
   const section = (title: string) =>
     system.split('\n## ').find((part) => part.startsWith(`${title}\n`)) ?? '';
@@ -3180,9 +3798,18 @@ const INSTALL_AUDIT = `(() => {
     textsIn(document.body)
       .filter((element) => element.closest(':disabled, [aria-disabled="true"]') === null && opacityOf(element) < 0.999)
       .map((element) => \`opacity \${opacityOf(element)} on \${describe(element)}\`);
+  const formProblems = () => {
+    const form = document.querySelector('[data-panel="entry"]');
+    if (form === null) return [];
+    return [...form.querySelectorAll('input, select, button, [data-duplicate]')]
+      .filter((part) => !isInside(part.getBoundingClientRect(), viewport()) || !isOnTop(part))
+      .map((part) => \`\${part.dataset.action ?? 'the warning'} is out of view or covered\`);
+  };
+  /** A form or a preview may be longer than the window, and then the page scrolls. */
   const calendarProblems = () => {
     const main = document.querySelector('main');
     if (main.dataset.screen !== 'calendar' || innerWidth < 1280) return [];
+    if (document.querySelector('[data-panel]') !== null) return [];
     return [main, document.documentElement]
       .filter((element) => element.scrollHeight > element.clientHeight + 1)
       .map((element) => \`\${element.localName} is \${element.scrollHeight - element.clientHeight}px too high\`);
@@ -3221,6 +3848,7 @@ const INSTALL_AUDIT = `(() => {
       details: detailsProblems(),
       faded: fadedTexts(),
       calendar: calendarProblems(),
+      form: formProblems(),
       page: pageProblems(),
       corner: [...cornerProblems(), ...chatProblems()],
     }),
@@ -3294,6 +3922,7 @@ const PROBLEM_KINDS = [
   'panel',
   'details',
   'calendar',
+  'form',
   'page',
 ] as const;
 type PageProblems = Record<(typeof PROBLEM_KINDS)[number], string[]>;
@@ -3321,9 +3950,64 @@ const EMPTY_VIEWS: readonly View[] = [
   { name: 'professor-empty', open: (app) => openProfessor(app, TUTOR_SUBJECT) },
 ];
 
+/** A saved deadline with a name of its own, for the views that show a duplicate. */
+function deadlineToRepeat(): EntryRow {
+  const entry = savedEntries().find((saved) => isOpen(saved) && saved.note !== '');
+  if (entry === undefined) throw new Error('No open deadline with a name is saved');
+  return entry;
+}
+
+function deadlinesToShow(): string {
+  const { subject_id, kind, note, due_date } = deadlineToRepeat();
+  const subject = STARTER_SUBJECTS.find(({ id }) => id === subject_id)?.title.pl;
+  const [d15, d20] = [nextMonthDay(15), nextMonthDay(20)].map(isoDay);
+  return [
+    'Terminy, semestr zimowy',
+    [due_date, subject ?? [], kind, note].flat().join(' | '),
+    `${d15} | Statystyka | kolokwium | testy istotności`,
+    `${d20} | Historia sztuki | prezentacja | barok we Włoszech`,
+    `${d15} - statystyka - kolokwium - Testy istotnosci`,
+    'Poprawka w drugi wtorek po sesji',
+  ].join('\n');
+}
+
+const DUPLICATE_ROWS =
+  'document.querySelectorAll(\'[data-import-row][data-checked="false"] [data-duplicate]\').length';
+
+async function openEntryForm(app: App, day = isoDay(new Date())): Promise<void> {
+  await openCalendar(app);
+  while (!(await app.evaluate<boolean>(`document.querySelector('${dayCell(day)}') !== null`))) {
+    await app.click('[data-action="calendar-next"]');
+    await settle(app);
+  }
+  await app.click(dayCell(day));
+  await app.waitForValue(CALENDAR_PANEL, 'entry');
+}
+
 const VIEWS: readonly View[] = [
   { name: 'assessments', open: openAssessments },
   { name: 'calendar', open: openCalendar },
+  { name: 'calendar-form', open: (app) => openEntryForm(app) },
+  {
+    name: 'calendar-form-duplicate',
+    open: async (app) => {
+      const { subject_id, kind, note, due_date } = deadlineToRepeat();
+      await openEntryForm(app, due_date);
+      await fillEntry(app, { title: note.toUpperCase(), subject: subject_id ?? '', kind });
+      await app.click('[data-action="save-assessment"]');
+      await app.waitForValue(PANEL_STEP, 'confirming');
+    },
+  },
+  {
+    name: 'calendar-import',
+    open: async (app) => {
+      await openCalendar(app);
+      await chooseDeadlines(app, writeDeadlines('terminy-semestr-zimowy.txt', deadlinesToShow()));
+      await app.waitForValue(CALENDAR_PANEL, 'import');
+      await app.waitForValue(DUPLICATE_ROWS, 2);
+      await scrollTo(app, '[data-import-row]:has([data-duplicate])', 'end');
+    },
+  },
   // The map after these two clears the filter.
   {
     name: 'sidebar-search',
@@ -3539,6 +4223,7 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
     panel: [],
     details: [],
     calendar: [],
+    form: [],
     page: [],
   };
   const ring: string[] = [];
@@ -3547,7 +4232,7 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
   let focusStops = 0;
   let chats = 0;
   let scrolledThreads = 0;
-  const seen = { map: 0, calendar: 0, professor: 0 };
+  const seen = { map: 0, calendar: 0, professor: 0, form: 0 };
   await app.evaluate(INSTALL_AUDIT);
 
   for (const layout of LAYOUTS) {
@@ -3562,7 +4247,10 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
         problems[kind].push(...found[kind].map((problem) => `${name}: ${problem}`));
       }
       const screen = await app.evaluate<Screen>(SCREEN);
-      if (screen === 'map' || screen === 'calendar' || screen === 'professor') seen[screen] += 1;
+      const panel = await app.evaluate<string | null>(CALENDAR_PANEL);
+      if (screen === 'map' || screen === 'professor') seen[screen] += 1;
+      if (screen === 'calendar' && panel === null) seen.calendar += 1;
+      if (screen === 'calendar' && panel === 'entry') seen.form += 1;
       if (await app.evaluate<boolean>(HAS_CHAT)) chats += 1;
       if (await app.evaluate<boolean>('window.__audit.scrolledThread()')) scrolledThreads += 1;
       if (width === MIN_WIDTH) continue;
@@ -3623,6 +4311,13 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
       `the calendar fits the window from 1280x800 on${of}`,
       `${seen.calendar} views, those at the minimum size may scroll`,
       problems.calendar,
+    );
+  }
+  if (seen.form > 0) {
+    checkAll(
+      `an open form is in view with its warning and its buttons, clear of the Professor${of}`,
+      `${seen.form} views`,
+      problems.form,
     );
   }
   checkAll(
@@ -4759,14 +5454,8 @@ async function checkChatStays(app: App): Promise<void> {
   checkAll('the chat stays open with its draft on every screen', visited.join(', '), problems);
 }
 
-async function chooseChatSubject(app: App, subjectId: string): Promise<void> {
-  await app.evaluate(`(() => {
-    const picker = ${SUBJECT_PICKER};
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(picker, '${subjectId}');
-    picker.dispatchEvent(new Event('change', { bubbles: true }));
-  })()`);
-  await settle(app);
-}
+const chooseChatSubject = (app: App, subjectId: string) =>
+  chooseOption(app, 'select[data-action="chat-subject"]', subjectId);
 
 async function checkSubjectPicker(app: App): Promise<void> {
   await openTutor(app, TUTOR_SUBJECT);
@@ -6580,6 +7269,7 @@ async function checkIntake(
     await checkCopied(app, mock);
     await checkDescriptiveNotes(app, exported, mock);
     await checkBlockers(app, setPath);
+    await checkLinesForAi(app, mock);
   });
   checkMockTraffic('the studio', mock, requests.slice(trapped));
   const modelRequests = mock.length;
@@ -6688,6 +7378,9 @@ async function main(): Promise<void> {
     await runApp('empty install', null, async (app) => {
       await checkLayouts(app, exported, EMPTY_VIEWS, ' on an empty install');
       await checkTutorOff(app);
+      await checkDirectEntry(app);
+      await checkTextImport(app);
+      await checkRefusedText(app);
     });
 
     rmSync(APP_DATA, { recursive: true });

@@ -31,14 +31,12 @@ export interface EntryPanel {
   readonly type: 'entry';
   /** The id the entry is saved under, so that another try after a failure cannot add it twice. */
   readonly id: string;
-  /** Counts how many times a day was clicked, because each click leads to the form. */
-  readonly openings: number;
+  readonly focusRequests: number;
   readonly fields: EntryFields;
   readonly step: EntryStep;
 }
 
 export interface ImportRow extends ReadLine {
-  /** The id the entry is saved under, as in `EntryPanel`. */
   readonly id: string;
   readonly source: 'file' | 'ai';
   /** Null until the student decides about the row. */
@@ -67,8 +65,7 @@ export interface ImportPanel {
   readonly fileName: string;
   readonly rows: readonly ImportRow[];
   readonly unread: readonly UnreadLine[];
-  /** The numbers of unread lines that the model could not read either. */
-  readonly tried: readonly number[];
+  readonly triedByAi: readonly number[];
   readonly step: ImportStep;
   readonly ai: AiStep;
 }
@@ -111,7 +108,7 @@ export function updatePanel(panel: CalendarPanel, action: PanelAction): Calendar
       return {
         type: 'import',
         ...action.file,
-        tried: [],
+        triedByAi: [],
         step: { name: 'reviewing' },
         ai: { name: 'idle' },
       };
@@ -129,7 +126,7 @@ function openEntry(panel: CalendarPanel, id: string, date: CivilDate): CalendarP
   return {
     type: 'entry',
     id: panel?.id ?? id,
-    openings: (panel?.openings ?? 0) + 1,
+    focusRequests: (panel?.focusRequests ?? 0) + 1,
     fields: { title: '', subjectId: null, kind: ENTRY_KINDS[0], ...panel?.fields, date },
     step: { name: 'typing' },
   };
@@ -164,7 +161,6 @@ function updateImport(panel: ImportPanel, action: EditAction): ImportPanel {
       return changeRow(action.id, (row) => ({ ...row, draft: { ...row.draft, subjectId } }));
     }
     case 'save-import':
-      // An answer that came during the save would be lost when the preview closes.
       return { ...panel, step: { name: 'saving' }, ai: ai.name === 'asking' ? IDLE : ai };
     case 'ask-ai': {
       if (ai.name === 'asking') return panel;
@@ -199,7 +195,7 @@ function withAiResult(panel: ImportPanel, asked: readonly number[], result: AiRe
         // At the end, so that a line of the file never counts as the copy of a line from the model.
         rows: [...panel.rows, ...result.rows],
         unread: panel.unread.filter(({ number }) => !read.has(number)),
-        tried: [...panel.tried, ...asked.filter((number) => !read.has(number))],
+        triedByAi: [...panel.triedByAi, ...asked.filter((number) => !read.has(number))],
         ai: { name: 'done', count: read.size },
       };
     }
@@ -268,9 +264,8 @@ export function checkRows(
   });
 }
 
-/** The lines for the next request. Those the model has already failed to read wait for the rest. */
-export function linesForAi({ unread, tried }: ImportPanel): readonly UnreadLine[] {
-  const fresh = unread.filter(({ number }) => !tried.includes(number));
+export function linesForAi({ unread, triedByAi }: ImportPanel): readonly UnreadLine[] {
+  const fresh = unread.filter(({ number }) => !triedByAi.includes(number));
   return (fresh.length > 0 ? fresh : unread).slice(0, MAX_LINES_PER_REQUEST);
 }
 

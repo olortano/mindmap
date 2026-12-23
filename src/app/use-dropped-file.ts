@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent } from 'react';
 import { extractDroppedDocument } from '../files/extract-document';
 
-/** What the shell said about a dropped file, before anybody has read it. */
 export type DroppedFile =
   { readonly ok: true; readonly data: unknown } | { readonly ok: false; readonly error: unknown };
 

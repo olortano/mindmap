@@ -51,7 +51,6 @@ export function formatDay(locale: Locale, date: CivilDate, today: CivilDate): st
   return `${part('weekday')} ${part('day')} ${part('month')}`;
 }
 
-/** For a date that comes from a file, where a wrong year is easy to miss. */
 export function formatDayWithYear(locale: Locale, date: CivilDate): string {
   const part = partsIn(locale, date, 'short');
   return `${part('weekday')} ${part('day')} ${part('month')} ${part('year')}`;

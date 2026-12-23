@@ -74,7 +74,6 @@ export function useCalendarPanel(
   const asking = panel?.type === 'import' && panel.ai.name === 'asking' ? panel.ai.requestId : null;
   useEffect(() => {
     if (asking === null) return;
-    // Whatever ends the question also ends the request: Cancel, another file or a closed preview.
     return () => {
       if (request.current?.id !== asking) return;
       request.current.controller.abort();

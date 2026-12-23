@@ -143,7 +143,6 @@ export function rowWhen({ date, time }: Pick<EntryDraft, 'date' | 'time'>, local
   return time === null ? day : `${day}${SEPARATOR}${time}`;
 }
 
-/** Names a row of the preview for a control in it. */
 export function rowName(
   { draft, number }: ImportRow,
   subjects: readonly Subject[],

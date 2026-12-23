@@ -24,7 +24,6 @@ const SUBJECTS = [
 
 const readAll = (text: string) => readDatedLines(text, SUBJECTS, SUNDAY);
 
-/** The draft of the only line, or what is wrong with it. */
 function read(line: string) {
   const { read: drafts, unread } = readAll(line);
   expect(drafts.length + unread.length).toBe(1);

@@ -65,7 +65,7 @@ describe('the form of a new entry', () => {
     const moved = entryAfter([openOn('2026-12-28', 'other')], filled);
     expect(moved.fields).toEqual({ ...filled.fields, date: '2026-12-28' });
     expect(moved.id).toBe(filled.id);
-    expect(moved.openings).toBeGreaterThan(filled.openings);
+    expect(moved.focusRequests).toBeGreaterThan(filled.focusRequests);
   });
 
   it('forgets a refusal, a warning and a failure with the next edit', () => {
@@ -223,7 +223,7 @@ describe('the preview of a file', () => {
 
   it('gives way to another file', () => {
     const file = { id: 'next', fileName: 'b.txt', rows: [], unread: [] };
-    expect(run([{ type: 'open-import', file }], preview)).toMatchObject({ ...file, tried: [] });
+    expect(run([{ type: 'open-import', file }], preview)).toMatchObject({ ...file, triedByAi: [] });
   });
 });
 

@@ -17,7 +17,7 @@ export function focusAfter({ panel: before }: Moment, after: Moment): FocusMove 
     };
   }
   if (panel.type === 'entry') {
-    if (before?.type === 'entry' && before.openings === panel.openings) return null;
+    if (before?.type === 'entry' && before.focusRequests === panel.focusRequests) return null;
     return { selectors: [action('entry-title')], isAsked: true };
   }
   if (before?.type !== 'import' || before.id !== panel.id) {

@@ -148,7 +148,6 @@ export type AppAction =
   | { readonly type: 'organizer'; readonly action: OrganizerAction }
   | { readonly type: 'organizer-changed'; readonly change: EntryChange }
   | { readonly type: 'organizer-not-changed'; readonly change: EntryChange }
-  /** The entries of the preview that are saved now, all at once. */
   | {
       readonly type: 'entries-imported';
       readonly entries: readonly OrganizerEntry[];

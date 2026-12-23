@@ -9,7 +9,6 @@ interface DuplicateWarningProps {
   readonly locale: Locale;
   readonly subjects: readonly Subject[];
   readonly duplicate: Duplicate;
-  /** The rows of the preview, or none for the form. */
   readonly rows: readonly ImportRow[];
 }
 

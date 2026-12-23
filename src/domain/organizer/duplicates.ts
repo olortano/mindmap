@@ -3,11 +3,9 @@ import { fold } from '../knowledge/fold';
 import type { EntryDraft, OrganizerEntry } from './entry';
 
 export interface Duplicate {
-  /** `exact` has the same day, subject, kind and title. `similar` differs in one of them. */
   readonly match: 'exact' | 'similar';
   readonly of:
     | { readonly type: 'saved'; readonly entry: OrganizerEntry }
-    /** An earlier draft of the same list. */
     | { readonly type: 'draft'; readonly index: number };
 }
 
@@ -24,7 +22,6 @@ export function findDuplicates(
   drafts: readonly EntryDraft[],
   saved: readonly OrganizerEntry[],
 ): readonly (Duplicate | null)[] {
-  // Saved entries come first in each group, so they win a tie.
   const bySubject = new Map<string | null, Candidate[]>();
   const groupOf = ({ subjectId }: EntryDraft) => {
     const group = bySubject.get(subjectId) ?? [];

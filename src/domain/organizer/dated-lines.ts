@@ -77,7 +77,6 @@ const PHRASES_IN_FILES: readonly Phrase[] = [
 /** The app has no such kind, so the word also stays in the title. */
 const IS_PRESENTATION = /^(?:prezentacj|presentation)/;
 
-/** Reads each line with a date in a file, in Polish, English or a mix, and says why it left one out. */
 export function readDatedLines(
   text: string,
   subjects: readonly Subject[],
@@ -100,9 +99,11 @@ function readLine(
   subjects: readonly Subject[],
   today: CivilDate,
 ): EntryDraft | UnreadLine['problem'] {
-  // Every date has a digit, and most lines of a long file of notes have none.
   if (!/\p{N}/u.test(text)) return 'no-date';
-  const words = withoutNumber(wordsOf(separate(text.replace(BULLET, ''), subjects, today)), today);
+  const words = withoutNumber(
+    wordsOf(spaceFields(text.replace(BULLET, ''), subjects, today)),
+    today,
+  );
   const { meanings: found, isRead } = readPhrases(words, today, PHRASES_IN_FILES);
 
   const places = placesOf(words, found);
@@ -259,8 +260,7 @@ const COLON_BETWEEN_FIELDS = new RegExp(
 /** Any comma but the one in `12,5` or `1,2,3`. */
 const COMMA_BETWEEN_FIELDS = /,(?=\S)(?!(?<=(?<![\d./:-])\d{1,3},)\d{1,2}(?![\d./:-]))|;(?=\S)/gu;
 
-/** Puts spaces between fields, so that each one is made of whole words. */
-function separate(text: string, subjects: readonly Subject[], today: CivilDate): string {
+function spaceFields(text: string, subjects: readonly Subject[], today: CivilDate): string {
   return (
     text
       .replace(/(?<![\d.])(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})(?!\d)/g, '$1.$2.$3')

@@ -36,9 +36,7 @@ export interface OrganizerState {
   readonly message: OrganizerMessage | null;
   /** The last deleted entry. It can be brought back until the user leaves the screen. */
   readonly removed: OrganizerEntry | null;
-  /** What is open on the calendar: the form of a new entry, or the preview of a file. */
   readonly panel: CalendarPanel;
-  /** Why the last file was not read. It leaves an open panel alone. */
   readonly refusal: TextRefusal | null;
 }
 
@@ -129,7 +127,6 @@ export function withChange(
   return message.type === 'added' ? { ...next, text: '', input: TYPING } : next;
 }
 
-/** `added` are the entries of the preview that were saved, in their order there. */
 export function withImport(
   state: OrganizerState,
   added: readonly OrganizerEntry[],

@@ -6,7 +6,6 @@ interface SubjectOptionsProps {
   readonly subjects: readonly Subject[];
 }
 
-/** An empty value stands for no subject. */
 export function SubjectOptions({ locale, subjects }: SubjectOptionsProps) {
   return (
     <>

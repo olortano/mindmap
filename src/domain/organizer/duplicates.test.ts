@@ -24,7 +24,6 @@ const saved = (id: string, entry: EntryDraft): OrganizerEntry => ({
   updatedAt: 1,
 });
 
-/** For example `exact saved a`, `similar draft 0` or `new`. */
 function describeMatch(duplicate: Duplicate | null | undefined): string {
   if (!duplicate) return 'new';
   const { match, of } = duplicate;
