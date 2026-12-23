@@ -429,20 +429,20 @@ export const OPEN_QUESTIONS: readonly AskedByModel[] = [
   {
     about: both('elastyczność cenowa popytu', 'price elasticity of demand'),
     question: both(
-      'Cena biletu rośnie o 5%, a liczba widzów spada o 15%. Co mówi o tym elastyczność cenowa popytu?',
-      'The price of a ticket rises by 5%, and the audience falls by 15%. What does the price elasticity of demand say about it?',
+      'Cena biletu rośnie o 5%, a liczba widzów spada o 10%. Co mówi o tym elastyczność cenowa popytu?',
+      'The price of a ticket rises by 5%, and the quantity demanded falls by 10%. What does the price elasticity of demand say about it?',
     ),
     reference: both(
-      'To stosunek procentowej zmiany wielkości popytu do procentowej zmiany ceny, czyli −15% / 5% = −3. Widzowie reagują trzy razy mocniej, niż zmieniła się cena, więc popyt jest elastyczny.',
-      'It is the ratio of the percentage change in quantity demanded to the percentage change in price, so −15% / 5% = −3. The audience reacts three times as strongly as the price changed, so demand is elastic.',
+      'To stosunek procentowej zmiany wielkości popytu do procentowej zmiany ceny, czyli −10% / 5% = −2. Widzowie reagują dwa razy mocniej, niż zmieniła się cena, więc popyt jest elastyczny.',
+      'It is the ratio of the percentage change in quantity demanded to the percentage change in price, so −10% / 5% = −2. The audience reacts twice as strongly as the price changed, so demand is elastic.',
     ),
     terms: { pl: ['stosunek zmian'], en: ['ratio of changes'] },
     points: [
       {
-        words: ['−3'],
+        words: ['−2'],
         score: 60,
-        right: both('Wynik −3 jest poprawny.', 'The result of −3 is right.'),
-        missing: both('Brakuje wyniku: −15% / 5% = −3.', 'The result is missing: −15% / 5% = −3.'),
+        right: both('Wynik −2 jest poprawny.', 'The result of −2 is right.'),
+        missing: both('Brakuje wyniku: −10% / 5% = −2.', 'The result is missing: −10% / 5% = −2.'),
       },
       {
         words: ['elastyczny', 'elastic'],
@@ -452,8 +452,8 @@ export const OPEN_QUESTIONS: readonly AskedByModel[] = [
       },
     ],
     answer: both(
-      'Dzielę −15% przez 5% i mam −3, więc popyt jest elastyczny.',
-      'I divide −15% by 5% and get −3, so demand is elastic.',
+      'Dzielę −10% przez 5% i mam −2, więc popyt jest elastyczny.',
+      'I divide −10% by 5% and get −2, so demand is elastic.',
     ),
   },
   {
@@ -488,7 +488,7 @@ export const OPEN_QUESTIONS: readonly AskedByModel[] = [
   },
 ];
 
-/** About a passage that `OPEN_QUESTIONS` leave out, the model asks what its first words mean. */
+/** About a passage that `OPEN_QUESTIONS` leave out, the model asks what follows its first words. */
 export function questionsAbout(asked: string, count: number, locale: 'pl' | 'en'): object {
   const passages = [
     ...asked.matchAll(/^<passage number="(\d+)">\nAbout: (.+)\n([\s\S]*?)\n<\/passage>$/gm),
@@ -505,13 +505,13 @@ export function questionsAbout(asked: string, count: number, locale: 'pl' | 'en'
         terms: terms[locale],
       };
     }
-    const text = rest.replace(/^(?:Terms|Question on a flashcard): .+\n/gm, '').trim();
+    const text = rest.replace(/^(?:Part of|Terms|Question on a flashcard): .+\n/gm, '').trim();
     const opening = text.split(/\s+/).slice(0, 8).join(' ');
     return {
       passage: Number(number),
       question: both(
-        `Wyjaśnij własnymi słowami fragment „${opening}…”.`,
-        `Explain in your own words the passage "${opening}…".`,
+        `Co materiał mówi dalej po słowach „${opening}…”?`,
+        `What does the material say after the words "${opening}…"?`,
       )[locale],
       reference: text.slice(0, 400),
       terms: [about],

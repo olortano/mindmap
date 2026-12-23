@@ -9021,25 +9021,32 @@ function placesOf(
   ];
 }
 
-/** Questions that are not about any of `places`, or whose reference says something else. */
+/** Questions that only name a topic or a term. */
+const NAMES_ONLY = /własnymi słowami|najważniejsze|^Co oznacza pojęcie/i;
+
+const quotes = (text: string, reference: unknown) =>
+  text.includes(String(reference).replace(/…$/, ''));
+
+/** Questions that are not about any of `places`, only name one, or whose reference says something else. */
 function strayQuestions(
   answers: readonly Record<string, unknown>[],
   places: readonly Askable[],
 ): string[] {
   return answers
     .filter((row) => {
-      const reference = String(row.reference).replace(/…$/, '');
-      return !places.some(
+      const isAboutPlace = places.some(
         ({ about, text, question }) =>
           about === row.about &&
-          text.trim().startsWith(reference) &&
-          (question === undefined
-            ? String(row.question).includes(about)
-            : question === row.question),
+          quotes(text, row.reference) &&
+          (question === undefined || question === row.question),
       );
+      return !isAboutPlace || NAMES_ONLY.test(String(row.question));
     })
     .map(({ about, question }) => `"${question}" about ${about}`);
 }
+
+/** Not a heading, and long enough to leave a part of it out. */
+const isStatement = (line: string) => /(?:\p{L}{2,}\P{L}+){6,}$/u.test(line) && /[.;]$/.test(line);
 
 /** A long text may be asked about in parts. */
 const missedPlaces = (
@@ -9049,11 +9056,7 @@ const missedPlaces = (
   places
     .filter(
       ({ about, text }) =>
-        !answers.some(
-          (row) =>
-            row.about === about &&
-            text.trim().startsWith(String(row.reference).replace(/…$/, '').slice(0, 40)),
-        ),
+        !answers.some((row) => row.about === about && quotes(text, row.reference)),
     )
     .map(({ about }) => `no question about ${about}`);
 
@@ -9173,7 +9176,7 @@ async function checkSubjectTest(app: App): Promise<void> {
   given.push(await selfCheck(app, '', 'incorrect'));
   await goToNextQuestion(app);
   given.push(
-    await selfCheck(app, "Własnymi słowami: to działa <b>tak</b> & 'nie inaczej'.", 'correct'),
+    await selfCheck(app, "Własnymi słowami: popyt działa <b>tak</b> & 'nie inaczej'.", 'correct'),
   );
   for (let index = given.length; index < total; index += 1) {
     await goToNextQuestion(app);
@@ -9183,13 +9186,27 @@ async function checkSubjectTest(app: App): Promise<void> {
   const saved = await finishTest(app);
   const answers = answersOf(saved.id);
 
+  // The first and the third answer name the first term, and no other answer names any.
+  const expectedTerms = answers.map((row, index) =>
+    JSON.parse(String(row.terms)).map((term: string) => [
+      term,
+      term === terms[0] && [0, 2].includes(index),
+    ]),
+  );
   check(
-    'the self-check shows the reference and which terms the answer uses',
+    'the self-check shows the reference and which of its terms the answer uses',
     isDeepStrictEqual(
-      given[0]?.terms,
-      terms.map((term, index) => [term, index === 0]),
-    ) && given.every(({ reference }, index) => reference === answers[index]?.reference),
-    `${given[0]?.terms.map(([term, isUsed]) => `${term}: ${isUsed}`).join(', ')}, references of ${given.map(({ reference }) => reference.length).join(', ')} characters`,
+      given.map((one) => one.terms),
+      expectedTerms,
+    ) &&
+      [true, false].every((isUsed) => expectedTerms.flat().some(([, used]) => used === isUsed)) &&
+      given.every(({ reference }, index) => reference === answers[index]?.reference),
+    `${given
+      .flatMap((one) => one.terms)
+      .map(([term, isUsed]) => `${term}: ${isUsed}`)
+      .join(
+        ', ',
+      )}, references of ${given.map(({ reference }) => reference.length).join(', ')} characters`,
   );
   checkAll(
     'a test of a whole starter subject asks about each of its topics and terms, with their texts',
@@ -9210,8 +9227,9 @@ async function checkSubjectTest(app: App): Promise<void> {
         given.map(({ question, verdict }, index) => [
           index,
           question,
-          [answer, '', "Własnymi słowami: to działa <b>tak</b> & 'nie inaczej'."][index]?.trim() ??
-            '',
+          [answer, '', "Własnymi słowami: popyt działa <b>tak</b> & 'nie inaczej'."][
+            index
+          ]?.trim() ?? '',
           verdict,
           null,
         ]),
@@ -9285,13 +9303,13 @@ async function checkTopicTest(app: App): Promise<void> {
   const map = mapOf(topicId);
   const places = placesOf(JSON.parse(String(map?.subject)), JSON.parse(String(map?.flashcards)));
   checkAll(
-    'a test of one topic with files asks about everything in that topic, and about nothing else',
+    'a test of one topic with files asks about every statement in that topic, and about nothing else',
     `the scopes are ${scopes.map((scope) => scope || 'all').join(', ')}, asked about ${answers.map(({ about }) => about).join(', ')}`,
     [
       ...strayQuestions(answers, places),
       ...missedPlaces(
         answers,
-        places.filter(({ text }) => (text.match(/\p{L}{2,}/gu)?.length ?? 0) >= 3),
+        places.filter(({ text }) => text.split('\n').some(isStatement)),
       ),
       ...(isDeepStrictEqual(scopes, ['', ...withFiles]) ? [] : [`scopes ${scopes}`]),
       ...(isDeepStrictEqual(

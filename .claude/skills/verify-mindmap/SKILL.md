@@ -126,7 +126,9 @@ run and do not click the dialog.
 12. **Open-ended tests**, on an empty install with the subject of step 11. Without a provider the tab
     `Test otwarty AI` offers a test from the materials. The only choice is the scope. A test of the whole
     starter subject asks about each topic and term in SQLite, one of the topic with files about everything
-    in its map and nothing else, and the next test starts with what was asked about least. F, Z,
+    in its map and nothing else, and the next test starts with what was asked about least. No question
+    only names its topic or term: each asks about something its text says, and the reference is a part
+    of that text. F, Z,
     the digits, Space and Escape in the answer field do nothing else, and a typed answer waits while the
     map or another subject shows. Escape closes the question about giving up, then leaves, and giving up
     saves nothing. The self-check shows the reference and the terms used. A finished test is one row, with
