@@ -6,7 +6,7 @@ import {
   sampleTopicMap,
   topicId,
 } from '../../testing/sample-topics';
-import { mapSubjectId, type TopicStatus, topicName, topicStatus } from './topic';
+import { mapSubjectId, subjectFiles, type TopicStatus, topicName, topicStatus } from './topic';
 
 it('names a topic with its label, or without one', () => {
   expect(topicName({ label: 'Wykład 3', title: 'Popyt' })).toBe('Wykład 3 · Popyt');
@@ -15,6 +15,21 @@ it('names a topic with its label, or without one', () => {
 
 it('gives the map of a topic an id of its own', () => {
   expect(mapSubjectId(topicId(1))).toBe(`topic-${topicId(1)}`);
+});
+
+it('lists the files of a subject topic by topic, two of the same name included', () => {
+  const [a, b] = [sampleTopicFile('a.pdf'), sampleTopicFile('b.pdf')];
+  const topics = [
+    sampleTopic(2, { files: [b, a] }),
+    sampleTopic(3, { files: [] }),
+    sampleTopic(1, { files: [a] }),
+  ].map(listed);
+  expect(subjectFiles(topics).map(({ topic, file }) => [topic.id, file.name])).toEqual([
+    [topicId(2), 'b.pdf'],
+    [topicId(2), 'a.pdf'],
+    [topicId(1), 'a.pdf'],
+  ]);
+  expect(subjectFiles([])).toEqual([]);
 });
 
 describe('the status of a topic', () => {

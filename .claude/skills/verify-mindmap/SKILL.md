@@ -7,7 +7,7 @@ description: Drive the real mindmap desktop app with the network cut off and con
 
 Needs macOS 14 or newer with a logged-in desktop session, and `cargo` on PATH
 (`export PATH="$HOME/.cargo/bin:$PATH"`). It does not change the machine's network connection, ask
-for permissions or touch the real app's data. The app window opens 25 times and takes focus, so
+for permissions or touch the real app's data. The app window opens 26 times and takes focus, so
 do not type or click until the script ends. The Tutor runs save a made-up API key in the login
 keychain under `io.github.olortano.mindmap.verify`, borrow the clipboard to paste it and put the
 clipboard's text back, and delete the key at the end. The studio run does the same with a made-up
@@ -33,7 +33,8 @@ run and do not click the dialog.
    and the mastery itself. Last the assessments, which the app opens on, and the calendar: lines typed in
    Polish and English are read while they are typed and saved, a line that cannot be read gets an alert,
    the risk bars and the badge match what the script works out from SQLite before and after a topic is
-   rated, and the calendar follows the keys. Nothing in the UI ticks a task of a day any more, so the
+   rated, each subject is one row of the table with its projects in the second column, and the calendar
+   follows the keys. Nothing in the UI ticks a task of a day any more, so the
    script puts two ticks into SQLite itself to see them through the restart, the export and the import.
 2. **Restart**: choices and the state of every point are still there, and SQLite is unchanged. The
    exercise still shows that its flashcard waits, and deadlines and ticks are kept. Then an empty
@@ -107,9 +108,15 @@ run and do not click the dialog.
     Escape closes a form or a question and gives the focus back. A PDF is dropped and a PPTX, MD and TXT
     file are chosen. Four broken files are refused in words and change nothing in SQLite. The map made on
     the device sends no request, opens on the canvas, and is covered, read and reviewed. A restart keeps
-    all of it, and an export brings it to an empty install. With a model, nothing is sent before the
-    question is confirmed, Cancel keeps the old map, and the new map opens. Last, a removed file marks the
-    map as older than the files, and a deleted topic takes its files and its map along.
+    all of it, and an export brings it to an empty install. The topics start with every file of the
+    subject, with its type and its topic as in SQLite: without topics, without files, with files in one
+    topic and in two, and after a topic is deleted. Thirty more files, written to SQLite by hand, scroll in
+    40% of the window with Page Down. On the install that got the export, the assessments get a
+    subject with an exam alone, one with a project alone, one with both, and two entries without a subject.
+    Each cell is measured against the heading of its column, and an empty one stays in its place. With a
+    model, nothing is sent before the question is confirmed, Cancel keeps the old map, and the new map
+    opens. Last, a removed file marks the map as older than the files, and a deleted topic takes its files
+    and its map along.
 12. **Open-ended tests**, on an empty install with the subject of step 11. Without a provider the tab
     `Test otwarty AI` offers a test from the materials. One test asks about the whole starter subject and
     one only about the topic with files, and the script finds each question and reference in SQLite. F, Z,
@@ -120,7 +127,8 @@ run and do not click the dialog.
     an empty install. A cloud provider is named and gets nothing until its button is pressed. With the
     mock model each press sends one request. The questions, the score and the reasons are on the screen
     and in SQLite as the mock gave them. A cancelled grade and a reply that is no grade keep the answer.
-    Last, the views of the tab pass the layout checks, and nothing in them ends up under the Professor.
+    Last, the views of the tab pass the layout checks. Nothing in them ends up under the Professor, and
+    nothing on the assessments and the topics does either.
 
 Every start also checks for console errors, Rust errors and a clean exit. The offline runs must send
 no network request, the loopback mock included. The runs of the Tutor, the studio, the topics and the open-ended tests
@@ -151,6 +159,7 @@ made of page events, because the native click has no click count.
 | `an empty file, one over 512 KB ...`                                                                                                 | `src/app/calendar-text.ts`, `src-tauri/src/documents/`                                                                         |
 | `unread lines go to the model ...`, `a line read by the model ...`                                                                   | `src/domain/organizer/ai-lines.ts`, `src/app/UnreadLines.tsx`, and `readLinesAsked` in the script                              |
 | `risk bars show ...`                                                                                                                 | `src/app/RiskList.tsx`, the risk rules in `src/app/app.css`                                                                    |
+| `each subject is one row ...`, `a lone exam and a lone project ...`                                                                  | `COLUMN_OF` and `assessmentRows` in `src/app/organizer-view.ts`, `src/app/RiskList.tsx`, `.subject-table` in `src/app/app.css` |
 | `export holds every row`, or a timeout on `dataset.export`                                                                           | `src/storage/snapshot.ts`, `src-tauri/src/files.rs`, the `files:` permission                                                   |
 | `a broken file ...`, `the preview ...`, `the import ...`, `exporting again ...`                                                      | `src/domain/snapshot/`, `src/storage/snapshot.ts`, `src/app/data-transfer.ts`                                                  |
 | `nothing overflows ...`, `every control ...`, `no control ...`, `Tab reaches ...`, `a mouse click ...`                               | `src/app/app.css`. The output names the view and the element                                                                   |
@@ -176,13 +185,14 @@ made of page events, because the native click has no click count.
 | `Export JSON ...`, `the file brings the set ...`                                                                                     | `studySetFile` in `src/app/intake-session.ts`, `src/domain/snapshot/`                                                          |
 | `a new subject needs ...`, `a subject made in the app ...`                                                                           | `src/app/NewSubjectScreen.tsx`, `src/domain/course/new-subject.ts`, `saveNewSubject` in `src/storage/subjects.ts`              |
 | `topics have an optional number ...`, `a topic takes ...`, `a file that cannot be read ...`, `removing a file ...`                   | `src/app/use-topics.ts`, `src/app/TopicsScreen.tsx`, `src/storage/course-topics.ts`, migration 0010                            |
+| `the topics start with every file ...`, `a long list of files ...`                                                                   | `src/app/SubjectFiles.tsx`, `subjectFiles` in `src/domain/course/topic.ts`                                                     |
 | `a map from the files of a topic ...`, `the map of a model ...`, `topics send nothing ...`                                           | `src/app/topic-map.ts`, `src/domain/course/sections.ts`, `src/domain/course/device-map.ts`                                     |
 | `Back leads from the map to its topic ...`                                                                                           | `screenBehind` and `ownerOf` in `src/app/app-state.ts`                                                                         |
 | `a test of ... asks ...`, `the next test starts ...`, `the self-check shows ...`                                                     | `src/domain/open-test/`, `src/app/open-test-work.ts`, `src/app/open-test-scope.ts`                                             |
 | `an answer in progress ...`, `Escape closes the question about giving up ...`, `cancelling a grade ...`                              | `src/app/use-open-tests.ts`, `src/app/open-test-state.ts`, `src/app/open-test-focus.ts`                                        |
 | `a finished test is one row ...`, `the history opens ...`, `an export brings the finished tests ...`                                 | `src/storage/open-tests.ts`, `src/app/OpenTestReview.tsx`, migration 0011                                                      |
 | `a model is asked for questions ...`, `an answer goes to the model ...`, `a reply that is no grade ...`                              | `src/domain/open-test/prompts.ts`, and `questionsAbout` and `gradeOf` in `scripts/intake-materials.ts`                         |
-| `everything in an open-ended test scrolls clear ...`                                                                                 | The rules for `.course` and `.open-test` in `src/app/app.css`                                                                  |
+| `everything on the assessments, on the topics and in an open-ended test ...`                                                         | The rules for `.page`, `.course` and `.open-test` in `src/app/app.css`                                                         |
 | `before anything is sent ...`, `the approved sign-in ...`, `nothing that GitHub got ...`, `Disconnect ...`                           | `src/app/intake-delivery.ts`, `src/app/IntakeGithub.tsx`, `src/github/`, `src/testing/fake-github.ts`                          |
 | `the link to ... may open in the browser`                                                                                            | `opener:allow-open-url` in `src-tauri/capabilities/main.json`                                                                  |
 | `MM-04: one Professor is drawn 64x64 ...`                                                                                            | `src/app/Professor.tsx`, and the `.professor` and `.professor-header` rules in `src/app/app.css`                               |

@@ -2,6 +2,8 @@ import type { CivilDate } from '../domain/calendar/civil-date';
 import { cardsOf, reviewCardsOf } from '../domain/cards/cards';
 import { dueAt } from '../domain/fsrs/fsrs-state';
 import type { StudySubject } from '../domain/kb-intake/study-set';
+import type { Subject } from '../domain/knowledge/subject';
+import type { EntryKind } from '../domain/organizer/entry';
 import {
   type Assessment,
   assessmentsOf,
@@ -51,6 +53,34 @@ export function reviewsByDay(
     }
   }
   return counts;
+}
+
+export type AssessmentColumn = 'exams' | 'projects';
+
+/** A record, so that a new kind of entry does not compile until it has a column. */
+const COLUMN_OF: Readonly<Record<EntryKind, AssessmentColumn>> = {
+  exam: 'exams',
+  credit: 'exams',
+  test: 'exams',
+  quiz: 'exams',
+  deadline: 'exams',
+  project: 'projects',
+};
+
+interface SubjectRow extends Readonly<Record<AssessmentColumn, readonly Assessment[]>> {
+  /** Null for all entries that name no subject in the app. */
+  readonly subject: Subject | null;
+}
+
+/** Sorted entries give the subject with the nearest one first. */
+export function assessmentRows(assessments: readonly Assessment[]): readonly SubjectRow[] {
+  const subjects = new Map(assessments.map(({ subject }) => [subject?.id ?? null, subject]));
+  return [...subjects].map(([id, subject]) => {
+    const own = assessments.filter((assessment) => (assessment.subject?.id ?? null) === id);
+    const inColumn = (column: AssessmentColumn) =>
+      own.filter(({ entry }) => COLUMN_OF[entry.kind] === column);
+    return { subject, exams: inColumn('exams'), projects: inColumn('projects') };
+  });
 }
 
 export interface DayAgenda {

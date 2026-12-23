@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { reviewCardsOf } from '../domain/cards/cards';
+import { subjectFiles } from '../domain/course/topic';
 import { parseAnswer } from '../domain/exercises/answer';
 import { recordAnswer } from '../domain/exercises/attempt';
 import { drawTask } from '../domain/exercises/task';
@@ -502,6 +503,7 @@ export function App() {
         titleRef={screen.name === 'study' ? null : title}
         mastery={masteryOf(ready.session.saved.progress, subject)}
         tab={tabOf(screen)}
+        fileCount={subjectFiles(topicsOf(ready)).length}
         isFull={isFull}
         onBack={() => dispatch({ type: 'back' })}
         onClose={() => go(GROUND)}

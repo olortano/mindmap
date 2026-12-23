@@ -58,7 +58,8 @@ export function entryTitle(
   return entry.kind === 'deadline' ? note : `${note}: ${kind}`;
 }
 
-function ownName({ kind, note }: NamedEntry, locale: Locale): string {
+/** Without the subject, for a place that names it already. */
+export function ownName({ kind, note }: NamedEntry, locale: Locale): string {
   const name = translate(locale, `entry.${kind}`);
   if (note === '') return name;
   return kind === 'deadline' ? capitalized(note, locale) : `${name} ${note}`;

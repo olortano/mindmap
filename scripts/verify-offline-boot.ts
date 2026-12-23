@@ -1301,6 +1301,16 @@ async function checkQuickAdd(app: App): Promise<void> {
       row: `, exam, zarządzanie, ${isoDay(inDays(22))}, 09:00, 70, 0`,
     },
     {
+      text: 'stats projekt za 26 dni',
+      preview: isoDay(inDays(26)),
+      row: `statistics, project, , ${isoDay(inDays(26))}, , 30, 0`,
+    },
+    {
+      text: 'Strategie marketingu internetowego projekt za 33 dni',
+      preview: isoDay(inDays(33)),
+      row: `, project, Strategie marketingu internetowego, ${isoDay(inDays(33))}, , 30, 0`,
+    },
+    {
       text: 'oddać esej za 120 dni 15%',
       preview: isoDay(inDays(120)),
       row: `, deadline, oddać esej, ${isoDay(inDays(120))}, , 15, 0`,
@@ -1356,6 +1366,125 @@ function riskOf(entry: EntryRow) {
 
 const byMoment = (a: EntryRow, b: EntryRow) => momentOf(a).localeCompare(momentOf(b));
 
+interface GridRow {
+  /** Empty for the entries without a subject in the app. */
+  readonly subject: string;
+  readonly heading: string;
+  readonly exams: readonly string[];
+  readonly projects: readonly string[];
+}
+
+/** What the table has to show for these rows of SQLite. */
+function gridOf(entries: readonly EntryRow[], locale: Locale = 'pl'): GridRow[] {
+  const titles = new Map(
+    query(TABLES.subjects).map(({ id, content }) => [
+      String(id),
+      String(JSON.parse(String(content)).title[locale]),
+    ]),
+  );
+  const sorted = [...entries].sort(byMoment);
+  const rowOf = ({ subject_id }: EntryRow) =>
+    (titles.has(subject_id ?? '') ? subject_id : '') ?? '';
+  return [...new Set(sorted.map(rowOf))].map((subject) => {
+    const own = sorted.filter((entry) => rowOf(entry) === subject);
+    return {
+      subject,
+      heading: titles.get(subject) ?? { pl: 'Bez przedmiotu', en: 'No subject' }[locale],
+      exams: own.filter(({ kind }) => kind !== 'project').map(({ id }) => id),
+      projects: own.filter(({ kind }) => kind === 'project').map(({ id }) => id),
+    };
+  });
+}
+
+interface ShownCell {
+  readonly column: string;
+  readonly ids: string[];
+  readonly isBlank: boolean;
+  readonly display: string;
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+}
+
+const SHOWN_GRID = (table: string) => `(() => {
+  const table = document.querySelector('${table}');
+  const place = (element) => {
+    const { left, top, width } = element.getBoundingClientRect();
+    return { left, top, width };
+  };
+  return {
+    columns: [...table.tHead.rows[0].cells].map((cell) => ({ name: cell.innerText, ...place(cell) })),
+    rows: [...table.tBodies].map((body) => ({
+      subject: body.dataset.subjectRow,
+      heading: body.querySelector('[scope="rowgroup"]').innerText,
+      cells: [...body.querySelectorAll('[data-column]')].map((cell) => ({
+        column: cell.dataset.column,
+        ids: [...cell.querySelectorAll('[data-entry-id]')].map((entry) => entry.dataset.entryId),
+        isBlank: cell.childNodes.length === 0,
+        display: getComputedStyle(cell).display,
+        ...place(cell),
+      })),
+    })),
+  };
+})()`;
+const OPEN_TABLE = '.organizer-card > .subject-table';
+const COMPLETED_TABLE = '[data-completed] .subject-table';
+
+/** Compares the table on the screen with SQLite, and each of its cells with the heading above it. */
+async function checkGrid(
+  app: App,
+  when: string,
+  entries: readonly EntryRow[],
+  table = OPEN_TABLE,
+): Promise<void> {
+  const locale = await app.evaluate<Locale>('document.documentElement.lang');
+  const { columns, rows } = await app.evaluate<{
+    columns: { name: string; left: number; width: number }[];
+    rows: { subject: string; heading: string; cells: ShownCell[] }[];
+  }>(SHOWN_GRID(table));
+  const expected = gridOf(entries, locale);
+  const shown = rows.map(({ subject, heading, cells }) => ({
+    subject,
+    heading,
+    ...Object.fromEntries(cells.map(({ column, ids }) => [column, ids])),
+  }));
+  const names = { pl: ['Egzaminy', 'Projekty grupowe'], en: ['Exams', 'Group projects'] }[locale];
+  const [first, second] = columns;
+  const isNear = (a: number | undefined, b: number | undefined) =>
+    a !== undefined && b !== undefined && Math.abs(a - b) <= 1;
+  const problems = [
+    ...(isDeepStrictEqual(shown, expected)
+      ? []
+      : [`shown ${JSON.stringify(shown)}, not ${JSON.stringify(expected)}`]),
+    ...(isDeepStrictEqual(
+      columns.map(({ name }) => name),
+      names,
+    )
+      ? []
+      : [`the columns are ${columns.map(({ name }) => name)}`]),
+    ...(isNear(first?.width, second?.width) ? [] : ['one column is wider']),
+    ...rows.flatMap(({ heading, cells }) =>
+      cells.flatMap((cell, index) => [
+        ...(isNear(cell.left, columns[index]?.left) && isNear(cell.width, columns[index]?.width)
+          ? []
+          : [`${heading}: ${cell.column} at ${cell.left}, ${cell.width} wide`]),
+        ...(isNear(cell.top, cells[0]?.top) ? [] : [`${heading}: ${cell.column} is lower`]),
+        ...(cell.isBlank === (cell.ids.length === 0)
+          ? []
+          : [`${heading}: ${cell.column} is not blank`]),
+        ...(cell.display === 'table-cell' ? [] : [`${heading}: ${cell.column} is ${cell.display}`]),
+      ]),
+    ),
+  ];
+  checkAll(
+    `each subject is one row with its exams and projects in two aligned columns ${when}`,
+    expected
+      .map(({ heading, exams, projects }) => `${heading} ${exams.length} | ${projects.length}`)
+      .join(', '),
+    problems,
+  );
+}
+
 /** Leaves the assessments open. */
 async function checkRisks(app: App, when: string): Promise<void> {
   await goTo(app, 'assessments');
@@ -1370,7 +1499,11 @@ async function checkRisks(app: App, when: string): Promise<void> {
       all: row.querySelectorAll('[data-segment]').length,
       label: row.querySelector('[data-risk-label]').innerText,
     }))`);
-  const expected = savedEntries().filter(isOpen).sort(byMoment).map(riskOf);
+  const saved = savedEntries().filter(isOpen);
+  const expected = gridOf(saved)
+    .flatMap(({ exams, projects }) => [...exams, ...projects])
+    .flatMap((id) => saved.filter((entry) => entry.id === id))
+    .map(riskOf);
   const problems = expected.flatMap(({ id, risk, filled, label, mean }, index) => {
     const row = shown[index];
     const isRight =
@@ -1387,6 +1520,7 @@ async function checkRisks(app: App, when: string): Promise<void> {
     shown.map(({ filled, label }) => `${label} (${filled} of 8)`).join(', '),
     shown.length === expected.length ? problems : [`${shown.length} rows, not ${expected.length}`],
   );
+  await checkGrid(app, when, saved);
 }
 
 /** Overdue ones included. */
@@ -2231,7 +2365,7 @@ async function checkOrganizerAfterRestart(app: App, original: Database): Promise
   const saved = savedEntries().filter(isOpen);
   check(
     'deadlines, completion and ticks survive a restart',
-    saved.length === 4 &&
+    saved.length === 6 &&
       isDeepStrictEqual([...open].sort(), saved.map(({ id }) => id).sort()) &&
       isDeepStrictEqual(query(TABLES.entries), original.entries) &&
       original.checks.length > 0 &&
@@ -3664,6 +3798,9 @@ const TUTOR_VIEWS: readonly View[] = [
   },
 ];
 
+/** Nothing on these may end up under the Professor. */
+const SCROLLED_SCREENS: readonly Screen[] = ['assessments', 'topics', 'open-test'];
+
 /**
  * Functions for the page. An input inside a label is judged by the label, because that is what the
  * user sees and clicks.
@@ -3915,7 +4052,7 @@ const INSTALL_AUDIT = `(() => {
   /** What is under the Professor at the end of the page stays there, because nothing scrolls higher. */
   const coveredProblems = () => {
     const main = document.querySelector('main');
-    if (main.dataset.screen !== 'open-test') return [];
+    if (!${JSON.stringify(SCROLLED_SCREENS)}.includes(main.dataset.screen)) return [];
     const top = main.scrollTop;
     main.scrollTo({ top: main.scrollHeight, behavior: 'instant' });
     const box = corner().getBoundingClientRect();
@@ -4353,7 +4490,7 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
   let focusStops = 0;
   let chats = 0;
   let scrolledThreads = 0;
-  const seen = { map: 0, calendar: 0, professor: 0, form: 0, 'open-test': 0 };
+  const seen = { map: 0, calendar: 0, professor: 0, form: 0, scrolled: 0 };
   await app.evaluate(INSTALL_AUDIT);
 
   for (const layout of LAYOUTS) {
@@ -4369,7 +4506,8 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
       }
       const screen = await app.evaluate<Screen>(SCREEN);
       const panel = await app.evaluate<string | null>(CALENDAR_PANEL);
-      if (screen === 'map' || screen === 'professor' || screen === 'open-test') seen[screen] += 1;
+      if (screen === 'map' || screen === 'professor') seen[screen] += 1;
+      if (SCROLLED_SCREENS.includes(screen)) seen.scrolled += 1;
       if (screen === 'calendar' && panel === null) seen.calendar += 1;
       if (screen === 'calendar' && panel === 'entry') seen.form += 1;
       if (await app.evaluate<boolean>(HAS_CHAT)) chats += 1;
@@ -4441,10 +4579,10 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
       problems.form,
     );
   }
-  if (seen['open-test'] > 0) {
+  if (seen.scrolled > 0) {
     checkAll(
-      `everything in an open-ended test scrolls clear of the Professor${of}`,
-      `${seen['open-test']} views`,
+      `everything on the assessments, on the topics and in an open-ended test scrolls clear of the Professor${of}`,
+      `${seen.scrolled} views`,
       problems.covered,
     );
   }
@@ -7463,6 +7601,12 @@ const TOPIC_FILES = [
   materialFile('text', 'transkrypcja-wykladu.txt'),
 ];
 
+/** Of another topic. The long name has no space to break at. */
+const OTHER_FILES = [
+  materialFile('markdown', 'popyt-i-podaz-notatki.md'),
+  materialFile('pdf', 'zadania-z-popytu-i-podazy-na-cwiczenia-w-semestrze-zimowym.pdf', 'drop'),
+];
+
 const TOPIC_ROWS = `[...document.querySelectorAll('[data-topic-id]')].map(({ dataset }) => ({ ...dataset }))`;
 const OPEN_TOPIC = dataOf('openTopic');
 const TOPIC_JOB = dataOf('topicJob');
@@ -7495,7 +7639,153 @@ function writeTopicFiles(): void {
     markdown: LECTURE_NOTES,
     text: LECTURE_TRANSCRIPT,
   };
-  for (const { format, path } of TOPIC_FILES) writeFileSync(path, contents[format]);
+  for (const { format, path } of [...TOPIC_FILES, ...OTHER_FILES]) {
+    writeFileSync(path, contents[format]);
+  }
+}
+
+interface ShownFile {
+  readonly name: string;
+  readonly format: string;
+  readonly badge: string;
+  readonly topic: string;
+}
+
+const SUBJECT_FILES = `(() => {
+  const card = document.querySelector('[data-subject-files]');
+  const text = (element) => element.innerText.replace(/\\s+/g, ' ').trim();
+  return {
+    title: text(card.querySelector('h2')),
+    hint: card.querySelector('.hint')?.innerText ?? null,
+    files: [...card.querySelectorAll('[data-subject-file]')].map((file) => ({
+      name: text(file.querySelector('.row-title')),
+      format: file.dataset.format,
+      badge: text(file.querySelector('[data-file-badge]')),
+      topic: text(file.querySelector('.row-meta')),
+    })),
+    tab: ${dataOf('fileTotal')},
+    isFirst: document.querySelector('.topics .organizer-card') === card,
+    isStop: card.querySelector('[tabindex]') !== null,
+  };
+})()`;
+const FILE_BADGES: Record<string, string> = {
+  pdf: '.pdf',
+  pptx: '.pptx',
+  markdown: '.md',
+  text: '.txt',
+};
+
+/** Every file in SQLite of the subject made in the app, as the overview has to show it. */
+const savedSubjectFiles = (): ShownFile[] =>
+  query(TABLES.topics)
+    .filter(({ subject_id }) => subject_id === OWN_SUBJECT.id)
+    .flatMap(({ id, label, title }) =>
+      filesOf(String(id)).map(({ name, format }) => ({
+        name: String(name),
+        format: String(format),
+        badge: FILE_BADGES[String(format)] ?? '?',
+        topic: label === '' ? String(title) : `${label} · ${title}`,
+      })),
+    );
+
+/** Needs the topics of the subject on the screen, in Polish. */
+async function checkSubjectFiles(app: App, when: string): Promise<void> {
+  const shown = await app.evaluate<{ files: ShownFile[]; hint: string | null }>(SUBJECT_FILES);
+  const files = savedSubjectFiles();
+  const expected = {
+    title: `Wszystkie pliki: ${files.length}`,
+    hint:
+      files.length === 0
+        ? 'Ten przedmiot nie ma jeszcze plików. Pierwszy dodasz w wybranym temacie.'
+        : null,
+    files,
+    tab: files.length === 0 ? null : String(files.length),
+    isFirst: true,
+    isStop: false,
+  };
+  checkAll(
+    `the topics start with every file of the subject, its type and its topic ${when}`,
+    files.map(({ badge, name, topic }) => `${badge} ${name} (${topic})`).join(' | ') ||
+      expected.hint ||
+      '',
+    isDeepStrictEqual(shown, expected)
+      ? []
+      : [`shown ${JSON.stringify(shown)}, not ${JSON.stringify(expected)}`],
+  );
+}
+
+async function checkFilesOfTwoTopics(app: App): Promise<void> {
+  const [topic] = OWN_TOPICS;
+  await openTopics(app, topic.title);
+  for (const [index, file] of OTHER_FILES.entries()) {
+    await giveTopicFile(app, file);
+    await app.waitForValue(`${SHOWN_FILES}.length`, index + 1);
+    await app.waitForValue(TOPIC_JOB, 'idle');
+  }
+  const topics = new Set(savedSubjectFiles().map((file) => file.topic));
+  await checkSubjectFiles(app, `with files in ${topics.size} topics`);
+  check(
+    'the files of the overview are in two topics and of all four types',
+    topics.size === 2 && new Set(savedSubjectFiles().map(({ badge }) => badge)).size === 4,
+    [...topics].join(', '),
+  );
+  await photographStep(app, 'subject-files');
+}
+
+const MANY_FILES = 30;
+
+/** Written by hand, because a topic takes ten files from the app. Only while the app is closed. */
+function saveManyFiles(): void {
+  const sqlite = new DatabaseSync(join(APP_DATA, 'mindmap.db'));
+  try {
+    const insert = sqlite.prepare('INSERT INTO topic_files VALUES (?, ?, ?, ?, ?)');
+    const topicId = topicNamed(OWN_TOPICS[1].title);
+    for (let index = 1; index <= MANY_FILES; index += 1) {
+      const pages = JSON.stringify([{ number: 1, text: 'Notatka.' }]);
+      insert.run(topicId, `notatki-${twoDigits(index)}.txt`, 'text', pages, index);
+    }
+  } finally {
+    sqlite.close();
+  }
+}
+
+async function checkManyFiles(app: App): Promise<void> {
+  const list = `document.querySelector('[data-subject-files-list]')`;
+  await app.evaluate(INSTALL_AUDIT);
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openSubjectTopics(app);
+  await app.waitForValue(`${list}?.tabIndex`, 0);
+  await app.evaluate(`[...document.querySelectorAll('[data-course-tab]')].at(-1).focus()`);
+  await pressAndSettle(app, KEYS.tab);
+  const reached = await app.evaluate<object>(`({
+    isOnList: document.activeElement === ${list},
+    hasRing: window.__audit.hasRing(),
+    role: ${list}.role,
+    name: document.getElementById(${list}.getAttribute('aria-labelledby'))?.innerText,
+    height: ${list}.clientHeight,
+    top: ${list}.scrollTop,
+  })`);
+  // An arrow scrolls for as long as it is held, and `key` releases it at once.
+  await app.send(KEYS.pageDown);
+  const isLastShown = `(() => {
+    const [box, last] = [${list}, [...${list}.querySelectorAll('li')].at(-1)].map((element) =>
+      element.getBoundingClientRect());
+    return last.bottom <= box.bottom + 1 && last.top >= box.top;
+  })()`;
+  await app.waitForValue(isLastShown, true);
+  check(
+    'a long list of files takes 40% of the window, and the keyboard reaches and scrolls it',
+    isDeepStrictEqual(reached, {
+      isOnList: true,
+      hasRing: true,
+      role: 'region',
+      name: `Wszystkie pliki: ${savedSubjectFiles().length}`,
+      height: 0.4 * WALKTHROUGH_LAYOUT.height,
+      top: 0,
+    }) && savedSubjectFiles().length >= MANY_FILES,
+    JSON.stringify(reached),
+  );
+  await photographStep(app, 'subject-files-many');
 }
 
 async function openTopics(app: App, title: string = FULL_TOPIC.title): Promise<void> {
@@ -7554,6 +7844,7 @@ async function checkNewSubject(app: App): Promise<void> {
   await photographStep(app, 'new-subject');
   await app.click('[data-action="create-subject"]');
   await app.waitForScreen('topics');
+  await checkSubjectFiles(app, 'without topics');
   const row = query(TABLES.subjects).find(({ id }) => id === OWN_SUBJECT.id);
   const active = await app.evaluate<string[]>(ACTIVE_ROWS);
   check(
@@ -7593,6 +7884,9 @@ async function checkTopicList(app: App): Promise<void> {
       ),
     saved.map(({ label, title }) => `${label || 'no number'}: ${title}`).join(', '),
   );
+
+  await checkSubjectFiles(app, 'without files');
+  await photographStep(app, 'subject-files-empty');
 
   await openTopics(app, OWN_TOPICS[0].title);
   await app.click('[data-action="edit-topic"]');
@@ -7962,6 +8256,7 @@ async function checkTopicRemoval(app: App): Promise<void> {
     'outdated',
   );
   const left = filesOf(topicId).length;
+  const others = query(TABLES.topicFiles).filter(({ topic_id }) => topic_id !== topicId);
   await app.click('[data-action="delete-topic"]');
   await app.waitForValue(TOPIC_PANEL, 'delete-topic');
   await app.click('[data-action="confirm-panel"]');
@@ -7970,9 +8265,87 @@ async function checkTopicRemoval(app: App): Promise<void> {
     'removing a file marks the map as older than the files, and a deleted topic takes both along',
     left === TOPIC_FILES.length - 1 &&
       query(TABLES.topics).length === OWN_TOPICS.length - 1 &&
-      query(TABLES.topicFiles).length === 0 &&
+      others.length === OTHER_FILES.length &&
+      isDeepStrictEqual(query(TABLES.topicFiles), others) &&
       query(TABLES.topicMaps).length === 0,
-    `${left} files, then ${query(TABLES.topicFiles).length} files and ${query(TABLES.topicMaps).length} maps`,
+    `${left} files, then ${filesOf(topicId).length} files and ${query(TABLES.topicMaps).length} maps, and ${others.length} files of another topic stay`,
+  );
+  await checkSubjectFiles(app, 'after a topic is deleted');
+}
+
+const GRID_VIEWS: readonly View[] = [
+  {
+    name: 'assessments-grid',
+    open: async (app) => {
+      await openAssessments(app);
+      await scrollToTop(app);
+    },
+  },
+  {
+    name: 'assessments-grid-rows',
+    open: async (app) => {
+      await openAssessments(app);
+      await scrollTo(app, OPEN_TABLE, 'start');
+    },
+  },
+];
+
+/** A subject with an exam alone, one with a project alone, one with both, and entries without one. */
+async function checkFullGrid(app: App, exported: ExportFile): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openAssessments(app);
+  const marketing = 'Strategie marketingu internetowego';
+  for (const [text, days] of [
+    ['ekonomia menedżerska projekt za 8 dni', 8],
+    ['mikro egzamin za 9 dni', 9],
+    [`${marketing} egzamin za 11 dni`, 11],
+    ['stats kolokwium za 14 dni', 14],
+    ['stats projekt za 16 dni', 16],
+    ['stats wejściówka za 18 dni', 18],
+    ['stats zaliczenie za 21 dni', 21],
+    ['oddać esej za 30 dni', 30],
+  ] as const) {
+    await addEntry(app, text, isoDay(inDays(days)));
+  }
+  const saved = savedEntries();
+  await checkGrid(app, 'with a subject of every sort', saved);
+  const grid = gridOf(saved).map(({ subject, exams, projects }) =>
+    [subject, exams.length, projects.length].join(' '),
+  );
+  const titles = await app.evaluate<string[]>(
+    `[...document.querySelectorAll('${OPEN_TABLE} [data-subject-row=""] .row-title')].map((title) => title.innerText)`,
+  );
+  check(
+    'a lone exam and a lone project have an empty cell opposite, and an entry without a subject stays in sight',
+    isDeepStrictEqual(grid, [
+      `${OWN_SUBJECT.id} 0 1`,
+      'microeconomics 1 0',
+      ' 2 0',
+      'statistics 3 1',
+    ]) && isDeepStrictEqual(titles, [`${marketing}: Egzamin`, 'Oddać esej']),
+    `${grid.join(', ')}; without a subject: ${titles.join(', ')}`,
+  );
+  await photographStep(app, 'assessments-grid');
+  await checkLayouts(app, exported, GRID_VIEWS, ' in the grid of assessments');
+
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openAssessments(app);
+  const project = saved.find(({ subject_id }) => subject_id === OWN_SUBJECT.id);
+  await app.click(`[data-entry-id="${project?.id}"] [data-action="complete-entry"]`);
+  await app.waitForValue(`${OPEN_ENTRY_IDS}.includes('${project?.id}')`, false);
+  await app.evaluate(`document.querySelector('[data-completed]').setAttribute('open', '')`);
+  await settle(app);
+  const isCompleted = ({ is_completed }: EntryRow) => is_completed === 1;
+  await checkGrid(
+    app,
+    'after one is completed',
+    savedEntries().filter((entry) => !isCompleted(entry)),
+  );
+  await checkGrid(
+    app,
+    'among the completed ones',
+    savedEntries().filter(isCompleted),
+    COMPLETED_TABLE,
   );
 }
 
@@ -7990,7 +8363,9 @@ async function checkCourseTopics(
     await checkNewSubject(app);
     await checkTopicList(app);
     await checkTopicFiles(app);
+    await checkSubjectFiles(app, 'with files in one topic');
     await checkDeviceMap(app, mock, requests);
+    await checkFilesOfTwoTopics(app);
     await checkLayouts(app, exported, TOPIC_VIEWS, ' in the topics of a subject');
     await photographWholeMap(app);
     await applyLayout(app, WALKTHROUGH_LAYOUT);
@@ -8023,6 +8398,7 @@ async function checkCourseTopics(
       countRows(readDatabase()),
     );
     await openTopicMap(app);
+    await checkFullGrid(app, exported);
   });
 
   saveProvider('openai', 'gpt-5-mini', null);
@@ -8050,6 +8426,8 @@ async function checkCourseTopics(
     await checkModelMap(app, exported, mock);
     await checkTopicRemoval(app);
   });
+  saveManyFiles();
+  await runApp('topics with many files', null, checkManyFiles);
   checkMockTraffic('the topics', mock, requests.slice(trapped));
 }
 
@@ -8354,6 +8732,9 @@ async function checkTopicTest(app: App): Promise<void> {
   const scopes = await app.evaluate<string[]>(
     `[...document.querySelectorAll('[data-action="test-scope"] option')].map(({ value }) => value)`,
   );
+  const withFiles = query(TABLES.topics)
+    .filter(({ id }) => filesOf(String(id)).length > 0)
+    .map(({ id }) => `course:${id}`);
   await startTest(app, 'device', { scopeId: `course:${topicId}`, count: 5 });
   const verdicts = ['correct', 'partial', 'incorrect', 'correct', 'partial'] as const;
   for (const [index, verdict] of verdicts.entries()) {
@@ -8369,7 +8750,7 @@ async function checkTopicTest(app: App): Promise<void> {
     `the scopes are ${scopes.map((scope) => scope || 'all').join(', ')}, asked about ${answers.map(({ about }) => about).join(', ')}`,
     [
       ...strayQuestions(answers, places),
-      ...(isDeepStrictEqual(scopes, ['', `course:${topicId}`]) ? [] : [`scopes ${scopes}`]),
+      ...(isDeepStrictEqual(scopes, ['', ...withFiles]) ? [] : [`scopes ${scopes}`]),
       ...(isDeepStrictEqual(
         answers.map(({ verdict }) => verdict),
         verdicts,
