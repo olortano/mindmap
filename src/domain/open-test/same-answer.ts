@@ -12,7 +12,7 @@ export const stemsOf = (text: string): Stems =>
 
 const MIN_STEMS = 5;
 /** A summary says the same as the lecture, in nearly the same words. */
-const SAME_SHARE = 0.6;
+const SAME_SHARE = 0.7;
 
 /** One sentence can hold many numbers, and only the missing one is the answer. */
 export const stemsWithNumber = (quote: string, missing: string): Stems =>

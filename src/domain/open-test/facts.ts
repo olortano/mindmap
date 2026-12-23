@@ -115,7 +115,7 @@ const ABOUT_ITSELF =
   /(?<!\p{L})(?:slajd|slide|agend|notatk|nietknięt|transkrypc|prezentacj\p{L}* (?:zaczyna|omawia|po angielsku|przedstawia)|(?:pierwsz|drug|trzeci|ostatni|zamykając|kolejn)\p{L}* (?:część|połowa) |część \d|(?:wykład|zajęcia|lekcja|szkolenie|kurs) (?:otwiera|zaczyna|omawia|obejmuj|kończy)|w (?:tym )?materia(?:le|łach)|materiał (?:nie|mówi|podaje)|w aplikacji|strona kursu|tekst nie|nie podaj[eą]|bez terminu|zaprasza(?:my|m)|zachęca(?:my|m)|dobry materiał do|nie zwlekaj|uzupełnij|(?:przejdziemy|przechodzimy) (?:do|teraz)|(?:następn|kolejn|czwart|trzeci|drug)\p{L}* (?:zajęciach|lekcj\p{L}+|spotkani\p{L}+)|nie komentujemy|interaktywnie|zacznijcie|omawiamy szczegółowo|w temacie \d|znajdziesz (?:tu|sylabus)|rozdział \d|twój wynik|sylabus|szczegółowo opisuje|kończy ją|instrukcja korzystania|część kursu|diagram|opracowanie własne|przegląd narzędzi|zad\. \d|quiz|login|logging in|zaloguj|hasło do|klik(?:nij|a|amy)|link (?:do|na)|adres e-mail|poradnik zawiera|praktyczne wskazówki|rozgrzewk|ćwiczeniu \p{L}?\d|wynikami|z planu wykład|podano|wybierz: |uprzejmie przypominam|zamieści(?:łem|łam|liśmy)|(?:zobaczy|sprawdzi|przyjrzy|prześledzi|uporządkuje|omówi|zajmie|pozna|dowie)my(?: się)?(?!\p{L}))|[—–-] ok$/iu;
 /** "Definicje i różnice", "ich rola": it announces what a lecture says, and does not say it. */
 const ANNOUNCED =
-  /^(?:(?:ich|jej|jego|główne|podstawowe|the|its|their) )?(?:cele|nowa informacja|definicj[ae]|różnic[ae]|znaczenie|istota|rola|pojęci[ae]|metodyka|formy|wpływ|omówienie|wprowadzenie|aspekty|przykłady|charakterystyka|cechy|zasady|rodzaje|etapy|zalety|możliwości|korzyści|definitions?|differences?|meaning|role|essence|examples|introduction|overview|characteristics)(?!\p{L})(?!.*(?:\d|: ))/iu;
+  /^(?:(?:ich|jej|jego|główne|podstawowe|the|its|their) )?(?:cele|nowa informacja|definicj[ae]|różnic[ae]|znaczenie|istota|rola|pojęci[ae]|metodyka|formy|wpływ|omówienie|wprowadzenie|aspekty|przykłady|charakterystyka|cechy|zasady|rodzaje|etapy|zalety|możliwości|korzyści|definitions?|differences?|meaning(?! that)|role|essence|examples|introduction|overview|characteristics)(?!\p{L})(?!.*(?:\d|: ))/iu;
 /** A sentence that needs the one before it, or that lost its subject. */
 const DEPENDENT =
   /^\W*(?:(?:\p{L}+ )?(?:ta|ten|te|ci|tę|tego|tej|tym|taki|taka|takie|this|these|those|such)|to|tam|wtedy|także|też|również|natomiast|jednak|tylko|kto|w każdym|część (?:pokazuje|mówi|wskazuje)|zgłoś to|ponadto|dlatego|on|ona|ono|oni|one|ich|jego|jej|innych|są|jest|ma|mają|był\p{L}*|i|ale|oraz|it|they|he|she|also|is|are|and|but|however|therefore|osób|któr\p{L}+|\p{L}+(?:ów|ych|ich))(?!\p{L})/iu;
@@ -438,7 +438,7 @@ function factsOfSentence(sentence: Span, kind: KindOfText): readonly Found[] {
   const { isDefinition, isShort, isFirst } = kind;
   const { text } = sentence;
   const bare = withoutBrackets(text);
-  if (POINTING.test(bare) || /\s(?:wyd|red|\p{L})\.$/u.test(text)) return [];
+  if (POINTING.test(bare) || /\s(?:wyd|red|(?!\p{Script=Greek})\p{L})\.$/u.test(text)) return [];
   if (/^\d+[–-]\d+\s[–—-]\s/.test(text)) return [];
   if (NOTHING.test(text) || /[?:]["”»)]?$/.test(text)) return [];
   if (isDefinition) {
@@ -456,9 +456,9 @@ const measure: Finder = (place, bare) =>
   number(place, bare).filter(({ weight, quote }) => weight === 1 && !/_ ?min/.test(quote));
 
 const MAX_MEASURE = 60;
-/** "Klub zna tę trasę": which one, says another sentence. */
+/** "Klub zna tę trasę": which one, says another sentence. "Tę samą trasę" points at nothing. */
 const POINTING =
-  /(?<!\p{L})(?:ta|taka|taki|tę|taką|tej|tych|tego samego|this|these|such) \p{L}{4,}(?![\p{L},])/iu;
+  /(?<!\p{L})(?:ta|taka|taki|tę|taką|tej|tych|tego samego|this|these|such) (?!sam(?:a|ą|ej|ych)(?!\p{L}))\p{L}{4,}(?![\p{L},])/iu;
 const NOTHING = /^(?:brak (?:danych|informacji)|no (?:data|information))(?!\p{L})/iu;
 
 /** A finite verb, by the common endings and by the common verbs without one. A title has none. */

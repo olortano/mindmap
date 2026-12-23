@@ -259,3 +259,28 @@ it('does not cut a fixed phrase in half', () => {
   const quotes = factsOf(passage('Klub uczy młodzież z miasta na temat bezpiecznej jazdy.'), 'pl');
   expect(quotes.filter(({ quote }) => quote.endsWith('na ___'))).toEqual([]);
 });
+
+describe('a definition', () => {
+  const definition = (text: string, locale: Locale = 'pl') =>
+    factsOf({ ...passage(text, locale === 'pl' ? 'szprycha' : 'spoke'), kind: 'term' }, locale);
+
+  it.each([
+    ['says what is the same', 'pl', 'Pręt koła, który łączy obręcz z piastą i ma tę samą grubość.'],
+    [
+      'ends with a Greek letter',
+      'pl',
+      'Cienki pręt koła, w pełni opisany przez średnicę δ i długość λ.',
+    ],
+    [
+      'goes on with what it means',
+      'en',
+      'A thin rod of a wheel, meaning that it joins the rim with the hub.',
+    ],
+  ] as const)('can be asked about when it %s', (_, locale, text) => {
+    expect(definition(text, locale)).not.toEqual([]);
+  });
+
+  it('that points at another sentence cannot', () => {
+    expect(definition('Pręt koła, który trzyma tę obręcz od środka.')).toEqual([]);
+  });
+});

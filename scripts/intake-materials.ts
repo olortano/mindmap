@@ -302,6 +302,8 @@ interface OpenPoint {
 interface AskedByModel {
   /** The title of the topic, or the term, that the passage is about. */
   readonly about: Text;
+  /** A request to a local model holds it in parts, and the first one opens with the title. */
+  readonly isLong?: true;
   readonly question: Text;
   readonly reference: Text;
   readonly terms: { readonly pl: readonly string[]; readonly en: readonly string[] };
@@ -314,6 +316,7 @@ interface AskedByModel {
 export const OPEN_QUESTIONS: readonly AskedByModel[] = [
   {
     about: both('Elastyczność cenowa popytu', 'Price elasticity of demand'),
+    isLong: true,
     question: both(
       'Piekarnia podnosi cenę chleba o 10%, a sprzedaż spada o 4%. Oceń, czy popyt jest elastyczny, i wyjaśnij, co stanie się z utargiem.',
       'A bakery raises the price of bread by 10%, and sales fall by 4%. Decide whether demand is elastic, and explain what happens to revenue.',
@@ -493,10 +496,13 @@ export function questionsAbout(asked: string, count: number, locale: 'pl' | 'en'
   const passages = [
     ...asked.matchAll(/^<passage number="(\d+)">\nAbout: (.+)\n([\s\S]*?)\n<\/passage>$/gm),
   ];
-  const questions = passages.map(([, number, about, rest = ''], index) => {
+  const questions = passages.map(([, number, about = '', rest = ''], index) => {
+    const text = rest.replace(/^(?:Part of|Terms|Question on a flashcard): .+\n/gm, '').trim();
     const isFirstPart = passages.findIndex(([, , other]) => other === about) === index;
     const known = OPEN_QUESTIONS.find((one) => one.about[locale] === about);
-    if (isFirstPart && known !== undefined) {
+    // The app refuses the same question about a later part, which another request can hold alone.
+    const isLaterPart = known?.isLong === true && !text.startsWith(about);
+    if (isFirstPart && known !== undefined && !isLaterPart) {
       const { question, reference, terms } = known;
       return {
         passage: Number(number),
@@ -505,7 +511,6 @@ export function questionsAbout(asked: string, count: number, locale: 'pl' | 'en'
         terms: terms[locale],
       };
     }
-    const text = rest.replace(/^(?:Part of|Terms|Question on a flashcard): .+\n/gm, '').trim();
     const opening = text.split(/\s+/).slice(0, 8).join(' ');
     return {
       passage: Number(number),
