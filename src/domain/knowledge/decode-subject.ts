@@ -75,6 +75,7 @@ const topic = object<Topic>({
   body: localized,
   glossaryIds: list(slug),
   sourceRef,
+  place: optional(localized),
 });
 
 const glossaryTerm = object<GlossaryTerm>({

@@ -29,10 +29,13 @@ export type Unfinished<T> = T extends number
       ? { readonly [Key in keyof T]: Unfinished<T[Key]> }
       : T;
 
+/** Without the place in the files of the student, which nobody else can open. */
+type UnfinishedTopic = Omit<Unfinished<Topic>, 'place'>;
+
 export interface TopicDraft {
   readonly kind: 'topic';
   readonly node: Omit<MindMapNode, 'topicId'>;
-  readonly topic: Unfinished<Topic>;
+  readonly topic: UnfinishedTopic;
 }
 
 export interface TermDraft {
@@ -69,7 +72,7 @@ export const unfinishedSource = object<SourceRef>({
   url: optional(text),
 });
 
-export const unfinishedTopic = object<Unfinished<Topic>>({
+export const unfinishedTopic = object<UnfinishedTopic>({
   id: text,
   title: unfinishedText,
   summary: unfinishedText,

@@ -179,7 +179,7 @@ function withoutFrontMatter(lines: readonly Line[]): readonly Line[] {
 }
 
 /** Every repetition stops at its own closing mark, so a long line takes linear time. */
-function withoutMarkup(text: string): string {
+export function withoutMarkup(text: string): string {
   return text
     .replace(/!\[[^[\]]*\](?:\([^()]*\)|\[[^[\]]*\])/g, '')
     .replace(/!\[\[[^[\]]*\]\]/g, '')
