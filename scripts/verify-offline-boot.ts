@@ -1,12 +1,12 @@
 /**
  * Drives the real desktop app with the network cut off and checks what a user would see: the first
  * start, recalling a covered map, a review session, numeric exercises, the assessments and the
- * calendar, entries from a day of the calendar and from a .txt file, a restart, moving all data to an empty install, the sidebar and its filter, the full-screen
- * map, the Professor's chat in the corner and on its own page, the AI Tutor and the material studio
- * against a local mock model, a pull request against a mock GitHub, and the layout of every screen.
- * Writes screenshots,
- * the steps of the study loop, the Tutor and the studio (walkthrough-*), the exported files and
- * report.json to artifacts/offline-boot/.
+ * calendar, entries from a day of the calendar and from a .txt file, a restart, moving all data to an
+ * empty install, the sidebar and its filter, the full-screen map, the Professor's chat in the corner
+ * and on its own page, the AI Tutor and the material studio against a local mock model, a pull request
+ * against a mock GitHub, a subject of the student's own with topics, files and maps made from them, and
+ * the layout of every screen. Writes screenshots, the steps of the study loop, the Tutor, the studio
+ * and the topics (walkthrough-*), the exported files and report.json to artifacts/offline-boot/.
  * macOS only.
  *
  * How the network is off without touching the machine's connection:
@@ -14,8 +14,8 @@
  * - WebKit fetches in a separate system process, so its traffic is routed to a local trap that
  *   refuses and records each request. A canary window proves the trap sees WebKit traffic.
  * - WebKit connects to loopback addresses itself, past the trap. The Tutor's mock model listens on
- *   127.0.0.1:47812 for the whole run: the offline runs must send it nothing, and the runs of the Tutor
- *   and the studio must send it all of their requests, and the trap nothing.
+ *   127.0.0.1:47812 for the whole run: the offline runs must send it nothing, and the runs of the Tutor,
+ *   the studio and the topics must send it all of their requests, and the trap nothing.
  * - Requests to GitHub normally leave through Rust, which the sandbox stops. For the pull request the
  *   page hands the calls of the HTTP plugin to a mock GitHub on 127.0.0.1:47813 instead. So this run
  *   covers the app up to that plugin and the real keychain, but neither the plugin nor GitHub itself.
@@ -39,7 +39,10 @@ import { isDeepStrictEqual } from 'node:util';
 import { runnerImport } from 'vite';
 import {
   ELASTICITY_NOTES,
+  LECTURE_NOTES,
   LECTURE_PARTS,
+  LECTURE_SLIDES,
+  LECTURE_TRANSCRIPT,
   MARKDOWN,
   MARKERS,
   notesAbout,
@@ -76,7 +79,9 @@ type Screen =
   | 'intake'
   | 'glossary'
   | 'data'
-  | 'professor';
+  | 'professor'
+  | 'topics'
+  | 'new-subject';
 
 interface Layout {
   readonly width: number;
@@ -347,6 +352,9 @@ const TABLES = {
   studyTerms: 'SELECT * FROM kb_terms ORDER BY subject_id, position',
   studyExercises: 'SELECT * FROM kb_exercises ORDER BY subject_id, position',
   flashcards: 'SELECT * FROM kb_flashcards ORDER BY subject_id, position',
+  topics: 'SELECT * FROM course_topics ORDER BY subject_id, position, id',
+  topicFiles: 'SELECT * FROM topic_files ORDER BY topic_id, added_at, name',
+  topicMaps: 'SELECT * FROM topic_maps ORDER BY topic_id',
 };
 const REVIEW_COUNT = 'SELECT sum(review_count) AS total FROM card_progress';
 type Database = { [table in keyof typeof TABLES]: Record<string, unknown>[] };
@@ -378,6 +386,9 @@ function readDatabase(): Database {
     studyTerms: query(TABLES.studyTerms),
     studyExercises: query(TABLES.studyExercises),
     flashcards: query(TABLES.flashcards),
+    topics: query(TABLES.topics),
+    topicFiles: query(TABLES.topicFiles),
+    topicMaps: query(TABLES.topicMaps),
   };
 }
 
@@ -512,7 +523,7 @@ const SCREEN = "document.querySelector('main')?.dataset.screen";
 const GROUND = 'assessments';
 /** The screens with a row of their own in the sidebar, and those behind the tabs of a subject. */
 const SIDEBAR_PLACES = [GROUND, 'calendar', 'intake', 'data'] as const;
-const COURSE_TABS = ['map', 'review', 'glossary'] as const;
+const COURSE_TABS = ['map', 'topics', 'review', 'glossary'] as const;
 type SidebarPlace = (typeof SIDEBAR_PLACES)[number];
 type Place = SidebarPlace | (typeof COURSE_TABS)[number];
 const isInSidebar = (screen: Screen): screen is SidebarPlace =>
@@ -2233,7 +2244,7 @@ async function checkDueCards(app: App): Promise<void> {
   );
 }
 
-const EXPORT_VERSION = 7;
+const EXPORT_VERSION = 8;
 
 interface ExportFile {
   readonly schemaVersion: number;
@@ -2246,6 +2257,7 @@ interface ExportFile {
   readonly tutor: { readonly provider: object | null; readonly threads: object[] };
   readonly kbDrafts: object[];
   readonly studySets: object[];
+  readonly topics: object[];
 }
 
 /** With the macOS virtual key codes of the US layout. */
@@ -2351,6 +2363,7 @@ function checkExport(file: ExportFile, database: Database): void {
       updatedAt: row.updated_at,
     })),
     studySets: database.studySubjects.map((row) => toStudySet(row, database)),
+    topics: database.topics.map((row) => toTopic(row, database)),
   };
   check('export holds every row', isDeepStrictEqual(file, expected), countRows(database));
 }
@@ -2464,6 +2477,7 @@ async function checkImport(app: App, file: ExportFile, original: Database): Prom
     ...[original.threads.length, 0, 0],
     ...[original.drafts.length, 0, 0],
     ...[original.studySubjects.length, 0, 0],
+    ...[original.topics.length, 0, 0],
     ...[original.settings.length + original.provider.length, 0, 0],
   ].map(String);
   check(
@@ -2528,6 +2542,35 @@ async function checkCancelledExport(app: App): Promise<void> {
  * A deterministic stand-in for an OpenAI-compatible server on loopback. WebKit connects to loopback
  * addresses itself, past the proxy, so this server sees the Tutor's requests and the trap does not.
  */
+function toTopic(topic: Record<string, unknown>, database: Database) {
+  const ofTopic = (rows: readonly Record<string, unknown>[]) =>
+    rows.filter((row) => row.topic_id === topic.id);
+  const [map = null] = ofTopic(database.topicMaps).map((row) => ({
+    madeBy: row.made_by,
+    sources: JSON.parse(String(row.sources)),
+    set: {
+      subject: JSON.parse(String(row.subject)),
+      flashcards: JSON.parse(String(row.flashcards)),
+      appliedAt: row.made_at,
+    },
+  }));
+  return {
+    id: topic.id,
+    subjectId: topic.subject_id,
+    label: topic.label,
+    title: topic.title,
+    position: topic.position,
+    updatedAt: topic.updated_at,
+    files: ofTopic(database.topicFiles).map((row) => ({
+      name: row.name,
+      format: row.format,
+      pages: JSON.parse(String(row.pages)),
+      addedAt: row.added_at,
+    })),
+    map,
+  };
+}
+
 const MOCK_PORT = 47812;
 const MOCK_ORIGIN = `http://127.0.0.1:${MOCK_PORT}`;
 const MOCK_PATH = '/v1/chat/completions';
@@ -3823,6 +3866,13 @@ const INSTALL_AUDIT = `(() => {
       outlineColor === resolveColor('--osa-focus-ring')
     );
   };
+  /** Faint, or on the topics gray at full strength, which a student can still read. */
+  const looksOff = (button) => {
+    const { opacity, color, backgroundColor, borderTopColor } = getComputedStyle(button);
+    const isGray = color === resolveColor('--osa-text-secondary') &&
+      backgroundColor === resolveColor('--osa-bg-subtle') && borderTopColor === 'rgba(0, 0, 0, 0)';
+    return opacity === '0.48' || (opacity === '1' && isGray);
+  };
   window.__audit = {
     findProblems: () => ({
       overflow: [document.documentElement, ...document.body.querySelectorAll('*')]
@@ -3841,7 +3891,7 @@ const INSTALL_AUDIT = `(() => {
       ratings: ratingProblems(),
       risks: riskProblems(),
       dimmed: [...document.querySelectorAll('button[aria-disabled="true"], button:disabled')]
-        .filter((button) => getComputedStyle(button).opacity !== '0.48')
+        .filter((button) => !looksOff(button))
         .map(describe),
       professor: professorProblems(),
       panel: panelProblems(),
@@ -7319,6 +7369,612 @@ async function checkIntake(
   }
 }
 
+const OWN_SUBJECT = { id: 'ekonomia-menedzerska', name: 'Ekonomia menedżerska' };
+/** In the order that they are added. The last one is then moved up. */
+const OWN_TOPICS = [
+  { label: 'Zajęcia 1', title: 'Popyt i podaż' },
+  { label: '', title: 'Powtórka przed kolokwium' },
+  { label: 'Wykład 3', title: 'Elastyczność popytu' },
+] as const;
+const FULL_TOPIC = OWN_TOPICS[2];
+const FULL_NAME = `${FULL_TOPIC.label} · ${FULL_TOPIC.title}`;
+const TOPIC_FILES = [
+  materialFile('pdf', 'elastycznosc-skrypt.pdf', 'drop'),
+  materialFile('pptx', 'elastycznosc-slajdy.pptx'),
+  materialFile('markdown', 'notatki-z-wykladu.md'),
+  materialFile('text', 'transkrypcja-wykladu.txt'),
+];
+
+const TOPIC_ROWS = `[...document.querySelectorAll('[data-topic-id]')].map(({ dataset }) => ({ ...dataset }))`;
+const OPEN_TOPIC = dataOf('openTopic');
+const TOPIC_JOB = dataOf('topicJob');
+const TOPIC_PANEL = dataOf('topicPanel');
+const TOPIC_REFUSAL = dataOf('topicRefusal');
+const MADE_BY = dataOf('mapMadeBy');
+const SHOWN_FILES = `[...document.querySelectorAll('[data-topic-file]')].map(({ dataset }) => [dataset.topicFile, dataset.format])`;
+const POINT_IDS = `[...document.querySelectorAll('[data-map-node]')].map((node) => node.dataset.mapNode).sort()`;
+
+const topicNamed = (title: string) => {
+  const row = query(TABLES.topics).find((topic) => topic.title === title);
+  if (row === undefined) throw new Error(`No topic ${title} is saved`);
+  return String(row.id);
+};
+const topicOrder = () => query(TABLES.topics).map(({ title }) => title);
+const filesOf = (topicId: string) =>
+  query(TABLES.topicFiles).filter(({ topic_id }) => topic_id === topicId);
+const mapOf = (topicId: string) =>
+  query(TABLES.topicMaps).find(({ topic_id }) => topic_id === topicId);
+const pointsOf = (topicId: string): string[] =>
+  JSON.parse(String(mapOf(topicId)?.subject))
+    .mindMap.nodes.map(({ id }: { id: string }) => id)
+    .sort();
+
+function writeTopicFiles(): void {
+  mkdirSync(MATERIAL_FOLDER, { recursive: true });
+  const contents = {
+    pdf: readFileSync(join(PROJECT, 'src-tauri/tests/fixtures/chrome-lecture.pdf')),
+    pptx: presentation(LECTURE_SLIDES),
+    markdown: LECTURE_NOTES,
+    text: LECTURE_TRANSCRIPT,
+  };
+  for (const { format, path } of TOPIC_FILES) writeFileSync(path, contents[format]);
+}
+
+async function openTopics(app: App, title: string = FULL_TOPIC.title): Promise<void> {
+  if ((await app.evaluate<Screen>(SCREEN)) !== 'topics') {
+    await openSubjectTopics(app);
+  }
+  const id = topicNamed(title);
+  if ((await app.evaluate(OPEN_TOPIC)) !== id) await app.click(`[data-topic-id="${id}"]`);
+  await app.waitForValue(OPEN_TOPIC, id);
+  await app.evaluate(`document.querySelector('[data-action="cancel-topic"]')?.click()`);
+  await app.evaluate(`document.querySelector('[data-action="cancel-panel"]')?.click()`);
+  await app.waitForValue(TOPIC_PANEL, null);
+}
+
+/** A subject without content opens on its topics at once. */
+async function openSubjectTopics(app: App): Promise<void> {
+  await goTo(app, GROUND);
+  await clearFilter(app);
+  await app.click(subjectRow(OWN_SUBJECT.id));
+  await app.waitForScreen('topics');
+}
+
+async function openTopicMap(app: App): Promise<void> {
+  await openTopics(app);
+  await app.click('[data-action="open-topic-map"]');
+  await app.waitForScreen('map');
+  await app.waitForValue(MAP_READY, 'ready');
+}
+
+async function checkNewSubject(app: App): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openAssessments(app);
+  await app.click('[data-action="new-subject"]');
+  await app.waitForScreen('new-subject');
+  const focused = await app.evaluate<string>('document.activeElement?.dataset.action ?? null');
+  const before = query(TABLES.subjects).length;
+  const refused: string[] = [];
+  const taken = String(STARTER_SUBJECTS[0]?.title.pl).toUpperCase();
+  for (const name of ['', '   ', taken]) {
+    await typeInto(app, 'subject-name', name);
+    await app.click('[data-action="create-subject"]');
+    await settle(app);
+    const error = await app.evaluate<string | null>(`(() => {
+      const field = document.querySelector('[data-action="subject-name"]');
+      const text = document.getElementById(field?.getAttribute('aria-describedby') ?? '')?.innerText;
+      return field?.getAttribute('aria-invalid') === 'true' ? (text ?? null) : null;
+    })()`);
+    if (error !== null && error.trim() !== '') refused.push(error);
+  }
+  check(
+    'a new subject needs a name of its own, and the field has the focus',
+    focused === 'subject-name' && refused.length === 3 && query(TABLES.subjects).length === before,
+    `the focus is on ${focused}, refused with ${refused.join(' | ')}`,
+  );
+  await typeInto(app, 'subject-name', OWN_SUBJECT.name);
+  await photographStep(app, 'new-subject');
+  await app.click('[data-action="create-subject"]');
+  await app.waitForScreen('topics');
+  const row = query(TABLES.subjects).find(({ id }) => id === OWN_SUBJECT.id);
+  const active = await app.evaluate<string[]>(ACTIVE_ROWS);
+  check(
+    'a subject made in the app is saved, listed in the sidebar and opens on its topics',
+    JSON.parse(String(row?.content)).title.pl === OWN_SUBJECT.name &&
+      isDeepStrictEqual(active, [OWN_SUBJECT.id]),
+    `${query(TABLES.subjects).length} subjects, the active row is ${active}`,
+  );
+}
+
+async function addTopic(app: App, { label, title }: (typeof OWN_TOPICS)[number]): Promise<void> {
+  await app.click('[data-action="new-topic"]');
+  await app.waitForValue(TOPIC_PANEL, 'form');
+  await typeInto(app, 'topic-label', label);
+  await typeInto(app, 'topic-title', title);
+  await app.click('[data-action="save-topic"]');
+  await app.waitForValue(TOPIC_PANEL, null);
+  await app.waitForValue(OPEN_TOPIC, topicNamed(title));
+}
+
+async function checkTopicList(app: App): Promise<void> {
+  for (const topic of OWN_TOPICS) await addTopic(app, topic);
+  await app.click('[data-action="topic-up"]');
+  await waitFor('the new order in SQLite', topicOrder, ([, second]) => second === FULL_TOPIC.title);
+  await app.waitForValue(TOPIC_JOB, 'idle');
+  const shown = await app.evaluate<{ topicId: string }[]>(TOPIC_ROWS);
+  const saved = query(TABLES.topics);
+  check(
+    'topics have an optional number, and moving one up is saved',
+    isDeepStrictEqual(
+      shown.map(({ topicId }) => topicId),
+      saved.map(({ id }) => id),
+    ) &&
+      isDeepStrictEqual(
+        saved.map(({ position }) => position),
+        [0, 1, 2],
+      ),
+    saved.map(({ label, title }) => `${label || 'no number'}: ${title}`).join(', '),
+  );
+
+  await openTopics(app, OWN_TOPICS[0].title);
+  await app.click('[data-action="edit-topic"]');
+  await app.waitForValue(TOPIC_PANEL, 'form');
+  await typeInto(app, 'topic-title', '');
+  await app.click('[data-action="save-topic"]');
+  await settle(app);
+  const kept = await app.evaluate<string>(TOPIC_PANEL);
+  await typeInto(app, 'topic-title', OWN_TOPICS[0].title);
+  await typeInto(app, 'topic-label', 'Wykład 1');
+  await app.click('[data-action="save-topic"]');
+  await app.waitForValue(TOPIC_PANEL, null);
+  const label = query(TABLES.topics)[0]?.label;
+  check(
+    'a topic needs a title, and its number can be changed',
+    kept === 'form' && label === 'Wykład 1',
+    `without a title the ${kept} stays, then the number is ${label}`,
+  );
+
+  const problems: string[] = [];
+  for (const [action, panel] of [
+    ['edit-topic', 'form'],
+    ['delete-topic', 'delete-topic'],
+  ] as const) {
+    await app.evaluate(`document.querySelector('[data-action="${action}"]').focus()`);
+    await app.click(`[data-action="${action}"]`);
+    await app.waitForValue(TOPIC_PANEL, panel);
+    await pressAndSettle(app, KEYS.escape);
+    const after = await app.evaluate<(string | null)[]>(
+      `[${SCREEN}, ${TOPIC_PANEL}, document.activeElement?.dataset.action ?? null]`,
+    );
+    if (!isDeepStrictEqual(after, ['topics', null, action])) {
+      problems.push(`${panel}: Escape leads to ${after}`);
+    }
+  }
+  if (query(TABLES.topics).length !== OWN_TOPICS.length) problems.push('a topic is gone');
+  checkAll(
+    'Escape closes the form and the question of a topic and gives the focus back',
+    'the form and the question about deleting',
+    problems,
+  );
+}
+
+async function giveTopicFile(app: App, { path, by }: Pick<MaterialFile, 'path' | 'by'>) {
+  if (by === 'drop') {
+    await dropFile(app, path);
+    return;
+  }
+  await app.send({ command: 'choose', path });
+  await app.click('[data-action="add-topic-file"]');
+}
+
+async function checkTopicFiles(app: App): Promise<void> {
+  await openTopics(app);
+  const topicId = topicNamed(FULL_TOPIC.title);
+  for (const [index, file] of TOPIC_FILES.entries()) {
+    await giveTopicFile(app, file);
+    await app.waitForValue(`${SHOWN_FILES}.length`, index + 1);
+    await app.waitForValue(TOPIC_JOB, 'idle');
+  }
+  const shown = await app.evaluate<string[][]>(SHOWN_FILES);
+  const saved = filesOf(topicId);
+  const texts = saved.map(({ pages }) => String(pages)).join('\n');
+  const words = ['Elastyczność dochodowa', 'Udział w budżecie', 'Elastyczność krzyżowa'];
+  check(
+    'a topic takes .pdf, .pptx, .md and .txt files, dropped or picked, and keeps their text',
+    isDeepStrictEqual(
+      shown,
+      TOPIC_FILES.map(({ name, format }) => [name, format]),
+    ) &&
+      isDeepStrictEqual(
+        saved.map(({ name }) => name),
+        TOPIC_FILES.map(({ name }) => name),
+      ) &&
+      words.every((word) => texts.includes(word)),
+    `${shown.join(' | ')}, ${texts.length} characters`,
+  );
+  checkAll(
+    'no path and no bytes of a file of a topic are in the app data',
+    'the folder, a PDF header and a ZIP header, looked for in every file and table',
+    [MATERIAL_FOLDER, '%PDF-', 'PK\x03\x04'].flatMap((trace) =>
+      placesWhere((data) => data.includes(trace)).map((place) => `${trace} in ${place}`),
+    ),
+  );
+
+  const before = readDatabase();
+  const refusals: string[] = [];
+  const problems: string[] = [];
+  for (const { name, content, code } of [
+    { name: 'tablica.png', content: 'x', code: 'unsupported-format' },
+    { name: 'pusty.txt', content: ' \n', code: 'no-text' },
+    { name: 'uszkodzony.pptx', content: 'PK\x03\x04 bez końca', code: 'damaged' },
+    { name: 'za-duzy.md', content: 'a'.repeat(5 * 1024 * 1024 + 1), code: 'too-large' },
+  ]) {
+    const path = join(MATERIAL_FOLDER, name);
+    writeFileSync(path, content);
+    await giveTopicFile(app, { path, by: 'drop' });
+    await waitFor(
+      `the refusal of ${name}`,
+      () => app.evaluate<string | null>(TOPIC_REFUSAL),
+      (shownCode) => shownCode === code,
+    ).catch((error: Error) => problems.push(error.message));
+    const text = await app.evaluate<string>(
+      `document.querySelector('[data-topic-refusal]')?.innerText ?? ''`,
+    );
+    refusals.push(`${name}: ${text.replace(/\s+/g, ' ')}`);
+    if (text.trim() === '') problems.push(`${name}: no words`);
+  }
+  if (!isDeepStrictEqual(readDatabase(), before)) problems.push('SQLite changed');
+  checkAll('a file that cannot be read is refused in words', refusals.join(' | '), problems);
+
+  const [first] = TOPIC_FILES;
+  if (first === undefined) return;
+  await giveTopicFile(app, first);
+  await waitFor(
+    'the newer file in SQLite',
+    () => filesOf(topicId).find(({ name }) => name === first.name)?.added_at,
+    (addedAt) => addedAt !== before.topicFiles.find(({ name }) => name === first.name)?.added_at,
+  );
+  await app.waitForValue(TOPIC_JOB, 'idle');
+  check(
+    'a file with the same name replaces the earlier one',
+    filesOf(topicId).length === TOPIC_FILES.length &&
+      (await app.evaluate<string | null>(TOPIC_REFUSAL)) === null,
+    `${filesOf(topicId).length} files, and the refusal is gone`,
+  );
+}
+
+async function checkDeviceMap(
+  app: App,
+  mock: readonly MockRequest[],
+  requests: readonly string[],
+): Promise<void> {
+  const sent = mock.length + requests.length;
+  const topicId = topicNamed(FULL_TOPIC.title);
+  await openTopics(app);
+  await photographStep(app, 'topic-files');
+  await app.click('[data-action="make-device-map"]');
+  await app.waitForValue(MADE_BY, 'device');
+  await app.waitForValue(TOPIC_JOB, 'idle');
+  const status = await app.evaluate<string>(
+    `document.querySelector('[data-topic-id="${topicId}"]').dataset.topicStatus`,
+  );
+  await openTopicMap(app);
+  const points = await app.evaluate<string[]>(POINT_IDS);
+  const text = (await readNodes(app)).map((node) => node.text).join(' | ');
+  const words = [FULL_NAME, 'Elastyczność dochodowa', 'Substytuty'];
+  check(
+    'a map from the files of a topic opens on the canvas, and nothing is sent',
+    status === 'ready' &&
+      points.length > 5 &&
+      isDeepStrictEqual(points, pointsOf(topicId)) &&
+      words.every((word) => text.includes(word)) &&
+      mock.length + requests.length === sent,
+    `${points.length} points, ${mock.length + requests.length - sent} requests: ${text}`,
+  );
+  await photographStep(app, 'topic-map');
+
+  await app.click('[data-action="cover"]');
+  await app.waitForValue("document.querySelector('[data-covered]') !== null", true);
+  await app.click('[data-action="cover"]');
+  await app.waitForValue("document.querySelector('[data-covered]') === null", true);
+  await app.click('[data-map-node="elastycznosc-dochodowa"]');
+  await app.click('[data-action="read-topic"]');
+  await app.waitForScreen('study');
+  await app.click('[data-action="back"]');
+  await app.waitForScreen('map');
+  await goTo(app, 'review');
+  await app.waitForValue(`${CARD_ID} !== undefined`, true);
+  const card = await app.evaluate<string>(CARD_ID);
+  await rateCard(app);
+  const rated = query(TABLES.progress).find(({ card_id }) => card_id === card);
+  check(
+    'the map of a topic can be covered, read and reviewed like any other',
+    rated?.subject_id === `topic-${topicId}`,
+    `${card} is saved under ${rated?.subject_id}`,
+  );
+
+  await goTo(app, 'map');
+  await app.click('[data-action="back"]');
+  await app.waitForScreen('topics');
+  await app.waitForValue(OPEN_TOPIC, topicId);
+  const active = await app.evaluate<string[]>(ACTIVE_ROWS);
+  check(
+    'Back leads from the map to its topic, and its subject is the active row',
+    isDeepStrictEqual(active, [OWN_SUBJECT.id]),
+    `data-screen="topics", the active row is ${active}`,
+  );
+}
+
+async function rateCard(app: App): Promise<void> {
+  await app.evaluate(`document.querySelector('[data-action="reveal"]')?.click()`);
+  await app.waitForValue(RATINGS_SHOWN, true);
+  const before = query(TABLES.progress).length;
+  await app.click('[data-rating="good"]');
+  await waitFor(
+    'the rating in SQLite',
+    () => query(TABLES.progress).length,
+    (count) => count === before + 1,
+  );
+}
+
+const TOPIC_VIEWS: readonly View[] = [
+  {
+    name: 'new-subject',
+    open: async (app) => {
+      await app.click('[data-action="new-subject"]');
+      await app.waitForScreen('new-subject');
+    },
+  },
+  {
+    name: 'topics',
+    open: async (app) => {
+      await openTopics(app);
+      await scrollToTop(app);
+    },
+  },
+  {
+    name: 'topics-map-card',
+    open: async (app) => {
+      await openTopics(app);
+      await scrollTo(app, '[data-action="make-device-map"]', 'end');
+    },
+  },
+  {
+    name: 'topics-without-files',
+    open: (app) => openTopics(app, OWN_TOPICS[1].title),
+  },
+  {
+    name: 'topics-form',
+    open: async (app) => {
+      await openTopics(app);
+      await app.click('[data-action="edit-topic"]');
+      await app.waitForValue(TOPIC_PANEL, 'form');
+    },
+  },
+  {
+    name: 'topics-delete',
+    open: async (app) => {
+      await openTopics(app);
+      await app.click('[data-action="delete-topic"]');
+      await app.waitForValue(TOPIC_PANEL, 'delete-topic');
+    },
+  },
+  {
+    name: 'topic-map',
+    open: openTopicMap,
+  },
+];
+
+const MODEL_VIEWS: readonly View[] = [
+  {
+    name: 'topics-with-model',
+    open: async (app) => {
+      await openTopics(app);
+      await scrollTo(app, '[data-action="make-model-map"]', 'end');
+    },
+  },
+];
+const WORKING_VIEWS: readonly View[] = [
+  {
+    name: 'topics-model-working',
+    open: async (app) => {
+      await openTopics(app);
+      await app.waitForValue(TOPIC_JOB, 'model');
+      await scrollTo(app, '[data-action="cancel-model-map"]', 'end');
+    },
+  },
+];
+
+/** Not one of the views, because the audit measures the points of a map at 100%. */
+async function photographWholeMap(app: App): Promise<void> {
+  for (const layout of LAYOUTS.filter(
+    ({ width, locale }) => width > MIN_WIDTH && locale === 'pl',
+  )) {
+    await applyLayout(app, layout);
+    await openTopicMap(app);
+    await app.click('[data-action="zoom-fit"]');
+    await settle(app);
+    const { width, height, theme } = layout;
+    await saveScreenshot(app, `topic-map-whole-${width}x${height}-${theme}-pl`, layout);
+  }
+}
+
+async function askForModelMap(app: App): Promise<void> {
+  await app.click('[data-action="make-model-map"]');
+  await app.waitForValue(TOPIC_PANEL, 'replace-map');
+  await app.click('[data-action="confirm-panel"]');
+}
+
+async function checkModelMap(
+  app: App,
+  exported: ExportFile,
+  mock: readonly MockRequest[],
+): Promise<void> {
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openTopics(app);
+  await checkLayouts(app, exported, MODEL_VIEWS, ' beside a model for topics');
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openTopics(app);
+  const topicId = topicNamed(FULL_TOPIC.title);
+  const deviceMap = mapOf(topicId);
+  await app.click('[data-action="make-model-map"]');
+  await app.waitForValue(TOPIC_PANEL, 'replace-map');
+  await app.click('[data-action="cancel-panel"]');
+  await app.waitForValue(TOPIC_PANEL, null);
+  await sleep(300);
+  const early = mock.length;
+
+  let answer = () => {};
+  heldNotes = {
+    startsWith: '',
+    until: new Promise((resolve) => {
+      answer = resolve;
+    }),
+  };
+  try {
+    await askForModelMap(app);
+    await app.waitForValue(TOPIC_JOB, 'model');
+    await waitFor(
+      'the request',
+      () => posted(mock).length,
+      (count) => count === 1,
+    );
+    await checkLayouts(app, exported, WORKING_VIEWS, ' while a model makes the map of a topic');
+    await openTopics(app);
+    await app.click('[data-action="cancel-model-map"]');
+    await app.waitForValue(TOPIC_JOB, 'idle');
+  } finally {
+    answer();
+    heldNotes = null;
+  }
+  await sleep(300);
+  check(
+    'a model gets the text only after the question is confirmed, and Cancel keeps the old map',
+    early === 0 && isDeepStrictEqual(mapOf(topicId), deviceMap),
+    `${early} requests before, ${posted(mock).length} after, the map is still made by ${mapOf(topicId)?.made_by}`,
+  );
+
+  await applyLayout(app, WALKTHROUGH_LAYOUT);
+  await openTopics(app);
+  await askForModelMap(app);
+  await app.waitForValue(MADE_BY, 'model');
+  await app.waitForValue(TOPIC_JOB, 'idle');
+  await openTopicMap(app);
+  const points = await app.evaluate<string[]>(POINT_IDS);
+  const text = (await readNodes(app)).map((node) => node.text).join(' | ');
+  check(
+    'the map of a model opens on the canvas under the name of the topic',
+    isDeepStrictEqual(points, pointsOf(topicId)) &&
+      text.includes(FULL_NAME) &&
+      text.includes(ELASTICITY_NOTES.topics[0]?.title.pl ?? '?'),
+    text,
+  );
+  await photographStep(app, 'topic-model-map');
+}
+
+/** Goes last, because it takes the topic apart. */
+async function checkTopicRemoval(app: App): Promise<void> {
+  await openTopics(app);
+  const topicId = topicNamed(FULL_TOPIC.title);
+  const name = TOPIC_FILES[3]?.name;
+  await app.click(`[data-topic-file="${name}"] [data-action="remove-topic-file"]`);
+  await app.waitForValue(`${SHOWN_FILES}.length`, TOPIC_FILES.length - 1);
+  await app.waitForValue(
+    `document.querySelector('[data-topic-id="${topicId}"]').dataset.topicStatus`,
+    'outdated',
+  );
+  const left = filesOf(topicId).length;
+  await app.click('[data-action="delete-topic"]');
+  await app.waitForValue(TOPIC_PANEL, 'delete-topic');
+  await app.click('[data-action="confirm-panel"]');
+  await app.waitForValue(`${TOPIC_ROWS}.length`, OWN_TOPICS.length - 1);
+  check(
+    'removing a file marks the map as older than the files, and a deleted topic takes both along',
+    left === TOPIC_FILES.length - 1 &&
+      query(TABLES.topics).length === OWN_TOPICS.length - 1 &&
+      query(TABLES.topicFiles).length === 0 &&
+      query(TABLES.topicMaps).length === 0,
+    `${left} files, then ${query(TABLES.topicFiles).length} files and ${query(TABLES.topicMaps).length} maps`,
+  );
+}
+
+async function checkCourseTopics(
+  exported: ExportFile,
+  mock: MockRequest[],
+  requests: readonly string[],
+): Promise<void> {
+  const trapped = requests.length;
+  mock.splice(0);
+  writeTopicFiles();
+  rmSync(APP_DATA, { recursive: true });
+  const path = join(ARTIFACTS, 'export-topics.json');
+  const file = await runApp('topics without a provider', path, async (app) => {
+    await checkNewSubject(app);
+    await checkTopicList(app);
+    await checkTopicFiles(app);
+    await checkDeviceMap(app, mock, requests);
+    await checkLayouts(app, exported, TOPIC_VIEWS, ' in the topics of a subject');
+    await photographWholeMap(app);
+    await applyLayout(app, WALKTHROUGH_LAYOUT);
+    return exportTo(app, path);
+  });
+  const saved = readDatabase();
+  checkExport(file, saved);
+
+  await runApp('topics after a restart', null, async (app) => {
+    await openTopicMap(app);
+    const points = await app.evaluate<string[]>(POINT_IDS);
+    check(
+      'a subject, its topics, their files and the map survive a restart',
+      isDeepStrictEqual(readDatabase(), saved) &&
+        isDeepStrictEqual(points, pointsOf(topicNamed(FULL_TOPIC.title))),
+      countRows(saved),
+    );
+  });
+
+  rmSync(APP_DATA, { recursive: true });
+  await runApp('topics from a file', null, async (app) => {
+    await goTo(app, 'data');
+    await chooseFile(app, 'backup.json', JSON.stringify(file));
+    await app.waitForValue(IMPORT_STATE, 'ready');
+    await app.click('[data-action="confirm-import"]');
+    await app.waitForValue(IMPORT_STATE, 'done');
+    check(
+      'an export brings the subject and its topics to an empty install',
+      isDeepStrictEqual(readDatabase(), saved),
+      countRows(readDatabase()),
+    );
+    await openTopicMap(app);
+  });
+
+  saveProvider('openai', 'gpt-5-mini', null);
+  await runApp('topics with a cloud provider', null, async (app) => {
+    await applyLayout(app, WALKTHROUGH_LAYOUT);
+    await openTopics(app);
+    const notice = await app.evaluate<string>(
+      `document.querySelector('main').innerText.replace(/\\s+/g, ' ')`,
+    );
+    await sleep(500);
+    check(
+      'a cloud provider is named beside the button of the model',
+      notice.includes('OpenAI'),
+      notice.slice(-400),
+    );
+  });
+  check(
+    'topics send nothing until a map from a model is asked for',
+    mock.length === 0 && requests.length === trapped,
+    `${mock.length} at the mock, ${requests.length - trapped} at the trap`,
+  );
+
+  saveProvider('custom', 'mock-notes', `${MOCK_ORIGIN}/v1`);
+  await runApp('topics with a mock model', null, async (app) => {
+    await checkModelMap(app, exported, mock);
+    await checkTopicRemoval(app);
+  });
+  checkMockTraffic('the topics', mock, requests.slice(trapped));
+}
+
 async function main(): Promise<void> {
   if (process.platform !== 'darwin') {
     throw new Error('This check drives WKWebView and needs macOS 14 or newer.');
@@ -7456,6 +8112,7 @@ async function main(): Promise<void> {
     checkMockTraffic('the Tutor', mock, requests.slice(trapped));
 
     await checkIntake(exported, mock, requests);
+    await checkCourseTopics(exported, mock, requests);
   } finally {
     for (const account of [KEY_ACCOUNT, GITHUB_ACCOUNT]) {
       if (isInKeychain(account)) deleteFromKeychain(account);

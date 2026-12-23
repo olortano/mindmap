@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { emptyExerciseDraft, sampleKbDrafts } from '../../testing/sample-kb-drafts';
 import { sampleStudySet } from '../../testing/sample-study-set';
 import { sampleSubject } from '../../testing/sample-subject';
+import { sampleTopic, sampleTopicFile, sampleTopicMap } from '../../testing/sample-topics';
 import { civilDate, clockTime } from '../calendar/civil-date';
+import type { TopicRecord } from '../course/topic';
 import type { ExerciseAttempt } from '../exercises/attempt';
 import type { KbDraft } from '../kb-contrib/draft';
+import type { StudySet } from '../kb-intake/study-set';
 import type { Organizer, OrganizerEntry, StudyCheck } from '../organizer/entry';
 import type { CardProgress } from '../progress/card-progress';
 import type { TutorData, TutorThread } from '../tutor/thread';
@@ -84,7 +87,7 @@ const tutor = (): TutorData => ({
 });
 
 const sample = (): Snapshot => ({
-  schemaVersion: 7,
+  schemaVersion: 8,
   exportedAt: '2026-01-31T12:00:00.000Z',
   settings: { locale: 'pl' },
   subjects: [sampleSubject()],
@@ -116,6 +119,7 @@ const sample = (): Snapshot => ({
   tutor: tutor(),
   kbDrafts: [...sampleKbDrafts(), emptyExerciseDraft()],
   studySets: [sampleStudySet('optics'), sampleStudySet('physics')],
+  topics: [sampleTopic(1), sampleTopic(2, { label: '', files: [], map: null })],
 });
 
 /** Applies `edits` (path to new value, undefined deletes) to the JSON of a valid file. */
@@ -143,7 +147,7 @@ describe('serializeSnapshot and parseSnapshot', () => {
   });
 
   it('writes readable JSON that ends with a newline', () => {
-    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 7,\n[\s\S]*\n\}\n$/);
+    expect(serializeSnapshot(sample())).toMatch(/^\{\n {2}"schemaVersion": 8,\n[\s\S]*\n\}\n$/);
   });
 
   it('accepts an export of an empty database', () => {
@@ -157,6 +161,7 @@ describe('serializeSnapshot and parseSnapshot', () => {
       tutor: { provider: null, threads: [] },
       kbDrafts: [],
       studySets: [],
+      topics: [],
     };
     expect(parseSnapshot(serializeSnapshot(empty))).toEqual({ ok: true, snapshot: empty });
   });
@@ -178,8 +183,8 @@ describe('rejecting a file', () => {
     ['[]', ' wrong-type'],
     ['null', ' wrong-type'],
     ['{}', 'schemaVersion missing'],
-    ['{"schemaVersion": 8, "cards": []}', 'schemaVersion unsupported-version'],
-    ['{"schemaVersion": "7"}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": 9, "cards": []}', 'schemaVersion unsupported-version'],
+    ['{"schemaVersion": "8"}', 'schemaVersion unsupported-version'],
     ['{"__proto__": {"schemaVersion": 1}}', 'schemaVersion missing'],
   ])('reports one problem for %j', (json, expected) => {
     expect(problemsOf(json)).toEqual([expected]);
@@ -316,6 +321,11 @@ describe('rejecting a file', () => {
       'studySets[0].flashcards[0].question.en bad-format',
     ],
     ['studySets.0.flashcards.0.answer', undefined, 'studySets[0].flashcards[0].answer missing'],
+    ['topics', undefined, 'topics missing'],
+    ['topics.1.id', sampleTopic(1).id, 'topics[1].id duplicate'],
+    ['topics.0.title', ' ', 'topics[0].title bad-format'],
+    ['topics.0.files.0.bytes', 'JVBERi0', 'topics[0].files[0].bytes unknown-field'],
+    ['topics.0.map', sampleTopicMap(2), 'topics[0].map.set.subject.id out-of-range'],
     ['subjects.1', sampleSubject(), 'subjects[1].id duplicate'],
     [
       'subjects.0.mindMap.nodes.1.parentId',
@@ -379,10 +389,11 @@ describe('files of earlier versions', () => {
     organizer: Organizer = { entries: [], checks: [] },
     tutor: TutorData = { provider: null, threads: [] },
     kbDrafts: readonly KbDraft[] = [],
+    studySets: readonly StudySet[] = [],
   ) => ({
     ok: true,
     snapshot: {
-      schemaVersion: 7,
+      schemaVersion: 8,
       exportedAt: '2026-01-31T12:00:00.000Z',
       settings: { locale: 'pl' },
       subjects: [],
@@ -397,7 +408,8 @@ describe('files of earlier versions', () => {
       organizer,
       tutor,
       kbDrafts,
-      studySets: [],
+      studySets,
+      topics: [],
     },
   });
 
@@ -479,6 +491,23 @@ describe('files of earlier versions', () => {
     );
   });
 
+  const version7 = (appliedAt: number) =>
+    `${version6(emptyExerciseDraft().id).replace('6', '7')},
+    "studySets": ${JSON.stringify([sampleStudySet('optics', appliedAt)])}`;
+
+  it('reads version 7 as a file without topics of classes', () => {
+    expect(parseSnapshot(`${version7(5)}}`)).toEqual(
+      upgraded(
+        ['exercise:average-speed'],
+        [attempt({ answer: 2.5 })],
+        { entries: [entry()], checks: [check('topic:physics/motion')] },
+        { provider: null, threads: [thread({ messages: [], quizzes: [] })] },
+        [emptyExerciseDraft()],
+        [sampleStudySet('optics', 5)],
+      ),
+    );
+  });
+
   it('checks each version by its own rules', () => {
     const topics = ['motion', 'topic:motion', 'motion'].map(
       (topicId) => `{"subjectId": "physics", "topicId": "${topicId}", ${review}}`,
@@ -514,6 +543,8 @@ describe('files of earlier versions', () => {
     expect(problemsOf(`${version6(emptyExerciseDraft().id)}, "studySets": []}`)).toEqual([
       'studySets unknown-field',
     ]);
+    expect(problemsOf(`${version7(-1)}}`)).toEqual(['studySets[0].appliedAt out-of-range']);
+    expect(problemsOf(`${version7(5)}, "topics": []}`)).toEqual(['topics unknown-field']);
   });
 });
 
@@ -588,8 +619,37 @@ describe('previewImport', () => {
       threads: { added: 2, updated: 1, kept: 1 },
       drafts: { added: 1, updated: 1, kept: 2 },
       studySets: { added: 2, updated: 1, kept: 2 },
+      topics: { added: 0, updated: 0, kept: 2 },
       replacedSets: [current.studySets[2]?.subject.title],
       settings: { added: 2, kept: 2 },
+    });
+  });
+
+  it.each<[string, 'added' | 'updated' | 'kept', TopicRecord]>([
+    ['another topic', 'added', sampleTopic(2)],
+    ['the same topic', 'kept', sampleTopic()],
+    ['a later title', 'updated', sampleTopic(1, { updatedAt: 201 })],
+    ['an earlier title', 'kept', sampleTopic(1, { title: 'x', updatedAt: 199 })],
+    ['one more file', 'updated', sampleTopic(1, { files: [sampleTopicFile('a.pdf', 0)] })],
+    ['a later file', 'updated', sampleTopic(1, { files: [sampleTopicFile(undefined, 201)] })],
+    ['an earlier file', 'kept', sampleTopic(1, { files: [sampleTopicFile(undefined, 199)] })],
+    ['a later map', 'updated', sampleTopic(1, { map: sampleTopicMap(1, [], 201) })],
+    ['an earlier map', 'kept', sampleTopic(1, { map: sampleTopicMap(1, [], 199) })],
+    ['no file and no map', 'kept', sampleTopic(1, { files: [], map: null })],
+  ])('counts a topic with %s as %s', (_name, kind, topic) => {
+    const preview = previewImport(
+      { ...sample(), topics: [sampleTopic()] },
+      { ...sample(), topics: [topic] },
+    );
+    expect(preview.topics).toEqual({ added: 0, updated: 0, kept: 0, [kind]: 1 });
+  });
+
+  it('counts the first map of a topic as an update', () => {
+    const current = { ...sample(), topics: [sampleTopic(1, { map: null })] };
+    expect(previewImport(current, { ...sample(), topics: [sampleTopic()] }).topics).toEqual({
+      added: 0,
+      updated: 1,
+      kept: 0,
     });
   });
 

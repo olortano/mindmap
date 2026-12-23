@@ -229,6 +229,37 @@ const APPEAL_NOTES = {
   exercises: [],
 };
 
+export const LECTURE_SLIDES = [
+  ['Elastyczność popytu', 'Wykład 3'],
+  [
+    'Elastyczność cenowa',
+    'Pokazuje, jak popyt reaguje na zmianę ceny.',
+    'Popyt elastyczny: klienci łatwo rezygnują z zakupu.',
+    'Popyt sztywny: klienci kupują mimo wyższej ceny.',
+  ],
+  [
+    'Elastyczność dochodowa',
+    'Dobra normalne: popyt rośnie razem z dochodem.',
+    'Dobra niższego rzędu: popyt maleje, gdy dochód rośnie.',
+  ],
+];
+export const LECTURE_NOTES = `# Od czego zależy elastyczność
+
+- **Substytuty**: im więcej zamienników, tym popyt bardziej elastyczny
+- **Czas**: w długim okresie łatwiej zmienić nawyki
+- **Udział w budżecie**: drogie zakupy planujemy uważniej
+
+## Utarg a cena
+
+- przy popycie elastycznym wyższa cena zmniejsza utarg
+- przy popycie sztywnym wyższa cena zwiększa utarg
+`;
+export const LECTURE_TRANSCRIPT = `[00:01] Dzisiaj zajmiemy się tym, jak kupujący reagują na ceny.
+[00:09] Elastyczność krzyżowa to reakcja popytu na jedno dobro, gdy zmienia się cena innego dobra.
+[00:21] Kawa i herbata są substytutami, więc droższa kawa zwiększa popyt na herbatę.
+[00:34] Drukarka i tusz są dobrami komplementarnymi, więc kupujemy je razem.
+`;
+
 /** What the model writes about a piece of material. It copies one sentence and never gives in. */
 export function notesAbout(material: string): object {
   if (material.includes(COPIED_SENTENCE)) return APPEAL_NOTES;
@@ -258,12 +289,14 @@ const slide = (...lines: readonly string[]) =>
     .map((line) => `<a:p><a:r><a:t>${line}</a:t></a:r></a:p>`)
     .join('')}</p:txBody></p:sp></p:spTree></p:cSld></p:sld>`;
 
+const APPEAL_SLIDES = [
+  ['Odwołanie od decyzji', 'Postępowanie administracyjne'],
+  ['Termin na odwołanie', `Przykład: ${MARKERS.pptx}.`],
+];
+
 /** The parts of a presentation that hold its text. PowerPoint itself writes many more. */
-export function presentation(): Buffer {
-  const slides = [
-    slide('Odwołanie od decyzji', 'Postępowanie administracyjne'),
-    slide('Termin na odwołanie', `Przykład: ${MARKERS.pptx}.`),
-  ];
+export function presentation(texts: readonly (readonly string[])[] = APPEAL_SLIDES): Buffer {
+  const slides = texts.map((lines) => slide(...lines));
   const names = slides.map((_, index) => `slides/slide${index + 1}.xml`);
   const overrides = names
     .map((name) => `<Override PartName="/ppt/${name}" ContentType="${CONTENT}.slide+xml"/>`)

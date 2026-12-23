@@ -253,7 +253,7 @@ describe.each(KEYED)('a conversation with %s', (provider) => {
     expect(leaksIn(seen)).toEqual([]);
 
     const file = serializeSnapshot(await readSnapshot(database, NOW));
-    expect(file).toContain('"schemaVersion": 7');
+    expect(file).toContain('"schemaVersion": 8');
     expect(file).toContain('Mediana dzieli dane na pół. Twój klucz: [REDACTED]');
     expect(leaksIn(file)).toEqual([]);
 

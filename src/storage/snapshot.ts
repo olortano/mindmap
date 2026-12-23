@@ -1,5 +1,6 @@
 import type { Snapshot } from '../domain/snapshot/snapshot';
 import { importAttempt, readAttempts } from './attempts';
+import { importTopic, readTopicRecords } from './course-topics';
 import type { LocalDatabase } from './database';
 import { importKbDraft, readKbDrafts } from './kb-drafts';
 import { importCheck, importEntry, readOrganizer } from './organizer';
@@ -12,7 +13,7 @@ import { importProvider, importThread, readTutor } from './tutor';
 /** Reads everything in a fixed order, so equal databases give equal exports. */
 export async function readSnapshot(database: LocalDatabase, now: number): Promise<Snapshot> {
   return {
-    schemaVersion: 7,
+    schemaVersion: 8,
     exportedAt: new Date(now).toISOString(),
     settings: await readSettings(database),
     subjects: await readSubjects(database),
@@ -22,13 +23,15 @@ export async function readSnapshot(database: LocalDatabase, now: number): Promis
     tutor: await readTutor(database),
     kbDrafts: await readKbDrafts(database),
     studySets: await readStudySets(database),
+    topics: await readTopicRecords(database),
   };
 }
 
 /**
- * Adds what is missing and takes over later reviews, entries, drafts, study sets and pinned topics; see
- * `previewImport` for the same rules as counts. The SQL plugin cannot hold a transaction across calls, so every
- * statement stands on its own: after an interruption, importing the same file again finishes the job.
+ * Adds what is missing and takes over later reviews, entries, drafts, study sets, pinned topics and
+ * topics with their files and maps; see `previewImport` for the same rules as counts. The SQL plugin
+ * cannot hold a transaction across calls, so every statement stands on its own: after an
+ * interruption, importing the same file again finishes the job.
  * Progress goes before attempts, because SQLite refuses an attempt without its flashcard.
  */
 export async function importSnapshot(database: LocalDatabase, snapshot: Snapshot): Promise<void> {
@@ -45,4 +48,5 @@ export async function importSnapshot(database: LocalDatabase, snapshot: Snapshot
   if (provider !== null) await importProvider(database, provider);
   for (const draft of snapshot.kbDrafts) await importKbDraft(database, draft);
   for (const set of snapshot.studySets) await importStudySet(database, set);
+  for (const topic of snapshot.topics) await importTopic(database, topic);
 }

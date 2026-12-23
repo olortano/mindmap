@@ -11,6 +11,7 @@ import { inMemoryDatabase } from '../testing/in-memory-database';
 import { emptyExerciseDraft } from '../testing/sample-kb-drafts';
 import { sampleStudySet } from '../testing/sample-study-set';
 import { sampleSubject } from '../testing/sample-subject';
+import { sampleTopic, sampleTopicFile, sampleTopicMap } from '../testing/sample-topics';
 import type { LocalDatabase } from './database';
 import { importSnapshot, readSnapshot } from './snapshot';
 
@@ -97,7 +98,7 @@ const studySet = (id: string, appliedAt: number, cards: number): StudySet => {
 };
 
 const snapshot = (content: Partial<Snapshot>): Snapshot => ({
-  schemaVersion: 7,
+  schemaVersion: 8,
   exportedAt: '2026-01-01T00:00:00.000Z',
   settings: {},
   subjects: [],
@@ -107,6 +108,7 @@ const snapshot = (content: Partial<Snapshot>): Snapshot => ({
   tutor: { provider: null, threads: [] },
   kbDrafts: [],
   studySets: [],
+  topics: [],
   ...content,
 });
 
@@ -132,6 +134,7 @@ const local = snapshot({
   },
   kbDrafts: [draft(1, 200), draft(2, 200), draft(3, 200)],
   studySets: [studySet('newer', 200, 2), studySet('older', 200, 2), studySet('same', 200, 2)],
+  topics: [sampleTopic(1), sampleTopic(2)],
 });
 
 const flashcard = { ...progress('', 150), cardId: 'exercise:average-speed' };
@@ -184,6 +187,16 @@ const file = snapshot({
     studySet('same', 200, 1),
     studySet('newer', 201, 1),
     studySet('added', 1, 1),
+  ],
+  topics: [
+    sampleTopic(1, { title: 'Starszy', updatedAt: 199 }),
+    sampleTopic(2, {
+      title: 'Nowszy',
+      updatedAt: 201,
+      files: [sampleTopicFile('a.pdf', 300), sampleTopicFile('b.pdf', 300)],
+      map: sampleTopicMap(2, [], 201),
+    }),
+    sampleTopic(3, { updatedAt: 1 }),
   ],
 });
 
@@ -249,6 +262,20 @@ describe('importSnapshot', () => {
           studySet('older', 200, 2),
           studySet('same', 200, 2),
         ],
+        topics: [
+          sampleTopic(1),
+          sampleTopic(2, {
+            title: 'Nowszy',
+            updatedAt: 201,
+            files: [
+              sampleTopicFile(),
+              sampleTopicFile('a.pdf', 300),
+              sampleTopicFile('b.pdf', 300),
+            ],
+            map: sampleTopicMap(2, [], 201),
+          }),
+          sampleTopic(3, { updatedAt: 1 }),
+        ],
       }),
     );
   });
@@ -282,8 +309,8 @@ describe('importSnapshot', () => {
     await importSnapshot(counting, file);
     const expected = await readSnapshot(complete, NOW);
     // 17 rows of study data and settings, 3 threads, 4 messages, 6 quiz questions, 1 provider,
-    // 4 drafts, 4 study sets.
-    expect(statements).toBe(39);
+    // 4 drafts, 4 study sets, 3 topics, 4 files, 3 maps.
+    expect(statements).toBe(49);
     for (let allowed = 0; allowed < statements; allowed += 1) {
       const database = await databaseWith(local);
       let left = allowed;
@@ -325,6 +352,7 @@ describe('importSnapshot', () => {
       threads: { added: 1, updated: 1, kept: 1 },
       drafts: { added: 1, updated: 1, kept: 2 },
       studySets: { added: 1, updated: 1, kept: 2 },
+      topics: { added: 1, updated: 1, kept: 1 },
       replacedSets: [before.studySets.find(({ subject }) => subject.id === 'newer')?.subject.title],
       settings: {
         added: Object.keys(after.settings).length - Object.keys(before.settings).length,
@@ -361,6 +389,11 @@ describe('importSnapshot', () => {
       ['older', 2],
       ['same', 2],
     ]);
+    expect(after.topics.map(({ title, files }) => [title, files.length])).toEqual([
+      ['Ruch jednostajny', 1],
+      ['Nowszy', 3],
+      ['Ruch jednostajny', 1],
+    ]);
     expect(after.tutor.provider).toEqual(before.tutor.provider);
     expect(previewImport(after, file)).toMatchObject({
       progress: { added: 0, updated: 0, kept: 5 },
@@ -370,6 +403,7 @@ describe('importSnapshot', () => {
       threads: { added: 0, updated: 0, kept: 3 },
       drafts: { added: 0, updated: 0, kept: 4 },
       studySets: { added: 0, updated: 0, kept: 4 },
+      topics: { added: 0, updated: 0, kept: 3 },
       settings: { added: 0, kept: 3 },
     });
   });
@@ -436,6 +470,9 @@ describe('readSnapshot', () => {
       },
       kbDrafts: [...file.kbDrafts].reverse(),
       studySets: [...file.studySets].reverse(),
+      topics: [...file.topics]
+        .reverse()
+        .map((topic) => ({ ...topic, files: [...topic.files].reverse() })),
     });
     const exportOf = async (content: Snapshot) =>
       serializeSnapshot(await readSnapshot(await databaseWith(content), NOW));

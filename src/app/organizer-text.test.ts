@@ -38,6 +38,7 @@ const draft: EntryDraft = {
 };
 const saved = {
   subjects,
+  topics: [],
   progress: [],
   attempts: [],
   organizer: { entries: [createEntry(draft, 'a', NOW)], checks: [] },

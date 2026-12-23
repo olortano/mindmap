@@ -59,6 +59,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0009_intake_draft.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 10,
+            description: "keep topics with their files and maps",
+            sql: include_str!("../migrations/0010_course_topics.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -88,7 +94,7 @@ mod tests {
         last: &'static str,
     }
 
-    const UPGRADES: [Upgrade; 4] = [
+    const UPGRADES: [Upgrade; 5] = [
         Upgrade {
             version: 6,
             adds: &[
@@ -124,11 +130,17 @@ mod tests {
             helpers: &[],
             last: "intake_draft",
         },
+        Upgrade {
+            version: 10,
+            adds: &["course_topics", "topic_files", "topic_maps"],
+            helpers: &[],
+            last: "topic_maps",
+        },
     ];
 
     /// One row in every table that a version has added, version 5 with all before it. The values are
     /// ones that a careless copy would change.
-    const ROWS: [(i64, &str); 5] = [
+    const ROWS: [(i64, &str); 6] = [
         (
             5,
             r#"
@@ -178,6 +190,17 @@ mod tests {
             r#"
             INSERT INTO intake_draft VALUES
                 (1, '{"subject":  {"title": {"pl": "Żółć ½", "en": ""}}}', '["raz  dwa"]', NULL, 1760000000008);
+            "#,
+        ),
+        (
+            10,
+            r#"
+            INSERT INTO course_topics
+                VALUES ('topic-1', 'physics', 'Wykład 3', 'Ruch ½ "jednostajny"', 0, 1760000000009);
+            INSERT INTO topic_files VALUES
+                ('topic-1', 'żółć 1.pdf', 'pdf', '[{"number":  1, "text": "s = v · t"}]', 1760000000010);
+            INSERT INTO topic_maps VALUES
+                ('topic-1', 'device', '[{"name":  "żółć 1.pdf"}]', '{"id":  "topic-1"}', '[]', 1760000000011);
             "#,
         ),
     ];
@@ -282,7 +305,12 @@ mod tests {
                 let applied_before = before.remove("_sqlx_migrations").unwrap();
                 let applied_after = after.remove("_sqlx_migrations").unwrap();
                 assert_eq!(after, before);
-                assert_eq!(applied_after[..applied_before.len()], applied_before);
+                // Sorted as text, so version 10 comes before version 2.
+                let kept: Vec<_> = applied_after
+                    .into_iter()
+                    .filter(|line| applied_before.contains(line))
+                    .collect();
+                assert_eq!(kept, applied_before);
             }
         });
     }
@@ -366,6 +394,45 @@ mod tests {
                     format!("INSERT INTO intake_draft VALUES ({id}, '{{}}', '[]', NULL, 9)");
                 let refused = raw_sql(AssertSqlSafe(another)).execute(&mut database).await;
                 assert!(refused.is_err(), "{id}");
+            }
+        });
+    }
+
+    #[test]
+    fn deleting_a_topic_deletes_its_files_and_its_map() {
+        block_on(async {
+            let mut database = database_of_version(10).await;
+            raw_sql(
+                "INSERT INTO course_topics VALUES ('topic-2', 'physics', '', 'Siła', 1, 9);
+                 INSERT INTO topic_files SELECT 'topic-2', name, format, pages, added_at FROM topic_files;
+                 INSERT INTO topic_maps
+                     SELECT 'topic-2', made_by, sources, subject, flashcards, made_at FROM topic_maps;
+                 DELETE FROM course_topics WHERE id = 'topic-1'",
+            )
+            .execute(&mut database)
+            .await
+            .unwrap();
+            let left = "SELECT 'topic ' || id FROM course_topics
+                UNION ALL SELECT 'file ' || topic_id FROM topic_files
+                UNION ALL SELECT 'map ' || topic_id FROM topic_maps";
+            assert_eq!(
+                texts(&mut database, left.to_owned()).await,
+                ["topic topic-2", "file topic-2", "map topic-2"]
+            );
+        });
+    }
+
+    #[test]
+    fn a_file_or_a_map_without_a_topic_is_refused() {
+        block_on(async {
+            let mut database = database_of_version(10).await;
+            for orphan in [
+                "INSERT INTO topic_files VALUES ('other', 'a.pdf', 'pdf', '[1]', 9)",
+                "INSERT INTO topic_maps VALUES ('other', 'device', '[]', '{}', '[]', 9)",
+            ] {
+                let refused = raw_sql(orphan).execute(&mut database).await.unwrap_err();
+                let reason = refused.to_string();
+                assert!(reason.contains("FOREIGN KEY constraint failed"), "{reason}");
             }
         });
     }

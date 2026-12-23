@@ -1,5 +1,7 @@
 import { daysInMonth, parseCivilDate, parseClockTime } from '../calendar/civil-date';
 import { topicCardId } from '../cards/cards';
+import { topicRecord } from '../course/decode-topic';
+import type { TopicRecord } from '../course/topic';
 import {
   type Decoded,
   type Decoder,
@@ -50,7 +52,7 @@ export type { Problem, ProblemCode } from '../decoding/decoder';
  * never part of it.
  */
 export interface Snapshot {
-  readonly schemaVersion: 7;
+  readonly schemaVersion: 8;
   /** ISO 8601, UTC. */
   readonly exportedAt: string;
   readonly settings: Readonly<Record<string, string>>;
@@ -61,6 +63,8 @@ export interface Snapshot {
   readonly tutor: TutorData;
   readonly kbDrafts: readonly KbDraft[];
   readonly studySets: readonly StudySet[];
+  /** With the text of their files, never the files themselves. */
+  readonly topics: readonly TopicRecord[];
 }
 
 export type ParsedSnapshot =
@@ -148,7 +152,7 @@ const draftsField = list(importedDraft, { uniqueBy: ['id'] });
 
 const snapshot = refine(
   object<Snapshot>({
-    schemaVersion: oneOf([7]),
+    schemaVersion: oneOf([8]),
     ...contentFields,
     progress: progressField,
     attempts: attemptsField,
@@ -156,11 +160,12 @@ const snapshot = refine(
     tutor: tutorData,
     kbDrafts: draftsField,
     studySets: list(studySet),
+    topics: list(topicRecord, { uniqueBy: ['id'] }),
   }),
   (data) => [...checkAttemptCards(data), ...checkStudySubjects(data)],
 );
 
-function checkStudySubjects({ studySets }: Snapshot): Problem[] {
+function checkStudySubjects({ studySets }: Pick<Snapshot, 'studySets'>): Problem[] {
   const seen = new Set<string>();
   return studySets.flatMap(({ subject: { id } }, index): Problem[] => {
     const isRepeated = seen.has(id);
@@ -182,7 +187,25 @@ function checkAttemptCards({
   );
 }
 
-interface SnapshotVersion6 extends Omit<Snapshot, 'schemaVersion' | 'studySets'> {
+interface SnapshotVersion7 extends Omit<Snapshot, 'schemaVersion' | 'topics'> {
+  readonly schemaVersion: 7;
+}
+
+const snapshotVersion7 = refine(
+  object<SnapshotVersion7>({
+    schemaVersion: oneOf([7]),
+    ...contentFields,
+    progress: progressField,
+    attempts: attemptsField,
+    organizer: organizerField,
+    tutor: tutorData,
+    kbDrafts: draftsField,
+    studySets: list(studySet),
+  }),
+  (data) => [...checkAttemptCards(data), ...checkStudySubjects(data)],
+);
+
+interface SnapshotVersion6 extends Omit<SnapshotVersion7, 'schemaVersion' | 'studySets'> {
   readonly schemaVersion: 6;
 }
 
@@ -283,25 +306,31 @@ export function parseSnapshot(json: string): ParsedSnapshot {
   switch (data.schemaVersion) {
     case 1:
       return toParsed(decode(snapshotVersion1, data), (old) =>
-        fromVersion6(fromVersion5(fromVersion4(fromVersion3(fromVersion2(fromVersion1(old)))))),
+        fromVersion7(
+          fromVersion6(fromVersion5(fromVersion4(fromVersion3(fromVersion2(fromVersion1(old)))))),
+        ),
       );
     case 2:
       return toParsed(decode(snapshotVersion2, data), (old) =>
-        fromVersion6(fromVersion5(fromVersion4(fromVersion3(fromVersion2(old))))),
+        fromVersion7(fromVersion6(fromVersion5(fromVersion4(fromVersion3(fromVersion2(old)))))),
       );
     case 3:
       return toParsed(decode(snapshotVersion3, data), (old) =>
-        fromVersion6(fromVersion5(fromVersion4(fromVersion3(old)))),
+        fromVersion7(fromVersion6(fromVersion5(fromVersion4(fromVersion3(old))))),
       );
     case 4:
       return toParsed(decode(snapshotVersion4, data), (old) =>
-        fromVersion6(fromVersion5(fromVersion4(old))),
+        fromVersion7(fromVersion6(fromVersion5(fromVersion4(old)))),
       );
     case 5:
-      return toParsed(decode(snapshotVersion5, data), (old) => fromVersion6(fromVersion5(old)));
+      return toParsed(decode(snapshotVersion5, data), (old) =>
+        fromVersion7(fromVersion6(fromVersion5(old))),
+      );
     case 6:
-      return toParsed(decode(snapshotVersion6, data), fromVersion6);
+      return toParsed(decode(snapshotVersion6, data), (old) => fromVersion7(fromVersion6(old)));
     case 7:
+      return toParsed(decode(snapshotVersion7, data), fromVersion7);
+    case 8:
       return toParsed(decode(snapshot, data), (current) => current);
     default: {
       const code = Object.hasOwn(data, 'schemaVersion') ? 'unsupported-version' : 'missing';
@@ -342,8 +371,12 @@ function fromVersion5(old: SnapshotVersion5): SnapshotVersion6 {
   return { ...old, schemaVersion: 6, kbDrafts: [] };
 }
 
-function fromVersion6(old: SnapshotVersion6): Snapshot {
+function fromVersion6(old: SnapshotVersion6): SnapshotVersion7 {
   return { ...old, schemaVersion: 7, studySets: [] };
+}
+
+function fromVersion7(old: SnapshotVersion7): Snapshot {
+  return { ...old, schemaVersion: 8, topics: [] };
 }
 
 function reject(problem: Problem): ParsedSnapshot {
@@ -365,6 +398,8 @@ export interface ImportPreview {
   readonly threads: { readonly added: number; readonly updated: number; readonly kept: number };
   readonly drafts: { readonly added: number; readonly updated: number; readonly kept: number };
   readonly studySets: { readonly added: number; readonly updated: number; readonly kept: number };
+  /** A topic counts as updated when it, one of its files or its map would change. */
+  readonly topics: { readonly added: number; readonly updated: number; readonly kept: number };
   /** The titles of the local study sets whose texts the import replaces. */
   readonly replacedSets: readonly LocalizedText[];
   /** The provider settings of the Tutor count as one more setting. */
@@ -380,6 +415,7 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
   const threadOfId = new Map(current.tutor.threads.map((thread) => [thread.id, thread]));
   const draftOfId = new Map(current.kbDrafts.map((draft) => [draft.id, draft]));
   const setOfId = new Map(current.studySets.map((set) => [set.subject.id, set]));
+  const topicOfId = new Map(current.topics.map((topic) => [topic.id, topic]));
   const settings = countAdded(
     Object.keys(incoming.settings),
     (key) => !Object.hasOwn(current.settings, key),
@@ -388,7 +424,6 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
     incoming.tutor.provider === null ? [] : [incoming.tutor.provider],
     (settings) => current.tutor.provider === null && isImportable(settings),
   );
-  const isLaterSet = (set: StudySet, local: StudySet) => set.appliedAt > local.appliedAt;
   return {
     subjects: countAdded(incoming.subjects, ({ id }) => !subjectIds.has(id)),
     progress: countChanged(
@@ -406,6 +441,7 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
       ({ subject }) => setOfId.get(subject.id),
       isLaterSet,
     ),
+    topics: countChanged(incoming.topics, ({ id }) => topicOfId.get(id), changesTopic),
     replacedSets: incoming.studySets.flatMap((set) => {
       const local = setOfId.get(set.subject.id);
       return local !== undefined && isLaterSet(set, local) ? [local.subject.title] : [];
@@ -422,10 +458,21 @@ function isLaterChange(item: Changed, local: Changed): boolean {
   return item.updatedAt > local.updatedAt;
 }
 
+function isLaterSet(set: StudySet, local: StudySet): boolean {
+  return set.appliedAt > local.appliedAt;
+}
+
 /** After the clock was set back, reviews share the latest date and only their count grows. */
 function isLaterReview(item: CardProgress, local: CardProgress): boolean {
   const difference = item.fsrs.reviewedAt - local.fsrs.reviewedAt;
   return difference > 0 || (difference === 0 && item.reviewCount > local.reviewCount);
+}
+
+function changesTopic(topic: TopicRecord, local: TopicRecord): boolean {
+  if (isLaterChange(topic, local)) return true;
+  const addedAt = new Map(local.files.map((file) => [file.name, file.addedAt]));
+  if (topic.files.some((file) => file.addedAt > (addedAt.get(file.name) ?? -1))) return true;
+  return topic.map !== null && (local.map === null || isLaterSet(topic.map.set, local.map.set));
 }
 
 function addsToThread({ topic, messages, quizzes }: TutorThread, local: TutorThread): boolean {

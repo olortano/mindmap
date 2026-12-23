@@ -31,6 +31,7 @@ const exam = createEntry(
 function show(entries: readonly OrganizerEntry[], subjects = [subject]): string {
   const saved: SavedData = {
     subjects,
+    topics: [],
     progress: [],
     attempts: [],
     organizer: { ...EMPTY_ORGANIZER, entries },

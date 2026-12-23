@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { civilDate, clockTime } from '../domain/calendar/civil-date';
 import { cardsOf, flashcardCardId } from '../domain/cards/cards';
+import { mapSubjectId } from '../domain/course/topic';
 import { recordAnswer } from '../domain/exercises/attempt';
 import { drawTask } from '../domain/exercises/task';
 import type { Rating } from '../domain/fsrs/fsrs-state';
@@ -24,8 +25,9 @@ import type {
 } from '../domain/tutor/thread';
 import { starterSubjects } from '../kb/starter-subjects';
 import { saveGradedAnswer } from '../storage/attempts';
+import { importTopic } from '../storage/course-topics';
 import { saveKbDraft } from '../storage/kb-drafts';
-import { saveOrganizerChange } from '../storage/organizer';
+import { readOrganizer, saveOrganizerChange } from '../storage/organizer';
 import { readProgress, saveProgress } from '../storage/progress';
 import { saveSetting } from '../storage/settings';
 import { importSnapshot, readSnapshot } from '../storage/snapshot';
@@ -36,6 +38,7 @@ import { fixedClock } from './fixed-clock';
 import { inMemoryDatabase } from './in-memory-database';
 import { emptyExerciseDraft, sampleKbDrafts } from './sample-kb-drafts';
 import { sampleStudySet, studySubject } from './sample-study-set';
+import { sampleTopic, sampleTopicFile } from './sample-topics';
 import { seededRandom } from './seeded-random';
 
 const THREAD_ID = '5e2a9d04-7b3c-4d18-a6f1-83c0b5e7f942';
@@ -197,6 +200,13 @@ async function fullDatabase(): Promise<Snapshot> {
   for (const set of studySets) await saveStudySet(original, set);
   await study('optics', flashcardCardId('c1'));
 
+  const topics = [
+    sampleTopic(1, { files: [sampleTopicFile('a.md', 1), sampleTopicFile('b.pdf', 2)] }),
+    sampleTopic(2, { label: '', files: [], map: null }),
+    sampleTopic(3, { subjectId: 'subject-dropped-from-the-kb' }),
+  ];
+  for (const topic of topics) await importTopic(original, topic);
+
   const snapshot = await readSnapshot(original, clock.now());
   expect(snapshot.subjects).toHaveLength(2);
   expect(snapshot.progress).toHaveLength(cards.length + 4 + exercises.length);
@@ -227,6 +237,7 @@ async function fullDatabase(): Promise<Snapshot> {
   });
   expect(snapshot.kbDrafts).toEqual(drafts);
   expect(snapshot.studySets).toEqual(studySets);
+  expect(snapshot.topics).toEqual(topics);
   expect(snapshot.progress.map(({ cardId }) => cardId)).toContain('flashcard:c1');
   return snapshot;
 }
@@ -246,6 +257,7 @@ it('restores a full database from its own export', async () => {
 
 it('keeps everything that each version of the file can hold, also when exported again', async () => {
   const full = await fullDatabase();
+  const { schemaVersion: _version, topics: _topics, ...withoutTopics } = full;
   const { exportedAt, settings, subjects, progress, attempts, organizer, tutor, kbDrafts } = full;
   const content = { exportedAt, settings, subjects };
   const topicProgress = progress.filter(({ cardId }) => cardId.startsWith('topic:'));
@@ -253,7 +265,8 @@ it('keeps everything that each version of the file can hold, also when exported 
 
   const noTutor = { provider: null, threads: [] };
   const noOrganizer = { entries: [], checks: [] };
-  const version6: Snapshot = { ...full, studySets: [] };
+  const version7: Snapshot = { ...full, topics: [] };
+  const version6: Snapshot = { ...version7, studySets: [] };
   const version5: Snapshot = { ...version6, kbDrafts: [] };
   const version4: Snapshot = { ...version5, tutor: noTutor };
   const version3: Snapshot = { ...version4, organizer: noOrganizer };
@@ -281,15 +294,86 @@ it('keeps everything that each version of the file can hold, also when exported 
       file: { schemaVersion: 6, ...content, progress, attempts, organizer, tutor, kbDrafts },
       expected: version6,
     },
+    { file: { schemaVersion: 7, ...withoutTopics }, expected: version7 },
     { file: full, expected: full },
   ];
   expect(files.map(({ file }) => file)).toMatchObject(
-    [1, 2, 3, 4, 5, 6, 7].map((schemaVersion) => ({ schemaVersion })),
+    [1, 2, 3, 4, 5, 6, 7, 8].map((schemaVersion) => ({ schemaVersion })),
   );
   for (const { file, expected } of files) {
     const restored = await restore(JSON.stringify(file));
-    expect(restored.schemaVersion).toBe(7);
+    expect(restored.schemaVersion).toBe(8);
     expect(restored).toEqual(expected);
     expect(await restore(serializeSnapshot(restored))).toEqual(restored);
   }
+});
+
+it('keeps everything that a student does with the map of a topic', async () => {
+  const database = inMemoryDatabase();
+  const topic = sampleTopic();
+  await importTopic(database, topic);
+  const subjectId = mapSubjectId(topic.id);
+  const review = { subjectId, cardId: flashcardCardId('c1') };
+  await saveProgress(database, recordReview(review, null, 'good', 100));
+  const exercise = topic.map?.set.subject.exercises[0];
+  const task = exercise === undefined ? null : drawTask(exercise, 1);
+  if (task === null) throw new Error('expected a task');
+  const answer = { value: task.result + 1000, unit: '' };
+  const input = { subjectId, task, answer, hintsUsed: 0, isRetry: false };
+  await saveGradedAnswer(database, recordAnswer(input, new Map(), 200));
+  const thread = { ...EMPTY_THREAD, subjectId };
+  await saveTutorChange(database, { type: 'start-thread', thread });
+  await saveTutorChange(database, {
+    type: 'pin-topic',
+    threadId,
+    topic: { topicId: 'motion', pinnedAt: 1002 },
+  });
+  const day = civilDate(2026, 12, 25);
+  if (day === null) throw new Error('expected a real day');
+  const check = { day, taskId: topicTaskId(subjectId, 'motion') };
+  await saveOrganizerChange(database, { type: 'check', check });
+
+  const snapshot = await readSnapshot(database, 300);
+  expect(new Set(snapshot.progress.map((item) => item.subjectId))).toEqual(new Set([subjectId]));
+  expect(snapshot.attempts).toMatchObject([{ subjectId, outcome: 'wrong-value' }]);
+  expect(snapshot.tutor.threads).toMatchObject([{ subjectId, topic: { topicId: 'motion' } }]);
+  expect(await readOrganizer(database)).toEqual({ entries: [], checks: [check] });
+  expect(await restore(serializeSnapshot(snapshot))).toEqual(snapshot);
+});
+
+it('adds the topics to a database from before them and keeps every row', async () => {
+  const [draft] = sampleKbDrafts('statistics');
+  if (draft === undefined) throw new Error('expected a draft');
+  const { id, subjectId, content, updatedAt } = draft;
+  const { subject, flashcards } = sampleStudySet('optics', 5);
+  const [own] = starterSubjects();
+  if (own === undefined) throw new Error('expected a starter subject');
+  const text = (value: unknown) => `'${String(value).replaceAll("'", "''")}'`;
+  const json = (value: unknown) => text(JSON.stringify(value));
+  const database = inMemoryDatabase({
+    '0009_intake_draft.sql': `
+      INSERT INTO settings VALUES ('locale', 'pl');
+      INSERT INTO subjects VALUES (${text(own.id)}, ${json(own)});
+      INSERT INTO card_progress VALUES ('optics', 'flashcard:c1', 0.5, 1, 2.5, 5, 100);
+      INSERT INTO organizer_entries VALUES
+        ('0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b6', 'optics', 'exam', 'żółć', '2026-12-25', NULL, 60, 0, 7);
+      INSERT INTO tutor_threads VALUES (${text(THREAD_ID)}, 'optics', 1000, NULL, NULL);
+      INSERT INTO kb_drafts VALUES
+        (${text(id)}, ${text(subjectId)}, ${text(content.kind)}, ${json(content)}, ${updatedAt});
+      INSERT INTO applied_study_sets VALUES (${json(subject)}, ${json(flashcards)}, 5);`,
+  });
+  const before = await readSnapshot(database, 300);
+  expect(before).toMatchObject({
+    settings: { locale: 'pl' },
+    subjects: [own],
+    progress: [{ subjectId: 'optics', cardId: 'flashcard:c1', reviewCount: 1 }],
+    organizer: { entries: [{ note: 'żółć' }] },
+    tutor: { threads: [{ id: THREAD_ID }] },
+    kbDrafts: [draft],
+    studySets: [sampleStudySet('optics', 5)],
+    topics: [],
+  });
+  const topic = sampleTopic(1, { subjectId: 'optics' });
+  await importTopic(database, topic);
+  expect(await readSnapshot(database, 300)).toEqual({ ...before, topics: [topic] });
 });

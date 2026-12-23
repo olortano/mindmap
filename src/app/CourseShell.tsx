@@ -7,6 +7,8 @@ import { COURSE_TABS, type CourseTab } from './sections';
 interface CourseShellProps {
   readonly locale: Locale;
   readonly title: string;
+  /** The subject, when the title is only one topic of it. */
+  readonly subject: string | null;
   readonly titleRef: RefObject<HTMLHeadingElement | null> | null;
   /** From 0 to 1. */
   readonly mastery: number;
@@ -21,16 +23,31 @@ interface CourseShellProps {
 }
 
 export function CourseShell(props: CourseShellProps) {
-  const { locale, title, titleRef, mastery, tab, isFull, onBack, onClose, onTab, children } = props;
+  const {
+    locale,
+    title,
+    subject,
+    titleRef,
+    mastery,
+    tab,
+    isFull,
+    onBack,
+    onClose,
+    onTab,
+    children,
+  } = props;
   return (
     <div className="course">
       {!isFull && (
         <header className="course-header">
           <PanelBar locale={locale} onBack={onBack} onClose={onClose} />
           <div className="course-title">
-            <h1 ref={titleRef} tabIndex={-1}>
-              {title}
-            </h1>
+            <div className="course-name">
+              {subject !== null && <p className="eyebrow">{subject}</p>}
+              <h1 ref={titleRef} tabIndex={-1}>
+                {title}
+              </h1>
+            </div>
             <ReadinessBar locale={locale} percent={percentOf(mastery)} />
           </div>
           <nav className="course-tabs" aria-label={translate(locale, 'nav.course')}>
