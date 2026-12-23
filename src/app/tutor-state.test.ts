@@ -215,7 +215,7 @@ describe('status', () => {
   });
 });
 
-describe('the Professor', () => {
+describe('the Master', () => {
   const asking: Exchange = { step: 'asking' };
   const answered = threadOf([student('Co to mediana?', 10), tutor('Środek danych.', 20)]);
   const waiting = threadOf([student('Co to mediana?', 10)]);

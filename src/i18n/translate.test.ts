@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import en from './en.json';
+import pl from './pl.json';
 import { isLocale, translate } from './translate';
 
 it('fills placeholders in both languages', () => {
@@ -11,4 +13,11 @@ it('recognizes supported locales only', () => {
   expect(isLocale('pl')).toBe(true);
   expect(isLocale('de')).toBe(false);
   expect(isLocale(null)).toBe(false);
+});
+
+it('calls the character Mistrz or Master, and by the old name nowhere', () => {
+  expect(translate('pl', 'tutor.heading')).toBe('Mistrz AI');
+  expect(translate('en', 'tutor.heading')).toBe('Master AI');
+  const texts = [...Object.values(pl), ...Object.values(en)];
+  expect(texts.filter((text) => /profess?or/i.test(text))).toEqual([]);
 });

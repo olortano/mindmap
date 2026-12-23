@@ -1,19 +1,8 @@
 import { type Locale, translate } from '../i18n/translate';
-import encouraging from './professor/prof_pixel_v3_encouraging.png';
-import explaining from './professor/prof_pixel_v3_explaining.png';
-import neutral from './professor/prof_pixel_v3_neutral.png';
-import quizChallenging from './professor/prof_pixel_v3_quiz_challenging.png';
+import spritesheet from './mistrz/mistrz-spritesheet.png';
 import type { ProfessorMood } from './tutor-state';
 
-/** One lossless 64×64 sprite per mood. Each carries its own frame, in both themes. */
-export const PORTRAITS: Readonly<Record<ProfessorMood, string>> = {
-  neutral,
-  explaining,
-  encouraging,
-  quiz_challenging: quizChallenging,
-};
-
-/** The sprite's own size. Any other would blur the pixel art. */
+/** The size of one sprite. Any other would blur the pixel art. */
 const SPRITE_SIZE = 64;
 
 interface ProfessorProps {
@@ -21,10 +10,11 @@ interface ProfessorProps {
   readonly mood: ProfessorMood;
 }
 
+/** One sheet holds a sprite per mood, side by side. The stylesheet shows the one of `data-professor`. */
 export function Professor({ locale, mood }: ProfessorProps) {
   return (
     <img
-      src={PORTRAITS[mood]}
+      src={spritesheet}
       width={SPRITE_SIZE}
       height={SPRITE_SIZE}
       alt={translate(locale, `tutor.professor.${mood}`)}

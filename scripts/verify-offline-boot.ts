@@ -2,7 +2,7 @@
  * Drives the real desktop app with the network cut off and checks what a user would see: the first
  * start, recalling a covered map, a review session, numeric exercises, the assessments and the
  * calendar, entries from a day of the calendar and from a .txt file, a restart, moving all data to an
- * empty install, the sidebar and its filter, the full-screen map, the Professor's chat in the corner
+ * empty install, the sidebar and its filter, the full-screen map, the Master's chat in the corner
  * and on its own page, the AI Tutor and the material studio against a local mock model, a pull request
  * against a mock GitHub, a subject of the student's own with topics, files and maps made from them,
  * open-ended tests with their history, and the layout of every screen. Writes screenshots, the steps of
@@ -31,7 +31,7 @@ import { randomInt } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
 import { createServer, type Server } from 'node:net';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
@@ -583,7 +583,7 @@ async function setOutline(app: App, isOpen: boolean): Promise<void> {
 
 const CORNER = 'button[data-action="toggle-chat"]';
 const HAS_CHAT = "document.querySelector('[data-chat-panel]') !== null";
-/** The chat stays open behind the page of the Professor, so that page is closed first. */
+/** The chat stays open behind the page of the Master, so that page is closed first. */
 async function setChat(app: App, isOpen: boolean): Promise<void> {
   // A chat that is writing to SQLite does not close.
   await app.waitForValue(`${EXCHANGE} === 'saving'`, false);
@@ -3153,7 +3153,7 @@ async function checkTutor(
   await checkTermPopover(app, mock);
   await checkQuiz(app, mock, seeMood);
   check(
-    'the Professor changes with the state of the Tutor',
+    'the Master changes with the state of the Tutor',
     isDeepStrictEqual(moods, ['neutral', 'explaining', 'quiz_challenging', 'encouraging']),
     moods.join(', then '),
   );
@@ -3264,7 +3264,7 @@ async function checkConversationMoves(app: App, mock: MockRequest[]): Promise<vo
   await app.waitForValue(TUTOR_VIEW, 'chat');
   await typeInto(app, 'tutor-question', '');
   checkAll(
-    'the page of the Professor and the floating chat are one conversation: messages, subject, draft, view and provider form',
+    'the page of the Master and the floating chat are one conversation: messages, subject, draft, view and provider form',
     `5 switches over the calendar with ${answered.messages.length} messages, "${answered.draft}" and "${provider.model}"`,
     lost,
   );
@@ -3295,7 +3295,7 @@ async function checkDoubleClickWhileAsking(app: App, mock: MockRequest[]): Promi
   await answer();
   const requests = posted(mock.slice(sent)).length;
   check(
-    'a double click on the Professor leaves the answer of an open chat on its way',
+    'a double click on the Master leaves the answer of an open chat on its way',
     screen === 'professor' && exchange === 'asking' && requests === 1,
     `${exchange} on the ${screen} page, answered by ${requests} request`,
   );
@@ -3699,7 +3699,7 @@ async function checkTutorOff(app: App): Promise<void> {
   const onPage = await read();
   const off = { status: 'off', card: 'off', failure: null, mood: 'neutral', canAsk: false };
   check(
-    'a mouse click on the Professor opens the Tutor, which is off and calm without a provider, also on its page',
+    'a mouse click on the Master opens the Tutor, which is off and calm without a provider, also on its page',
     isDeepStrictEqual([inChat, onPage], [off, off]) && query(TABLES.provider).length === 0,
     JSON.stringify(inChat),
   );
@@ -3798,7 +3798,35 @@ const TUTOR_VIEWS: readonly View[] = [
   },
 ];
 
-/** Nothing on these may end up under the Professor. */
+/** The sprites of the sheet, from left to right. */
+const MOODS = ['neutral', 'explaining', 'encouraging', 'quiz_challenging'] as const;
+const SPRITE_SIZE = 64;
+
+/** What the Master is called on the screen and by a screen reader. */
+const NAMES = {
+  pl: {
+    heading: 'Mistrz AI',
+    open: 'Rozmowa z Mistrzem',
+    moods: {
+      neutral: 'Mistrz czeka na pytanie',
+      explaining: 'Mistrz tłumaczy',
+      encouraging: 'Mistrz chwali postęp',
+      quiz_challenging: 'Mistrz sprawdza w quizie',
+    },
+  },
+  en: {
+    heading: 'Master AI',
+    open: 'Chat with the Master',
+    moods: {
+      neutral: 'The Master waits for a question',
+      explaining: 'The Master explains',
+      encouraging: 'The Master praises your progress',
+      quiz_challenging: 'The Master quizzes you',
+    },
+  },
+} satisfies Record<Locale, object>;
+
+/** Nothing on these may end up under the Master. */
 const SCROLLED_SCREENS: readonly Screen[] = ['assessments', 'topics', 'open-test'];
 
 /**
@@ -3902,33 +3930,64 @@ const INSTALL_AUDIT = `(() => {
   const chat = () => document.querySelector('[data-chat-panel]');
   const page = () => document.querySelector('[data-professor-page]');
   /**
-   * MM-04: every pixel of the 64x64 sprite as one CSS pixel. In the corner it is on bg-subtle, framed by
-   * nothing else.
+   * MM-04: every pixel of the 64x64 sprite as one CSS pixel, with 8 pixels of bg-subtle on every side. In
+   * the corner that ground is the button, and on his page the image itself.
    */
   const professorProblems = () => {
     const images = [...document.querySelectorAll('img[data-professor]')];
     if (images.length !== 1) return [\`\${images.length} portraits instead of one\`];
     const [image] = images;
-    const { x, y, width, height } = image.getBoundingClientRect();
     const drawn = getComputedStyle(image);
-    const button = image.parentElement;
-    const box = button.getBoundingClientRect();
-    const frame = getComputedStyle(button);
-    const placed = page() !== null ? [page().contains(image) ? '' : 'not on his page'] : [
-      button === corner() ? '' : 'not directly in the corner button',
-      box.width === 80 && box.height === 80 ? '' : \`a button of \${box.width}x\${box.height}\`,
+    const padding = (side) => parseFloat(drawn.getPropertyValue(\`padding-\${side}\`));
+    const outer = image.getBoundingClientRect();
+    const [x, y] = [outer.x + padding('left'), outer.y + padding('top')];
+    const width = outer.width - padding('left') - padding('right');
+    const height = outer.height - padding('top') - padding('bottom');
+    const position = \`\${-${SPRITE_SIZE} * ${JSON.stringify(MOODS)}.indexOf(image.dataset.professor)}px 0px\`;
+    const ground = page() === null ? image.parentElement : image;
+    const box = ground.getBoundingClientRect();
+    const frame = getComputedStyle(ground);
+    return [
+      page() === null
+        ? ground === corner() ? '' : 'not directly in the corner button'
+        : page().contains(image) ? '' : 'not on his page',
+      image.complete && image.naturalWidth === ${MOODS.length * SPRITE_SIZE} && image.naturalHeight === ${SPRITE_SIZE}
+        ? '' : \`a sheet of \${image.naturalWidth}x\${image.naturalHeight}\`,
+      width === ${SPRITE_SIZE} && height === ${SPRITE_SIZE} ? '' : \`drawn at \${width}x\${height}\`,
+      [x, y].every((edge) => Number.isInteger(edge * devicePixelRatio)) ? '' : \`between the pixels at \${x}, \${y}\`,
+      drawn.objectFit === 'none' ? '' : \`object-fit \${drawn.objectFit}\`,
+      drawn.objectPosition === position ? '' : \`object-position \${drawn.objectPosition}, not \${position}\`,
+      drawn.imageRendering === (CSS.supports('image-rendering', 'pixelated') ? 'pixelated' : 'crisp-edges') ? '' : \`image-rendering \${drawn.imageRendering}\`,
+      drawn.display === 'block' ? '' : \`display \${drawn.display}\`,
+      box.width === 80 && box.height === 80 ? '' : \`a ground of \${box.width}x\${box.height}\`,
       SIDES.every((side) => frame.getPropertyValue(\`border-\${side}-width\`) === '0px') ? '' : 'a border',
       SIDES.every((side) => frame.getPropertyValue(\`padding-\${side}\`) === '8px') ? '' : 'padding not 8px',
       frame.backgroundColor === resolveColor('--osa-bg-subtle') ? '' : \`background \${frame.backgroundColor}\`,
+    ].filter(Boolean).map((problem) => \`Master \${image.dataset.professor}: \${problem}\`);
+  };
+  /** No material of this run holds the old name, so it may be nowhere, not even in hidden text. */
+  const nameProblems = () => {
+    const names = ${JSON.stringify(NAMES)}[document.documentElement.lang];
+    const labels = ['aria-label', 'title', 'alt', 'placeholder'].flatMap((name) =>
+      [...document.querySelectorAll(\`[\${name}]\`)].map((element) => element.getAttribute(name)));
+    const old = [document.title, document.body.textContent, ...labels]
+      .flatMap((text) => text.match(/.{0,20}profess?or.{0,20}/gi) ?? [])
+      .map((text) => \`the old name in "\${text}"\`);
+    const image = document.querySelector('img[data-professor]');
+    const mood = names.moods[image.dataset.professor];
+    const [button, panel] = [corner(), chat()];
+    const shown = [
+      [image.alt, mood],
+      ...(button === null ? [] : [
+        [button.getAttribute('aria-label') ?? [...button.children].map((part) => part.alt ?? part.textContent).join(', '),
+          \`\${names.open}, \${mood}\`],
+      ]),
+      ...(panel === null ? [] : [
+        [document.getElementById(panel.getAttribute('aria-labelledby'))?.innerText, names.heading],
+      ]),
+      ...(page() === null ? [] : [[page().querySelector('h1')?.innerText, names.heading]]),
     ];
-    return [
-      image.naturalWidth === 64 && image.naturalHeight === 64 ? '' : \`natural size \${image.naturalWidth}x\${image.naturalHeight}\`,
-      width === 64 && height === 64 ? '' : \`drawn at \${width}x\${height}\`,
-      [x, y].every((edge) => Number.isInteger(edge * devicePixelRatio)) ? '' : \`between the pixels at \${x}, \${y}\`,
-      drawn.imageRendering === (CSS.supports('image-rendering', 'pixelated') ? 'pixelated' : 'crisp-edges') ? '' : \`image-rendering \${drawn.imageRendering}\`,
-      drawn.display === 'block' ? '' : \`display \${drawn.display}\`,
-      ...placed,
-    ].filter(Boolean).map((problem) => \`Professor \${image.dataset.professor}: \${problem}\`);
+    return [...old, ...shown.filter(([text, name]) => text !== name).map(([text, name]) => \`"\${text}" instead of "\${name}"\`)];
   };
   const isInside = (inner, outer) =>
     inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5 &&
@@ -3942,13 +4001,13 @@ const INSTALL_AUDIT = `(() => {
   const viewport = () => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
   const cornerProblems = () => {
     const button = corner();
-    if (page() !== null) return [button, chat()].filter(Boolean).map((over) => \`\${describe(over)} on the page of the Professor\`);
+    if (page() !== null) return [button, chat()].filter(Boolean).map((over) => \`\${describe(over)} on the page of the Master\`);
     if (button === null || !isVisible(button)) return ['no button in the corner'];
     const box = button.getBoundingClientRect();
     return [
-      isInside(box, viewport()) && isOnTop(button) ? '' : 'the Professor is out of view or covered',
+      isInside(box, viewport()) && isOnTop(button) ? '' : 'the Master is out of view or covered',
       isNear(innerHeight - box.bottom, 0) && isNear(innerWidth - box.right, 22)
-        ? '' : \`the Professor is \${innerHeight - box.bottom}px from the bottom and \${innerWidth - box.right}px from the right\`,
+        ? '' : \`the Master is \${innerHeight - box.bottom}px from the bottom and \${innerWidth - box.right}px from the right\`,
     ].filter(Boolean);
   };
   const scrollers = (panel) =>
@@ -3979,7 +4038,7 @@ const INSTALL_AUDIT = `(() => {
       isNear(innerHeight - box.bottom, 88) ? '' : \`the chat ends \${innerHeight - box.bottom}px above the bottom\`,
       box.width <= Math.min(380, innerWidth - 32) + 0.5 && box.height <= innerHeight - 112 + 0.5
         ? '' : \`the chat is \${box.width}x\${box.height}\`,
-      areOverlapping(box, corner().getBoundingClientRect()) ? 'the chat covers the Professor' : '',
+      areOverlapping(box, corner().getBoundingClientRect()) ? 'the chat covers the Master' : '',
     ].filter(Boolean);
   };
   /** The form of the provider is longer than a small window, so there the page itself may scroll. */
@@ -4011,7 +4070,7 @@ const INSTALL_AUDIT = `(() => {
     const box = details.getBoundingClientRect();
     return [
       ...[corner(), chat()].filter((over) => over !== null && areOverlapping(box, over.getBoundingClientRect()))
-        .map((over) => \`the details lie under \${over === chat() ? 'the chat' : 'the Professor'}\`),
+        .map((over) => \`the details lie under \${over === chat() ? 'the chat' : 'the Master'}\`),
       isInside(box, viewport()) ? '' : 'the details are partly out of the window',
       box.width >= 240 ? '' : \`the details are \${box.width}px wide\`,
       ...[...details.querySelectorAll('button')].filter((button) => {
@@ -4049,7 +4108,7 @@ const INSTALL_AUDIT = `(() => {
       .filter((element) => element.scrollHeight > element.clientHeight + 1)
       .map((element) => \`\${element.localName} is \${element.scrollHeight - element.clientHeight}px too high\`);
   };
-  /** What is under the Professor at the end of the page stays there, because nothing scrolls higher. */
+  /** What is under the Master at the end of the page stays there, because nothing scrolls higher. */
   const coveredProblems = () => {
     const main = document.querySelector('main');
     if (!${JSON.stringify(SCROLLED_SCREENS)}.includes(main.dataset.screen)) return [];
@@ -4058,7 +4117,7 @@ const INSTALL_AUDIT = `(() => {
     const box = corner().getBoundingClientRect();
     const covered = [...new Set([...controls(), ...textsIn(main)])]
       .filter((element) => main.contains(element) && areOverlapping(element.getBoundingClientRect(), box))
-      .map((element) => \`\${describe(element)} ends up under the Professor\`);
+      .map((element) => \`\${describe(element)} ends up under the Master\`);
     main.scrollTo({ top, behavior: 'instant' });
     return covered;
   };
@@ -4099,6 +4158,7 @@ const INSTALL_AUDIT = `(() => {
         .filter((button) => !looksOff(button))
         .map(describe),
       professor: professorProblems(),
+      names: nameProblems(),
       panel: panelProblems(),
       details: detailsProblems(),
       faded: fadedTexts(),
@@ -4174,6 +4234,7 @@ const PROBLEM_KINDS = [
   'dimmed',
   'faded',
   'professor',
+  'names',
   'corner',
   'panel',
   'details',
@@ -4476,6 +4537,7 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
     dimmed: [],
     faded: [],
     professor: [],
+    names: [],
     corner: [],
     panel: [],
     details: [],
@@ -4535,18 +4597,23 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
   checkAll(`controls that cannot be used are dimmed${of}`, views, problems.dimmed);
   checkAll(`no other text is faded${of}`, views, problems.faded);
   checkAll(
-    `MM-04: one Professor is drawn 64x64, in a borderless 80x80 button on bg-subtle or on his page${of}`,
+    `MM-04: one Master is drawn 64x64, in the corner and on his page on a borderless 80x80 ground of bg-subtle${of}`,
     views,
     problems.professor,
   );
   checkAll(
-    `the Professor and the question field stay in view${of}`,
+    `the Master is called Mistrz or Master AI in every text and label, and by his old name nowhere${of}`,
+    views,
+    problems.names,
+  );
+  checkAll(
+    `the Master and the question field stay in view${of}`,
     `${views}, ${chats} with the chat open and ${seen.professor} on its page, ${scrolledThreads} of them with a thread that scrolls`,
     problems.corner,
   );
   if (seen.professor > 0) {
     checkAll(
-      `on the page of the Professor only the conversation scrolls, under his portrait and over the question field${of}`,
+      `on the page of the Master only the conversation scrolls, under his portrait and over the question field${of}`,
       `${seen.professor} views`,
       problems.page,
     );
@@ -4560,7 +4627,7 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
   }
   if (seen.map > 0) {
     checkAll(
-      `the details of the map stay clear of the Professor and the chat${of}`,
+      `the details of the map stay clear of the Master and the chat${of}`,
       `${seen.map} views`,
       problems.details,
     );
@@ -4574,14 +4641,14 @@ async function checkLayouts(app: App, file: ExportFile, shown = VIEWS, of = ''):
   }
   if (seen.form > 0) {
     checkAll(
-      `an open form is in view with its warning and its buttons, clear of the Professor${of}`,
+      `an open form is in view with its warning and its buttons, clear of the Master${of}`,
       `${seen.form} views`,
       problems.form,
     );
   }
   if (seen.scrolled > 0) {
     checkAll(
-      `everything on the assessments, on the topics and in an open-ended test scrolls clear of the Professor${of}`,
+      `everything on the assessments, on the topics and in an open-ended test scrolls clear of the Master${of}`,
       `${seen.scrolled} views`,
       problems.covered,
     );
@@ -4652,38 +4719,155 @@ async function settle(app: App): Promise<void> {
 /** Returns the size of the saved image in pixels. */
 async function saveScreenshot(app: App, name: string, { width, height }: Layout): Promise<string> {
   const path = join(ARTIFACTS, `${name}.png`);
-  const readSize = () => {
-    const header = readFileSync(path).subarray(16, 24);
-    return `${header.readUInt32BE(0)}x${header.readUInt32BE(4)}`;
-  };
   // A scripted click leaves a focus ring that a mouse user would not see.
   await app.evaluate('document.activeElement.blur()');
+  const sprite = await app.evaluate<ShownSprite>(SHOWN_SPRITE);
   await app.send({ command: 'snapshot', path });
+  const snapshot = readBitmap(path);
+  compareSprite(name, snapshot, snapshot.width / width, sprite);
   // A Retina display gives two pixels per CSS pixel.
-  if (readSize() === `${2 * width}x${2 * height}`) halveImage(path);
-  return readSize();
+  if (snapshot.width === 2 * width && snapshot.height === 2 * height) halveImage(path, snapshot);
+  const header = readFileSync(path).subarray(16, 24);
+  return `${header.readUInt32BE(0)}x${header.readUInt32BE(4)}`;
+}
+
+interface Bitmap {
+  readonly data: Buffer;
+  /** Where the pixels start. */
+  readonly start: number;
+  readonly width: number;
+  readonly height: number;
+  readonly channels: number;
+  readonly stride: number;
+  readonly isTopDown: boolean;
+}
+
+/** `sips` keeps the color and the alpha of every pixel of a PNG when it writes a BMP. */
+function readBitmap(png: string): Bitmap {
+  const path = join(tmpdir(), `mindmap-pixels-${process.pid}.bmp`);
+  spawnSync('/usr/bin/sips', ['--setProperty', 'format', 'bmp', png, '--out', path]);
+  const data = readFileSync(path);
+  rmSync(path);
+  const width = data.readInt32LE(18);
+  const height = data.readInt32LE(22);
+  const channels = data.readUInt16LE(28) / 8;
+  return {
+    data,
+    start: data.readUInt32LE(10),
+    width,
+    height: Math.abs(height),
+    channels,
+    stride: Math.ceil((width * channels) / 4) * 4,
+    isTopDown: height < 0,
+  };
+}
+
+function colorAt(bitmap: Bitmap, x: number, y: number): number {
+  const { data, start, height, channels, stride, isTopDown } = bitmap;
+  const row = isTopDown ? y : height - 1 - y;
+  return data.readUIntLE(start + row * stride + x * channels, channels);
+}
+
+interface ShownSprite {
+  readonly mood: (typeof MOODS)[number];
+  readonly theme: string;
+  readonly place: 'page' | 'corner';
+  readonly x: number;
+  readonly y: number;
+}
+
+const SHOWN_SPRITE = `(() => {
+  const image = document.querySelector('img[data-professor]');
+  const { x, y } = image.getBoundingClientRect();
+  const { paddingLeft, paddingTop } = getComputedStyle(image);
+  return {
+    mood: image.dataset.professor,
+    theme: document.documentElement.dataset.theme,
+    place: image.closest('[data-professor-page]') === null ? 'corner' : 'page',
+    x: x + parseFloat(paddingLeft),
+    y: y + parseFloat(paddingTop),
+  };
+})()`;
+
+const SHEET = readBitmap(join(PROJECT, 'src/app/mistrz/mistrz-spritesheet.png'));
+/** What `colorAt` gives for a pixel without color and alpha. */
+const CLEAR = 0;
+/** How much of the ground around a sprite is compared too. Further out its corners are round. */
+const GROUND_EDGE = 2;
+const sprites = { compared: 0, seen: new Set<string>(), problems: [] as string[] };
+
+/**
+ * Compares a photographed Master with the sprite of his mood in the sheet. A snapshot is in the color
+ * profile of the display, so its colors are not those of the sheet. But each pixel of the sprite has to
+ * be one square of one color, and each color of the sheet one color of its own in the snapshot. The
+ * clear pixels count as a color, which is that of the ground.
+ */
+function compareSprite(
+  name: string,
+  snapshot: Bitmap,
+  scale: number,
+  { mood, theme, place, x, y }: ShownSprite,
+): void {
+  sprites.compared += 1;
+  for (const what of [mood, place]) sprites.seen.add(`${what} in ${theme}`);
+  if (scale !== 1 && scale !== 2) {
+    sprites.problems.push(`${name}, ${mood}: ${scale} pixels of the snapshot for one of the page`);
+    return;
+  }
+  const shown = new Map<number, number>();
+  let mixed = 0;
+  let wrong = 0;
+  for (let row = -GROUND_EDGE; row < SPRITE_SIZE + GROUND_EDGE; row += 1) {
+    for (let column = -GROUND_EDGE; column < SPRITE_SIZE + GROUND_EDGE; column += 1) {
+      const isGround = Math.min(row, column) < 0 || Math.max(row, column) >= SPRITE_SIZE;
+      const source = isGround
+        ? CLEAR
+        : colorAt(SHEET, MOODS.indexOf(mood) * SPRITE_SIZE + column, row);
+      const square = new Set<number>();
+      for (let part = 0; part < scale * scale; part += 1) {
+        const left = Math.round((x + column) * scale) + (part % scale);
+        const top = Math.round((y + row) * scale) + Math.floor(part / scale);
+        square.add(colorAt(snapshot, left, top));
+      }
+      const [color = CLEAR] = square;
+      if (square.size !== 1) mixed += 1;
+      else if ((shown.get(source) ?? color) !== color) wrong += 1;
+      else shown.set(source, color);
+    }
+  }
+  const merged = shown.size - new Set(shown.values()).size;
+  if (mixed + wrong + merged > 0) {
+    sprites.problems.push(
+      `${name}, ${mood}: ${mixed} pixels of more than one color, ${wrong} of another color than the sheet has there, ${merged} colors that look like another`,
+    );
+  }
+}
+
+function checkSprites(): void {
+  const missing = THEMES.flatMap((theme) =>
+    [...MOODS, 'page', 'corner'].map((what) => `${what} in ${theme}`),
+  ).filter((what) => !sprites.seen.has(what));
+  checkAll(
+    'zero mixels: the Master in every photograph is the sprite of his mood, pixel for pixel',
+    `${sprites.compared} sprites at the resolution of the display, every mood in both themes, in the corner and on his page`,
+    [...sprites.problems, ...missing.map((what) => `never photographed: ${what}`)],
+  );
 }
 
 /**
  * Averages every 2x2 block of a PNG into one pixel. `sips --resampleHeightWidth` would sharpen across
- * the blocks and draw halos around the Professor's pixels.
+ * the blocks and draw halos around the Master's pixels.
  */
-function halveImage(path: string): void {
-  const bitmap = `${path}.bmp`;
-  spawnSync('/usr/bin/sips', ['--setProperty', 'format', 'bmp', path, '--out', bitmap]);
-  const source = readFileSync(bitmap);
-  const start = source.readUInt32LE(10);
-  const width = source.readInt32LE(18);
-  const height = source.readInt32LE(22);
-  const channels = source.readUInt16LE(28) / 8;
-  const stride = Math.ceil((width * channels) / 4) * 4;
+function halveImage(path: string, bitmap: Bitmap): void {
+  const { data: source, start, width, height, channels, stride } = bitmap;
+  const file = `${path}.bmp`;
   const halfStride = Math.ceil(((width / 2) * channels) / 4) * 4;
-  const rows = Math.abs(height) / 2;
+  const rows = height / 2;
   const half = Buffer.alloc(start + halfStride * rows);
   source.copy(half, 0, 0, start);
   half.writeUInt32LE(half.length, 2);
   half.writeInt32LE(width / 2, 18);
-  half.writeInt32LE(height / 2, 22);
+  half.writeInt32LE(source.readInt32LE(22) / 2, 22);
   half.writeUInt32LE(halfStride * rows, 34);
   for (let y = 0; y < rows; y += 1) {
     for (let x = 0; x < (width / 2) * channels; x += 1) {
@@ -4697,9 +4881,9 @@ function halveImage(path: string): void {
       half.writeUInt8(Math.round(sum / 4), start + y * halfStride + x);
     }
   }
-  writeFileSync(bitmap, half);
-  spawnSync('/usr/bin/sips', ['--setProperty', 'format', 'png', bitmap, '--out', path]);
-  rmSync(bitmap);
+  writeFileSync(file, half);
+  spawnSync('/usr/bin/sips', ['--setProperty', 'format', 'png', file, '--out', path]);
+  rmSync(file);
 }
 
 async function tabThrough(app: App): Promise<{ stops: number; problems: string[] }> {
@@ -5025,7 +5209,7 @@ interface Panel {
   readonly open: (app: App) => Promise<void>;
 }
 
-/** Every screen but the assessments, which are the ground they close to, and the page of the Professor. */
+/** Every screen but the assessments, which are the ground they close to, and the page of the Master. */
 function everyPanel(first: string): readonly Panel[] {
   const inSidebar = SIDEBAR_PLACES.filter((place) => place !== GROUND).map((place) => ({
     screen: place,
@@ -5152,7 +5336,7 @@ async function checkFullScreen(app: App): Promise<void> {
   const after = await app.evaluate<CameraState>(CAMERA);
   const screen = await app.evaluate<string>(SCREEN);
   check(
-    'the full-screen map takes the window, names its subject and keeps the Professor',
+    'the full-screen map takes the window, names its subject and keeps the Master',
     isDeepStrictEqual(shown, { sidebar: false, bar: false, corner: true, pressed: 'true' }) &&
       title.endsWith(' · Mapa myśli') &&
       full.width > before.width + 200,
@@ -5360,7 +5544,7 @@ async function checkChatSize(app: App): Promise<void> {
     "document.querySelector('[data-chat-panel]').contains(document.activeElement)",
   );
   check(
-    'opening the chat moves the focus into it, and closing it gives the focus back to the Professor',
+    'opening the chat moves the focus into it, and closing it gives the focus back to the Master',
     isIn && isBack && collapsed === 'false',
     `aria-expanded="${collapsed}" when closed`,
   );
@@ -5427,7 +5611,7 @@ async function checkTargets(app: App): Promise<void> {
       ]),
     },
     {
-      name: 'page of the Professor',
+      name: 'page of the Master',
       open: () => expandChat(app),
       targets: [
         ...bar,
@@ -5485,7 +5669,7 @@ async function checkQuietTexts(app: App): Promise<void> {
       ['data', '.attribution', () => goTo(app, 'data')],
       ['subject filter', '[data-filter-empty]', () => typeInto(app, 'filter-subjects', 'xyz')],
       [
-        'page of the Professor',
+        'page of the Master',
         '[data-provider-name]',
         async () => {
           await clearFilter(app);
@@ -5504,7 +5688,7 @@ async function checkQuietTexts(app: App): Promise<void> {
   }
   checkAll(
     'critique 4: completed rows, the named source, the hint of an empty filter and the provider are in text-secondary at opacity 1',
-    'on the assessments, in the settings, in the sidebar and on the page of the Professor, in both themes',
+    'on the assessments, in the settings, in the sidebar and on the page of the Master, in both themes',
     problems,
   );
 }
@@ -5760,7 +5944,7 @@ async function checkSubjectPicker(app: App): Promise<void> {
   await setChat(app, false);
 }
 
-/** Longer than the Professor waits to see whether a click on an open chat is the first of two. */
+/** Longer than the Master waits to see whether a click on an open chat is the first of two. */
 const CORNER_CLICK_MS = 600;
 
 /**
@@ -5785,7 +5969,7 @@ async function checkProfessorOpens(app: App): Promise<void> {
   await app.waitForValue(HAS_CHAT, false);
   const screen = await app.evaluate<string>(SCREEN);
   check(
-    'one click on the Professor opens the floating chat at 380x500, and another one closes it',
+    'one click on the Master opens the floating chat at 380x500, and another one closes it',
     isDeepStrictEqual(size, [380, 500]) && screen === 'calendar',
     `${size.join('x')} over the ${screen}`,
   );
@@ -5830,7 +6014,7 @@ async function checkProfessorOpens(app: App): Promise<void> {
     wide = await app.evaluate<number[]>(field);
   }
   checkAll(
-    'a double click on the Professor and the expand button open his page, without the floating chat and ready to type',
+    'a double click on the Master and the expand button open his page, without the floating chat and ready to type',
     'a double click with the chat closed and open, the button with Enter',
     problems,
   );
@@ -5910,7 +6094,7 @@ async function checkProfessorBack(app: App): Promise<void> {
   }
   await openAssessments(app);
   checkAll(
-    'Back leads from the page of the Professor to the screen behind it as it was, with the chat open',
+    'Back leads from the page of the Master to the screen behind it as it was, with the chat open',
     Object.keys(places).join(', '),
     problems,
   );
@@ -5965,7 +6149,7 @@ async function checkProfessorSubject(app: App): Promise<void> {
     }
   }
   checkAll(
-    'another subject chosen on the page of the Professor brings its conversation, and its map in place of the old course',
+    'another subject chosen on the page of the Master brings its conversation, and its map in place of the old course',
     `${ids.length} subjects over ${Object.keys(places).join(', ')}`,
     problems,
   );
@@ -6009,7 +6193,7 @@ async function checkProfessorClosing(app: App): Promise<void> {
     }
   }
   checkAll(
-    'MM-07: Escape on the page of the Professor closes the definition, then the page and the chat, and keeps the draft',
+    'MM-07: Escape on the page of the Master closes the definition, then the page and the chat, and keeps the draft',
     `${steps.join(' and ')}, to the assessments`,
     problems,
   );
@@ -6047,7 +6231,7 @@ async function checkProfessorClosing(app: App): Promise<void> {
     if (!isDeepStrictEqual(shown, expected)) strays.push(`${how}: ${JSON.stringify(shown)}`);
   }
   checkAll(
-    'esc × closes the page of the Professor with the chat, and the sidebar leads on with the chat open',
+    'esc × closes the page of the Master with the chat, and the sidebar leads on with the chat open',
     ways.join(', '),
     strays,
   );
@@ -9241,6 +9425,7 @@ async function main(): Promise<void> {
     await checkIntake(exported, mock, requests);
     await checkCourseTopics(exported, mock, requests);
     await checkOpenTests(exported, mock, requests);
+    checkSprites();
   } finally {
     for (const account of [KEY_ACCOUNT, GITHUB_ACCOUNT]) {
       if (isInKeychain(account)) deleteFromKeychain(account);

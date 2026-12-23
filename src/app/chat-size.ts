@@ -30,7 +30,7 @@ const GAP = 12;
 /** The map is never closer to the edge of the window than this. */
 const MAP_MARGIN = 24;
 
-/** What the panel below the map leaves free at its end for the Professor and an open chat. */
+/** What the panel below the map leaves free at its end for the Master and an open chat. */
 export function cornerClearance(isChatOpen: boolean, { width }: ChatSize): number {
   return CORNER_MARGIN + (isChatOpen ? width : CORNER_WIDTH) + GAP - MAP_MARGIN;
 }
