@@ -9,6 +9,7 @@ import {
   type Organizer,
   topicTaskId,
   withCompletion,
+  withDraft,
 } from './entry';
 
 const day = (text: string): CivilDate => {
@@ -41,6 +42,24 @@ describe('withCompletion', () => {
 
   it('counts as later even when the clock was set back', () => {
     expect(withCompletion(exam, true, 5).updatedAt).toBe(1001);
+  });
+});
+
+describe('withDraft', () => {
+  const next: EntryDraft = { ...draft, subjectId: null, kind: 'project', note: '', weight: 30 };
+
+  it('replaces what the student can change and keeps the entry the same one', () => {
+    const completed = withCompletion(exam, true, 2000);
+    expect(withDraft(completed, next, 3000)).toEqual({
+      ...next,
+      id: 'exam',
+      isCompleted: true,
+      updatedAt: 3000,
+    });
+  });
+
+  it('counts as later even when the clock was set back', () => {
+    expect(withDraft(exam, next, 5).updatedAt).toBe(1001);
   });
 });
 

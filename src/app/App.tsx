@@ -77,6 +77,7 @@ import { useTheme } from './theme';
 import { currentThread, type ProfessorMood, professorMood } from './tutor-state';
 import { useCalendarPanel } from './use-calendar-panel';
 import { useDroppedFile } from './use-dropped-file';
+import { useAssessmentForm } from './use-entry-form';
 import { useIntake } from './use-intake';
 import { useOpenTests } from './use-open-tests';
 import { useTopics } from './use-topics';
@@ -151,6 +152,7 @@ export function App() {
   const tutor = useTutor(state, locale, dispatch);
   const intake = useIntake(state, dispatch);
   const calendar = useCalendarPanel(state, now, dispatch, changeOrganizer);
+  const assessmentForm = useAssessmentForm(state, now, dispatch, changeOrganizer);
   const topics = useTopics(state, dispatch);
   const openTests = useOpenTests(state, locale, dispatch);
   useDroppedFile(state.status === 'ready', (file) => {
@@ -450,7 +452,15 @@ export function App() {
           />
         );
       case 'assessments':
-        return <AssessmentsScreen {...shared} now={now} onAdd={addEntry} />;
+        return (
+          <AssessmentsScreen
+            {...shared}
+            now={now}
+            controls={assessmentForm}
+            onAdd={addEntry}
+            onEscape={() => runShortcut(ready, { type: 'back' })}
+          />
+        );
       case 'new-subject':
         return (
           <NewSubjectScreen

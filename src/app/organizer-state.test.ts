@@ -205,6 +205,60 @@ describe('the panel of the calendar', () => {
   });
 });
 
+describe('the form among the assessments', () => {
+  const onForm = (action: Extract<OrganizerAction, { type: 'form' }>['action']) =>
+    ({ type: 'form', action }) as const;
+  const openNew = onForm({ type: 'open-entry', id: exam.id, date: exam.date });
+  const openExam = onForm({ type: 'open-saved', entry: exam });
+  const edited = { ...exam, note: 'fale' };
+  const saveEdited: EntryChange = { type: 'save-entry', entry: edited };
+
+  it.each([
+    ['a new entry', openNew, EMPTY_ORGANIZER],
+    ['a changed one', openExam, saved],
+  ])('closes after it saved %s and leaves the rest of the state alone', (_name, open, before) => {
+    const saving = run([type('stats ex'), open, onForm({ type: 'save-entry' })]);
+    expect(withChange(saving, saveEdited, before)).toEqual({
+      ...saving,
+      form: null,
+      message: { type: 'saved', entry: edited },
+    });
+  });
+
+  it('keeps everything typed when saving fails, and can save it again', () => {
+    const typed = onForm({ type: 'edit-entry', fields: { title: 'fale', time: '9:30' } });
+    const saving = run([openExam, typed, onForm({ type: 'save-entry' })]);
+    const failed = withFailedChange(saving, saveEdited);
+    expect(failed).toEqual({ ...saving, form: { ...saving.form, step: { name: 'failed' } } });
+    expect(run([onForm({ type: 'save-entry' })], failed).form).toEqual(saving.form);
+  });
+
+  it('never shows up on the calendar, whose file can stay open meanwhile', () => {
+    const file = { id: 'file', fileName: 'a.txt', rows: [], unread: [] };
+    const both = run([{ type: 'panel', action: { type: 'open-import', file } }, openExam]);
+    expect(both).toMatchObject({ panel: { type: 'import' }, form: { id: exam.id } });
+    expect(run([onForm({ type: 'close' })], both).panel).toBe(both.panel);
+  });
+
+  it('forgets the last save when it opens, with the next letter and on another screen', () => {
+    const done = withChange(run([openExam, onForm({ type: 'save-entry' })]), saveEdited, saved);
+    expect(run([openNew], done).message).toBeNull();
+    expect(run([openExam], done).message).toBeNull();
+    expect(run([type('s')], done).message).toBeNull();
+    expect(leaveOrganizer(done).message).toBeNull();
+    const removed = withChange(startOrganizer(), { type: 'remove-entry', entry: exam }, saved);
+    expect(run([openNew], removed).message).toMatchObject({ type: 'removed' });
+  });
+
+  it('closes when its entry is deleted, but not with another one', () => {
+    const open = run([openExam]);
+    const remove = (entry: typeof exam) =>
+      withChange(open, { type: 'remove-entry', entry }, saved).form;
+    expect(remove(exam)).toBeNull();
+    expect(remove({ ...exam, id: 'exam-2' })).toBe(open.form);
+  });
+});
+
 it('follows today until a day is chosen', () => {
   expect(startOrganizer().day).toBeNull();
   const chosen = run([{ type: 'choose-day', day: day('2026-12-25') }]);

@@ -1,41 +1,76 @@
 import type { FormEvent, MouseEvent } from 'react';
-import { parseCivilDate } from '../domain/calendar/civil-date';
-import { ENTRY_KINDS, type EntryKind } from '../domain/organizer/entry';
-import { type MessageKey, translate } from '../i18n/translate';
+import { type CivilDate, parseCivilDate } from '../domain/calendar/civil-date';
+import type { Subject } from '../domain/knowledge/subject';
+import {
+  DEFAULT_WEIGHTS,
+  ENTRY_KINDS,
+  type EntryKind,
+  type OrganizerEntry,
+} from '../domain/organizer/entry';
+import { type Locale, type MessageKey, translate } from '../i18n/translate';
 import { Alert } from './Alert';
-import { duplicateOfEntry, type EntryPanel, type EntryProblem } from './calendar-panel';
+import {
+  duplicateOfEntry,
+  type EntryAction,
+  type EntryPanel,
+  type EntryProblem,
+  editedEntry,
+} from './calendar-panel';
 import { DuplicateWarning } from './DuplicateWarning';
 import { SubjectOptions } from './SubjectOptions';
-import type { CalendarScreenProps } from './use-calendar-panel';
 
 const MAX_TITLE_LENGTH = 120;
+
+const ADDING = {
+  title: 'entryForm.title',
+  submit: 'entryForm.add',
+  submitAnyway: 'entryForm.addAnyway',
+  failed: 'quickAdd.saveFailed',
+} satisfies Record<string, MessageKey>;
+
+const EDITING = {
+  title: 'entryForm.editTitle',
+  submit: 'entryForm.save',
+  submitAnyway: 'entryForm.saveAnyway',
+  failed: 'entryForm.saveFailed',
+} satisfies Record<string, MessageKey>;
 
 const PROBLEMS = {
   'no-date': 'quickAdd.noDate',
   'no-name': 'quickAdd.noName',
+  'bad-time': 'quickAdd.badTime',
+  'bad-weight': 'quickAdd.badWeight',
 } satisfies Record<EntryProblem, MessageKey>;
 
-interface EntryFormProps
-  extends Pick<CalendarScreenProps, 'locale' | 'subjects' | 'entries' | 'view' | 'controls'> {
+interface EntryFormProps {
+  readonly locale: Locale;
+  readonly subjects: readonly Subject[];
+  readonly entries: readonly OrganizerEntry[];
+  readonly today: CivilDate;
   readonly panel: EntryPanel;
+  /** The calendar asks for less: neither the hour nor the share of the grade. */
+  readonly hasDetails: boolean;
+  readonly onAction: (action: EntryAction) => void;
+  readonly onSubmit: () => void;
 }
 
-export function EntryForm({ locale, subjects, entries, view, controls, panel }: EntryFormProps) {
+export function EntryForm(props: EntryFormProps) {
+  const { locale, subjects, entries, today, panel, hasDetails, onAction, onSubmit } = props;
   const { fields, step } = panel;
-  const { onPanel, submitEntry } = controls;
   const t = (key: MessageKey) => translate(locale, key);
   const edit = (changed: Partial<EntryPanel['fields']>) =>
-    onPanel({ type: 'edit-entry', fields: changed });
+    onAction({ type: 'edit-entry', fields: changed });
+  const texts = editedEntry(panel, entries) === null ? ADDING : EDITING;
 
   const isSaving = step.name === 'saving';
   const problem = step.name === 'rejected' ? step.problem : null;
-  const duplicate = step.name === 'confirming' ? duplicateOfEntry(fields, entries) : null;
+  const duplicate = step.name === 'confirming' ? duplicateOfEntry(panel, entries) : null;
   const date = parseCivilDate(fields.date);
-  const isPast = date !== null && date < view.today;
+  const isPast = date !== null && date < today;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    submitEntry();
+    onSubmit();
   }
 
   /** The second click of a double click would answer a warning that nobody has read yet. */
@@ -52,9 +87,11 @@ export function EntryForm({ locale, subjects, entries, view, controls, panel }: 
       data-step={step.name}
       onSubmit={submit}
     >
-      <h3 id="entry-form-title">{t('entryForm.title')}</h3>
+      <h3 id="entry-form-title">{t(texts.title)}</h3>
       <div className="field">
-        <label htmlFor="entry-title">{t('entryForm.name')}</label>
+        <label htmlFor="entry-title">
+          {t(hasDetails ? 'entryForm.nameOrNote' : 'entryForm.name')}
+        </label>
         <input
           id="entry-title"
           type="text"
@@ -74,7 +111,7 @@ export function EntryForm({ locale, subjects, entries, view, controls, panel }: 
             id="entry-subject"
             className="text-field"
             data-action="entry-subject"
-            value={fields.subjectId ?? ''}
+            value={subjects.find(({ id }) => id === fields.subjectId)?.id ?? ''}
             onChange={({ currentTarget }) => edit({ subjectId: currentTarget.value || null })}
           >
             <SubjectOptions locale={locale} subjects={subjects} />
@@ -115,6 +152,39 @@ export function EntryForm({ locale, subjects, entries, view, controls, panel }: 
           </div>
         </div>
       </div>
+      {hasDetails && (
+        <div className="entry-form-pair">
+          <div className="field">
+            <label htmlFor="entry-time">{t('entryForm.time')}</label>
+            {/* A native time field reads as empty while it is incomplete, and the hour would be lost. */}
+            <input
+              id="entry-time"
+              type="text"
+              className="text-field"
+              data-action="entry-time"
+              aria-invalid={problem === 'bad-time'}
+              placeholder={t('entryForm.timeExample')}
+              autoComplete="off"
+              value={fields.time}
+              onChange={({ currentTarget }) => edit({ time: currentTarget.value })}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="entry-weight">{t('entryForm.weight')}</label>
+            <input
+              id="entry-weight"
+              type="text"
+              inputMode="numeric"
+              className="text-field"
+              data-action="entry-weight"
+              aria-invalid={problem === 'bad-weight'}
+              autoComplete="off"
+              value={fields.weight ?? DEFAULT_WEIGHTS[fields.kind]}
+              onChange={({ currentTarget }) => edit({ weight: currentTarget.value })}
+            />
+          </div>
+        </div>
+      )}
       {isPast && (
         <p id="entry-passed" className="hint" data-passed>
           {t('organizer.passed')}
@@ -125,7 +195,7 @@ export function EntryForm({ locale, subjects, entries, view, controls, panel }: 
           <Alert>{t(PROBLEMS[problem])}</Alert>
         </div>
       )}
-      {step.name === 'failed' && <Alert>{t('quickAdd.saveFailed')}</Alert>}
+      {step.name === 'failed' && <Alert>{t(texts.failed)}</Alert>}
       {duplicate !== null && (
         <div role="alert" className="entry-form-warning">
           <DuplicateWarning locale={locale} subjects={subjects} duplicate={duplicate} rows={[]} />
@@ -139,13 +209,13 @@ export function EntryForm({ locale, subjects, entries, view, controls, panel }: 
           aria-disabled={isSaving}
           onClick={ignoreDoubleClick}
         >
-          {t(step.name === 'confirming' ? 'entryForm.addAnyway' : 'entryForm.add')}
+          {t(step.name === 'confirming' ? texts.submitAnyway : texts.submit)}
         </button>
         <button
           type="button"
           data-action="cancel-assessment"
           aria-disabled={isSaving}
-          onClick={() => onPanel({ type: 'close' })}
+          onClick={() => onAction({ type: 'close' })}
         >
           {t('entryForm.cancel')}
         </button>

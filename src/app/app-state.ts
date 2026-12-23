@@ -687,6 +687,7 @@ export function isWriting({ screen, learning, organizer, chat }: ReadyState): bo
     (screen.name === 'exercise' && screen.exercise?.input === 'saving') ||
     organizer.input.name === 'saving' ||
     isSaving(organizer.panel) ||
+    isSaving(organizer.form) ||
     (screen.name === 'intake' && screen.applying === 'saving') ||
     (screen.name === 'data' && screen.importing.status === 'importing') ||
     chat.tutor.exchange.step === 'saving' ||
@@ -742,6 +743,9 @@ function closeTopmost(
   }
   if (screen.name === 'calendar' && organizer.panel !== null) {
     return { type: 'organizer', action: { type: 'panel', action: { type: 'close' } } };
+  }
+  if (screen.name === 'assessments' && organizer.form !== null) {
+    return { type: 'organizer', action: { type: 'form', action: { type: 'close' } } };
   }
   if (screen.name === 'topics' && screen.panel !== null) {
     return { type: 'topics-panel', panel: null };

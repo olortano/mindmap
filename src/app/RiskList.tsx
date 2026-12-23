@@ -1,15 +1,26 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { CivilDate } from '../domain/calendar/civil-date';
 import type { Subject } from '../domain/knowledge/subject';
 import type { OrganizerEntry } from '../domain/organizer/entry';
 import type { Assessment } from '../domain/organizer/plan';
 import { type Locale, translate } from '../i18n/translate';
 import { CheckBox } from './CheckBox';
+import { type EntryPanel, editedEntry } from './calendar-panel';
+import { EntryForm } from './EntryForm';
 import { Glyph } from './Glyph';
+import { Icon } from './Icon';
 import type { OrganizerMessage } from './organizer-state';
-import { entryMeta, entryTitle, ownName, riskGlyph, statusText } from './organizer-text';
+import {
+  entryMeta,
+  entryTitle,
+  messageText,
+  ownName,
+  riskGlyph,
+  statusText,
+} from './organizer-text';
 import { type AssessmentColumn, assessmentRows, type OrganizerView } from './organizer-view';
 import { RiskBar } from './RiskBar';
+import type { FormControls } from './use-entry-form';
 
 const COLUMNS: readonly AssessmentColumn[] = ['exams', 'projects'];
 
@@ -19,16 +30,24 @@ interface RiskListProps {
   readonly view: OrganizerView;
   readonly message: OrganizerMessage | null;
   readonly removed: OrganizerEntry | null;
+  readonly form: EntryPanel | null;
+  readonly controls: FormControls;
   readonly onComplete: (entry: OrganizerEntry, isCompleted: boolean) => void;
   readonly onRemove: (entry: OrganizerEntry) => void;
   readonly onRestore: (entry: OrganizerEntry) => void;
 }
 
 export function RiskList(props: RiskListProps) {
-  const { locale, subjects, view, message, removed, onComplete, onRemove, onRestore } = props;
+  const { locale, subjects, view, message, removed, form, controls } = props;
+  const { onComplete, onRemove, onRestore } = props;
   const { assessments, today } = view;
+  const entries = assessments.map(({ entry }) => entry);
+  const edited = form && editedEntry(form, entries);
   const open = assessments.filter(({ entry }) => !entry.isCompleted);
   const completed = assessments.filter(({ entry }) => entry.isCompleted);
+
+  // After a visit to another screen, the open form must not come back out of sight.
+  const [startsOpen] = useState(edited?.isCompleted === true);
 
   // A row that was removed, completed or brought back took the focused control with it.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -43,26 +62,60 @@ export function RiskList(props: RiskListProps) {
     }
   }, [message]);
 
-  const renderEntry = (assessment: Assessment) => (
-    <EntryRow
-      key={assessment.entry.id}
+  const renderForm = (panel: EntryPanel) => (
+    <EntryForm
       locale={locale}
-      name={entryTitle(assessment.entry, subjects, locale)}
-      assessment={assessment}
+      subjects={subjects}
+      entries={entries}
       today={today}
-      onComplete={onComplete}
-      onRemove={onRemove}
+      panel={panel}
+      hasDetails
+      onAction={controls.onForm}
+      onSubmit={controls.submit}
     />
   );
+  const renderEntry = (assessment: Assessment) => {
+    const { entry } = assessment;
+    if (form !== null && entry.id === edited?.id) {
+      return (
+        <li key={entry.id} className="row entry-editing" data-entry-id={entry.id}>
+          {renderForm(form)}
+        </li>
+      );
+    }
+    return (
+      <EntryRow
+        key={entry.id}
+        locale={locale}
+        name={entryTitle(entry, subjects, locale)}
+        assessment={assessment}
+        today={today}
+        onComplete={onComplete}
+        onEdit={() => controls.onForm({ type: 'open-saved', entry })}
+        onRemove={onRemove}
+      />
+    );
+  };
 
   return (
     <section className="organizer-card">
       <div>
-        <h2 ref={heading} tabIndex={-1}>
-          {translate(locale, 'entries.title')}
-        </h2>
+        <div className="entries-heading">
+          <h2 ref={heading} tabIndex={-1}>
+            {translate(locale, 'entries.title')}
+          </h2>
+          <button type="button" data-action="add-assessment" onClick={controls.openNew}>
+            {translate(locale, 'calendar.add')}
+          </button>
+        </div>
         {open.length > 0 && <p className="hint">{translate(locale, 'entries.hint')}</p>}
       </div>
+      {form !== null && edited === null && renderForm(form)}
+      {message?.type === 'saved' && (
+        <p className="calendar-message" data-message="saved">
+          ✓ {messageText(message, subjects, locale)}
+        </p>
+      )}
       {removed !== null && (
         <div className="undo">
           <p>
@@ -91,7 +144,7 @@ export function RiskList(props: RiskListProps) {
         <p>{translate(locale, 'entries.empty')}</p>
       )}
       {completed.length > 0 && (
-        <details className="completed" data-completed>
+        <details className="completed" data-completed open={startsOpen}>
           <summary>{translate(locale, 'entries.completed', { count: completed.length })}</summary>
           <SubjectTable
             locale={locale}
@@ -149,10 +202,11 @@ interface EntryRowProps extends Pick<RiskListProps, 'locale' | 'onComplete' | 'o
   readonly name: string;
   readonly assessment: Assessment;
   readonly today: CivilDate;
+  readonly onEdit: () => void;
 }
 
 function EntryRow(props: EntryRowProps) {
-  const { locale, name, assessment, today, onComplete, onRemove } = props;
+  const { locale, name, assessment, today, onComplete, onEdit, onRemove } = props;
   const { entry, subject, risk } = assessment;
   return (
     <li
@@ -177,6 +231,15 @@ function EntryRow(props: EntryRowProps) {
           </p>
         )}
       </div>
+      <button
+        type="button"
+        className="icon-button"
+        data-action="edit-entry"
+        aria-label={translate(locale, 'entries.edit', { name })}
+        onClick={onEdit}
+      >
+        <Icon name="edit" />
+      </button>
       <button
         type="button"
         className="icon-button"

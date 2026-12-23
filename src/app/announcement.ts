@@ -39,8 +39,8 @@ function organizerText(
   const { subjects } = saved;
   const moment = momentOf(now);
   const reading = parseQuickAdd(text, subjects, moment);
-  // The calendar has no field, so there is nothing to read back.
-  if (reading.ok && screen.name !== 'calendar')
+  // The calendar has no field, so there is nothing to read back. A save comes after the typing.
+  if (reading.ok && screen.name !== 'calendar' && message?.type !== 'saved')
     return readingText(reading.draft, subjects, moment.date, locale);
   return message === null ? '' : messageText(message, subjects, locale);
 }

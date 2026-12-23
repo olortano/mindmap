@@ -1670,8 +1670,13 @@ tr > :last-child {
 }
 
 .entry {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: start;
+}
+
+.entry-editing {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--osa-space-2);
 }
 
 .check {
@@ -1805,6 +1810,8 @@ tr > :last-child {
 }
 
 .entry > .icon-button {
+  display: grid;
+  place-items: center;
   background-color: transparent;
   border-color: transparent;
 }
@@ -1964,9 +1971,11 @@ tr > :last-child {
   color: inherit;
 }
 
-.calendar-screen {
+.calendar-screen,
+.assessments-screen {
   display: grid;
   gap: 18px;
+  width: 100%;
   min-width: 0;
 }
 
@@ -2021,6 +2030,10 @@ tr > :last-child {
   background-color: var(--osa-bg-subtle);
   border-radius: var(--osa-radius-md);
   scroll-margin-block: var(--osa-space-4) 96px;
+}
+
+.assessments-screen .organizer-card > .entry-form {
+  max-width: 32rem;
 }
 
 .entry-form h3 {
@@ -3551,7 +3564,8 @@ main[data-screen="topics"] .course-content {
   overflow-y: auto;
 }
 
-.topic-list-heading {
+.topic-list-heading,
+.entries-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3654,6 +3668,7 @@ main[data-screen="topics"] .course-content {
 
 /* Gray instead of faint: a student still has to read what waits for the end of a job. */
 .topics button[aria-disabled="true"],
+.assessments-screen button[aria-disabled="true"],
 .open-test button[aria-disabled="true"],
 .new-subject button[aria-disabled="true"] {
   color: var(--osa-text-secondary);

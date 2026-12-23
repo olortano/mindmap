@@ -13,17 +13,16 @@ import type { OrganizerScreenProps } from './ChangeFailed';
 import {
   type AiResult,
   checkRows,
-  duplicateOfEntry,
   isSaving,
   linesForAi,
   type PanelAction,
-  readEntry,
   toRows,
 } from './calendar-panel';
 import { readTextFailure, readTextFile, type TextFile, type TextRefusal } from './calendar-text';
 import { useOnline } from './online';
 import type { EntryChange } from './organizer-state';
 import type { DroppedFile } from './use-dropped-file';
+import { useEntrySubmit } from './use-entry-form';
 import { localDate } from './when';
 
 export interface CalendarControls {
@@ -81,21 +80,8 @@ export function useCalendarPanel(
     };
   }, [asking]);
 
-  function submitEntry() {
-    if (ready === null || panel?.type !== 'entry' || isWriting(ready) || isBusy.current) return;
-    const reading = readEntry(panel.fields);
-    if (!reading.ok) return onPanel({ type: 'reject-entry', problem: reading.problem });
-    const { entries } = ready.session.saved.organizer;
-    if (panel.step.name !== 'confirming' && duplicateOfEntry(panel.fields, entries) !== null) {
-      return onPanel({ type: 'confirm-entry' });
-    }
-    isBusy.current = true;
-    onPanel({ type: 'save-entry' });
-    const entry = createEntry(reading.draft, panel.id, Date.now());
-    void saveChange({ type: 'save-entry', entry }).finally(() => {
-      isBusy.current = false;
-    });
-  }
+  const form = panel?.type === 'entry' ? panel : null;
+  const submitEntry = useEntrySubmit(ready, form, onPanel, saveChange);
 
   function receive(file: TextFile | null) {
     if (ready === null || file === null) return;

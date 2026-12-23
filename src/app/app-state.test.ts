@@ -34,7 +34,7 @@ import {
   type TopicsPanel,
   updateApp,
 } from './app-state';
-import type { PanelAction } from './calendar-panel';
+import type { FormAction, PanelAction } from './calendar-panel';
 import { courseScope } from './open-test-scope';
 import type { Section } from './sections';
 import { localDate } from './when';
@@ -368,6 +368,51 @@ describe('the assessments and the calendar', () => {
       expect(pressEscape(busy)).toBe(busy);
       expect(run([go('assessments')], busy)).toBe(busy);
     }
+  });
+
+  const onForm = (action: FormAction): AppAction => ({
+    type: 'organizer',
+    action: { type: 'form', action },
+  });
+  const editExam = onForm({ type: 'open-saved', entry: exam });
+
+  it('close the form of the assessments with Escape, after the chat and only there', () => {
+    const open = run([go('assessments'), ...addExam, editExam, openChat]);
+    const withoutChat = pressEscape(open);
+    expect(withoutChat).toMatchObject({
+      chat: { isOpen: false },
+      organizer: { form: { id: exam.id } },
+    });
+    const closed = pressEscape(withoutChat);
+    expect(closed).toMatchObject({ screen: { name: 'assessments' }, organizer: { form: null } });
+    expect(pressEscape(closed)).toBe(closed);
+    const onCalendar = pressEscape(run([go('calendar')], withoutChat));
+    expect(onCalendar).toMatchObject({
+      screen: { name: 'assessments' },
+      organizer: { form: { id: exam.id } },
+    });
+  });
+
+  it('save a changed entry in place, let nobody leave meanwhile, and say so', () => {
+    const project = { ...exam, kind: 'project', subjectId: null, note: 'raport' } as const;
+    const busy = run([
+      go('assessments'),
+      ...addExam,
+      type('exam tomorrow'),
+      editExam,
+      onForm({ type: 'save-entry' }),
+    ]);
+    expect(isWriting(busy)).toBe(true);
+    expect(pressEscape(busy)).toBe(busy);
+    expect(run([go('calendar')], busy)).toBe(busy);
+    const done = run(
+      [{ type: 'organizer-changed', change: { type: 'save-entry', entry: project } }],
+      busy,
+    );
+    expect(done.session.saved.organizer.entries).toEqual([project]);
+    expect(done.organizer).toMatchObject({ form: null, day: null, text: 'exam tomorrow' });
+    expect(announcementOf(done, 'en', NOW)).toBe('Saved: Raport: Project');
+    expect(run([go('calendar')], done).organizer.message).toBeNull();
   });
 
   it('take all imported entries at once and say how many', () => {
