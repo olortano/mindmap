@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { termCardId } from '../domain/cards/cards';
+import { newSubject } from '../domain/course/new-subject';
+import { type ListedTopic, mapSubjectId } from '../domain/course/topic';
 import { recordAnswer } from '../domain/exercises/attempt';
 import { drawTask } from '../domain/exercises/task';
 import type { Rating } from '../domain/fsrs/fsrs-state';
@@ -14,14 +16,19 @@ import { inMemoryDatabase } from '../testing/in-memory-database';
 import { draftOf } from '../testing/sample-intake-draft';
 import { appealReply, sampleStudySet, studySubject } from '../testing/sample-study-set';
 import { sampleSubject } from '../testing/sample-subject';
+import { listed, sampleTopic, sampleTopicMap, topicId } from '../testing/sample-topics';
 import { announcementOf } from './announcement';
 import {
   type AppAction,
   type AppState,
   actionFor,
+  chatSubjects,
+  isActive,
   isWriting,
   openCard,
+  ownerOf,
   type ReadyState,
+  type TopicsPanel,
   updateApp,
 } from './app-state';
 import type { PanelAction } from './calendar-panel';
@@ -106,8 +113,10 @@ describe('sections', () => {
       'calendar',
       'assessments',
       'map',
+      'topics',
       'review',
       'glossary',
+      'new-subject',
       'intake',
       'data',
     ] as const) {
@@ -120,10 +129,10 @@ describe('sections', () => {
       type: 'opened',
       session: { ...session, saved: { ...session.saved, subjects: [] } },
     });
-    for (const section of ['map', 'review', 'glossary'] as const) {
+    for (const section of ['map', 'topics', 'review', 'glossary'] as const) {
       expect(run([go(section)], empty)).toBe(empty);
     }
-    for (const section of ['calendar', 'assessments', 'intake', 'data'] as const) {
+    for (const section of ['calendar', 'assessments', 'new-subject', 'intake', 'data'] as const) {
       expect(run([go(section)], empty).screen.name).toBe(section);
     }
   });
@@ -952,6 +961,238 @@ describe('the page of the Professor', () => {
     for (const type of ['cover', 'focus', 'reveal', 'hint'] as const) {
       expect(press(page, { type })).toBe(page);
     }
+  });
+});
+
+describe('topics', () => {
+  const mapped = listed(sampleTopic(1));
+  const unmapped = listed(sampleTopic(2, { map: null }));
+  const elsewhere = listed(sampleTopic(3, { subjectId: other.id }));
+  const topics = [elsewhere, mapped, unmapped];
+  const own = studySubject(newSubject('Ekonomia', { pl: 'Opis', en: 'Text' }, []));
+  const changed = (next: readonly ListedTopic[]): AppAction => ({
+    type: 'topics-changed',
+    topics: next,
+  });
+  const openTopic = (digit: number): AppAction => ({ type: 'open-topic', topicId: topicId(digit) });
+  const openMap: AppAction = { type: 'open-topic-map', topicId: mapped.id };
+  const panel = (next: TopicsPanel | null): AppAction => ({ type: 'topics-panel', panel: next });
+  const deleting: TopicsPanel = { type: 'confirm', question: 'delete-topic' };
+  const adding: TopicsPanel = { type: 'form', topicId: null };
+  const withTopics = run([changed(topics)]);
+  const start = (actions: readonly AppAction[]) => run(actions, withTopics);
+  const onTopics = (openId: string | null, shown: TopicsPanel | null = null) => ({
+    name: 'topics',
+    openId,
+    panel: shown,
+  });
+  const withMap = (madeAt: number, nodes = mapped.map?.set.subject.mindMap.nodes ?? []) => {
+    const map = sampleTopicMap(1, undefined, madeAt);
+    const { set } = map;
+    const subject = { ...set.subject, mindMap: { nodes } };
+    return { ...mapped, map: { ...map, set: { ...set, subject } } };
+  };
+
+  it('open the first topic of the subject on arrival, and none when there is none', () => {
+    expect(start([learn(subject), go('topics')]).screen).toEqual(onTopics(mapped.id));
+    expect(start([learn(other), go('topics')]).screen).toEqual(onTopics(elsewhere.id));
+    expect(run([go('topics')]).screen).toEqual(onTopics(null));
+  });
+
+  it('keep the open topic when their tab is pressed again', () => {
+    const second = start([go('topics'), openTopic(2)]);
+    expect(run([go('topics')], second)).toBe(second);
+  });
+
+  it('are the first screen of a subject that has only its name', () => {
+    const state = run([{ type: 'reload', saved: { ...session.saved, subjects: [own, subject] } }]);
+    expect(run([learn(own)], state).screen).toEqual(onTopics(null));
+    expect(run([learn(own), go('map')], state).screen.name).toBe('map');
+    expect(run([learn(subject)], state).screen.name).toBe('map');
+  });
+
+  it('open for a new subject as soon as it is saved', () => {
+    const created: AppAction = {
+      type: 'subject-created',
+      saved: { ...session.saved, subjects: [subject, own, other] },
+      subjectId: own.id,
+    };
+    const state = run([go('new-subject'), created]);
+    expect(state.screen).toEqual(onTopics(null));
+    expect(state.learning?.subject).toEqual(own);
+    expect(isActive(state, { subject: own })).toBe(true);
+    const left = run([go('new-subject'), go('calendar'), created]);
+    expect(left.screen).toEqual({ name: 'calendar' });
+    expect(left.session.saved.subjects).toContain(own);
+  });
+
+  it('open their map on the canvas of the app, under the name the topic has now', () => {
+    const renamed = { ...mapped, label: '', title: 'Nowa nazwa' };
+    const state = start([changed([renamed]), go('topics'), openMap]);
+    expect(state.screen).toEqual({ name: 'map', isFull: false });
+    expect(state.learning).toMatchObject({
+      topicId: mapped.id,
+      subject: { id: mapSubjectId(mapped.id), title: { pl: 'Nowa nazwa', en: 'Nowa nazwa' } },
+      map: { selectedId: 'root' },
+    });
+    expect(state.learning?.subject.mindMap.nodes[0]?.label.pl).toBe('Nowa nazwa');
+    const withoutMap = start([go('topics'), openTopic(2)]);
+    expect(run([{ type: 'open-topic-map', topicId: unmapped.id }], withoutMap)).toBe(withoutMap);
+  });
+
+  it('keep the row of the subject active while a map of theirs is open', () => {
+    for (const actions of [[], [go('review')], [go('glossary')]]) {
+      const state = start([go('topics'), openMap, ...actions]);
+      expect(isActive(state, { subject })).toBe(true);
+      expect(isActive(state, { subject: other })).toBe(false);
+      expect(ownerOf(state)).toEqual(subject);
+      expect(state.learning?.topicId).toBe(mapped.id);
+    }
+  });
+
+  it('are where Back and the tab lead from a map of theirs, with its topic open', () => {
+    const second = { ...unmapped, map: sampleTopicMap(2) };
+    const map = start([
+      changed([mapped, second]),
+      go('topics'),
+      { type: 'open-topic-map', topicId: second.id },
+    ]);
+    for (const actions of [[], [go('review')], [go('glossary')]]) {
+      for (const leave of [{ type: 'back' } as const, go('topics')]) {
+        const state = run([...actions, leave], map);
+        expect(state.screen).toEqual(onTopics(second.id));
+        expect(state.learning).toMatchObject({ topicId: null, subject: { id: subject.id } });
+      }
+    }
+    const read = run([{ type: 'read-topic', topic }, { type: 'back' }], map);
+    expect(read.screen.name).toBe('map');
+    expect(read.learning?.topicId).toBe(second.id);
+  });
+
+  it('have the assessments behind them, and so does the map of the subject', () => {
+    expect(start([go('topics'), { type: 'back' }]).screen.name).toBe('assessments');
+    expect(start([go('map'), { type: 'back' }]).screen.name).toBe('assessments');
+  });
+
+  it('start the map of the subject from its row after a map of a topic', () => {
+    const state = start([go('topics'), openMap, go('calendar'), learn(subject)]);
+    expect(state.screen).toEqual({ name: 'map', isFull: false });
+    expect(state.learning).toMatchObject({ topicId: null, subject: { id: subject.id } });
+  });
+
+  it('close the chat, then what is open on them, then themselves with Escape', () => {
+    for (const shown of [adding, deleting]) {
+      let state = start([go('topics'), openTopic(2), panel(shown), openChat]);
+      state = pressEscape(state);
+      expect(state.chat.isOpen).toBe(false);
+      expect(state.screen).toEqual(onTopics(unmapped.id, shown));
+      state = pressEscape(state);
+      expect(state.screen).toEqual(onTopics(unmapped.id));
+      expect(pressEscape(state).screen).toEqual({ name: 'assessments' });
+    }
+  });
+
+  it('close a map of theirs with Escape like any other: the branch, then the screen', () => {
+    const nodes = [...(mapped.map?.set.subject.mindMap.nodes ?? []), speed];
+    const focused = start([
+      changed([withMap(200, nodes)]),
+      go('topics'),
+      openMap,
+      onMap({ type: 'select', nodeId: 'motion' }),
+      onMap({ type: 'toggle-focus' }),
+    ]);
+    expect(focused.learning?.map.focusId).not.toBeNull();
+    const whole = pressEscape(focused);
+    expect(whole.screen.name).toBe('map');
+    expect(pressEscape(whole).screen.name).toBe('assessments');
+  });
+
+  it('close the form and the question when another topic opens or the student leaves', () => {
+    const asking = start([go('topics'), panel(deleting)]);
+    expect(run([openTopic(2)], asking).screen).toEqual(onTopics(unmapped.id));
+    expect(run([go('calendar'), go('topics')], asking).screen).toEqual(onTopics(mapped.id));
+    const page = run([openChat, { type: 'open-professor' }, { type: 'back' }], asking);
+    expect(page.screen).toEqual(onTopics(mapped.id));
+    expect(run([panel(adding)], page).screen).toEqual(onTopics(mapped.id, adding));
+  });
+
+  it('open the next topic after one is deleted, then the one before, then none', () => {
+    const third = listed(sampleTopic(4));
+    const all = start([changed([mapped, unmapped, third]), go('topics'), openTopic(2)]);
+    const deleted = run([panel(deleting), changed([mapped, third])], all);
+    expect(deleted.screen).toEqual(onTopics(third.id));
+    const last = run([panel(deleting), changed([mapped])], deleted);
+    expect(last.screen).toEqual(onTopics(mapped.id));
+    expect(run([changed([])], last).screen).toEqual(onTopics(null));
+  });
+
+  it('keep what is open when something else about them changes', () => {
+    const editing = start([go('topics'), panel({ type: 'form', topicId: mapped.id })]);
+    expect(run([changed([unmapped, mapped])], editing).screen).toEqual(editing.screen);
+  });
+
+  it('do not redraw an open map when another topic changes', () => {
+    const map = start([go('topics'), openMap, onMap({ type: 'select', nodeId: 'motion' })]);
+    const state = run([changed([withMap(200), { ...unmapped, title: 'Inny' }])], map);
+    expect(state.learning).toBe(map.learning);
+  });
+
+  it('bring a new map under the selected point, and start anew when the point is gone', () => {
+    const map = start([go('topics'), openMap, onMap({ type: 'select', nodeId: 'motion' })]);
+    const again = run([changed([withMap(300)])], map);
+    expect(again.learning).not.toBe(map.learning);
+    expect(again.learning).toMatchObject({ topicId: mapped.id, map: { selectedId: 'motion' } });
+    const root = withMap(300).map.set.subject.mindMap.nodes.slice(0, 1);
+    const fewer = run([changed([withMap(300, root)])], map);
+    expect(fewer.learning).toMatchObject({ topicId: mapped.id, map: { selectedId: 'root' } });
+  });
+
+  it('start an open exercise anew when its map was replaced', () => {
+    const exercise = start([go('topics'), openMap, { type: 'open-exercises' }]);
+    const { screen } = run([changed([withMap(300)])], exercise);
+    expect(screen).toMatchObject({ name: 'exercise', exercise: { attempt: null } });
+  });
+
+  it('lead to the subject when a map that was open is gone', () => {
+    const map = start([go('topics'), openMap]);
+    for (const left of [[{ ...mapped, map: null }], [unmapped]]) {
+      const state = run([changed(left)], map);
+      expect(state.learning).toMatchObject({ topicId: null, subject: { id: subject.id } });
+    }
+  });
+
+  it('keep an open map through an import, and its place on the map', () => {
+    const map = start([
+      go('topics'),
+      openMap,
+      onMap({ type: 'select', nodeId: 'motion' }),
+      go('data'),
+    ]);
+    const { saved } = map.session;
+    const kept = run([{ type: 'reload', saved: { ...saved, topics: [withMap(300)] } }], map);
+    expect(kept.learning).toMatchObject({ topicId: mapped.id, map: { selectedId: 'motion' } });
+    const gone = run([{ type: 'reload', saved: { ...saved, topics: [] } }], map);
+    expect(gone.learning).toMatchObject({ topicId: null, subject: { id: subject.id } });
+  });
+
+  it('give the chat the open map as a choice, only while it is about that map', () => {
+    const map = start([go('topics'), openMap, openChat, go('calendar')]);
+    const ids = (state: ReadyState) => chatSubjects(state).map(({ id }) => id);
+    expect(ids(map)).toEqual([subject.id, other.id, mapSubjectId(mapped.id)]);
+    const chosen = run([{ type: 'choose-chat-subject', subject: other }], map);
+    expect(chosen.learning).toMatchObject({ topicId: null, subject: { id: other.id } });
+    expect(ids(chosen)).toEqual([subject.id, other.id]);
+  });
+
+  it('save a rating on a map of theirs under its own id', () => {
+    const map = start([
+      go('topics'),
+      openMap,
+      onMap({ type: 'toggle-cover' }),
+      onMap({ type: 'activate', nodeId: 'motion' }),
+    ]);
+    const { saved } = rate(map).session;
+    expect(saved.progress).toMatchObject([{ subjectId: mapSubjectId(mapped.id) }]);
   });
 });
 

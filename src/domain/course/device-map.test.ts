@@ -109,11 +109,14 @@ print(p * q)
 `;
 
 describe('Markdown', () => {
-  it('follows the headings, and shows the list under a heading without subheadings', () => {
+  it('follows the headings, and shows the list under a heading before its subheadings', () => {
     expect(treeOf(mapOf(file('markdown', [MARKDOWN])))).toBe(
       `
 Temat +
   Elastyczność cenowa +
+    popyt elastyczny: |E| > 1
+    popyt nieelastyczny: |E| < 1
+    popyt jednostkowy: |E| = 1
     Determinanty +
       1. Substytuty
       2. Udział w budżecie
@@ -123,6 +126,18 @@ Temat +
   Podatki +
     akcyza na papierosy
     opłata cukrowa
+`.trim(),
+    );
+  });
+
+  it('keeps the list under the title of the file when the title itself gets no node', () => {
+    const notes = '# Elastyczność\n\n- Substytuty\n- Czas\n\n## Utarg\n\nRośnie razem z ceną.';
+    expect(treeOf(mapOf(file('markdown', [notes])))).toBe(
+      `
+Temat +
+  Substytuty
+  Czas
+  Utarg +
 `.trim(),
     );
   });

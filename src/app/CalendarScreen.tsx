@@ -1,9 +1,10 @@
-import { type KeyboardEvent, type MouseEvent, useLayoutEffect, useRef } from 'react';
+import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
 import { Calendar } from './Calendar';
 import { ChangeFailed } from './ChangeFailed';
 import { focusAfter } from './calendar-focus';
 import { ImportPreview } from './ImportPreview';
 import type { CalendarScreenProps } from './use-calendar-panel';
+import { useClickGuard } from './use-click-guard';
 
 export function CalendarScreen(props: CalendarScreenProps) {
   const { locale, state, onChange, onEscape } = props;
@@ -33,18 +34,7 @@ export function CalendarScreen(props: CalendarScreenProps) {
     onEscape();
   }
 
-  const clicked = useRef<Element | null>(null);
-
-  /** The first click of a double click can put another control under the pointer, such as Cancel. */
-  function onClickCapture(event: MouseEvent) {
-    const control = event.target instanceof Element ? event.target.closest('button, label') : null;
-    if (event.detail > 1 && control !== clicked.current) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    clicked.current = control;
-  }
+  const onClickCapture = useClickGuard();
 
   return (
     <div ref={root} className="calendar-screen" {...{ onKeyDown, onClickCapture }}>

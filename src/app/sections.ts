@@ -8,13 +8,13 @@ export type View = (typeof VIEWS)[number];
 /** The app opens on it, and every other screen closes to it. */
 export const GROUND = 'assessments' satisfies View;
 
-export const COURSE_TABS = ['map', 'review', 'glossary'] as const;
+export const COURSE_TABS = ['map', 'topics', 'review', 'glossary'] as const;
 export type CourseTab = (typeof COURSE_TABS)[number];
 
-export type Section = View | CourseTab | 'intake' | 'data';
+export type Section = View | CourseTab | 'new-subject' | 'intake' | 'data';
 
 /** What a row of the sidebar opens. */
-export type Place = View | 'intake' | 'data' | { readonly subject: StudySubject };
+export type Place = View | 'new-subject' | 'intake' | 'data' | { readonly subject: StudySubject };
 
 /** Null when no row has this number. The subjects come after the views, up to `Mod+9`. */
 export function placeAt(position: number, subjects: readonly StudySubject[]): Place | null {

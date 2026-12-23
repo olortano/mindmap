@@ -5,6 +5,7 @@ import {
   reviewQueue,
   topicCardId,
 } from '../domain/cards/cards';
+import { type ListedTopic, type TopicMap, topicName } from '../domain/course/topic';
 import type { ExerciseAttempt, GradedAnswer } from '../domain/exercises/attempt';
 import type { IntakeDraft } from '../domain/kb-intake/intake-draft';
 import type { StudySubject } from '../domain/kb-intake/study-set';
@@ -45,7 +46,7 @@ import {
   withFailedChange,
   withImport,
 } from './organizer-state';
-import { GROUND, type Place, placeAt, type Section, VIEWS } from './sections';
+import { COURSE_TABS, GROUND, type Place, placeAt, type Section, VIEWS } from './sections';
 import type { Preference, SavedData, Session } from './session';
 import type { Shortcut } from './shortcuts';
 import {
@@ -66,10 +67,28 @@ export type StudyStep = 'recall' | 'open' | 'saving' | 'failed';
 export type ApplyStep = 'idle' | 'saving' | 'failed' | 'done';
 export type ReviewStep = 'front' | 'back' | 'saving' | 'failed';
 
+/** What is open on top of the topics. A confirm is always about the open topic. */
+export type TopicsPanel =
+  /** Null adds a new topic. */
+  | { readonly type: 'form'; readonly topicId: string | null }
+  | { readonly type: 'confirm'; readonly question: 'delete-topic' }
+  | {
+      readonly type: 'confirm';
+      readonly question: 'replace-map';
+      readonly madeBy: TopicMap['madeBy'];
+    };
+
 type BaseScreen =
   | { readonly name: 'assessments' }
   | { readonly name: 'calendar' }
+  | { readonly name: 'new-subject' }
   | { readonly name: 'map'; readonly isFull: boolean }
+  | {
+      readonly name: 'topics';
+      /** Null when the subject has no topics yet. */
+      readonly openId: string | null;
+      readonly panel: TopicsPanel | null;
+    }
   | { readonly name: 'study'; readonly topic: Topic; readonly step: StudyStep }
   | {
       readonly name: 'review';
@@ -97,6 +116,8 @@ export type Notice =
 export interface Learning {
   readonly subject: StudySubject;
   readonly map: MapState;
+  /** The course topic whose map this is, or null for a subject of its own. */
+  readonly topicId: string | null;
 }
 
 /** Over every screen or on its own page, about the subject being learned. */
@@ -126,6 +147,9 @@ type NavigationAction =
   | { readonly type: 'read-topic'; readonly topic: Topic }
   | { readonly type: 'show-term'; readonly termId: string }
   | { readonly type: 'open-exercises' }
+  | { readonly type: 'open-topic'; readonly topicId: string }
+  | { readonly type: 'topics-panel'; readonly panel: TopicsPanel | null }
+  | { readonly type: 'open-topic-map'; readonly topicId: string }
   | { readonly type: 'open-professor' }
   | { readonly type: 'back' };
 
@@ -156,6 +180,9 @@ export type AppAction =
   | { readonly type: 'export'; readonly state: ExportState }
   | { readonly type: 'import'; readonly state: ImportState }
   | { readonly type: 'reload'; readonly saved: SavedData }
+  | { readonly type: 'topics-changed'; readonly topics: readonly ListedTopic[] }
+  /** Opens the topics of the new subject, unless the student has gone elsewhere. */
+  | { readonly type: 'subject-created'; readonly saved: SavedData; readonly subjectId: string }
   /** The next version of the draft, or null after it was deleted. */
   | { readonly type: 'intake-draft-changed'; readonly draft: IntakeDraft }
   | { readonly type: 'applying'; readonly step: 'saving' | 'failed' }
@@ -222,11 +249,21 @@ export function updateApp(state: AppState, action: AppAction): AppState {
           // An import has no draft in it, and the last edit may still be on its way to the database.
           intakeDraft: session.saved.intakeDraft,
         }),
-        refresh(learning, action.saved.subjects),
+        refresh(learning, session.saved, action.saved),
       );
       return withTutor(reloaded, (tutor) =>
         withImportedProvider(tutor, before, action.saved.tutor.provider),
       );
+    }
+    case 'topics-changed':
+      return withTopics(state, action.topics);
+    case 'subject-created': {
+      const { saved, subjectId } = action;
+      const reloaded = updateApp(state, { type: 'reload', saved });
+      const created = saved.subjects.find(({ id }) => id === subjectId);
+      if (reloaded.status !== 'ready' || screen.name !== 'new-subject') return reloaded;
+      if (created === undefined) return reloaded;
+      return showTopics(withLearning(reloaded, startLearning(created)), null);
     }
     case 'intake-draft-changed':
       return withApplyStep(
@@ -350,7 +387,7 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
       const { place, now } = action;
       if (isActive(state, place)) return navigate(state, { type: 'go', section: GROUND, now });
       if (typeof place === 'string') return navigate(state, { type: 'go', section: place, now });
-      return withLearning(show({ name: 'map', isFull: false }), learn(place.subject));
+      return enterSubject(withLearning(state, learn(place.subject)), place.subject);
     }
     case 'choose-chat-subject': {
       if (isCourseScreen(screen)) return state;
@@ -372,13 +409,33 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
         name: 'exercise',
         exercise: startExercises(learning.subject, attemptsOf(state, learning.subject)),
       });
+    case 'open-topic':
+      if (screen.name !== 'topics') return state;
+      return { ...state, screen: { ...screen, openId: action.topicId, panel: null } };
+    case 'topics-panel':
+      return screen.name === 'topics'
+        ? { ...state, screen: { ...screen, panel: action.panel } }
+        : state;
+    case 'open-topic-map': {
+      const topic = session.saved.topics.find(({ id }) => id === action.topicId);
+      const subject = topic && mapSubjectOf(topic);
+      if (topic === undefined || subject === undefined) return state;
+      const isLearned = learning?.topicId === topic.id;
+      return withLearning(
+        show({ name: 'map', isFull: false }),
+        isLearned ? learning : startLearning(subject, topic.id),
+      );
+    }
     case 'open-professor': {
       if (screen.name === 'professor') return state;
       const opened = show({ name: 'professor', behind: withoutResults(screen) });
       return state.chat.isOpen ? opened : openChat(opened, 'chat');
     }
     case 'back': {
-      const behind = screenBehind(screen);
+      const behind = screenBehind(state);
+      if (behind?.name === 'topics' && learning?.topicId != null) {
+        return leaveTopicMap(state, learning.topicId);
+      }
       return behind === null ? state : show(behind);
     }
     case 'go': {
@@ -389,7 +446,12 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
       switch (section) {
         case 'assessments':
         case 'calendar':
+        case 'new-subject':
           return show({ name: section });
+        case 'topics':
+          return learning?.topicId == null
+            ? showTopics(state, null)
+            : leaveTopicMap(state, learning.topicId);
         case 'map':
           return show({ name: section, isFull: false });
         case 'intake':
@@ -405,6 +467,60 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
   }
 }
 
+/** A subject that has only its name so far starts with its topics, because its map is empty. */
+function enterSubject(state: ReadyState, { mindMap, topics }: Subject): ReadyState {
+  const isEmpty = mindMap.nodes.length === 1 && topics.length === 0;
+  return isEmpty ? showTopics(state, null) : showScreen(state, { name: 'map', isFull: false });
+}
+
+/** Of the subject being learned. Opens the first topic when none is asked for. */
+function showTopics(state: ReadyState, openId: string | null): ReadyState {
+  const [first] = topicsOf(state);
+  return showScreen(state, { name: 'topics', openId: openId ?? first?.id ?? null, panel: null });
+}
+
+/** From the map of a topic back to the topic, in the subject it belongs to. */
+function leaveTopicMap(state: ReadyState, topicId: string): ReadyState {
+  return showTopics(withLearning(state, startLearning(ownerOf(state) ?? undefined)), topicId);
+}
+
+/** The subject whose row in the sidebar is active: for the map of a topic, that of the topic. */
+export function ownerOf({ session, learning }: ReadyState): StudySubject | null {
+  if (learning === null || learning.topicId === null) return learning?.subject ?? null;
+  return ownerIn(session.saved, learning.topicId) ?? null;
+}
+
+function ownerIn({ subjects, topics }: SavedData, topicId: string): StudySubject | undefined {
+  const topic = topics.find(({ id }) => id === topicId);
+  return subjects.find(({ id }) => id === topic?.subjectId);
+}
+
+/** In the order that the student gave them. */
+export function topicsOf(state: ReadyState): readonly ListedTopic[] {
+  const owner = ownerOf(state);
+  return state.session.saved.topics.filter(({ subjectId }) => subjectId === owner?.id);
+}
+
+/** What the chat can be about. The map of a topic is a choice only while it is the current one. */
+export function chatSubjects({ session, learning }: ReadyState): readonly StudySubject[] {
+  const { subjects } = session.saved;
+  return learning === null || learning.topicId === null
+    ? subjects
+    : [...subjects, learning.subject];
+}
+
+/** Under the name that the topic has now, which may be newer than its map. */
+function mapSubjectOf(topic: ListedTopic): StudySubject | undefined {
+  if (topic.map === null) return undefined;
+  const { subject, flashcards } = topic.map.set;
+  const name = topicName(topic);
+  const title: LocalizedText = { pl: name, en: name };
+  const nodes = subject.mindMap.nodes.map((node) =>
+    node.parentId === null ? { ...node, label: title } : node,
+  );
+  return { ...subject, title, mindMap: { nodes }, flashcards };
+}
+
 function showScreen(state: ReadyState, screen: Screen): ReadyState {
   return { ...state, screen, organizer: leaveOrganizer(state.organizer), notice: null };
 }
@@ -416,6 +532,8 @@ function withoutResults(screen: BaseScreen): BaseScreen {
       return { ...screen, applying: 'idle' };
     case 'data':
       return { ...screen, exporting: 'idle', importing: { status: 'idle' } };
+    case 'topics':
+      return { ...screen, panel: null };
     default:
       return screen;
   }
@@ -431,24 +549,26 @@ function leaveSubject(state: ReadyState): ReadyState {
 }
 
 function isAvailable(state: ReadyState, section: Section): boolean {
-  const needsSubject = section === 'map' || section === 'review' || section === 'glossary';
+  const needsSubject = COURSE_TABS.some((tab) => tab === section);
   return !needsSubject || state.learning !== null;
 }
 
 /** Whether this row of the sidebar leads to what is on the screen now. */
-export function isActive({ screen, learning }: ReadyState, place: Place): boolean {
+export function isActive(state: ReadyState, place: Place): boolean {
+  const { screen } = state;
   if (typeof place === 'string') return screen.name === place;
-  return isCourseScreen(screen) && learning?.subject.id === place.subject.id;
+  return isCourseScreen(screen) && ownerOf(state)?.id === place.subject.id;
 }
 
 export type CourseScreen = Extract<
   Screen,
-  { name: 'map' | 'study' | 'review' | 'exercise' | 'glossary' }
+  { name: 'map' | 'topics' | 'study' | 'review' | 'exercise' | 'glossary' }
 >;
 
 export function isCourseScreen(screen: Screen): screen is CourseScreen {
   switch (screen.name) {
     case 'map':
+    case 'topics':
     case 'study':
     case 'review':
     case 'exercise':
@@ -464,10 +584,15 @@ export function isOrganizerScreen({ name }: Screen): boolean {
 }
 
 /** Where "Back" leads. Null on the two views, which lie under everything else. */
-export function screenBehind(screen: Screen): Screen | null {
+export function screenBehind({ screen, learning }: ReadyState): Screen | null {
   if (isOrganizerScreen(screen)) return null;
   if (screen.name === 'professor') return screen.behind;
-  return screen.name === 'study' ? { name: 'map', isFull: false } : { name: GROUND };
+  if (screen.name === 'study') return { name: 'map', isFull: false };
+  // The map of a topic, its review and its glossary were all opened from the topic.
+  if (isCourseScreen(screen) && learning !== null && learning.topicId !== null) {
+    return { name: 'topics', openId: learning.topicId, panel: null };
+  }
+  return { name: GROUND };
 }
 
 export function dueCards({ learning, session }: ReadyState, now: number): readonly Card[] {
@@ -567,6 +692,9 @@ function closeTopmost(
   if (screen.name === 'calendar' && organizer.panel !== null) {
     return { type: 'organizer', action: { type: 'panel', action: { type: 'close' } } };
   }
+  if (screen.name === 'topics' && screen.panel !== null) {
+    return { type: 'topics-panel', panel: null };
+  }
   return screen.name === GROUND ? null : { type: 'go', section: GROUND, now };
 }
 
@@ -595,7 +723,7 @@ function afterReview(state: ReadyState, progress: CardProgress): ReadyState {
   };
   switch (screen.name) {
     case 'study':
-      return { ...reviewed, screen: screenBehind(screen) ?? screen };
+      return { ...reviewed, screen: screenBehind(state) ?? screen };
     case 'review':
       return {
         ...reviewed,
@@ -678,20 +806,67 @@ function withMap(state: ReadyState, change: ChangeMap): ReadyState {
   if (state.learning === null) return state;
   const { subject, map } = state.learning;
   const next = change(map, subject);
-  return next === map ? state : { ...state, learning: { subject, map: next } };
+  return next === map ? state : { ...state, learning: { ...state.learning, map: next } };
 }
 
-function startLearning(subject: StudySubject | undefined): Learning | null {
-  return subject === undefined ? null : { subject, map: startMap(outlineOf(subject)) };
+function startLearning(
+  subject: StudySubject | undefined,
+  topicId: string | null = null,
+): Learning | null {
+  return subject === undefined ? null : { subject, map: startMap(outlineOf(subject)), topicId };
 }
 
-function refresh(learning: Learning | null, subjects: readonly StudySubject[]): Learning | null {
-  const subject = subjects.find(({ id }) => id === learning?.subject.id);
-  if (learning === null || subject === undefined) return startLearning(subjects[0]);
+/** The same subject or map in the fresh data. A map that is gone leads to the subject of its topic. */
+function refresh(
+  learning: Learning | null,
+  before: SavedData,
+  { subjects, topics }: SavedData,
+): Learning | null {
+  if (learning === null) return startLearning(subjects[0]);
+  const { map, topicId } = learning;
+  const topic = topics.find(({ id }) => id === topicId);
+  const subject =
+    topicId === null
+      ? subjects.find(({ id }) => id === learning.subject.id)
+      : topic && mapSubjectOf(topic);
+  if (subject === undefined) {
+    const ownerId = topicId === null ? undefined : ownerIn(before, topicId)?.id;
+    return startLearning(subjects.find(({ id }) => id === ownerId) ?? subjects[0]);
+  }
   const outline = outlineOf(subject);
-  const { selectedId, focusId } = learning.map;
-  const isIntact = [selectedId, focusId].every((id) => id === null || itemOf(outline, id));
-  return isIntact ? { subject, map: learning.map } : startLearning(subject);
+  const isIntact = [map.selectedId, map.focusId].every((id) => id === null || itemOf(outline, id));
+  return isIntact ? { ...learning, subject } : startLearning(subject, topicId);
+}
+
+function withTopics(state: ReadyState, topics: readonly ListedTopic[]): ReadyState {
+  const { session, learning } = state;
+  const before = session.saved;
+  const next = withOpenTopic(withSaved(state, { ...before, topics }), topicsOf(state));
+  const madeAt = (all: readonly ListedTopic[]) =>
+    all.find(({ id }) => id === learning?.topicId)?.map?.set.appliedAt;
+  // A change of another topic must not draw this map again.
+  if (learning === null || learning.topicId === null || madeAt(before.topics) === madeAt(topics)) {
+    return next;
+  }
+  const refreshed = withLearning(next, refresh(learning, before, next.session.saved));
+  const { screen } = refreshed;
+  if (screen.name !== 'exercise' || refreshed.learning === null) return refreshed;
+  // The exercise on the screen belongs to the map that is gone.
+  const { subject } = refreshed.learning;
+  const exercise = startExercises(subject, attemptsOf(refreshed, subject));
+  return { ...refreshed, screen: { name: 'exercise', exercise } };
+}
+
+/** After the open topic was deleted, the one that took its place in the list is open. */
+function withOpenTopic(state: ReadyState, before: readonly ListedTopic[]): ReadyState {
+  const { screen } = state;
+  const topics = topicsOf(state);
+  if (screen.name !== 'topics' || topics.some(({ id }) => id === screen.openId)) return state;
+  const place = before.findIndex(({ id }) => id === screen.openId);
+  const next = topics[Math.max(place, 0)] ?? topics.at(-1);
+  const isAdding = screen.panel?.type === 'form' && screen.panel.topicId === null;
+  const panel = isAdding ? screen.panel : null;
+  return { ...state, screen: { ...screen, openId: next?.id ?? null, panel } };
 }
 
 function withApplyStep(state: ReadyState, applying: ApplyStep): ReadyState {

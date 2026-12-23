@@ -66,10 +66,11 @@ function refused(refusal: TextRefusal): TextFile {
 }
 
 /**
- * The calendar takes text files, also those it refuses. Everything else is study material, whatever
- * screen it was dropped on.
+ * The topics take every file, and the calendar takes text files, also those it refuses. Everything
+ * else is study material, whatever screen it was dropped on.
  */
-export function receiverOf(file: DroppedFile, screen: string): 'calendar' | 'studio' {
+export function receiverOf(file: DroppedFile, screen: string): 'topics' | 'calendar' | 'studio' {
+  if (screen === 'topics') return 'topics';
   if (screen !== 'calendar') return 'studio';
   const isText = file.ok
     ? at(file.data, 'format') === 'text'

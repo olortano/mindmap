@@ -72,6 +72,12 @@ describe('a dropped file', () => {
     }
   });
 
+  it('goes to the open topic whatever it is', () => {
+    for (const drop of [text, pdf, failure('no-text'), failure('unsupported-format')]) {
+      expect(receiverOf(drop, 'topics')).toBe('topics');
+    }
+  });
+
   it('goes to the studio from every other screen', () => {
     for (const screen of ['assessments', 'map', 'intake', 'professor']) {
       expect(receiverOf(text, screen)).toBe('studio');

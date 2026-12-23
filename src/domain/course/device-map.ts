@@ -66,7 +66,7 @@ function withoutOnlyChild(content: Content, parentTitle: string): Content {
   const isKnown = fold(parentTitle).includes(fold(only.title));
   return {
     paragraphs: [...content.paragraphs, ...(isKnown ? [] : [only.title]), ...only.paragraphs],
-    points: [],
+    points: only.points,
     children: only.children,
   };
 }
@@ -103,8 +103,10 @@ function grow(root: Section): Branch {
     }
     const lists = level.flatMap((parent) => {
       const points = [...new Set(parent.section.points)];
-      const isList = parent.section.children.length === 0 && points.length > 1;
-      return isList ? [{ parent, points }] : [];
+      // Beside subsections a list shows in full or not at all.
+      const isList = points.length > 1 && points.length + parent.children.length <= MAX_CHILDREN;
+      const isOnlyList = parent.section.children.length === 0 && points.length > 1;
+      return isList || isOnlyList ? [{ parent, points }] : [];
     });
     const length = widest(
       lists.map(({ points }) => points.length),
@@ -112,9 +114,10 @@ function grow(root: Section): Branch {
     );
     for (const { parent, points } of lists) {
       // Two points of a long list would look like the whole list.
-      if (points.length > length && length < 3) continue;
-      parent.children = points.slice(0, length).map((point) => branch(pointSection(point)));
-      room -= parent.children.length;
+      if (points.length > length && (length < 3 || parent.children.length > 0)) continue;
+      const shown = points.slice(0, length).map((point) => branch(pointSection(point)));
+      parent.children = [...shown, ...parent.children];
+      room -= shown.length;
     }
     level = level.flatMap(({ children }) => children);
   }

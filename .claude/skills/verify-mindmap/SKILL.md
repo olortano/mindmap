@@ -7,7 +7,7 @@ description: Drive the real mindmap desktop app with the network cut off and con
 
 Needs macOS 14 or newer with a logged-in desktop session, and `cargo` on PATH
 (`export PATH="$HOME/.cargo/bin:$PATH"`). It does not change the machine's network connection, ask
-for permissions or touch the real app's data. The app window opens 15 times and takes focus, so
+for permissions or touch the real app's data. The app window opens 20 times and takes focus, so
 do not type or click until the script ends. The Tutor runs save a made-up API key in the login
 keychain under `io.github.olortano.mindmap.verify`, borrow the clipboard to paste it and put the
 clipboard's text back, and delete the key at the end. The studio run does the same with a made-up
@@ -19,7 +19,7 @@ run and do not click the dialog.
 3. Exit code 0 and only `PASS` lines mean the app is good.
 4. Open a few images in `artifacts/offline-boot/` and look at them. The script measures layout, but
    it cannot tell whether a screen looks right. Names are `<view>-<size>-<theme>-<locale>.png`, and
-   `walkthrough-<step>-<name>.png` for the study loop, the Tutor and the studio.
+   `walkthrough-<step>-<name>.png` for the study loop, the Tutor, the studio and the topics.
 5. Report the `PASS`/`FAIL` lines and attach a screenshot.
 
 ## What it checks
@@ -102,9 +102,17 @@ run and do not click the dialog.
     filter of the sidebar is tried on copies of the set with Polish letters in their titles: accents both
     ways, English titles, the Command digit of a filtered row, keys that are only text, the clear button,
     Escape and the hint without a match.
+11. **Topics of an own subject**, on an empty install. A subject is added from the sidebar, after a blank
+    and a taken name are refused. Three topics get an optional number, one moves up, one is edited, and
+    Escape closes a form or a question and gives the focus back. A PDF is dropped and a PPTX, MD and TXT
+    file are chosen. Four broken files are refused in words and change nothing in SQLite. The map made on
+    the device sends no request, opens on the canvas, and is covered, read and reviewed. A restart keeps
+    all of it, and an export brings it to an empty install. With a model, nothing is sent before the
+    question is confirmed, Cancel keeps the old map, and the new map opens. Last, a removed file marks the
+    map as older than the files, and a deleted topic takes its files and its map along.
 
 Every start also checks for console errors, Rust errors and a clean exit. The offline runs must send
-no network request, the loopback mock included. The runs of the Tutor and the studio must send every
+no network request, the loopback mock included. The runs of the Tutor, the studio and the topics must send every
 request to the mocks and none to the trap.
 
 The mock GitHub stands in front of the Rust HTTP plugin, so neither that plugin nor GitHub is covered.
@@ -155,6 +163,10 @@ made of page events, because the native click has no click count.
 | `the study set in progress is back ...`                                                                                              | `src/storage/intake-draft.ts`, `src/app/intake-saves.ts`, migration 0009                                                       |
 | `Study locally ...`, `the applied ...`, `a flashcard asks ...`, `the rating of a flashcard ...`                                      | `src/app/intake-session.ts`, `src/app/app-state.ts`, `src/storage/study-sets.ts`, `src/domain/cards/cards.ts`                  |
 | `Export JSON ...`, `the file brings the set ...`                                                                                     | `studySetFile` in `src/app/intake-session.ts`, `src/domain/snapshot/`                                                          |
+| `a new subject needs ...`, `a subject made in the app ...`                                                                           | `src/app/NewSubjectScreen.tsx`, `src/domain/course/new-subject.ts`, `saveNewSubject` in `src/storage/subjects.ts`              |
+| `topics have an optional number ...`, `a topic takes ...`, `a file that cannot be read ...`, `removing a file ...`                   | `src/app/use-topics.ts`, `src/app/TopicsScreen.tsx`, `src/storage/course-topics.ts`, migration 0010                            |
+| `a map from the files of a topic ...`, `the map of a model ...`, `topics send nothing ...`                                           | `src/app/topic-map.ts`, `src/domain/course/sections.ts`, `src/domain/course/device-map.ts`                                     |
+| `Back leads from the map to its topic ...`                                                                                           | `screenBehind` and `ownerOf` in `src/app/app-state.ts`                                                                         |
 | `before anything is sent ...`, `the approved sign-in ...`, `nothing that GitHub got ...`, `Disconnect ...`                           | `src/app/intake-delivery.ts`, `src/app/IntakeGithub.tsx`, `src/github/`, `src/testing/fake-github.ts`                          |
 | `the link to ... may open in the browser`                                                                                            | `opener:allow-open-url` in `src-tauri/capabilities/main.json`                                                                  |
 | `MM-04: one Professor is drawn 64x64 ...`                                                                                            | `src/app/Professor.tsx`, and the `.professor` and `.professor-header` rules in `src/app/app.css`                               |

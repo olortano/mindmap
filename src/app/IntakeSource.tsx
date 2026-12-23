@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { isOnDevice } from '../domain/tutor/provider';
 import { type Locale, type MessageKey, translate } from '../i18n/translate';
 import { Alert } from './Alert';
@@ -10,6 +10,7 @@ import {
   sourceFailureText,
   stopText,
 } from './intake-text';
+import { CloudGlyph, LockGlyph, Notice } from './Notice';
 import type { Intake } from './use-intake';
 
 interface IntakeSourceProps {
@@ -212,15 +213,6 @@ function progressText(finished: number, total: number, locale: Locale): string {
   return translate(locale, 'intake.progress', { part: Math.min(finished + 1, total), total });
 }
 
-function Notice({ kind, children }: { readonly kind: string; readonly children: ReactNode }) {
-  return (
-    <p className="intake-notice" data-notice={kind}>
-      {kind === 'device' ? <LockGlyph /> : <CloudGlyph />}
-      <span>{children}</span>
-    </p>
-  );
-}
-
 /** Asks in place, before anything that the student wrote disappears. */
 function Question({ locale, intake }: { readonly locale: Locale; readonly intake: Intake }) {
   const { draft, review, work } = intake;
@@ -322,22 +314,5 @@ function Transcript({ locale, intake, onClose }: TranscriptProps) {
         </button>
       </div>
     </div>
-  );
-}
-
-function LockGlyph() {
-  return (
-    <svg className="intake-glyph" viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="3" y="7" width="10" height="7" rx="1.5" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
-    </svg>
-  );
-}
-
-function CloudGlyph() {
-  return (
-    <svg className="intake-glyph" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M4.5 12.5a3 3 0 0 1-.3-6 4 4 0 0 1 7.7.8 2.7 2.7 0 0 1-.4 5.2z" />
-    </svg>
   );
 }

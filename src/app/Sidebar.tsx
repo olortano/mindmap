@@ -47,9 +47,21 @@ export function Sidebar({ locale, state, view, onChoose }: SidebarProps) {
           </li>
         ))}
       </ul>
-      <p id="subjects-heading" className="side-heading">
-        {translate(locale, 'nav.subjects')}
-      </p>
+      <div className="side-heading-row">
+        <p id="subjects-heading" className="side-heading">
+          {translate(locale, 'nav.subjects')}
+        </p>
+        <button
+          type="button"
+          className="quiet-button side-add"
+          data-action="new-subject"
+          aria-label={translate(locale, 'nav.addSubjectLabel')}
+          aria-current={current('new-subject')}
+          onClick={() => onChoose('new-subject')}
+        >
+          {translate(locale, 'nav.addSubject')}
+        </button>
+      </div>
       {subjects.length > 0 && <SubjectFilter locale={locale} query={query} onChange={setQuery} />}
       <div className="side-subjects">
         {/* Stays in place, because a new region is not read out. */}

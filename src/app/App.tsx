@@ -29,6 +29,7 @@ import { announcementOf, reviewedText } from './announcement';
 import {
   actionFor,
   type CourseScreen,
+  chatSubjects,
   dueCards,
   isCourseScreen,
   isOrganizerScreen,
@@ -36,9 +37,11 @@ import {
   type Learning,
   type Notice,
   openCard,
+  ownerOf,
   type ReadyState,
   type Screen,
   screenBehind,
+  topicsOf,
   updateApp,
 } from './app-state';
 import { CalendarScreen } from './CalendarScreen';
@@ -55,6 +58,7 @@ import { GlossaryScreen } from './GlossaryScreen';
 import { IntakeScreen } from './IntakeScreen';
 import { SingleKeys } from './KeyHint';
 import { MapScreen } from './MapScreen';
+import { NewSubjectScreen } from './NewSubjectScreen';
 import type { EntryChange, OrganizerAction } from './organizer-state';
 import { masteryOf, viewOrganizer } from './organizer-view';
 import { PanelBar } from './PanelBar';
@@ -66,11 +70,13 @@ import { StudyScreen } from './StudyScreen';
 import { type CourseTab, GROUND, type Section } from './sections';
 import { openSession, type Preference, readSavedData, saveLocale, saveTheme } from './session';
 import { type Shortcut, useShortcuts } from './shortcuts';
+import { TopicsScreen } from './TopicsScreen';
 import { useTheme } from './theme';
 import { currentThread, type ProfessorMood, professorMood } from './tutor-state';
 import { useCalendarPanel } from './use-calendar-panel';
 import { useDroppedFile } from './use-dropped-file';
 import { useIntake } from './use-intake';
+import { useTopics } from './use-topics';
 import { useTutor } from './use-tutor';
 import { formatFullDay, formatWhen, localDate, momentOf } from './when';
 
@@ -142,15 +148,18 @@ export function App() {
   const tutor = useTutor(state, locale, dispatch);
   const intake = useIntake(state, dispatch);
   const calendar = useCalendarPanel(state, now, dispatch, changeOrganizer);
+  const topics = useTopics(state, dispatch);
   useDroppedFile(state.status === 'ready', (file) => {
-    const receiver = receiverOf(file, screenName) === 'calendar' ? calendar : intake;
-    receiver.receiveDrop(file);
+    const receivers = { topics, calendar, studio: intake };
+    receivers[receiverOf(file, screenName)].receiveDrop(file);
   });
 
   const go = (section: Section) => dispatch({ type: 'go', section, now: Date.now() });
 
   function runShortcut(ready: ReadyState, shortcut: Shortcut): boolean {
     if (shortcut.type === 'rate') return rate(shortcut.rating);
+    // A form that is being saved stays, because it has to come back if that fails.
+    if (shortcut.type === 'back' && topics.work.job.name === 'saving') return true;
     const action = actionFor(ready, shortcut, Date.now());
     if (action === null) return false;
     dispatch(action);
@@ -279,6 +288,10 @@ export function App() {
     );
   }
 
+  function openProvider() {
+    dispatch({ type: 'open-chat', view: 'provider' });
+  }
+
   function chatOf(ready: ReadyState): ChatProps {
     const { session, learning, chat } = ready;
     return {
@@ -301,7 +314,7 @@ export function App() {
   }
 
   function renderChat(ready: ReadyState): ReactNode {
-    const { session, screen, chat } = ready;
+    const { screen, chat } = ready;
     if (screen.name === 'professor') return null;
     const onExpand = () => dispatch({ type: 'open-professor' });
     return (
@@ -309,7 +322,7 @@ export function App() {
         {chat.isOpen && (
           <ChatPanel
             chat={chatOf(ready)}
-            choices={isCourseScreen(screen) ? null : session.saved.subjects}
+            choices={isCourseScreen(screen) ? null : chatSubjects(ready)}
             size={chatSize}
             onResize={setChatSize}
             onExpand={onExpand}
@@ -350,7 +363,7 @@ export function App() {
       return (
         <ProfessorScreen
           chat={chatOf(state)}
-          subjects={state.session.saved.subjects}
+          subjects={chatSubjects(state)}
           mood={moodOf(state)}
           onBack={() => dispatch({ type: 'back' })}
         />
@@ -366,6 +379,8 @@ export function App() {
         );
       case 'calendar':
         return page(translate(locale, 'nav.calendar'), content, null, true);
+      case 'new-subject':
+        return page(translate(locale, 'newSubject.title'), content, null, true);
       case 'intake':
         return page(translate(locale, 'intake.title'), content, null, true);
       case 'data':
@@ -383,7 +398,8 @@ export function App() {
       <div className="page">
         {canClose && renderPanelBar()}
         <header>
-          <h1 ref={title} tabIndex={-1}>
+          {/* The page of a new subject moves the focus itself, to its field. */}
+          <h1 ref={screenName === 'new-subject' ? null : title} tabIndex={-1}>
             {heading}
           </h1>
           {subheading !== null && <p className="hint">{subheading}</p>}
@@ -394,7 +410,7 @@ export function App() {
   }
 
   function renderPanelBar(): ReactNode {
-    const hasBack = state.status === 'ready' && screenBehind(state.screen) !== null;
+    const hasBack = state.status === 'ready' && screenBehind(state) !== null;
     return (
       <PanelBar
         locale={locale}
@@ -431,14 +447,18 @@ export function App() {
         );
       case 'assessments':
         return <AssessmentsScreen {...shared} now={now} onAdd={addEntry} />;
+      case 'new-subject':
+        return (
+          <NewSubjectScreen
+            locale={locale}
+            subjects={data.subjects}
+            controls={topics}
+            onEscape={() => runShortcut(ready, { type: 'back' })}
+          />
+        );
       case 'intake':
         return (
-          <IntakeScreen
-            locale={locale}
-            intake={intake}
-            onOpenProvider={() => dispatch({ type: 'open-chat', view: 'provider' })}
-            onGo={go}
-          />
+          <IntakeScreen locale={locale} intake={intake} onOpenProvider={openProvider} onGo={go} />
         );
       case 'data':
         return (
@@ -457,7 +477,7 @@ export function App() {
                 dispatch({ type: 'import', state: { status: 'idle' } });
               }
             }}
-            onOpenProvider={() => dispatch({ type: 'open-chat', view: 'provider' })}
+            onOpenProvider={openProvider}
           />
         );
     }
@@ -475,6 +495,7 @@ export function App() {
       <CourseShell
         locale={locale}
         title={subject.title[locale]}
+        subject={learning.topicId === null ? null : (ownerOf(ready)?.title[locale] ?? null)}
         titleRef={screen.name === 'study' ? null : title}
         mastery={masteryOf(ready.session.saved.progress, subject)}
         tab={tabOf(screen)}
@@ -507,6 +528,22 @@ export function App() {
 
     function renderTab(open: Exclude<CourseScreen, { name: 'map' }>): ReactNode {
       switch (open.name) {
+        case 'topics':
+          return (
+            <TopicsScreen
+              locale={locale}
+              topics={topicsOf(ready)}
+              openId={open.openId}
+              panel={open.panel}
+              controls={topics}
+              now={now}
+              onOpen={(topicId) => dispatch({ type: 'open-topic', topicId })}
+              onOpenMap={(topicId) => dispatch({ type: 'open-topic-map', topicId })}
+              onOpenProvider={openProvider}
+              onClosePanel={() => dispatch({ type: 'topics-panel', panel: null })}
+              onEscape={() => runShortcut(ready, { type: 'back' })}
+            />
+          );
         case 'study':
           return (
             <StudyScreen
@@ -656,6 +693,8 @@ function tabOf({ name }: CourseScreen): CourseTab {
     case 'map':
     case 'study':
       return 'map';
+    case 'topics':
+      return 'topics';
     case 'review':
     case 'exercise':
       return 'review';
