@@ -1,8 +1,11 @@
 import { expect, it } from 'vitest';
+import { newSubject } from '../domain/course/new-subject';
 import { inMemoryDatabase } from '../testing/in-memory-database';
+import { sampleStudySet } from '../testing/sample-study-set';
 import { sampleSubject } from '../testing/sample-subject';
 import type { LocalDatabase } from './database';
-import { readSubjects, saveStarterSubjects } from './subjects';
+import { saveStudySet } from './study-sets';
+import { readSubjects, saveNewSubject, saveStarterSubjects } from './subjects';
 
 async function writtenRows(database: LocalDatabase): Promise<number | undefined> {
   const rows = await database.select<{ total: number }[]>('SELECT total_changes() AS total');
@@ -31,4 +34,26 @@ it('has a schema that refuses content that is not JSON', async () => {
   await expect(
     inMemoryDatabase().execute("INSERT INTO subjects (id, content) VALUES ('physics', '{')"),
   ).rejects.toThrow('CHECK constraint failed');
+});
+
+it('saves a subject that the student made, and keeps it when the app starts again', async () => {
+  const database = inMemoryDatabase();
+  await saveStarterSubjects(database, [sampleSubject('physics')]);
+  const own = newSubject('Fizyka', { pl: 'Opis', en: 'Description' }, ['physics']);
+  await saveNewSubject(database, own);
+  await saveStarterSubjects(database, [sampleSubject('physics')]);
+  expect(await readSubjects(database)).toEqual([own, sampleSubject('physics')]);
+});
+
+it('refuses a new subject whose id is taken, and keeps the one that is there', async () => {
+  const database = inMemoryDatabase();
+  await saveStarterSubjects(database, [sampleSubject('physics')]);
+  await saveStudySet(database, sampleStudySet('optics'));
+  const named = (name: string) => newSubject(name, { pl: 'Opis', en: 'Description' }, []);
+  await expect(saveNewSubject(database, named('Physics'))).rejects.toThrow(
+    'UNIQUE constraint failed: subjects.id',
+  );
+  await expect(saveNewSubject(database, named('Optics'))).rejects.toThrow('is taken');
+  await expect(saveNewSubject(database, named(' '))).rejects.toThrow('title.pl: bad-format');
+  expect(await readSubjects(database)).toEqual([sampleSubject('physics')]);
 });

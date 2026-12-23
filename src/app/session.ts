@@ -1,3 +1,4 @@
+import type { ListedTopic } from '../domain/course/topic';
 import type { ExerciseAttempt } from '../domain/exercises/attempt';
 import type { IntakeDraft } from '../domain/kb-intake/intake-draft';
 import type { StudySet, StudySubject } from '../domain/kb-intake/study-set';
@@ -8,6 +9,7 @@ import type { TutorData } from '../domain/tutor/thread';
 import { isLocale, type Locale } from '../i18n/translate';
 import { starterSubjects } from '../kb/starter-subjects';
 import { readAttempts } from '../storage/attempts';
+import { readTopics } from '../storage/course-topics';
 import { type LocalDatabase, openDatabase } from '../storage/database';
 import { readIntakeDraft } from '../storage/intake-draft';
 import { readOrganizer } from '../storage/organizer';
@@ -24,6 +26,8 @@ const THEME_SETTING = 'theme';
 export interface SavedData {
   /** Those of mindmap-kb, then those that the student made. */
   readonly subjects: readonly StudySubject[];
+  /** By subject, in the order that the student gave them. Without the text of their files. */
+  readonly topics: readonly ListedTopic[];
   readonly progress: readonly CardProgress[];
   readonly attempts: readonly ExerciseAttempt[];
   readonly organizer: Organizer;
@@ -56,6 +60,7 @@ export async function readSavedData(database: LocalDatabase): Promise<SavedData>
   const [
     subjects,
     studySets,
+    topics,
     progress,
     attempts,
     organizer,
@@ -67,6 +72,7 @@ export async function readSavedData(database: LocalDatabase): Promise<SavedData>
   ] = await Promise.all([
     readSubjects(database),
     readStudySets(database),
+    readTopics(database),
     readProgress(database),
     readAttempts(database),
     readOrganizer(database),
@@ -78,6 +84,7 @@ export async function readSavedData(database: LocalDatabase): Promise<SavedData>
   ]);
   return {
     subjects: studySubjects(subjects, studySets),
+    topics,
     progress,
     attempts,
     organizer,

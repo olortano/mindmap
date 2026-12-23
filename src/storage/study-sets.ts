@@ -56,7 +56,7 @@ export async function readStudySets(database: LocalDatabase): Promise<readonly S
       appliedAt: applied_at,
     });
     if (stored.ok) return stored.value;
-    throw new RangeError(`SQLite holds a broken study set: ${describe(stored.problems)}`);
+    throw new RangeError(`SQLite holds a broken study set: ${describeStored(stored.problems)}`);
   });
 }
 
@@ -102,7 +102,7 @@ function toFlashcard(row: FlashcardRow) {
 }
 
 /** The path of an unknown field quotes its name, which is a part of the content. */
-function describe(problems: Parameters<typeof describeProblems>[0]): string {
+export function describeStored(problems: Parameters<typeof describeProblems>[0]): string {
   return describeProblems(
     problems.map(({ path, code }) => ({ path: code === 'unknown-field' ? 'content' : path, code })),
   );

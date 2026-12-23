@@ -60,7 +60,7 @@ export interface StudySetFile {
  */
 export function studySetFile(set: StudySetContent, updatedAt: number, now: number): StudySetFile {
   const text = serializeSnapshot({
-    schemaVersion: 7,
+    schemaVersion: 8,
     exportedAt: new Date(now).toISOString(),
     settings: {},
     subjects: [],
@@ -70,6 +70,7 @@ export function studySetFile(set: StudySetContent, updatedAt: number, now: numbe
     tutor: EMPTY_TUTOR,
     kbDrafts: [],
     studySets: [{ ...set, appliedAt: updatedAt }],
+    topics: [],
   });
   return { fileName: `mindmap-${set.subject.id}.json`, text };
 }

@@ -49,6 +49,7 @@ const session = {
   database: inMemoryDatabase(),
   saved: {
     subjects: [subject, other],
+    topics: [],
     progress: [],
     attempts: [],
     organizer: EMPTY_ORGANIZER,

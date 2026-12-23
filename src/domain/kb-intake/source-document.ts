@@ -47,13 +47,15 @@ export type SourceResult =
 
 export const MAX_CHARACTERS = 400_000;
 
+export const sourcePages = list(
+  object<SourcePage>({ number: integer((value) => value >= 1), text: string() }),
+  { min: 1, uniqueBy: ['number'] },
+);
+
 const extracted = object<SourceDocument>({
   name: string(/\S/),
   format: oneOf(['pdf', 'pptx', 'markdown', 'text']),
-  pages: list(object<SourcePage>({ number: integer((value) => value >= 1), text: string() }), {
-    min: 1,
-    uniqueBy: ['number'],
-  }),
+  pages: sourcePages,
 });
 
 const LIMITED: readonly SourceFailure['code'][] = ['too-large', 'too-many-pages', 'too-slow'];
@@ -98,7 +100,7 @@ const TIME_MARKS = [
   /^[ \t]*\(?\d{1,3}:[0-5]\d:[0-5]\d(?:[.,]\d{1,3})?\)?(?=\s)/gm,
 ];
 
-function withoutTimeMarks(text: string): string {
+export function withoutTimeMarks(text: string): string {
   return TIME_MARKS.reduce((rest, mark) => rest.replace(mark, ''), text)
     .replace(/^[ \t]+/gm, '')
     .replace(/\n{3,}/g, '\n\n')

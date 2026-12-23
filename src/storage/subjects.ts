@@ -1,5 +1,7 @@
-import { decodeSubject } from '../domain/knowledge/decode-subject';
+import { copyKnownFields } from '../domain/decoding/decoder';
+import { decodeSubject, subject as subjectDecoder } from '../domain/knowledge/decode-subject';
 import type { Subject } from '../domain/knowledge/subject';
+import { withoutApiKeys } from '../domain/redaction/redact-api-keys';
 import type { LocalDatabase } from './database';
 
 const INSERT = 'INSERT INTO subjects (id, content) VALUES (?, ?) ON CONFLICT (id)';
@@ -26,4 +28,20 @@ export async function saveStarterSubjects(
 
 export async function importSubject(database: LocalDatabase, subject: Subject): Promise<void> {
   await database.execute(`${INSERT} DO NOTHING`, [subject.id, JSON.stringify(subject)]);
+}
+
+/**
+ * Saves a subject that the student made. Throws when the id is taken, also by a study set, which
+ * would hide the new subject.
+ */
+export async function saveNewSubject(database: LocalDatabase, subject: Subject): Promise<void> {
+  const safe = copyKnownFields(subjectDecoder, withoutApiKeys(subject));
+  const taken = await database.select<unknown[]>('SELECT id FROM kb_subjects WHERE id = ?', [
+    safe.id,
+  ]);
+  if (taken.length > 0) throw new RangeError(`The subject id ${safe.id} is taken by a study set`);
+  await database.execute('INSERT INTO subjects (id, content) VALUES (?, ?)', [
+    safe.id,
+    JSON.stringify(safe),
+  ]);
 }
