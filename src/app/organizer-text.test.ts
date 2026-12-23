@@ -5,7 +5,16 @@ import { recordReview } from '../domain/progress/card-progress';
 import { EMPTY_TUTOR } from '../domain/tutor/thread';
 import type { Locale } from '../i18n/translate';
 import { studySubject } from '../testing/sample-study-set';
-import { dayLabel, entryMeta, entryTitle, readingText, statusText } from './organizer-text';
+import { toRows } from './calendar-panel';
+import {
+  dayLabel,
+  duplicateText,
+  entryMeta,
+  entryTitle,
+  readingText,
+  rowName,
+  statusText,
+} from './organizer-text';
 import { agendaOf, reviewsByDay, viewOrganizer } from './organizer-view';
 
 const NOW = new Date(2026, 11, 20, 12).getTime();
@@ -92,4 +101,20 @@ it('counts due cards on their local day and the overdue ones today', () => {
   expect([...reviewsByDay(subjects, reviewedAt(NOW - 30 * DAY), NOW)]).toEqual([['2026-12-20', 1]]);
   const gone = [recordReview({ ...card, cardId: 'topic:gone' }, null, 'good', NOW)];
   expect(reviewsByDay(subjects, gone, NOW).size).toBe(0);
+});
+
+it('says what a duplicate repeats, with the year of the date', () => {
+  const rows = toRows([{ number: 7, text: 'fizyka 25.12', draft }], 'file', () => 'row');
+  const [row] = rows;
+  if (row === undefined) throw new Error('Expected a row');
+  const entry = createEntry(draft, 'a', NOW);
+  const textOf = (duplicate: Parameters<typeof duplicateText>[0]) =>
+    duplicateText(duplicate, rows, subjects, 'pl');
+  expect(textOf({ match: 'exact', of: { type: 'saved', entry } })).toBe(
+    'Już zapisane: Physics (pl): Kolokwium, Pt 25 gru 2026',
+  );
+  expect(textOf({ match: 'similar', of: { type: 'draft', index: 0 } })).toBe(
+    'Podobne do linii 7: Physics (pl): Kolokwium, Pt 25 gru 2026',
+  );
+  expect(rowName(row, subjects, 'en')).toBe('Physics: Test, Fri 25 Dec 2026, line 7');
 });

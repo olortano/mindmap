@@ -16,7 +16,7 @@ import {
   type SourceResult,
 } from '../domain/kb-intake/source-document';
 import { isOnDevice, type ProviderSettings } from '../domain/tutor/provider';
-import { extractDocument, extractDroppedDocument } from '../files/extract-document';
+import { extractDocument } from '../files/extract-document';
 import { saveTextFile } from '../files/save-text-file';
 import { githubClientId } from '../github/client-id';
 import { tauriEnvironment } from '../github/tauri-environment';
@@ -46,6 +46,7 @@ import {
 import { type DraftSaves, draftSaves, type SaveState } from './intake-saves';
 import { applyIntakeDraft, newIntakeId, studySetFile, takenSubjectIds } from './intake-session';
 import { useOnline } from './online';
+import type { DroppedFile } from './use-dropped-file';
 
 /** Why the set cannot go anywhere yet. The last two stop only GitHub. */
 export type IntakeObstacle = 'empty' | 'gates' | 'not-configured' | 'offline';
@@ -66,6 +67,7 @@ export interface Intake {
   readonly delivery: Delivery;
   readonly obstacle: IntakeObstacle | null;
   readonly chooseFile: () => void;
+  readonly receiveDrop: (file: DroppedFile) => void;
   readonly writeTranscript: (text: string) => void;
   /** Returns whether the text is in use now. Otherwise it stays in the field. */
   readonly takeTranscript: () => boolean;
@@ -153,34 +155,15 @@ export function useIntake(state: AppState, dispatch: (action: AppAction) => void
     act({ type: 'replaced', by });
   }
 
-  // The studio opens by itself for a file that was dropped on another screen.
-  const acceptsFile = ready !== null && isResting(work.run);
-  const listeningFor = acceptsFile ? work.run : null;
-  useEffect(() => {
-    if (listeningFor === null) return;
-    let isListening = true;
-    const listen = async () => {
-      while (isListening) {
-        let result: SourceResult | null;
-        try {
-          result = readExtraction(await extractDroppedDocument());
-        } catch (error) {
-          // Only the shell itself reports an error like this, and it would do so again at once.
-          if (typeof error === 'string' || error instanceof Error) return;
-          result = { ok: false, failure: readExtractionFailure(error) };
-        }
-        // Null is not a closed dialog here: a newer call has taken over.
-        if (result === null) return;
-        if (!isListening) return;
-        act({ type: 'read-ended', result });
-        dispatch({ type: 'go', section: 'intake', now: Date.now() });
-      }
-    };
-    void listen();
-    return () => {
-      isListening = false;
-    };
-  }, [listeningFor, dispatch]);
+  /** The studio opens by itself for a file that was dropped on another screen. */
+  function receiveDrop(file: DroppedFile) {
+    if (!isResting(work.run)) return;
+    const result: SourceResult | null = file.ok
+      ? readExtraction(file.data)
+      : { ok: false, failure: readExtractionFailure(file.error) };
+    act({ type: 'read-ended', result });
+    dispatch({ type: 'go', section: 'intake', now: Date.now() });
+  }
 
   function chooseFile() {
     if (!isResting(work.run)) return;
@@ -356,6 +339,7 @@ export function useIntake(state: AppState, dispatch: (action: AppAction) => void
     delivery,
     obstacle,
     chooseFile,
+    receiveDrop,
     writeTranscript: (text) => act({ type: 'write-transcript', text }),
     takeTranscript: () => {
       if (!isResting(work.run)) return false;

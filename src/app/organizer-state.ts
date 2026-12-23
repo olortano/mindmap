@@ -1,5 +1,13 @@
 import type { CivilDate } from '../domain/calendar/civil-date';
 import type { Organizer, OrganizerChange, OrganizerEntry } from '../domain/organizer/entry';
+import {
+  afterImport,
+  type CalendarPanel,
+  type EntryPanel,
+  type PanelAction,
+  updatePanel,
+} from './calendar-panel';
+import type { TextRefusal } from './calendar-text';
 
 export const CALENDAR_VIEWS = ['month', 'week'] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
@@ -16,6 +24,7 @@ export type EntryEvent = 'added' | 'removed' | 'restored' | 'completed' | 'reope
 
 export type OrganizerMessage =
   | { readonly type: EntryEvent; readonly entry: OrganizerEntry }
+  | { readonly type: 'imported'; readonly count: number }
   | { readonly type: 'not-saved'; readonly change: EntryChange };
 
 export interface OrganizerState {
@@ -27,6 +36,8 @@ export interface OrganizerState {
   readonly message: OrganizerMessage | null;
   /** The last deleted entry. It can be brought back until the user leaves the screen. */
   readonly removed: OrganizerEntry | null;
+  readonly panel: CalendarPanel;
+  readonly refusal: TextRefusal | null;
 }
 
 export type OrganizerAction =
@@ -34,17 +45,28 @@ export type OrganizerAction =
   | { readonly type: 'reject' }
   | { readonly type: 'add'; readonly entryId: string }
   | { readonly type: 'choose-day'; readonly day: CivilDate | null }
-  | { readonly type: 'choose-view'; readonly view: CalendarView };
+  | { readonly type: 'choose-view'; readonly view: CalendarView }
+  | { readonly type: 'panel'; readonly action: PanelAction }
+  | { readonly type: 'refuse-file'; readonly refusal: TextRefusal | null };
 
 const TYPING: QuickAddInput = { name: 'typing' };
 
 export function startOrganizer(): OrganizerState {
-  return { text: '', input: TYPING, day: null, view: 'month', message: null, removed: null };
+  return {
+    text: '',
+    input: TYPING,
+    day: null,
+    view: 'month',
+    message: null,
+    removed: null,
+    panel: null,
+    refusal: null,
+  };
 }
 
 /** What is typed stays. What was said about the last change belongs to the screen it was made on. */
 export function leaveOrganizer(state: OrganizerState): OrganizerState {
-  return { ...state, message: null, removed: null };
+  return { ...state, message: null, removed: null, refusal: null };
 }
 
 export function updateOrganizer(state: OrganizerState, action: OrganizerAction): OrganizerState {
@@ -53,6 +75,10 @@ export function updateOrganizer(state: OrganizerState, action: OrganizerAction):
       return { ...state, day: action.day };
     case 'choose-view':
       return { ...state, view: action.view };
+    case 'refuse-file':
+      return { ...state, refusal: action.refusal };
+    case 'panel':
+      return updatePanelOf(state, action.action);
   }
   if (state.input.name === 'saving') return state;
   switch (action.type) {
@@ -73,6 +99,23 @@ export function updateOrganizer(state: OrganizerState, action: OrganizerAction):
   }
 }
 
+function updatePanelOf(state: OrganizerState, action: PanelAction): OrganizerState {
+  const panel = updatePanel(state.panel, action);
+  if (panel === state.panel) return state;
+  switch (action.type) {
+    case 'open-entry':
+      return { ...state, panel, message: withoutAdded(state.message) };
+    case 'open-import':
+      return { ...state, panel, message: withoutAdded(state.message), refusal: null };
+    default:
+      return { ...state, panel };
+  }
+}
+
+function withoutAdded(message: OrganizerMessage | null): OrganizerMessage | null {
+  return message?.type === 'added' || message?.type === 'imported' ? null : message;
+}
+
 export function withChange(
   state: OrganizerState,
   change: EntryChange,
@@ -80,7 +123,24 @@ export function withChange(
 ): OrganizerState {
   const message = messageOf(state, change, before);
   const next = { ...state, message, removed: removedAfter(change, state.removed) };
+  if (isPanelSaving(state, change)) return { ...next, panel: null, day: change.entry.date };
   return message.type === 'added' ? { ...next, text: '', input: TYPING } : next;
+}
+
+export function withImport(
+  state: OrganizerState,
+  added: readonly OrganizerEntry[],
+  isComplete: boolean,
+): OrganizerState {
+  const panel = afterImport(state.panel, added, isComplete);
+  const [first] = added;
+  if (panel !== null || first === undefined) return { ...state, panel };
+  return {
+    ...state,
+    panel,
+    day: first.date,
+    message: { type: 'imported', count: added.length },
+  };
 }
 
 function removedAfter(change: EntryChange, removed: OrganizerEntry | null): OrganizerEntry | null {
@@ -89,6 +149,9 @@ function removedAfter(change: EntryChange, removed: OrganizerEntry | null): Orga
 }
 
 export function withFailedChange(state: OrganizerState, change: EntryChange): OrganizerState {
+  if (isPanelSaving(state, change)) {
+    return { ...state, panel: { ...state.panel, step: { name: 'failed' } } };
+  }
   return isBeingAdded(state, change)
     ? { ...state, input: { name: 'failed' } }
     : { ...state, message: { type: 'not-saved', change } };
@@ -98,13 +161,14 @@ function messageOf(
   state: OrganizerState,
   change: EntryChange,
   { entries }: Organizer,
-): Exclude<OrganizerMessage, { type: 'not-saved' }> {
+): Extract<OrganizerMessage, { type: EntryEvent }> {
   switch (change.type) {
     case 'remove-entry':
       return { type: 'removed', entry: change.entry };
     case 'save-entry': {
       const { entry } = change;
-      if (isBeingAdded(state, change)) return { type: 'added', entry };
+      if (isBeingAdded(state, change) || isPanelSaving(state, change))
+        return { type: 'added', entry };
       if (!entries.some(({ id }) => id === entry.id)) return { type: 'restored', entry };
       return { type: entry.isCompleted ? 'completed' : 'reopened', entry };
     }
@@ -114,5 +178,18 @@ function messageOf(
 function isBeingAdded({ input }: OrganizerState, change: EntryChange): boolean {
   return (
     change.type === 'save-entry' && input.name === 'saving' && input.entryId === change.entry.id
+  );
+}
+
+function isPanelSaving(
+  state: OrganizerState,
+  change: EntryChange,
+): state is OrganizerState & { readonly panel: EntryPanel } {
+  const { panel } = state;
+  return (
+    change.type === 'save-entry' &&
+    panel?.type === 'entry' &&
+    panel.step.name === 'saving' &&
+    panel.id === change.entry.id
   );
 }

@@ -27,6 +27,7 @@ const intake: Intake = {
   delivery: { step: 'idle' },
   obstacle: null,
   chooseFile: nothing,
+  receiveDrop: nothing,
   writeTranscript: nothing,
   takeTranscript: () => false,
   dropTranscript: nothing,

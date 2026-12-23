@@ -24,6 +24,7 @@ import {
   type ReadyState,
   updateApp,
 } from './app-state';
+import type { PanelAction } from './calendar-panel';
 import type { Section } from './sections';
 import { localDate } from './when';
 
@@ -310,6 +311,68 @@ describe('the assessments and the calendar', () => {
     expect(says(run([go('calendar')], typed))).toBe('');
     const added = run([go('assessments'), ...addExam]);
     expect(says(added)).toBe('Added: Physics: Exam');
+  });
+
+  const onPanel = (action: PanelAction): AppAction => ({
+    type: 'organizer',
+    action: { type: 'panel', action },
+  });
+  const openForm = onPanel({ type: 'open-entry', id: exam.id, date: exam.date });
+  const openFile = onPanel({
+    type: 'open-import',
+    file: { id: 'file', fileName: 'a.txt', rows: [], unread: [] },
+  });
+
+  it('close what is open on the calendar with Escape, after the chat and before the screen', () => {
+    for (const open of [openForm, openFile]) {
+      const calendar = run([go('calendar'), open, openChat]);
+      const withoutChat = pressEscape(calendar);
+      expect(withoutChat).toMatchObject({ chat: { isOpen: false }, screen: { name: 'calendar' } });
+      expect(withoutChat.organizer.panel).not.toBeNull();
+      const closed = pressEscape(withoutChat);
+      expect(closed).toMatchObject({ screen: { name: 'calendar' }, organizer: { panel: null } });
+      expect(pressEscape(closed).screen).toEqual({ name: 'assessments' });
+    }
+  });
+
+  it('keep an open form while the student is elsewhere, where Escape does not close it', () => {
+    const away = run([go('calendar'), openForm, go('data')]);
+    expect(pressEscape(away).screen).toEqual({ name: 'assessments' });
+    expect(run([go('calendar')], away).organizer.panel).toMatchObject({ type: 'entry' });
+    expect(pressEscape(run([go('assessments')], away)).organizer.panel).not.toBeNull();
+  });
+
+  it('let nobody leave or close the panel while it is being saved', () => {
+    for (const [open, save] of [
+      [openForm, onPanel({ type: 'save-entry' })],
+      [openFile, onPanel({ type: 'save-import' })],
+    ] as const) {
+      const busy = run([go('calendar'), open, save]);
+      expect(isWriting(busy)).toBe(true);
+      expect(pressEscape(busy)).toBe(busy);
+      expect(run([go('assessments')], busy)).toBe(busy);
+    }
+  });
+
+  it('take all imported entries at once and say how many', () => {
+    const second = { ...exam, id: 'exam-2' };
+    const importing = run([go('calendar'), openFile, onPanel({ type: 'save-import' })]);
+    const partly = run(
+      [{ type: 'entries-imported', entries: [exam], isComplete: false }],
+      importing,
+    );
+    expect(partly.session.saved.organizer.entries).toEqual([exam]);
+    expect(isWriting(partly)).toBe(false);
+    expect(partly.organizer.panel).toMatchObject({ step: { name: 'failed', added: 1 } });
+    const done = run(
+      [
+        onPanel({ type: 'save-import' }),
+        { type: 'entries-imported', entries: [second], isComplete: true },
+      ],
+      partly,
+    );
+    expect(done.session.saved.organizer.entries).toEqual([exam, second]);
+    expect(announcementOf(done, 'en', NOW)).toBe('Dates added: 1');
   });
 
   it('have no use for the keys that rate, cover or reveal, and Escape leads to the assessments', () => {

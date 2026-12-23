@@ -46,9 +46,14 @@ export function momentOf(now: number): Moment {
 }
 
 export function formatDay(locale: Locale, date: CivilDate, today: CivilDate): string {
+  if (Math.abs(daysBetween(today, date)) >= YEAR_FROM_DAYS) return formatDayWithYear(locale, date);
   const part = partsIn(locale, date, 'short');
-  const day = `${part('weekday')} ${part('day')} ${part('month')}`;
-  return Math.abs(daysBetween(today, date)) < YEAR_FROM_DAYS ? day : `${day} ${part('year')}`;
+  return `${part('weekday')} ${part('day')} ${part('month')}`;
+}
+
+export function formatDayWithYear(locale: Locale, date: CivilDate): string {
+  const part = partsIn(locale, date, 'short');
+  return `${part('weekday')} ${part('day')} ${part('month')} ${part('year')}`;
 }
 
 export function formatFullDay(locale: Locale, date: CivilDate): string {

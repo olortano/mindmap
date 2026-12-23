@@ -38,7 +38,14 @@ run and do not click the dialog.
 2. **Restart**: choices and the state of every point are still there, and SQLite is unchanged. The
    exercise still shows that its flashcard waits, and deadlines and ticks are kept. Then an empty
    install: a click on the Professor opens the Tutor, which is off with a calm card, also on its page,
-   and the views without deadlines and the Tutor without a provider pass the layout checks.
+   and the views without deadlines and the Tutor without a provider pass the layout checks. The same
+   install then gets entries in the calendar. A click with the real mouse on a day opens the form with
+   its date, F, Z and 3 are only text in the title, Escape closes only the form, and saving leads the
+   focus back to the day. The same entry a day later, without Polish letters, gets `▲ Duplikat` and is
+   saved only by a second press. A .txt file is chosen, and later dropped: the preview shows each date,
+   subject, type, title and duplicate as the script expects them, duplicates and past dates are
+   unchecked, unread lines have a reason, and SQLite changes only after the button. The same file again
+   is all duplicates. An empty file, one over 512 KB and one that is not .txt are refused.
 3. **Import** into an empty install: the exported file holds every row, a broken file is rejected,
    the preview writes nothing, and after confirming SQLite and a second export equal the originals.
 4. **Restart after import**, with the flashcard of the exercise moved a month back: it comes up for
@@ -47,10 +54,11 @@ run and do not click the dialog.
    the sidebar with its badges, `esc ×` and Back, the outline drawer, the full-screen map, the settings with
    the System theme, the chat over every screen and its edges, the order of Escape, and one check for each
    note of the design critique. Two more starts have a light and a dark system.
-5. **Layout** of every view at 960x640, 1280x800 and 1440x900, in both themes and languages:
-   overflow, 44x44 targets, gaps and cut text on the map, 56px rating buttons, 8 countable segments in
-   each risk bar, control borders, focus ring, bundled fonts. On the page of the Professor only the
-   conversation may scroll, and the portrait, the bar and the question field stay in view.
+5. **Layout** of every view at 960x640, 1280x800 and 1440x900, in both themes and languages: overflow,
+   44x44 targets, gaps and cut text on the map, a calendar form in view with its buttons, 56px rating
+   buttons, 8 countable segments in each risk bar, control borders, focus ring, bundled fonts. On the
+   page of the Professor only the conversation may scroll, and the portrait, the bar and the question
+   field stay in view.
 6. **Tutor with a mock model**, on an empty install. A local server on `127.0.0.1:47812` answers
    like an OpenAI-compatible model, the same answer for the same request. The provider is set up in
    the UI and saved in SQLite. A made-up key without a known prefix is pasted into the masked field,
@@ -84,6 +92,8 @@ run and do not click the dialog.
    without asking for the finished part again. An email address and the word "slajd" raise alerts and
    block all three actions. The marked words, the bytes, the names and the folder of the material are
    nowhere in the app data. Only a copied sentence is, as part of the draft, until it is rewritten.
+   Last, the calendar offers the unread lines of a .txt file to the model. Nothing is sent before the
+   press on the button, one request after it, and the row that comes back is marked and not yet saved.
 10. **The set after a restart**: the draft is back, Study locally fills the tables of migration 0008,
     the map shows the tree and a flashcard is reviewed as `flashcard:<id>`. Export JSON saves the set
     alone. Then a pull request to a mock GitHub on `127.0.0.1:47813`: the public note, the device code,
@@ -116,6 +126,11 @@ made of page events, because the native click has no click count.
 | `the typed line ...`, `a line that cannot be read ...`, `"..." is saved in SQLite`                                                   | `src/domain/organizer/quick-add.ts`, `src/app/QuickAdd.tsx`, `src/storage/organizer.ts`, migration 0005                        |
 | `every deadline shows its risk ...`, `rating a topic raises ...`                                                                     | `src/domain/organizer/risk.ts`, `src/app/organizer-view.ts`, `src/app/app-state.ts`                                            |
 | `the calendar ...`, `days with deadlines ...`, `the week view ...`                                                                   | `src/app/Calendar.tsx`, `src/domain/calendar/civil-date.ts`                                                                    |
+| `a mouse click on a day ...`, `+ Dodaj zaliczenie ...`, `the form saves ...`, `an open form is in view ...`                          | `src/app/EntryForm.tsx`, `src/app/CalendarScreen.tsx`, `src/app/calendar-focus.ts`, `src/app/calendar-panel.ts`                |
+| `an entry a day later ...`, `another subject for a row ...`, `the same file dropped ...`                                             | `src/domain/organizer/duplicates.ts`, `checkRows` in `src/app/calendar-panel.ts`                                               |
+| `a .txt file from the open dialog ...`, `the preview lists ...`, `only the checked rows ...`                                         | `src/domain/organizer/dated-lines.ts`, `src/app/ImportPreview.tsx`, `importEntries` in `src/app/use-calendar-panel.ts`         |
+| `an empty file, one over 512 KB ...`                                                                                                 | `src/app/calendar-text.ts`, `src-tauri/src/documents/`                                                                         |
+| `unread lines go to the model ...`, `a line read by the model ...`                                                                   | `src/domain/organizer/ai-lines.ts`, `src/app/UnreadLines.tsx`, and `readLinesAsked` in the script                              |
 | `risk bars show ...`                                                                                                                 | `src/app/RiskList.tsx`, the risk rules in `src/app/app.css`                                                                    |
 | `export holds every row`, or a timeout on `dataset.export`                                                                           | `src/storage/snapshot.ts`, `src-tauri/src/files.rs`, the `files:` permission                                                   |
 | `a broken file ...`, `the preview ...`, `the import ...`, `exporting again ...`                                                      | `src/domain/snapshot/`, `src/storage/snapshot.ts`, `src/app/data-transfer.ts`                                                  |

@@ -8,12 +8,14 @@ import {
 } from '../domain/organizer/entry';
 import {
   type EntryChange,
+  leaveOrganizer,
   type OrganizerAction,
   type OrganizerState,
   startOrganizer,
   updateOrganizer,
   withChange,
   withFailedChange,
+  withImport,
 } from './organizer-state';
 
 const NOW = Date.UTC(2026, 11, 20, 12);
@@ -145,6 +147,61 @@ describe('the last change', () => {
       message: { type: 'not-saved', change: other },
     });
     expect(withFailedChange(adding, other).input.name).toBe('saving');
+  });
+});
+
+describe('the panel of the calendar', () => {
+  const panel = (action: Extract<OrganizerAction, { type: 'panel' }>['action']) =>
+    ({ type: 'panel', action }) as const;
+  const open = panel({ type: 'open-entry', id: exam.id, date: exam.date });
+  const saving = run([type('stats ex'), open, panel({ type: 'save-entry' })]);
+  const file = { id: 'file', fileName: 'a.txt', rows: [], unread: [] };
+
+  it('closes after a save, shows the day and leaves the text of the quick add alone', () => {
+    expect(withChange(saving, saveExam, EMPTY_ORGANIZER)).toMatchObject({
+      panel: null,
+      day: '2026-12-25',
+      text: 'stats ex',
+      message: { type: 'added', entry: exam },
+    });
+  });
+
+  it('keeps the form when saving fails, and saves under the same id again', () => {
+    const failed = withFailedChange(saving, saveExam);
+    expect(failed).toMatchObject({
+      panel: { id: exam.id, step: { name: 'failed' } },
+      message: null,
+    });
+    expect(run([panel({ type: 'save-entry' })], failed).panel).toMatchObject({ id: exam.id });
+  });
+
+  it('stays while the student is on another screen, but a refused file is forgotten', () => {
+    const refused = run([open, { type: 'refuse-file', refusal: 'empty' }]);
+    expect(refused).toMatchObject({ panel: { type: 'entry' }, refusal: 'empty' });
+    expect(leaveOrganizer(refused)).toEqual({ ...refused, refusal: null });
+    expect(run([panel({ type: 'open-import', file })], refused).refusal).toBeNull();
+  });
+
+  it('forgets what was added when the next form opens, but not what can be undone', () => {
+    const added = withChange(saving, saveExam, EMPTY_ORGANIZER);
+    expect(run([open], added).message).toBeNull();
+    const removed = withChange(startOrganizer(), { type: 'remove-entry', entry: exam }, saved);
+    expect(run([open], removed).message).toMatchObject({ type: 'removed' });
+  });
+
+  it('shows the day of the first imported entry and how many there are', () => {
+    const importing = run([panel({ type: 'open-import', file }), panel({ type: 'save-import' })]);
+    const later = { ...exam, id: 'exam-2', date: day('2027-01-05') };
+    expect(withImport(importing, [exam, later], true)).toMatchObject({
+      panel: null,
+      day: '2026-12-25',
+      message: { type: 'imported', count: 2 },
+    });
+    expect(withImport(importing, [], false)).toMatchObject({
+      panel: { step: { name: 'failed', added: 0 } },
+      day: null,
+      message: null,
+    });
   });
 });
 

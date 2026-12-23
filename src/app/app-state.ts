@@ -10,10 +10,11 @@ import type { IntakeDraft } from '../domain/kb-intake/intake-draft';
 import type { StudySubject } from '../domain/kb-intake/study-set';
 import { outlineOf } from '../domain/knowledge/outline';
 import type { LocalizedText, Subject, Topic } from '../domain/knowledge/subject';
-import { applyChange } from '../domain/organizer/entry';
+import { applyChange, type Organizer, type OrganizerEntry } from '../domain/organizer/entry';
 import { type CardProgress, progressOf } from '../domain/progress/card-progress';
 import type { ProviderSettings } from '../domain/tutor/provider';
 import type { TutorChange } from '../domain/tutor/thread';
+import { isSaving } from './calendar-panel';
 import type { ExportState, ImportState } from './data-transfer';
 import {
   type ExerciseAction,
@@ -42,6 +43,7 @@ import {
   updateOrganizer,
   withChange,
   withFailedChange,
+  withImport,
 } from './organizer-state';
 import { GROUND, type Place, placeAt, type Section, VIEWS } from './sections';
 import type { Preference, SavedData, Session } from './session';
@@ -146,6 +148,11 @@ export type AppAction =
   | { readonly type: 'organizer'; readonly action: OrganizerAction }
   | { readonly type: 'organizer-changed'; readonly change: EntryChange }
   | { readonly type: 'organizer-not-changed'; readonly change: EntryChange }
+  | {
+      readonly type: 'entries-imported';
+      readonly entries: readonly OrganizerEntry[];
+      readonly isComplete: boolean;
+    }
   | { readonly type: 'export'; readonly state: ExportState }
   | { readonly type: 'import'; readonly state: ImportState }
   | { readonly type: 'reload'; readonly saved: SavedData }
@@ -288,6 +295,17 @@ export function updateApp(state: AppState, action: AppAction): AppState {
     case 'organizer-not-changed': {
       const next = updateOrganizerOf(state, (shown) => withFailedChange(shown, action.change));
       return isOrganizerScreen(screen) ? next : { ...next, notice: { type: 'change-not-saved' } };
+    }
+    case 'entries-imported': {
+      const { saved } = session;
+      const { entries, isComplete } = action;
+      const organizer = entries.reduce<Organizer>(
+        (all, entry) => applyChange(all, { type: 'save-entry', entry }),
+        saved.organizer,
+      );
+      return updateOrganizerOf(withSaved(state, { ...saved, organizer }), (shown) =>
+        withImport(shown, entries, isComplete),
+      );
     }
     case 'tutor':
       return withTutor(state, (tutor) => updateTutor(tutor, action.action));
@@ -492,6 +510,7 @@ export function isWriting({ screen, learning, organizer, chat }: ReadyState): bo
     ((screen.name === 'study' || screen.name === 'review') && screen.step === 'saving') ||
     (screen.name === 'exercise' && screen.exercise?.input === 'saving') ||
     organizer.input.name === 'saving' ||
+    isSaving(organizer.panel) ||
     (screen.name === 'intake' && screen.applying === 'saving') ||
     (screen.name === 'data' && screen.importing.status === 'importing') ||
     chat.tutor.exchange.step === 'saving' ||
@@ -528,7 +547,10 @@ export function actionFor(
 }
 
 /** Escape closes one layer at a time, from the top. */
-function closeTopmost({ screen, chat, learning }: ReadyState, now: number): AppAction | null {
+function closeTopmost(
+  { screen, chat, learning, organizer }: ReadyState,
+  now: number,
+): AppAction | null {
   if (chat.isOpen) {
     if (chat.tutor.term !== null) return { type: 'tutor', action: { type: 'close-term' } };
     return { type: 'close-chat' };
@@ -541,6 +563,9 @@ function closeTopmost({ screen, chat, learning }: ReadyState, now: number): AppA
   }
   if (screen.name === 'data' && screen.importing.status === 'ready') {
     return { type: 'import', state: { status: 'idle' } };
+  }
+  if (screen.name === 'calendar' && organizer.panel !== null) {
+    return { type: 'organizer', action: { type: 'panel', action: { type: 'close' } } };
   }
   return screen.name === GROUND ? null : { type: 'go', section: GROUND, now };
 }

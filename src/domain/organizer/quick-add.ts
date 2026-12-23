@@ -29,21 +29,28 @@ export type QuickAddResult =
   | { readonly ok: true; readonly draft: EntryDraft }
   | { readonly ok: false; readonly problem: QuickAddProblem };
 
+type DateForm = 'with-year' | 'without-year' | 'relative';
+
 type Meaning =
   | { readonly type: 'kind'; readonly kind: EntryKind }
   | { readonly type: 'weekday'; readonly weekday: Weekday; readonly isNextWeek: boolean }
-  | { readonly type: 'date'; readonly date: CivilDate | null }
+  | { readonly type: 'date'; readonly date: CivilDate | null; readonly form: DateForm }
+  /** Several days in one phrase, such as `15-17.06`. Only a list of phrases for files has it. */
+  | { readonly type: 'days'; readonly form: DateForm }
   | { readonly type: 'time'; readonly time: ClockTime | null }
   | { readonly type: 'weight'; readonly weight: number | null };
 
+/** Words from `start` up to `end`, which is not included. */
+export type Found = Meaning & { readonly start: number; readonly end: number };
+
 type Parts = Readonly<Record<string, string | undefined>>;
 
-interface Phrase {
+export interface Phrase {
   readonly pattern: RegExp;
   readonly read: (parts: Parts, today: CivilDate) => Meaning | null;
 }
 
-interface Word {
+export interface Word {
   readonly raw: string;
   readonly key: string;
 }
@@ -72,7 +79,7 @@ const WEEKDAYS: readonly string[] = [
 ];
 const NEXT = 'next|(?:przyszl|nastepn)(?:y|a|e|ym|ej)';
 
-const MONTHS: readonly (readonly [string, string])[] = [
+export const MONTHS: readonly (readonly [string, string])[] = [
   ['sty|stycz(?:nia|en)', 'jan|january'],
   ['lut|lut(?:ego|y)', 'feb|february'],
   ['mar|mar(?:ca|zec)', 'mar|march'],
@@ -104,7 +111,7 @@ const clockSource = (name: '' | 'end') =>
 /** With spaces around it, a dash can also stand between a time and a date. */
 const CLOCK_DASH = String.raw`(?:\p{Pd}|(?<=[:.]\d\d) \p{Pd} (?=\d{1,2}:))`;
 
-const PHRASES_BY_PRIORITY: readonly Phrase[] = [
+export const PHRASES_BY_PRIORITY: readonly Phrase[] = [
   phrase(
     String.raw`(?<label>(?:waga|wagi|wage|weight):? ?)?(?<value>-?\d+(?:[.,]\d+)?)(?<percent> ?%)?`,
     ({ label, value, percent }) =>
@@ -120,27 +127,25 @@ const PHRASES_BY_PRIORITY: readonly Phrase[] = [
   phrase(
     String.raw`(?<day>\d{1,2})[./](?<month>\d{1,2})[./](?<year>\d{4}|\d{2})(?: ?r)?`,
     ({ day, month, year = '' }) =>
-      onDate(civilDate(Number(year.padStart(4, '20')), Number(month), Number(day))),
+      onDate(civilDate(Number(year.padStart(4, '20')), Number(month), Number(day)), 'with-year'),
   ),
   phrase(String.raw`(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})`, ({ year, month, day }) =>
-    onDate(civilDate(Number(year), Number(month), Number(day))),
+    onDate(civilDate(Number(year), Number(month), Number(day)), 'with-year'),
   ),
   phrase(
     String.raw`(?<day>\d{1,2})(?<mark>[./])(?<month>\d{1,2})`,
     ({ day, mark, month = '' }, today) => {
       const time = isMonth(month) || mark === '/' ? null : timeOf(day, month);
       return time === null
-        ? onDate(nextDateOn(Number(month), Number(day), today))
+        ? onDate(nextDateOn(Number(month), Number(day), today), 'without-year')
         : { type: 'time', time };
     },
   ),
   ...MONTHS.flatMap(([polish, english], index) => {
     const read = ({ day, year }: Parts, today: CivilDate) =>
-      onDate(
-        year === undefined
-          ? nextDateOn(index + 1, Number(day), today)
-          : civilDate(Number(year), index + 1, Number(day)),
-      );
+      year === undefined
+        ? onDate(nextDateOn(index + 1, Number(day), today), 'without-year')
+        : onDate(civilDate(Number(year), index + 1, Number(day)), 'with-year');
     return [
       phrase(`${DAY} (?:of )?(?:${polish}|${english})${YEAR}`, read),
       // Only in English, because a folded `się 5` would be the fifth of August.
@@ -148,13 +153,13 @@ const PHRASES_BY_PRIORITY: readonly Phrase[] = [
     ];
   }),
   ...RELATIVE_DATES.map(([source, days]) =>
-    phrase(source, (_, today) => onDate(addDays(today, days))),
+    phrase(source, (_, today) => onDate(addDays(today, days), 'relative')),
   ),
   phrase(
     String.raw`(?:za|in) (?<count>\d+) (?:(?<weeks>tydzien|tygodnie|tygodni|tyg|weeks?)|dzien|dni|days?)`,
     ({ count, weeks }, today) => {
       const days = Number(count) * (weeks === undefined ? 1 : DAYS_IN_WEEK);
-      return onDate(Number(count) > LONGEST_COUNT ? null : addDays(today, days));
+      return onDate(Number(count) > LONGEST_COUNT ? null : addDays(today, days), 'relative');
     },
   ),
   ...WEEKDAYS.map((names, index) =>
@@ -167,7 +172,7 @@ const PHRASES_BY_PRIORITY: readonly Phrase[] = [
   ...KINDS_BY_PRIORITY.map(([kind, names]) => phrase(names, () => ({ type: 'kind', kind }))),
 ];
 
-const CONNECTING = new Set(
+export const CONNECTING = new Set(
   'w we o na z ze do dnia dzien dniu godz ten ta te on at by in for the this of'.split(' '),
 );
 
@@ -223,11 +228,11 @@ function rejected(problem: QuickAddProblem): QuickAddResult {
   return { ok: false, problem };
 }
 
-function phrase(source: string, read: Phrase['read']): Phrase {
+export function phrase(source: string, read: Phrase['read']): Phrase {
   return { pattern: new RegExp(`(?:${source})(?= |$)`, 'uy'), read };
 }
 
-function wordsOf(text: string): readonly Word[] {
+export function wordsOf(text: string): readonly Word[] {
   return text
     .split(/\s+/)
     .filter(Boolean)
@@ -240,22 +245,25 @@ function wordsOf(text: string): readonly Word[] {
     });
 }
 
-function readPhrases(
+export function readPhrases(
   words: readonly Word[],
   today: CivilDate,
-): { readonly meanings: readonly Meaning[]; readonly isRead: readonly boolean[] } {
+  phrases = PHRASES_BY_PRIORITY,
+): { readonly meanings: readonly Found[]; readonly isRead: readonly boolean[] } {
   const line = words.map(({ key }) => key).join(' ');
-  const meanings: Meaning[] = [];
+  const meanings: Found[] = [];
+  const kinds: EntryKind[] = [];
   const isRead: boolean[] = [];
   let offset = 0;
   for (let index = 0; index < words.length; index = isRead.length) {
-    const found = readPhraseAt(line, offset, today);
-    if (found === null || isSpareKind(found.meaning, kindsOf(meanings))) {
+    const found = readPhraseAt(line, offset, today, phrases);
+    if (found === null || isSpareKind(found.meaning, kinds)) {
       isRead.push(false);
       offset += (words[index]?.key.length ?? 0) + 1;
     } else {
-      meanings.push(found.meaning);
       isRead.push(...found.text.split(' ').map(() => true));
+      meanings.push({ ...found.meaning, start: index, end: isRead.length });
+      if (found.meaning.type === 'kind') kinds.push(found.meaning.kind);
       offset += found.text.length + 1;
     }
   }
@@ -266,8 +274,9 @@ function readPhraseAt(
   line: string,
   offset: number,
   today: CivilDate,
+  phrases: readonly Phrase[],
 ): { readonly meaning: Meaning; readonly text: string } | null {
-  for (const { pattern, read } of PHRASES_BY_PRIORITY) {
+  for (const { pattern, read } of phrases) {
     pattern.lastIndex = offset;
     const match = pattern.exec(line);
     const meaning = match && read(match.groups ?? {}, today);
@@ -276,7 +285,7 @@ function readPhraseAt(
   return null;
 }
 
-function kindsOf(meanings: readonly Meaning[]): readonly EntryKind[] {
+export function kindsOf(meanings: readonly Meaning[]): readonly EntryKind[] {
   return meanings.flatMap((item) => (item.type === 'kind' ? [item.kind] : []));
 }
 
@@ -288,8 +297,8 @@ function isSpareKind(meaning: Meaning, earlier: readonly EntryKind[]): boolean {
     : earlier.some((kind) => kind !== 'deadline');
 }
 
-function onDate(date: CivilDate | null): Meaning {
-  return { type: 'date', date };
+export function onDate(date: CivilDate | null, form: DateForm): Meaning {
+  return { type: 'date', date, form };
 }
 
 function timeOf(hours: string | undefined, minutes: string, half?: string): ClockTime | null {
@@ -355,7 +364,7 @@ function hasPassed(time: ClockTime | null, now: Moment): boolean {
   return time !== null && time < now.time;
 }
 
-function findSubject(words: readonly Word[], subjects: readonly Subject[]): Subject | null {
+export function findSubject(words: readonly Word[], subjects: readonly Subject[]): Subject | null {
   const fits = subjects
     .map((subject) => {
       const title = titleWordsOf(subject);
@@ -367,11 +376,11 @@ function findSubject(words: readonly Word[], subjects: readonly Subject[]): Subj
   return best && best.fit !== second?.fit ? best.subject : null;
 }
 
-function titleWordsOf({ title }: Subject): readonly string[] {
+export function titleWordsOf({ title }: Subject): readonly string[] {
   return fold(`${title.pl} ${title.en}`).split(/[^\p{L}\p{N}]+/u);
 }
 
-function fitOf(word: string, title: readonly string[]): number {
+export function fitOf(word: string, title: readonly string[]): number {
   if (!/^\p{L}{3,}$/u.test(word) || CONNECTING.has(word)) return 0;
   if (title.includes(word)) return 2;
   return title.some((name) => isShortFor(word, name) || isInflected(word, name)) ? 1 : 0;
@@ -391,14 +400,15 @@ function isInflected(word: string, name: string): boolean {
   return shared >= MIN_SHARED_LETTERS && ending <= MAX_ENDING_LETTERS;
 }
 
-function noteOf(words: readonly Word[], isUsed: readonly boolean[]): string {
+export function noteOf(words: readonly Word[], isUsed: readonly boolean[]): string {
   const kept: string[] = [];
   let isNextUsed = false;
   for (let index = words.length - 1; index >= 0; index -= 1) {
     const { raw, key } = words[index] ?? { raw: '', key: '' };
     isNextUsed = isUsed[index] === true || (isNextUsed && CONNECTING.has(key));
-    if (!isNextUsed) kept.unshift(raw);
+    if (!isNextUsed) kept.push(raw);
   }
+  kept.reverse();
   const isOwn = (word: string) => !SEPARATOR.test(word);
   return kept
     .slice(Math.max(0, kept.findIndex(isOwn)), kept.findLastIndex(isOwn) + 1)
