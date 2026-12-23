@@ -59,6 +59,7 @@ import { IntakeScreen } from './IntakeScreen';
 import { SingleKeys } from './KeyHint';
 import { MapScreen } from './MapScreen';
 import { NewSubjectScreen } from './NewSubjectScreen';
+import { OpenTestScreen } from './OpenTestScreen';
 import type { EntryChange, OrganizerAction } from './organizer-state';
 import { masteryOf, viewOrganizer } from './organizer-view';
 import { PanelBar } from './PanelBar';
@@ -76,6 +77,7 @@ import { currentThread, type ProfessorMood, professorMood } from './tutor-state'
 import { useCalendarPanel } from './use-calendar-panel';
 import { useDroppedFile } from './use-dropped-file';
 import { useIntake } from './use-intake';
+import { useOpenTests } from './use-open-tests';
 import { useTopics } from './use-topics';
 import { useTutor } from './use-tutor';
 import { formatFullDay, formatWhen, localDate, momentOf } from './when';
@@ -149,6 +151,7 @@ export function App() {
   const intake = useIntake(state, dispatch);
   const calendar = useCalendarPanel(state, now, dispatch, changeOrganizer);
   const topics = useTopics(state, dispatch);
+  const openTests = useOpenTests(state, locale, dispatch);
   useDroppedFile(state.status === 'ready', (file) => {
     const receivers = { topics, calendar, studio: intake };
     receivers[receiverOf(file, screenName)].receiveDrop(file);
@@ -544,6 +547,23 @@ export function App() {
               onEscape={() => runShortcut(ready, { type: 'back' })}
             />
           );
+        case 'open-test':
+          return (
+            <OpenTestScreen
+              locale={locale}
+              subject={subject}
+              topics={topicsOf(ready)}
+              tests={ready.session.saved.openTests.filter((test) => test.subjectId === subject.id)}
+              setup={open}
+              panel={open.panel}
+              controls={openTests}
+              onSetup={(change) => dispatch({ type: 'open-test-setup', change })}
+              onPanel={(panel) => dispatch({ type: 'open-test-panel', panel })}
+              onOpenProvider={openProvider}
+              onOpenTopics={() => go('topics')}
+              onEscape={() => runShortcut(ready, { type: 'back' })}
+            />
+          );
         case 'study':
           return (
             <StudyScreen
@@ -695,6 +715,8 @@ function tabOf({ name }: CourseScreen): CourseTab {
       return 'map';
     case 'topics':
       return 'topics';
+    case 'open-test':
+      return 'open-test';
     case 'review':
     case 'exercise':
       return 'review';

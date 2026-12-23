@@ -31,6 +31,8 @@ import { studySet } from '../kb-intake/decode-study-set';
 import type { StudySet } from '../kb-intake/study-set';
 import { SLUG, slug, subject } from '../knowledge/decode-subject';
 import type { LocalizedText, Subject } from '../knowledge/subject';
+import { openTest } from '../open-test/decode-open-test';
+import type { OpenTest } from '../open-test/open-test';
 import {
   EMPTY_ORGANIZER,
   ENTRY_KINDS,
@@ -52,7 +54,7 @@ export type { Problem, ProblemCode } from '../decoding/decoder';
  * never part of it.
  */
 export interface Snapshot {
-  readonly schemaVersion: 8;
+  readonly schemaVersion: 9;
   /** ISO 8601, UTC. */
   readonly exportedAt: string;
   readonly settings: Readonly<Record<string, string>>;
@@ -65,6 +67,7 @@ export interface Snapshot {
   readonly studySets: readonly StudySet[];
   /** With the text of their files, never the files themselves. */
   readonly topics: readonly TopicRecord[];
+  readonly openTests: readonly OpenTest[];
 }
 
 export type ParsedSnapshot =
@@ -149,10 +152,11 @@ const importedDraft = refine(kbDraft, ({ subjectId }) =>
 );
 
 const draftsField = list(importedDraft, { uniqueBy: ['id'] });
+const topicsField = list(topicRecord, { uniqueBy: ['id'] });
 
 const snapshot = refine(
   object<Snapshot>({
-    schemaVersion: oneOf([8]),
+    schemaVersion: oneOf([9]),
     ...contentFields,
     progress: progressField,
     attempts: attemptsField,
@@ -160,7 +164,8 @@ const snapshot = refine(
     tutor: tutorData,
     kbDrafts: draftsField,
     studySets: list(studySet),
-    topics: list(topicRecord, { uniqueBy: ['id'] }),
+    topics: topicsField,
+    openTests: list(openTest, { uniqueBy: ['id'] }),
   }),
   (data) => [...checkAttemptCards(data), ...checkStudySubjects(data)],
 );
@@ -187,7 +192,26 @@ function checkAttemptCards({
   );
 }
 
-interface SnapshotVersion7 extends Omit<Snapshot, 'schemaVersion' | 'topics'> {
+interface SnapshotVersion8 extends Omit<Snapshot, 'schemaVersion' | 'openTests'> {
+  readonly schemaVersion: 8;
+}
+
+const snapshotVersion8 = refine(
+  object<SnapshotVersion8>({
+    schemaVersion: oneOf([8]),
+    ...contentFields,
+    progress: progressField,
+    attempts: attemptsField,
+    organizer: organizerField,
+    tutor: tutorData,
+    kbDrafts: draftsField,
+    studySets: list(studySet),
+    topics: topicsField,
+  }),
+  (data) => [...checkAttemptCards(data), ...checkStudySubjects(data)],
+);
+
+interface SnapshotVersion7 extends Omit<SnapshotVersion8, 'schemaVersion' | 'topics'> {
   readonly schemaVersion: 7;
 }
 
@@ -306,31 +330,39 @@ export function parseSnapshot(json: string): ParsedSnapshot {
   switch (data.schemaVersion) {
     case 1:
       return toParsed(decode(snapshotVersion1, data), (old) =>
-        fromVersion7(
-          fromVersion6(fromVersion5(fromVersion4(fromVersion3(fromVersion2(fromVersion1(old)))))),
+        fromVersion8(
+          fromVersion7(
+            fromVersion6(fromVersion5(fromVersion4(fromVersion3(fromVersion2(fromVersion1(old)))))),
+          ),
         ),
       );
     case 2:
       return toParsed(decode(snapshotVersion2, data), (old) =>
-        fromVersion7(fromVersion6(fromVersion5(fromVersion4(fromVersion3(fromVersion2(old)))))),
+        fromVersion8(
+          fromVersion7(fromVersion6(fromVersion5(fromVersion4(fromVersion3(fromVersion2(old)))))),
+        ),
       );
     case 3:
       return toParsed(decode(snapshotVersion3, data), (old) =>
-        fromVersion7(fromVersion6(fromVersion5(fromVersion4(fromVersion3(old))))),
+        fromVersion8(fromVersion7(fromVersion6(fromVersion5(fromVersion4(fromVersion3(old)))))),
       );
     case 4:
       return toParsed(decode(snapshotVersion4, data), (old) =>
-        fromVersion7(fromVersion6(fromVersion5(fromVersion4(old)))),
+        fromVersion8(fromVersion7(fromVersion6(fromVersion5(fromVersion4(old))))),
       );
     case 5:
       return toParsed(decode(snapshotVersion5, data), (old) =>
-        fromVersion7(fromVersion6(fromVersion5(old))),
+        fromVersion8(fromVersion7(fromVersion6(fromVersion5(old)))),
       );
     case 6:
-      return toParsed(decode(snapshotVersion6, data), (old) => fromVersion7(fromVersion6(old)));
+      return toParsed(decode(snapshotVersion6, data), (old) =>
+        fromVersion8(fromVersion7(fromVersion6(old))),
+      );
     case 7:
-      return toParsed(decode(snapshotVersion7, data), fromVersion7);
+      return toParsed(decode(snapshotVersion7, data), (old) => fromVersion8(fromVersion7(old)));
     case 8:
+      return toParsed(decode(snapshotVersion8, data), (old) => fromVersion8(old));
+    case 9:
       return toParsed(decode(snapshot, data), (current) => current);
     default: {
       const code = Object.hasOwn(data, 'schemaVersion') ? 'unsupported-version' : 'missing';
@@ -375,8 +407,12 @@ function fromVersion6(old: SnapshotVersion6): SnapshotVersion7 {
   return { ...old, schemaVersion: 7, studySets: [] };
 }
 
-function fromVersion7(old: SnapshotVersion7): Snapshot {
+function fromVersion7(old: SnapshotVersion7): SnapshotVersion8 {
   return { ...old, schemaVersion: 8, topics: [] };
+}
+
+function fromVersion8(old: SnapshotVersion8): Snapshot {
+  return { ...old, schemaVersion: 9, openTests: [] };
 }
 
 function reject(problem: Problem): ParsedSnapshot {
@@ -400,6 +436,7 @@ export interface ImportPreview {
   readonly studySets: { readonly added: number; readonly updated: number; readonly kept: number };
   /** A topic counts as updated when it, one of its files or its map would change. */
   readonly topics: { readonly added: number; readonly updated: number; readonly kept: number };
+  readonly openTests: { readonly added: number; readonly kept: number };
   /** The titles of the local study sets whose texts the import replaces. */
   readonly replacedSets: readonly LocalizedText[];
   /** The provider settings of the Tutor count as one more setting. */
@@ -415,6 +452,7 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
   const threadOfId = new Map(current.tutor.threads.map((thread) => [thread.id, thread]));
   const draftOfId = new Map(current.kbDrafts.map((draft) => [draft.id, draft]));
   const setOfId = new Map(current.studySets.map((set) => [set.subject.id, set]));
+  const openTestIds = new Set(current.openTests.map(({ id }) => id));
   const topicOfId = new Map(current.topics.map((topic) => [topic.id, topic]));
   const settings = countAdded(
     Object.keys(incoming.settings),
@@ -442,6 +480,7 @@ export function previewImport(current: Snapshot, incoming: Snapshot): ImportPrev
       isLaterSet,
     ),
     topics: countChanged(incoming.topics, ({ id }) => topicOfId.get(id), changesTopic),
+    openTests: countAdded(incoming.openTests, ({ id }) => !openTestIds.has(id)),
     replacedSets: incoming.studySets.flatMap((set) => {
       const local = setOfId.get(set.subject.id);
       return local !== undefined && isLaterSet(set, local) ? [local.subject.title] : [];

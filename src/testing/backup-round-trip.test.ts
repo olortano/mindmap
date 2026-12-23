@@ -27,6 +27,7 @@ import { starterSubjects } from '../kb/starter-subjects';
 import { saveGradedAnswer } from '../storage/attempts';
 import { importTopic } from '../storage/course-topics';
 import { saveKbDraft } from '../storage/kb-drafts';
+import { saveOpenTest } from '../storage/open-tests';
 import { readOrganizer, saveOrganizerChange } from '../storage/organizer';
 import { readProgress, saveProgress } from '../storage/progress';
 import { saveSetting } from '../storage/settings';
@@ -37,6 +38,7 @@ import { saveProvider, saveTutorChange } from '../storage/tutor';
 import { fixedClock } from './fixed-clock';
 import { inMemoryDatabase } from './in-memory-database';
 import { emptyExerciseDraft, sampleKbDrafts } from './sample-kb-drafts';
+import { sampleOpenTest } from './sample-open-tests';
 import { sampleStudySet, studySubject } from './sample-study-set';
 import { sampleTopic, sampleTopicFile } from './sample-topics';
 import { seededRandom } from './seeded-random';
@@ -207,6 +209,12 @@ async function fullDatabase(): Promise<Snapshot> {
   ];
   for (const topic of topics) await importTopic(original, topic);
 
+  const openTests = [
+    sampleOpenTest(1, { finishedAt: clock.now() }),
+    sampleOpenTest(2, { subjectId: 'subject-dropped-from-the-kb', madeBy: 'device', locale: 'en' }),
+  ];
+  for (const test of openTests) await saveOpenTest(original, test);
+
   const snapshot = await readSnapshot(original, clock.now());
   expect(snapshot.subjects).toHaveLength(2);
   expect(snapshot.progress).toHaveLength(cards.length + 4 + exercises.length);
@@ -238,6 +246,7 @@ async function fullDatabase(): Promise<Snapshot> {
   expect(snapshot.kbDrafts).toEqual(drafts);
   expect(snapshot.studySets).toEqual(studySets);
   expect(snapshot.topics).toEqual(topics);
+  expect(snapshot.openTests).toEqual(openTests);
   expect(snapshot.progress.map(({ cardId }) => cardId)).toContain('flashcard:c1');
   return snapshot;
 }
@@ -257,7 +266,8 @@ it('restores a full database from its own export', async () => {
 
 it('keeps everything that each version of the file can hold, also when exported again', async () => {
   const full = await fullDatabase();
-  const { schemaVersion: _version, topics: _topics, ...withoutTopics } = full;
+  const { schemaVersion: _version, openTests: _tests, ...withoutTests } = full;
+  const { topics: _topics, ...withoutTopics } = withoutTests;
   const { exportedAt, settings, subjects, progress, attempts, organizer, tutor, kbDrafts } = full;
   const content = { exportedAt, settings, subjects };
   const topicProgress = progress.filter(({ cardId }) => cardId.startsWith('topic:'));
@@ -265,7 +275,8 @@ it('keeps everything that each version of the file can hold, also when exported 
 
   const noTutor = { provider: null, threads: [] };
   const noOrganizer = { entries: [], checks: [] };
-  const version7: Snapshot = { ...full, topics: [] };
+  const version8: Snapshot = { ...full, openTests: [] };
+  const version7: Snapshot = { ...version8, topics: [] };
   const version6: Snapshot = { ...version7, studySets: [] };
   const version5: Snapshot = { ...version6, kbDrafts: [] };
   const version4: Snapshot = { ...version5, tutor: noTutor };
@@ -295,14 +306,15 @@ it('keeps everything that each version of the file can hold, also when exported 
       expected: version6,
     },
     { file: { schemaVersion: 7, ...withoutTopics }, expected: version7 },
+    { file: { schemaVersion: 8, ...withoutTests }, expected: version8 },
     { file: full, expected: full },
   ];
   expect(files.map(({ file }) => file)).toMatchObject(
-    [1, 2, 3, 4, 5, 6, 7, 8].map((schemaVersion) => ({ schemaVersion })),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].map((schemaVersion) => ({ schemaVersion })),
   );
   for (const { file, expected } of files) {
     const restored = await restore(JSON.stringify(file));
-    expect(restored.schemaVersion).toBe(8);
+    expect(restored.schemaVersion).toBe(9);
     expect(restored).toEqual(expected);
     expect(await restore(serializeSnapshot(restored))).toEqual(restored);
   }
@@ -341,17 +353,17 @@ it('keeps everything that a student does with the map of a topic', async () => {
   expect(await restore(serializeSnapshot(snapshot))).toEqual(snapshot);
 });
 
-it('adds the topics to a database from before them and keeps every row', async () => {
+const text = (value: unknown) => `'${String(value).replaceAll("'", "''")}'`;
+const json = (value: unknown) => text(JSON.stringify(value));
+
+function rowsOfVersion9() {
   const [draft] = sampleKbDrafts('statistics');
   if (draft === undefined) throw new Error('expected a draft');
-  const { id, subjectId, content, updatedAt } = draft;
+  const { id, subjectId, updatedAt } = draft;
   const { subject, flashcards } = sampleStudySet('optics', 5);
   const [own] = starterSubjects();
   if (own === undefined) throw new Error('expected a starter subject');
-  const text = (value: unknown) => `'${String(value).replaceAll("'", "''")}'`;
-  const json = (value: unknown) => text(JSON.stringify(value));
-  const database = inMemoryDatabase({
-    '0009_intake_draft.sql': `
+  const sql = `
       INSERT INTO settings VALUES ('locale', 'pl');
       INSERT INTO subjects VALUES (${text(own.id)}, ${json(own)});
       INSERT INTO card_progress VALUES ('optics', 'flashcard:c1', 0.5, 1, 2.5, 5, 100);
@@ -359,11 +371,9 @@ it('adds the topics to a database from before them and keeps every row', async (
         ('0b9f3c52-6d1e-4c8a-9f07-2a5d8e41c3b6', 'optics', 'exam', 'żółć', '2026-12-25', NULL, 60, 0, 7);
       INSERT INTO tutor_threads VALUES (${text(THREAD_ID)}, 'optics', 1000, NULL, NULL);
       INSERT INTO kb_drafts VALUES
-        (${text(id)}, ${text(subjectId)}, ${text(content.kind)}, ${json(content)}, ${updatedAt});
-      INSERT INTO applied_study_sets VALUES (${json(subject)}, ${json(flashcards)}, 5);`,
-  });
-  const before = await readSnapshot(database, 300);
-  expect(before).toMatchObject({
+        (${text(id)}, ${text(subjectId)}, ${text(draft.content.kind)}, ${json(draft.content)}, ${updatedAt});
+      INSERT INTO applied_study_sets VALUES (${json(subject)}, ${json(flashcards)}, 5);`;
+  const content = {
     settings: { locale: 'pl' },
     subjects: [own],
     progress: [{ subjectId: 'optics', cardId: 'flashcard:c1', reviewCount: 1 }],
@@ -371,9 +381,38 @@ it('adds the topics to a database from before them and keeps every row', async (
     tutor: { threads: [{ id: THREAD_ID }] },
     kbDrafts: [draft],
     studySets: [sampleStudySet('optics', 5)],
-    topics: [],
-  });
+  };
+  return { sql, content };
+}
+
+it('adds the topics to a database from before them and keeps every row', async () => {
+  const { sql, content } = rowsOfVersion9();
+  const database = inMemoryDatabase({ '0009_intake_draft.sql': sql });
+  const before = await readSnapshot(database, 300);
+  expect(before).toMatchObject({ ...content, topics: [], openTests: [] });
   const topic = sampleTopic(1, { subjectId: 'optics' });
   await importTopic(database, topic);
   expect(await readSnapshot(database, 300)).toEqual({ ...before, topics: [topic] });
+});
+
+it('adds the open-ended tests to a database from before them and keeps every row', async () => {
+  const { sql, content } = rowsOfVersion9();
+  const topic = sampleTopic(1, { subjectId: 'optics' });
+  const [file] = topic.files;
+  if (file === undefined || topic.map === null) throw new Error('expected a file and a map');
+  const { subject, flashcards } = topic.map.set;
+  const database = inMemoryDatabase({
+    '0009_intake_draft.sql': sql,
+    '0010_course_topics.sql': `
+      INSERT INTO course_topics VALUES
+        (${text(topic.id)}, 'optics', ${text(topic.label)}, ${text(topic.title)}, 1, 200);
+      INSERT INTO topic_files VALUES
+        (${text(topic.id)}, ${text(file.name)}, 'pptx', ${json(file.pages)}, 200);
+      INSERT INTO topic_maps VALUES (${text(topic.id)}, 'device', ${json(topic.map.sources)},
+        ${json(subject)}, ${json(flashcards)}, 200);`,
+  });
+  const before = await readSnapshot(database, 300);
+  expect(before).toMatchObject({ ...content, topics: [topic], openTests: [] });
+  const test = await saveOpenTest(database, sampleOpenTest(1, { subjectId: 'optics' }));
+  expect(await readSnapshot(database, 300)).toEqual({ ...before, openTests: [test] });
 });

@@ -4,6 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askModel } from '../ai/ask-model';
 import { parseCivilDate } from '../domain/calendar/civil-date';
 import type { KbDraft } from '../domain/kb-contrib/draft';
+import { deviceQuestions } from '../domain/open-test/device-questions';
+import { type Passage, passagesOf } from '../domain/open-test/passages';
+import {
+  buildGradingPrompt,
+  buildQuestionsPrompt,
+  parseGradeReply,
+  parseQuestionsReply,
+} from '../domain/open-test/prompts';
 import { createEntry } from '../domain/organizer/entry';
 import { parseSnapshot, serializeSnapshot } from '../domain/snapshot/snapshot';
 import { buildPrompt } from '../domain/tutor/build-prompt';
@@ -21,6 +29,7 @@ import { ApiKeySecret } from '../secrets/api-key-secret';
 import { getApiKey, setApiKey } from '../secrets/keychain';
 import type { LocalDatabase } from '../storage/database';
 import { importKbDraft, readKbDrafts, saveKbDraft } from '../storage/kb-drafts';
+import { importOpenTest, saveOpenTest } from '../storage/open-tests';
 import { saveOrganizerChange } from '../storage/organizer';
 import { saveSetting } from '../storage/settings';
 import { importSnapshot, readSnapshot } from '../storage/snapshot';
@@ -28,6 +37,8 @@ import { saveProvider, saveTutorChange } from '../storage/tutor';
 import { inMemoryDatabase } from './in-memory-database';
 import { divertTo, type MockAiServer, mockAiServer, type ReceivedRequest } from './mock-ai-server';
 import { sampleKbDrafts } from './sample-kb-drafts';
+import { openTestId, sampleOpenTest } from './sample-open-tests';
+import { sampleStudySet, studySubject } from './sample-study-set';
 import { seededRandom } from './seeded-random';
 
 // Lives here because it joins src/secrets/, src/ai/, src/domain/tutor/ and src/storage/.
@@ -253,7 +264,7 @@ describe.each(KEYED)('a conversation with %s', (provider) => {
     expect(leaksIn(seen)).toEqual([]);
 
     const file = serializeSnapshot(await readSnapshot(database, NOW));
-    expect(file).toContain('"schemaVersion": 8');
+    expect(file).toContain('"schemaVersion": 9');
     expect(file).toContain('Mediana dzieli dane na pół. Twój klucz: [REDACTED]');
     expect(leaksIn(file)).toEqual([]);
 
@@ -267,6 +278,69 @@ describe.each(KEYED)('a conversation with %s', (provider) => {
     expect(leaksIn(printed.join('\n'))).toEqual([]);
   });
 });
+
+describe.each(Object.entries(SECRETS).filter(([name]) => name !== 'custom'))(
+  'an open-ended test with a pasted secret: %s',
+  (_name, secret) => {
+    const pasted = `Notatka:\n${secret}`;
+
+    it('sends no piece of it to a model', () => {
+      const passage: Passage = {
+        about: pasted,
+        kind: 'topic',
+        text: `${'Zdanie. '.repeat(30)}${secret}`,
+        terms: [pasted],
+        question: pasted,
+      };
+      const prompts = [1, 10].map((count) =>
+        buildQuestionsPrompt({
+          title: pasted,
+          passages: [passage, { ...passage, text: pasted }],
+          earlier: [pasted],
+          count,
+          locale: 'pl',
+          maxCharacters: 4000,
+        }),
+      );
+      const question = { about: pasted, text: pasted, reference: pasted, terms: [pasted] };
+      const sent = [...prompts, buildGradingPrompt(question, pasted, 'pl')].map(
+        ({ system, messages }) => JSON.stringify([system, messages]),
+      );
+      expect(sent.join()).toContain('[REDACTED]');
+      expect(leaksIn(sent.join())).toEqual([]);
+    });
+
+    it('keeps no piece of it from a reply, an answer or a file', async () => {
+      const passages = passagesOf([studySubject(sampleStudySet().subject)], 'pl');
+      const reply = { passage: 1, question: pasted, reference: pasted, terms: [pasted] };
+      const [question] =
+        parseQuestionsReply(JSON.stringify({ questions: [reply] }), { passages }, 1) ?? [];
+      const grade = parseGradeReply(
+        JSON.stringify({ score: 50, right: [pasted], missing: pasted }),
+      );
+      const [own] = deviceQuestions(passages, 1, 'pl');
+      if (!question || !grade || !own) throw new Error('expected two questions and a grade');
+      expect(leaksIn(JSON.stringify([question, grade]))).toEqual([]);
+
+      const test = sampleOpenTest(1, {
+        answers: [
+          { question, text: pasted, grade },
+          { question: { ...own, reference: pasted }, text: pasted, grade },
+        ],
+      });
+      const database = inMemoryDatabase();
+      const saved = await saveOpenTest(database, test);
+      await importOpenTest(database, { ...test, id: openTestId(2) });
+      const file = serializeSnapshot(await readSnapshot(database, NOW));
+      const foreign = parseSnapshot(file.replaceAll('[REDACTED]', secret));
+      if (!foreign.ok) throw new Error(JSON.stringify(foreign.problems));
+      expect(foreign.snapshot.openTests).toHaveLength(2);
+      expect(file).toContain('Notatka:\\n[REDACTED]');
+      const seen = [saved, foreign.snapshot].map((value) => JSON.stringify(value));
+      expect(leaksIn(`${seen}${await dump(database)}${file}`)).toEqual([]);
+    });
+  },
+);
 
 describe('a file from somebody else', () => {
   const foreignFile = async (edit: (file: string) => string) => {

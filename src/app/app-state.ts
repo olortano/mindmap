@@ -11,6 +11,7 @@ import type { IntakeDraft } from '../domain/kb-intake/intake-draft';
 import type { StudySubject } from '../domain/kb-intake/study-set';
 import { outlineOf } from '../domain/knowledge/outline';
 import type { LocalizedText, Subject, Topic } from '../domain/knowledge/subject';
+import type { OpenTest } from '../domain/open-test/open-test';
 import { applyChange, type Organizer, type OrganizerEntry } from '../domain/organizer/entry';
 import { type CardProgress, progressOf } from '../domain/progress/card-progress';
 import type { ProviderSettings } from '../domain/tutor/provider';
@@ -35,6 +36,7 @@ import {
   visibleOutline,
   withCoverStep,
 } from './map-state';
+import { courseScope } from './open-test-scope';
 import {
   type EntryChange,
   leaveOrganizer,
@@ -78,6 +80,18 @@ export type TopicsPanel =
       readonly madeBy: TopicMap['madeBy'];
     };
 
+/** What is open on top of the open-ended test: a saved test, or the question before leaving one. */
+export type OpenTestPanel =
+  { readonly type: 'test'; readonly id: string } | { readonly type: 'quit' };
+
+export interface OpenTestSetup {
+  /** From `open-test-scope.ts`. Null is the whole subject. */
+  readonly scopeId: string | null;
+  readonly count: number;
+}
+
+const OPEN_TEST_COUNT = 3;
+
 type BaseScreen =
   | { readonly name: 'assessments' }
   | { readonly name: 'calendar' }
@@ -89,6 +103,8 @@ type BaseScreen =
       readonly openId: string | null;
       readonly panel: TopicsPanel | null;
     }
+  /** The test itself is in `useOpenTests`, so that it waits while the student is elsewhere. */
+  | ({ readonly name: 'open-test'; readonly panel: OpenTestPanel | null } & OpenTestSetup)
   | { readonly name: 'study'; readonly topic: Topic; readonly step: StudyStep }
   | {
       readonly name: 'review';
@@ -150,6 +166,8 @@ type NavigationAction =
   | { readonly type: 'open-topic'; readonly topicId: string }
   | { readonly type: 'topics-panel'; readonly panel: TopicsPanel | null }
   | { readonly type: 'open-topic-map'; readonly topicId: string }
+  | { readonly type: 'open-test-setup'; readonly change: Partial<OpenTestSetup> }
+  | { readonly type: 'open-test-panel'; readonly panel: OpenTestPanel | null }
   | { readonly type: 'open-professor' }
   | { readonly type: 'back' };
 
@@ -181,6 +199,8 @@ export type AppAction =
   | { readonly type: 'import'; readonly state: ImportState }
   | { readonly type: 'reload'; readonly saved: SavedData }
   | { readonly type: 'topics-changed'; readonly topics: readonly ListedTopic[] }
+  /** Shows the saved test, unless the student has gone elsewhere. */
+  | { readonly type: 'open-test-saved'; readonly test: OpenTest }
   /** Opens the topics of the new subject, unless the student has gone elsewhere. */
   | { readonly type: 'subject-created'; readonly saved: SavedData; readonly subjectId: string }
   /** The next version of the draft, or null after it was deleted. */
@@ -257,6 +277,15 @@ export function updateApp(state: AppState, action: AppAction): AppState {
     }
     case 'topics-changed':
       return withTopics(state, action.topics);
+    case 'open-test-saved': {
+      const { test } = action;
+      const others = session.saved.openTests.filter(({ id }) => id !== test.id);
+      const next = withSaved(state, { ...session.saved, openTests: [test, ...others] });
+      const isShown = screen.name === 'open-test' && learning?.subject.id === test.subjectId;
+      return isShown
+        ? { ...next, screen: { ...screen, panel: { type: 'test', id: test.id } } }
+        : next;
+    }
     case 'subject-created': {
       const { saved, subjectId } = action;
       const reloaded = updateApp(state, { type: 'reload', saved });
@@ -416,6 +445,14 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
       return screen.name === 'topics'
         ? { ...state, screen: { ...screen, panel: action.panel } }
         : state;
+    case 'open-test-setup':
+      return screen.name === 'open-test'
+        ? { ...state, screen: { ...screen, ...action.change } }
+        : state;
+    case 'open-test-panel':
+      return screen.name === 'open-test'
+        ? { ...state, screen: { ...screen, panel: action.panel } }
+        : state;
     case 'open-topic-map': {
       const topic = session.saved.topics.find(({ id }) => id === action.topicId);
       const subject = topic && mapSubjectOf(topic);
@@ -452,6 +489,15 @@ function navigate(state: ReadyState, action: NavigationAction): ReadyState {
           return learning?.topicId == null
             ? showTopics(state, null)
             : leaveTopicMap(state, learning.topicId);
+        case 'open-test': {
+          const topicId = learning?.topicId ?? null;
+          return showScreen(topicId === null ? state : withOwner(state), {
+            name: section,
+            scopeId: topicId === null ? null : courseScope(topicId),
+            count: OPEN_TEST_COUNT,
+            panel: null,
+          });
+        }
         case 'map':
           return show({ name: section, isFull: false });
         case 'intake':
@@ -479,7 +525,11 @@ function showTopics(state: ReadyState, openId: string | null): ReadyState {
 }
 
 function leaveTopicMap(state: ReadyState, topicId: string): ReadyState {
-  return showTopics(withLearning(state, startLearning(ownerOf(state) ?? undefined)), topicId);
+  return showTopics(withOwner(state), topicId);
+}
+
+function withOwner(state: ReadyState): ReadyState {
+  return withLearning(state, startLearning(ownerOf(state) ?? undefined));
 }
 
 /** The subject whose row in the sidebar is active: for the map of a topic, that of the topic. */
@@ -532,6 +582,8 @@ function withoutResults(screen: BaseScreen): BaseScreen {
       return { ...screen, exporting: 'idle', importing: { status: 'idle' } };
     case 'topics':
       return { ...screen, panel: null };
+    case 'open-test':
+      return screen.panel?.type === 'quit' ? { ...screen, panel: null } : screen;
     default:
       return screen;
   }
@@ -560,13 +612,14 @@ export function isActive(state: ReadyState, place: Place): boolean {
 
 export type CourseScreen = Extract<
   Screen,
-  { name: 'map' | 'topics' | 'study' | 'review' | 'exercise' | 'glossary' }
+  { name: 'map' | 'topics' | 'open-test' | 'study' | 'review' | 'exercise' | 'glossary' }
 >;
 
 export function isCourseScreen(screen: Screen): screen is CourseScreen {
   switch (screen.name) {
     case 'map':
     case 'topics':
+    case 'open-test':
     case 'study':
     case 'review':
     case 'exercise':
@@ -692,6 +745,9 @@ function closeTopmost(
   }
   if (screen.name === 'topics' && screen.panel !== null) {
     return { type: 'topics-panel', panel: null };
+  }
+  if (screen.name === 'open-test' && screen.panel !== null) {
+    return { type: 'open-test-panel', panel: null };
   }
   return screen.name === GROUND ? null : { type: 'go', section: GROUND, now };
 }

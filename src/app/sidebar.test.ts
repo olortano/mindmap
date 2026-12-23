@@ -34,6 +34,7 @@ function show(entries: readonly OrganizerEntry[], subjects = [subject]): string 
     topics: [],
     progress: [],
     attempts: [],
+    openTests: [],
     organizer: { ...EMPTY_ORGANIZER, entries },
     tutor: EMPTY_TUTOR,
     intakeDraft: null,

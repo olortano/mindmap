@@ -3,7 +3,7 @@ import type { Subject } from '../domain/knowledge/subject';
 import { type CardProgress, progressOf, recordReview } from '../domain/progress/card-progress';
 import { buildPrompt } from '../domain/tutor/build-prompt';
 import type { TutorPrompt } from '../domain/tutor/prompt';
-import { keyAccountOf, type ProviderSettings } from '../domain/tutor/provider';
+import type { ProviderSettings } from '../domain/tutor/provider';
 import type { TutorChange, TutorRequest, TutorThread } from '../domain/tutor/thread';
 import { advanceTutor, startThread, type TutorEvent } from '../domain/tutor/tutor-machine';
 import type { Locale } from '../i18n/translate';
@@ -12,7 +12,8 @@ import type { LocalDatabase } from '../storage/database';
 import { saveProgress } from '../storage/progress';
 import { saveTutorChange } from '../storage/tutor';
 import type { TutorUpdate } from './app-state';
-import { type Exchange, IDLE, type TutorFailure } from './tutor-state';
+import { keyIn } from './pasted-key';
+import { type Exchange, IDLE } from './tutor-state';
 
 /** Everything outside the Tutor's own logic, so tests can pass a fake clock, keychain and database. */
 export interface TutorIo {
@@ -51,7 +52,7 @@ export async function askTutor(
   signal: AbortSignal,
 ): Promise<void> {
   const { subject, locale, settings } = turn;
-  const blocked = await keyIn(settings, text, io);
+  const blocked = await keyIn(settings, text, io.readKey);
   if (blocked !== null) {
     exchange(io, { step: 'failed', failure: blocked });
     return;
@@ -147,25 +148,6 @@ export async function testConnection(
     { readKey, isOnline: io.isOnline },
   );
   return reply.ok ? 'ok' : reply.code;
-}
-
-/**
- * A key without a known prefix passes `redactApiKeys`, so the text is compared with the saved key
- * itself. Null when the text may go on.
- */
-async function keyIn(
-  settings: ProviderSettings,
-  text: string,
-  { readKey }: TutorIo,
-): Promise<TutorFailure | null> {
-  const account = keyAccountOf(settings);
-  if (account === null || text.trim() === '') return null;
-  try {
-    const secret = await readKey(account);
-    return secret?.isIn(text) ? 'pasted-key' : null;
-  } catch {
-    return 'keychain';
-  }
 }
 
 /** Saves in order and reports what was saved, so the screen never shows more than SQLite holds. */
