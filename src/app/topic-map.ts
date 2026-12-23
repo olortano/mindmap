@@ -1,10 +1,9 @@
 import type { AiEnvironment } from '../ai/ask-model';
-import { chunkCharacters, type DistillProgress, distill } from '../ai/distill';
+import type { DistillProgress } from '../ai/distill';
+import { mapTopic } from '../ai/map-topic';
 import { buildDeviceMap } from '../domain/course/device-map';
-import { materialOf } from '../domain/course/material';
 import { toModelMap } from '../domain/course/model-map';
 import type { CourseTopic, TopicFile, TopicMap } from '../domain/course/topic';
-import { chunkDocument } from '../domain/kb-intake/chunks';
 import type { StudySet } from '../domain/kb-intake/study-set';
 import type { ProviderSettings } from '../domain/tutor/provider';
 import { readTopicFiles, saveTopicMap } from '../storage/course-topics';
@@ -46,18 +45,12 @@ export async function makeModelMap(
   environment: AiEnvironment,
 ): Promise<MapResult> {
   const files = await readTopicFiles(database, topic.id);
-  const chunks = chunkDocument(materialOf(files), chunkCharacters(settings));
-  if (chunks.length === 0) return { status: 'empty' };
-  // The id of the map follows from the topic, so the one that `distill` finds does not matter.
-  const result = await distill(
-    { settings, chunks, takenSubjectIds: [], signal, onProgress },
-    environment,
-  );
-  // Its finished chunks go too: another attempt starts from the files as they are then.
-  if (result.status === 'ai' || result.status === 'unusable-reply') return { ...result, done: [] };
+  const result = await mapTopic({ settings, files, signal, onProgress }, environment);
+  if (result.status === 'empty') return result;
+  // Another attempt starts from the files as they are then, so nothing of this one is kept.
+  if (result.status !== 'ok') return { ...result, done: [] };
   if (signal.aborted) return { status: 'ai', code: 'cancelled', httpStatus: null, done: [] };
-  const set = toModelMap(topic, result.set, now());
-  if (set === null) return { status: 'unusable-reply', problems: [], done: [] };
+  const set = toModelMap(topic, result.content, now());
   await saveTopicMap(database, topic.id, mapOf('model', files, set));
   return { status: 'made' };
 }

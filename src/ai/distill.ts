@@ -55,7 +55,7 @@ type Outcome =
     }
   | ChunkFailure;
 
-type ChunkFailure =
+export type ChunkFailure =
   | { readonly status: 'ai'; readonly code: AiFailureCode; readonly httpStatus: number | null }
   | { readonly status: 'unusable-reply'; readonly problems: readonly ReplyProblem[] };
 
@@ -70,10 +70,14 @@ const LOCAL_CHARACTERS = 4_000;
 const CLOUD_TIMEOUT_MS = 300_000;
 const LOCAL_TIMEOUT_MS = 900_000;
 
-const MAX_REPAIRS = 2;
+export const MAX_REPAIRS = 2;
 
 export function chunkCharacters({ baseUrl }: ProviderSettings): number {
   return baseUrl === null ? CLOUD_CHARACTERS : LOCAL_CHARACTERS;
+}
+
+export function notesTimeoutMs({ baseUrl }: ProviderSettings): number {
+  return baseUrl === null ? CLOUD_TIMEOUT_MS : LOCAL_TIMEOUT_MS;
 }
 
 /** Turns course material into a study set, one request at a time. Rejects only on a wrong call. */
@@ -115,7 +119,7 @@ async function distillChunk(
   const topicIds = new Set(earlier.flatMap(({ topics }) => topics.map(({ id }) => id)));
   const allowsExercises = mentionsCalculation(chunk.text);
   const prompt = buildIntakePrompt(chunk, earlier, chunkCharacters(settings) / 2, allowsExercises);
-  const timeoutMs = settings.baseUrl === null ? CLOUD_TIMEOUT_MS : LOCAL_TIMEOUT_MS;
+  const timeoutMs = notesTimeoutMs(settings);
 
   let next: TutorPrompt = prompt;
   let problems: readonly ReplyProblem[] = [];
