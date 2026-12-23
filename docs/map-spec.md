@@ -9,12 +9,12 @@ its rules about content. It drops every limit on size, because an exam can ask a
 
 ## The node
 
-| Field      | What it holds                                                                    |
-| ---------- | -------------------------------------------------------------------------------- |
-| `title`    | What the material says here: a concept, a condition or a whole statement         |
-| `note`     | The explanation, with every specific the material gives                          |
-| `places`   | The slides or pages of the material, or the file when it has neither             |
-| `children` | The nodes that belong to this one by meaning                                     |
+| Field      | What it holds                                                            |
+| ---------- | ------------------------------------------------------------------------ |
+| `title`    | What the material says here: a concept, a condition or a whole statement |
+| `note`     | The explanation, with every specific the material gives                  |
+| `places`   | The slides or pages of the material, or the file when it has neither     |
+| `children` | The nodes that belong to this one by meaning                             |
 
 `MapNote` in `src/domain/course/map-note.ts` is this shape. `toStudySet` in the same file is the only
 way from it to a map in the app.
@@ -46,7 +46,8 @@ way from it to a map in the app.
 - `noteProblems` checks rules 4 to 6 on a single node.
 - `checkDetails` in `src/domain/course/map-details.ts` goes through the material line by line and
   names the node that holds each line. A line without such a node breaks rule 2.
-- `addedNumbers` finds numbers on the map that the material does not have, which breaks rule 1.
+- `addedNumbers` finds numbers above 12 on the map that the material does not have, which breaks rule 1.
+  Smaller ones can be a count of what the material lists. An added fact without a number is not found.
 
 The map from a model goes through all three before it is saved. A line that the model still leaves out
 after it was asked again is added to the map in the words of the material.
@@ -55,5 +56,9 @@ after it was asked again is added to the map in the words of the material.
 
 The device does not understand the text. It nests by what the author wrote: headings, titles that
 repeat, lists, terms with a definition, tables. It quotes the material instead of rewording it.
+
+The text of a PDF has no cells and no columns, and its order can differ from the page. When the order
+does not tell which name an explanation belongs to, the lines stay together in one note. Some diagrams
+and tables still end up under the wrong name. A map from a model reads those better.
 
 A link keeps its text. Its address stays in the file.

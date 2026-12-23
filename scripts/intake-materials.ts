@@ -268,6 +268,29 @@ export function notesAbout(material: string): object {
   return part === 'A' ? VAT_NOTES : vatAudit(part);
 }
 
+/** A map with one topic for each slide, page or file of the material, and all of its text. */
+export function mapAbout(material: string): object {
+  const topics = material.split(/\n\n(?=\[[A-Z0-9-]+\])/).map((part, index) => {
+    const [, key, title = '', text = ''] = /^\[([A-Z0-9-]+)\](.*)\n([\s\S]*)$/.exec(part) ?? [];
+    const first = text.split('\n').find((line) => line.trim() !== '');
+    const name = title.trim() || first?.replace(/^#+ /, '') || 'Temat';
+    const note = `Treść: ${title}\n${text}`;
+    return {
+      id: `part-${index + 1}`,
+      parentId: null,
+      title: both(name, name),
+      note: both(note, note),
+      source: [key],
+    };
+  });
+  return {
+    description: both('Mapa z modelu.', 'A map by a model.'),
+    topics,
+    flashcards: [],
+    terms: [],
+  };
+}
+
 interface OpenPoint {
   /** One of these in an answer is enough for the model to find the point. */
   readonly words: readonly string[];

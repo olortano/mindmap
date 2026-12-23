@@ -47,6 +47,7 @@ import {
   LECTURE_TRANSCRIPT,
   MARKDOWN,
   MARKERS,
+  mapAbout,
   notesAbout,
   OPEN_QUESTIONS,
   PLAIN_TEXT,
@@ -2801,6 +2802,9 @@ interface MockAnswer {
 
 /** The first words of the prompt in src/domain/kb-intake/prompt.ts. */
 const NOTES_TASK = 'You turn course material into notes for a student.';
+/** The first words of the prompt in src/domain/course/model-prompt.ts. */
+const MAP_TASK = 'You turn the material of a university class into a mind map.';
+const asksToRead = (body: string) => body.includes(NOTES_TASK) || body.includes(MAP_TASK);
 const materialOf = (body: string): string => {
   const messages: { role: string; content: string }[] = JSON.parse(body).messages;
   const asked = messages.find(({ role }) => role === 'user')?.content ?? '';
@@ -2842,6 +2846,9 @@ let heldAnswer: Promise<void> | null = null;
 function mockAnswer(body: string): MockAnswer {
   if (body.includes(NOTES_TASK)) {
     return { content: JSON.stringify(notesAbout(materialOf(body))), named: null };
+  }
+  if (body.includes(MAP_TASK)) {
+    return { content: JSON.stringify(mapAbout(materialOf(body))), named: null };
   }
   const messages: { role: string; content: string }[] = JSON.parse(body).messages;
   const system = messages.find(({ role }) => role === 'system')?.content ?? '';
@@ -2917,10 +2924,10 @@ async function startMock(requests: MockRequest[]): Promise<HttpServer> {
         response.writeHead(400).end();
         return;
       }
-      if (heldNotes !== null && body.includes(NOTES_TASK)) {
+      if (heldNotes !== null && asksToRead(body)) {
         if (materialOf(body).startsWith(heldNotes.startsWith)) await heldNotes.until;
       }
-      if (!body.includes(NOTES_TASK)) await heldAnswer;
+      if (!asksToRead(body)) await heldAnswer;
       const message = { role: 'assistant', content: answer.content };
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ choices: [{ message, finish_reason: 'stop' }] }));
@@ -8323,6 +8330,20 @@ async function checkDeviceMap(
   await app.waitForValue("document.querySelector('[data-covered]') !== null", true);
   await app.click('[data-action="cover"]');
   await app.waitForValue("document.querySelector('[data-covered]') === null", true);
+  await app.click('[data-map-node="dobra-normalne"]');
+  const details = await app.evaluate<string>("document.querySelector('.details-text').innerText");
+  const source = await app.evaluate<string>(
+    "document.querySelector('.details [data-source-place]').innerText",
+  );
+  const labels = (await readNodes(app)).map((node) => node.text);
+  check(
+    'a point shows its whole note and its slide, and no point is named after a slide',
+    details.includes('popyt rośnie razem z dochodem') &&
+      /^Z materiału: elastycznosc-slajdy\.pptx, slajd 3$/.test(source) &&
+      !labels.some((label) => /slajd\w* \d/i.test(label)),
+    `${source} | ${details}`,
+  );
+  await photographStep(app, 'topic-map-details');
   await app.click('[data-map-node="elastycznosc-dochodowa"]');
   await app.click('[data-action="read-topic"]');
   await app.waitForScreen('study');
@@ -8527,7 +8548,7 @@ async function checkModelMap(
     'the map of a model opens on the canvas under the name of the topic',
     isDeepStrictEqual(points, pointsOf(topicId)) &&
       text.includes(FULL_NAME) &&
-      text.includes(ELASTICITY_NOTES.topics[0]?.title.pl ?? '?'),
+      text.includes('Elastyczność cenowa'),
     text,
   );
   await photographStep(app, 'topic-model-map');
