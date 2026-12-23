@@ -3,6 +3,7 @@ import type { ExerciseAttempt } from '../domain/exercises/attempt';
 import type { IntakeDraft } from '../domain/kb-intake/intake-draft';
 import type { StudySet, StudySubject } from '../domain/kb-intake/study-set';
 import type { Subject } from '../domain/knowledge/subject';
+import type { OpenTest } from '../domain/open-test/open-test';
 import type { Organizer } from '../domain/organizer/entry';
 import type { CardProgress } from '../domain/progress/card-progress';
 import type { TutorData } from '../domain/tutor/thread';
@@ -12,6 +13,7 @@ import { readAttempts } from '../storage/attempts';
 import { readTopics } from '../storage/course-topics';
 import { type LocalDatabase, openDatabase } from '../storage/database';
 import { readIntakeDraft } from '../storage/intake-draft';
+import { readOpenTests } from '../storage/open-tests';
 import { readOrganizer } from '../storage/organizer';
 import { readProgress } from '../storage/progress';
 import { readSetting, readSingleKeys, saveSetting } from '../storage/settings';
@@ -30,6 +32,8 @@ export interface SavedData {
   readonly topics: readonly ListedTopic[];
   readonly progress: readonly CardProgress[];
   readonly attempts: readonly ExerciseAttempt[];
+  /** The finished ones of every subject, newest first. */
+  readonly openTests: readonly OpenTest[];
   readonly organizer: Organizer;
   /** The provider and the conversations. API keys are in the OS keychain, never here. */
   readonly tutor: TutorData;
@@ -63,6 +67,7 @@ export async function readSavedData(database: LocalDatabase): Promise<SavedData>
     topics,
     progress,
     attempts,
+    openTests,
     organizer,
     tutor,
     intakeDraft,
@@ -75,6 +80,7 @@ export async function readSavedData(database: LocalDatabase): Promise<SavedData>
     readTopics(database),
     readProgress(database),
     readAttempts(database),
+    readOpenTests(database),
     readOrganizer(database),
     readTutor(database),
     readIntakeDraft(database),
@@ -87,6 +93,7 @@ export async function readSavedData(database: LocalDatabase): Promise<SavedData>
     topics,
     progress,
     attempts,
+    openTests,
     organizer,
     tutor,
     intakeDraft,

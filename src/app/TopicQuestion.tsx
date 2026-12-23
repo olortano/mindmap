@@ -2,7 +2,7 @@ import { type Locale, translate } from '../i18n/translate';
 
 interface TopicQuestionProps {
   readonly locale: Locale;
-  readonly question: 'delete-topic' | 'replace-map';
+  readonly question: 'delete-topic' | 'replace-map' | 'quit-test';
   readonly title: string;
   readonly text: string;
   readonly confirm: string;

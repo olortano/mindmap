@@ -1,10 +1,9 @@
 import { type ListedTopic, topicName, topicStatus } from '../domain/course/topic';
-import { isOnDevice, type ProviderSettings } from '../domain/tutor/provider';
 import { type Locale, type MessageKey, translate } from '../i18n/translate';
 import { Alert } from './Alert';
 import type { TopicsPanel } from './app-state';
 import { receiverText } from './intake-text';
-import { Notice } from './Notice';
+import { ModelAction } from './ModelAction';
 import { TopicQuestion } from './TopicQuestion';
 import { mapFailureText, mapMadeText } from './topic-text';
 import type { TopicJob, TopicResult } from './topic-work';
@@ -112,70 +111,25 @@ export function TopicMapCard(props: TopicMapCardProps) {
               {t('intake.noProvider.open')}
             </button>
           ) : (
-            <ModelMaker
+            <ModelAction
               locale={locale}
               provider={provider}
               isOnline={isOnline}
-              isBusy={isBusy}
-              onMake={() => makeMap(topic, 'model')}
+              action="make-model-map"
+              label={t('topics.map.model')}
+              isDisabled={isBusy}
+              noticeOf={(place, name) => {
+                if (place === 'device') return t('intake.notice.device');
+                if (place === 'offline') return t('topics.map.offline', { name });
+                return `${t('intake.notice.cloud', { name })} ${t('topics.map.waits')}`;
+              }}
+              onAct={() => makeMap(topic, 'model')}
               onOpenProvider={onOpenProvider}
             />
           )}
         </>
       )}
     </section>
-  );
-}
-
-interface ModelMakerProps {
-  readonly locale: Locale;
-  readonly provider: ProviderSettings;
-  readonly isOnline: boolean;
-  readonly isBusy: boolean;
-  readonly onMake: () => void;
-  readonly onOpenProvider: () => void;
-}
-
-/** Says who gets the text before the button that sends it. */
-function ModelMaker(props: ModelMakerProps) {
-  const { locale, provider, isOnline, isBusy, onMake, onOpenProvider } = props;
-  const name = receiverText(provider, locale);
-  const place = isOnDevice(provider) ? 'device' : isOnline ? 'cloud' : 'offline';
-  const texts = {
-    device: translate(locale, 'intake.notice.device'),
-    cloud: `${translate(locale, 'intake.notice.cloud', { name })} ${translate(locale, 'topics.map.waits')}`,
-    offline: translate(locale, 'topics.map.offline', { name }),
-  };
-  return (
-    <div className="topic-maker">
-      <div className="intake-buttons">
-        <button
-          type="button"
-          data-action="make-model-map"
-          aria-describedby="model-map-receiver"
-          aria-disabled={isBusy || place === 'offline'}
-          onClick={onMake}
-        >
-          {translate(locale, 'topics.map.model')}
-        </button>
-        <span className="badge intake-badge" data-provider-place={place}>
-          {translate(locale, `intake.provider.${place === 'device' ? 'device' : 'cloud'}`, {
-            name,
-          })}
-        </span>
-        <button
-          type="button"
-          className="quiet"
-          data-action="open-provider"
-          onClick={onOpenProvider}
-        >
-          {translate(locale, 'intake.changeProvider')}
-        </button>
-      </div>
-      <div id="model-map-receiver">
-        <Notice kind={place}>{texts[place]}</Notice>
-      </div>
-    </div>
   );
 }
 

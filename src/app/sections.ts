@@ -8,7 +8,7 @@ export type View = (typeof VIEWS)[number];
 /** The app opens on it, and every other screen closes to it. */
 export const GROUND = 'assessments' satisfies View;
 
-export const COURSE_TABS = ['map', 'topics', 'review', 'glossary'] as const;
+export const COURSE_TABS = ['map', 'topics', 'open-test', 'review', 'glossary'] as const;
 export type CourseTab = (typeof COURSE_TABS)[number];
 
 export type Section = View | CourseTab | 'new-subject' | 'intake' | 'data';

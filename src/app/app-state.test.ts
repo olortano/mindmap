@@ -14,6 +14,7 @@ import type { ProviderSettings } from '../domain/tutor/provider';
 import { EMPTY_TUTOR } from '../domain/tutor/thread';
 import { inMemoryDatabase } from '../testing/in-memory-database';
 import { draftOf } from '../testing/sample-intake-draft';
+import { sampleOpenTest } from '../testing/sample-open-tests';
 import { appealReply, sampleStudySet, studySubject } from '../testing/sample-study-set';
 import { sampleSubject } from '../testing/sample-subject';
 import { listed, sampleTopic, sampleTopicMap, topicId } from '../testing/sample-topics';
@@ -25,6 +26,8 @@ import {
   chatSubjects,
   isActive,
   isWriting,
+  type OpenTestPanel,
+  type OpenTestSetup,
   openCard,
   ownerOf,
   type ReadyState,
@@ -32,6 +35,7 @@ import {
   updateApp,
 } from './app-state';
 import type { PanelAction } from './calendar-panel';
+import { courseScope } from './open-test-scope';
 import type { Section } from './sections';
 import { localDate } from './when';
 
@@ -59,6 +63,7 @@ const session = {
     topics: [],
     progress: [],
     attempts: [],
+    openTests: [],
     organizer: EMPTY_ORGANIZER,
     tutor: EMPTY_TUTOR,
     intakeDraft: null,
@@ -114,6 +119,7 @@ describe('sections', () => {
       'assessments',
       'map',
       'topics',
+      'open-test',
       'review',
       'glossary',
       'new-subject',
@@ -129,7 +135,7 @@ describe('sections', () => {
       type: 'opened',
       session: { ...session, saved: { ...session.saved, subjects: [] } },
     });
-    for (const section of ['map', 'topics', 'review', 'glossary'] as const) {
+    for (const section of ['map', 'topics', 'open-test', 'review', 'glossary'] as const) {
       expect(run([go(section)], empty)).toBe(empty);
     }
     for (const section of ['calendar', 'assessments', 'new-subject', 'intake', 'data'] as const) {
@@ -201,7 +207,7 @@ describe('sections', () => {
   it('leads back to the map from a topic, and to the assessments from everything else', () => {
     const back: AppAction = { type: 'back' };
     expect(run([{ type: 'read-topic', topic }, back]).screen.name).toBe('map');
-    for (const section of ['map', 'review', 'glossary', 'intake', 'data'] as const) {
+    for (const section of ['map', 'open-test', 'review', 'glossary', 'intake', 'data'] as const) {
       expect(run([go(section), back]).screen).toEqual({ name: 'assessments' });
     }
     const calendar = run([go('calendar')]);
@@ -1193,6 +1199,95 @@ describe('topics', () => {
     ]);
     const { saved } = rate(map).session;
     expect(saved.progress).toMatchObject([{ subjectId: mapSubjectId(mapped.id) }]);
+  });
+});
+
+describe('the open-ended test', () => {
+  const mapped = listed(sampleTopic(1));
+  const withTopics = run([{ type: 'topics-changed', topics: [mapped] }]);
+  const saved = sampleOpenTest(1, { subjectId: subject.id });
+  const quit: OpenTestPanel = { type: 'quit' };
+  const reading: OpenTestPanel = { type: 'test', id: saved.id };
+  const panel = (next: OpenTestPanel | null): AppAction => ({
+    type: 'open-test-panel',
+    panel: next,
+  });
+  const setup = (change: Partial<OpenTestSetup>): AppAction => ({
+    type: 'open-test-setup',
+    change,
+  });
+  const onTest = (scopeId: string | null = null, shown: OpenTestPanel | null = null) => ({
+    name: 'open-test',
+    scopeId,
+    count: 3,
+    panel: shown,
+  });
+
+  it('starts with the whole subject and keeps what the student chooses', () => {
+    const state = run([learn(subject), go('open-test')]);
+    expect(state.screen).toEqual(onTest());
+    const chosen = run([setup({ count: 10 }), setup({ scopeId: 'kb:motion' })], state);
+    expect(chosen.screen).toEqual({ ...onTest('kb:motion'), count: 10 });
+    expect(run([go('open-test')], chosen)).toBe(chosen);
+    expect(isActive(chosen, { subject })).toBe(true);
+    const elsewhere = run([go('calendar')]);
+    expect(run([setup({ count: 5 }), panel(quit)], elsewhere)).toEqual(elsewhere);
+  });
+
+  it('is about the topic when it is opened from the map of that topic', () => {
+    const map: AppAction = { type: 'open-topic-map', topicId: mapped.id };
+    const state = run([go('topics'), map, go('open-test')], withTopics);
+    expect(state.screen).toEqual(onTest(courseScope(mapped.id)));
+    expect(state.learning).toMatchObject({ topicId: null, subject: { id: subject.id } });
+    expect(run([{ type: 'back' }], state).screen).toEqual({ name: 'assessments' });
+  });
+
+  it('closes the chat, then what is open on it, then itself with Escape', () => {
+    for (const shown of [quit, reading]) {
+      let state = pressEscape(run([go('open-test'), panel(shown), openChat]));
+      expect(state.screen).toEqual(onTest(null, shown));
+      state = pressEscape(state);
+      expect(state.screen).toEqual(onTest());
+      expect(pressEscape(state).screen).toEqual({ name: 'assessments' });
+    }
+  });
+
+  it('opens a test that was just saved', () => {
+    const earlier = sampleOpenTest(2, { subjectId: subject.id });
+    const before = run([
+      { type: 'open-test-saved', test: earlier },
+      learn(subject),
+      go('open-test'),
+    ]);
+    const state = run([{ type: 'open-test-saved', test: saved }], before);
+    expect(state.screen).toEqual(onTest(null, reading));
+    expect(state.session.saved.openTests).toEqual([saved, earlier]);
+    const again = run([{ type: 'open-test-saved', test: saved }], state);
+    expect(again.session.saved.openTests).toEqual([saved, earlier]);
+  });
+
+  it('only adds a saved test to the history when the student is elsewhere by then', () => {
+    for (const actions of [[go('calendar')], [learn(other), go('open-test')]]) {
+      const before = run(actions);
+      const state = run([{ type: 'open-test-saved', test: saved }], before);
+      expect(state.screen).toEqual(before.screen);
+      expect(state.session.saved.openTests).toEqual([saved]);
+    }
+  });
+
+  it('is still open behind the page of the Professor, but does not ask about leaving again', () => {
+    for (const [shown, after] of [
+      [reading, reading],
+      [quit, null],
+    ] as const) {
+      const state = run([
+        go('open-test'),
+        panel(shown),
+        { type: 'open-professor' },
+        { type: 'back' },
+      ]);
+      expect(state.screen).toEqual(onTest(null, after));
+    }
   });
 });
 

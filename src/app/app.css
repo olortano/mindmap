@@ -3527,6 +3527,7 @@ main[data-screen="topics"] .course-content {
 
 /* Gray instead of faint: a student still has to read what waits for the end of a job. */
 .topics button[aria-disabled="true"],
+.open-test button[aria-disabled="true"],
 .new-subject button[aria-disabled="true"] {
   color: var(--osa-text-secondary);
   background-color: var(--osa-bg-subtle);
@@ -3535,6 +3536,168 @@ main[data-screen="topics"] .course-content {
 }
 
 /* A button that takes the focus scrolls clear of the Professor. */
-.topic-detail [data-action] {
+.topic-detail [data-action],
+.open-test :is(button, select, textarea) {
   scroll-margin-block-end: 6rem;
+}
+
+/* Open-ended test */
+
+/* As wide as it can be beside the Professor in a window of 1280 pixels. */
+main[data-screen="open-test"] .course-content {
+  align-items: stretch;
+  max-width: 56rem;
+}
+
+/* Nothing beside the list says that a row opens. */
+.open-test .topic-row {
+  border-color: var(--osa-border-default);
+}
+
+.open-test .topic-row:hover {
+  border-color: var(--osa-text-primary);
+}
+
+.open-test,
+.open-test-feedback,
+.open-test-reviewed {
+  display: grid;
+  gap: var(--osa-space-4);
+  min-width: 0;
+}
+
+.open-test .intake-question,
+.open-test-place,
+.open-test-reason,
+.open-test-text {
+  overflow-wrap: anywhere;
+}
+
+.open-test-bar,
+.open-test-working {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--osa-space-2) var(--osa-space-4);
+}
+
+.open-test-place {
+  flex: 1 1 14rem;
+  color: var(--osa-text-secondary);
+  font-size: var(--osa-text-sm);
+}
+
+.organizer-card .open-test-ask {
+  font-family: var(--osa-font-reading);
+  font-size: var(--osa-text-xl);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.field .open-test-field {
+  font-family: var(--osa-font-reading);
+  font-size: var(--osa-text-lg);
+}
+
+.open-test-grade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--osa-space-2) var(--osa-space-3);
+  margin: 0;
+  font-family: var(--osa-font-reading);
+  font-size: var(--osa-text-lg);
+}
+
+.open-test-verdict {
+  font-family: var(--osa-font-ui);
+  font-size: var(--osa-text-sm);
+}
+
+.open-test-verdict[data-test-verdict="correct"] {
+  color: var(--osa-state-mastered-fg);
+  background-color: var(--osa-state-mastered-bg);
+  border: 1px solid var(--osa-risk-low);
+}
+
+.open-test-verdict[data-test-verdict="partial"] {
+  color: var(--osa-state-weak-fg);
+  background-color: var(--osa-state-weak-bg);
+  border: 1px solid var(--osa-risk-med);
+}
+
+.open-test-verdict[data-test-verdict="incorrect"] {
+  color: var(--osa-risk-high);
+  background-color: var(--osa-bg-surface);
+  border: 1px solid var(--osa-risk-high);
+}
+
+.open-test-score {
+  font-family: var(--osa-font-mono);
+}
+
+.open-test-label {
+  padding: 0;
+  color: var(--osa-text-secondary);
+  font-size: var(--osa-text-sm);
+  font-weight: var(--osa-weight-semibold);
+}
+
+.open-test-reasons,
+.open-test-reasons ul,
+.open-test-judge {
+  display: grid;
+  gap: var(--osa-space-2);
+}
+
+.open-test-reason {
+  display: flex;
+  gap: var(--osa-space-2);
+}
+
+/* The model answer is mostly the longer one. */
+.open-test-answers {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--osa-space-4);
+}
+
+@media (max-width: 800px) {
+  .open-test-answers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.open-test-answers > div {
+  display: grid;
+  align-content: start;
+  gap: var(--osa-space-2);
+  min-width: 0;
+  padding: var(--osa-space-3) var(--osa-space-4);
+  background-color: var(--osa-bg-canvas);
+  border: 1px solid var(--osa-border-subtle);
+  border-radius: var(--osa-radius-md);
+}
+
+.open-test-text {
+  font-family: var(--osa-font-reading);
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.open-test-reasons .open-test-terms {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.open-test-terms > .badge {
+  flex-shrink: 1;
+  color: var(--osa-state-untouched-fg);
+  background-color: var(--osa-state-untouched-bg);
+}
+
+.open-test-terms > .badge[data-term-used="true"] {
+  color: var(--osa-state-mastered-fg);
+  background-color: var(--osa-state-mastered-bg);
 }

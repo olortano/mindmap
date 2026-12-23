@@ -41,6 +41,7 @@ const saved = {
   topics: [],
   progress: [],
   attempts: [],
+  openTests: [],
   organizer: { entries: [createEntry(draft, 'a', NOW)], checks: [] },
   tutor: EMPTY_TUTOR,
   intakeDraft: null,
