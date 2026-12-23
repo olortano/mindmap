@@ -17,7 +17,7 @@ import {
   sentenceEnds,
   shorten,
 } from './sections';
-import { type CourseTopic, mapSubjectId, type TopicFile, topicName } from './topic';
+import { type CourseTopic, mapSubjectId, type TopicFile, type TopicMap, topicName } from './topic';
 
 const MAX_NODES = 60;
 const MAX_CHILDREN = 8;
@@ -25,11 +25,15 @@ const MAX_CHILDREN = 8;
 const MAX_LEVELS = 4;
 const MAX_SUMMARY = 200;
 
-/** Makes a map without a model and without a network. Null when the files hold nothing to read. */
+/**
+ * Makes a map without a model and without a network. Null when the files hold nothing to read. A map
+ * that nobody saves can hold the whole text of its files.
+ */
 export function buildDeviceMap(
   topic: CourseTopic,
   files: readonly TopicFile[],
   now: number,
+  maxBody = MAX_BODY,
 ): StudySet | null {
   const name = topicName(topic);
   const read = files
@@ -41,7 +45,7 @@ export function buildDeviceMap(
     others.length === 0
       ? withoutOnlyChild(first.content, name)
       : { ...EMPTY, children: branchesOf(read) };
-  return toStudySet(topic, { ...content, title: name, isWritten: true }, read.length, now);
+  return toStudySet(topic, { ...content, title: name, isWritten: true }, read.length, now, maxBody);
 }
 
 interface ReadFile {
@@ -160,7 +164,13 @@ const SOURCE: SourceRef = {
   note: "Taken word for word from the student's own file.",
 };
 
-function toStudySet(topic: CourseTopic, root: Section, fileCount: number, now: number): StudySet {
+function toStudySet(
+  topic: CourseTopic,
+  root: Section,
+  fileCount: number,
+  now: number,
+  maxBody: number,
+): StudySet {
   const nodes: MindMapNode[] = [];
   const topics: Topic[] = [];
   const taken = new Set<string>();
@@ -176,7 +186,7 @@ function toStudySet(topic: CourseTopic, root: Section, fileCount: number, now: n
         id,
         title: both(label),
         summary: both(summaryOf(text)),
-        body: both(bodyOf(text)),
+        body: both(bodyOf(text, maxBody)),
         glossaryIds: [],
         sourceRef: SOURCE,
       });
@@ -239,14 +249,19 @@ function summaryOf(paragraphs: readonly string[]): string {
 /** In a quotation this mark stands for text that was left out. */
 const LEFT_OUT = '[…]';
 
-function bodyOf(paragraphs: readonly string[]): string {
+/** Whether the map holds less than the files that it was made from. */
+export function leavesTextOut({ madeBy, set }: TopicMap): boolean {
+  return madeBy === 'device' && set.subject.topics.some(({ body }) => body.pl.endsWith(LEFT_OUT));
+}
+
+function bodyOf(paragraphs: readonly string[], maxBody: number): string {
   const kept: string[] = [];
-  let room = MAX_BODY - LEFT_OUT.length;
+  let room = maxBody - LEFT_OUT.length;
   for (const paragraph of paragraphs) {
     if (paragraph.length + 2 > room) {
       // Under half a page left, the end of a paragraph is a better place than its middle.
       const max = Math.min(room - 2, paragraph.length);
-      if (kept.length === 0 || room > MAX_BODY / 4) {
+      if (kept.length === 0 || room > maxBody / 4) {
         kept.push(paragraph.slice(0, cutPlace(paragraph, max)).trim());
       }
       return [...kept, LEFT_OUT].join('\n\n');

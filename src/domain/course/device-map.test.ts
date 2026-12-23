@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import extracted from '../../testing/extracted-documents.json';
+import { sampleTopic } from '../../testing/sample-topics';
 import { decode } from '../decoding/decoder';
 import { studySet } from '../kb-intake/decode-study-set';
 import { MAX_CHARACTERS } from '../kb-intake/source-document';
 import type { StudySet } from '../kb-intake/study-set';
 import { outlineOf } from '../knowledge/outline';
-import { buildDeviceMap } from './device-map';
+import { buildDeviceMap, leavesTextOut } from './device-map';
 import type { CourseTopic, TopicFile } from './topic';
 
 const topic: CourseTopic = {
@@ -730,6 +731,20 @@ describe('the limits', () => {
     expect(paragraphs[0]).toMatch(/nie zmieniają\.$/);
     expect(paragraphs[1]).toBe('[…]');
     expectWithinLimits(map);
+  });
+
+  it('says when it leaves text out, and keeps all of it when it may', () => {
+    const lines = Array.from({ length: 200 }, (_, index) => `Zdanie ${index} mówi o popycie.`);
+    const long = file('markdown', [`# A\n\n${lines.join(' ')}\n\n## B\n\nTekst.\n\n# C\n\nTekst.`]);
+    const made = (maxBody?: number) => {
+      const set = buildDeviceMap(sampleTopic(), [long], 1, maxBody);
+      if (set === null) throw new Error('expected a map');
+      return { madeBy: 'device', sources: [], set } as const;
+    };
+    expect(leavesTextOut(made())).toBe(true);
+    const whole = made(Number.POSITIVE_INFINITY);
+    expect(leavesTextOut(whole)).toBe(false);
+    expect(topicOf(whole.set, 'A').paragraphs.join(' ')).toContain(lines.join(' '));
   });
 
   it('divides a chapter that is too long for one text', () => {
