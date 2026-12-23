@@ -178,8 +178,8 @@ async function sourcesOf(wanted: QuestionsWanted): Promise<readonly StudySubject
 }
 
 /**
- * Its map, or one with the whole text of its files for this test alone. Null when the files hold no
- * text.
+ * Its map, or a new one for this test alone when the saved one is old or leaves text out. Null when
+ * the files hold no text.
  */
 async function materialOf(
   database: LocalDatabase,
@@ -190,12 +190,7 @@ async function materialOf(
   const isWhole = topicStatus(topic) === 'ready' && map !== null && !leavesTextOut(map);
   const set = isWhole
     ? map.set
-    : buildDeviceMap(
-        topic,
-        await readTopicFiles(database, topic.id),
-        now,
-        Number.POSITIVE_INFINITY,
-      );
+    : buildDeviceMap(topic, await readTopicFiles(database, topic.id), now);
   return set && { ...set.subject, flashcards: set.flashcards };
 }
 

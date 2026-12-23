@@ -80,3 +80,23 @@ it('reports a number that the material does not have', () => {
   const notes = [note('Kapitał', 'Co najmniej 5000 zł, a w akcyjnej 100 000 zł.')];
   expect(addedNumbers(parts, notes).map(({ number }) => number)).toEqual(['100000']);
 });
+
+describe('a number that a PDF split between two lines', () => {
+  const split = (...lines: readonly string[]) => [
+    { place: slide(3), title: null, text: lines.join('\n') },
+  ];
+
+  it('is one number with both of them', () => {
+    const material = split('Limit wynosi 200', '000 euro rocznie, a składka 2', '436 zł');
+    const notes = [note('Limit', 'Limit wynosi 200 000 euro rocznie, a składka 2 436 zł.', 3)];
+    expect(checkDetails(material, notes, 1).map(({ holder }) => holder?.id)).toEqual(['limit']);
+    expect(addedNumbers(material, notes)).toEqual([]);
+  });
+
+  it('is not any other number at the start of the next line', () => {
+    const material = split('Limit wynosi 200', '150 osób', 'Rok 2026', '000 zł');
+    expect(checkDetails(material, [], 1)).toHaveLength(4);
+    const notes = [note('Limit', 'Wynosi 200 150.', 3)];
+    expect(addedNumbers(material, notes).map(({ number }) => number)).toEqual(['200150']);
+  });
+});

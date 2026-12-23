@@ -16,7 +16,7 @@ export interface MapNote {
   readonly children: readonly MapNote[];
 }
 
-/** The root carries the name of the topic, and a note only when the material has no headings. */
+/** The root carries the name of the topic, and a note when some of the text belongs to no other node. */
 export type MapRoot = Pick<MapNote, 'places' | 'children'> & {
   readonly note: LocalizedText | null;
 };
@@ -38,13 +38,14 @@ export function noteProblems({ title, note, places }: MapNote): readonly NotePro
     if (SLIDE_TITLE.test(name)) problems.add('slide-title');
     if (text === '') problems.add('no-note');
     else if (bare(text) === bare(name)) problems.add('repeats-title');
-    if (/(?:…|\[…\]|\.\.\.|[;,]\s*\d{1,3}\.)$/.test(text)) problems.add('cut-off');
+    if (/(?:…|\[…\]|\.\.\.|;\s*\d{1,3}\.)$/.test(text)) problems.add('cut-off');
   }
   if (places.length === 0) problems.add('no-source');
   return [...problems];
 }
 
-const bare = (text: string) =>
+/** What is left to compare when only the words count. */
+export const bare = (text: string) =>
   fold(text)
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();

@@ -1,5 +1,6 @@
 import type { LocalizedText } from '../knowledge/subject';
 import { cleanPages } from './material';
+import { withoutFrontMatter, withoutMargins } from './slide-margins';
 import type { TopicFile } from './topic';
 
 /** Where a text stands in the files of a topic. Notes without slides or pages have only a file. */
@@ -23,13 +24,17 @@ export function partsOf(file: TopicFile): readonly MaterialPart[] {
   const pages = cleanPages(file);
   if (file.format === 'pdf' || file.format === 'pptx') {
     const kind = file.format === 'pptx' ? 'slide' : 'page';
-    return pages.map((text, index) => ({
-      place: { kind, file: file.name, number: file.pages[index]?.number ?? index + 1 },
+    const numbered = pages.map((text, index) => ({
+      number: file.pages[index]?.number ?? index + 1,
+      text,
+    }));
+    return withoutMargins(numbered).map(({ number, text }) => ({
+      place: { kind, file: file.name, number },
       title: null,
       text,
     }));
   }
-  const text = pages.join('\n\n');
+  const text = withoutFrontMatter(pages.join('\n\n'));
   const headings = [...text.matchAll(SLIDE_HEADING)];
   const whole: Place = { kind: 'file', file: file.name };
   if (headings.length < MIN_SLIDES) return [{ place: whole, title: null, text }];

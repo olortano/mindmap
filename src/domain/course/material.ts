@@ -1,16 +1,5 @@
-import { type SourceDocument, withoutTimeMarks } from '../kb-intake/source-document';
+import { withoutTimeMarks } from '../kb-intake/source-document';
 import type { TopicFile } from './topic';
-
-/** All files of a topic as one document for `chunkDocument`, with pages numbered from 1 again. */
-export function materialOf(files: readonly TopicFile[]): SourceDocument {
-  const formats = new Set(files.map(({ format }) => format));
-  const [format = 'text'] = formats.size === 1 ? formats : [];
-  return {
-    name: files.map(({ name }) => name).join(', '),
-    format,
-    pages: files.flatMap(cleanPages).map((text, index) => ({ number: index + 1, text })),
-  };
-}
 
 /** Transcripts of lectures arrive as plain text, often with the times of subtitles. */
 export function cleanPages({ format, pages }: TopicFile): readonly string[] {
