@@ -5,7 +5,9 @@ import type { ListedTopic, TopicFile } from '../domain/course/topic';
 import type { Locale } from '../i18n/translate';
 import { listed, sampleTopic, sampleTopicFile } from '../testing/sample-topics';
 import { CourseShell } from './CourseShell';
-import { SubjectFiles } from './SubjectFiles';
+import { SubjectFiles, SubjectFilesCard } from './SubjectFiles';
+import { TopicsScreen } from './TopicsScreen';
+import { NO_TOPIC_WORK } from './topic-work';
 
 const file = (name: string, format: TopicFile['format']): TopicFile => ({
   ...sampleTopicFile(name),
@@ -25,11 +27,87 @@ const topics = [
   }),
 ].map(listed);
 
-const show = (shown: readonly ListedTopic[], locale: Locale = 'pl') =>
+const ignore = () => undefined;
+
+const showFolded = (shown: readonly ListedTopic[], locale: Locale = 'pl') =>
   renderToStaticMarkup(createElement(SubjectFiles, { locale, topics: shown }));
+const show = (shown: readonly ListedTopic[], locale: Locale = 'pl') =>
+  renderToStaticMarkup(
+    createElement(SubjectFilesCard, { locale, topics: shown, isOpen: true, onToggle: ignore }),
+  );
 
 const textsIn = (html: string) =>
   [...html.matchAll(/>([^<]+)</g)].map(([, text]) => text?.trim() ?? '').filter(Boolean);
+
+/** Whether the toggle is unfolded, and the tag of the element that it names. */
+function toggleOf(html: string) {
+  const [toggle = 'none'] =
+    /<h2[^>]*><button[^>]*data-action="toggle-files"[^>]*>/.exec(html) ?? [];
+  const [, id = 'none'] = /aria-controls="([^"]+)"/.exec(toggle) ?? [];
+  return {
+    isExpanded: /aria-expanded="([^"]+)"/.exec(toggle)?.[1],
+    content: new RegExp(`<div id="${id}"[^>]*>`).exec(html)?.[0] ?? 'none',
+  };
+}
+
+it.each([
+  ['files', topics, 5],
+  ['no files', [], 0],
+])('starts folded, with only the number in sight, for a subject with %s', (_name, shown, count) => {
+  const html = showFolded(shown);
+  expect(textsIn(html)).toEqual([`Wszystkie pliki: ${count}`]);
+  expect(html).toContain(`data-subject-files="${count}"`);
+  expect(toggleOf(html).isExpanded).toBe('false');
+  expect(toggleOf(html).content).toContain('hidden=""');
+});
+
+it('shows another arrow once it is unfolded', () => {
+  const arrowIn = (html: string) => /<path d="([^"]+)"/.exec(html)?.[1];
+  const open = show(topics);
+  expect(toggleOf(open).isExpanded).toBe('true');
+  expect(toggleOf(open).content).toMatch(/^<div id="[^"]+">$/);
+  expect(arrowIn(open)).toBeDefined();
+  expect(arrowIn(open)).not.toBe(arrowIn(showFolded(topics)));
+});
+
+it('comes last among the topics, below the list and the open topic', () => {
+  const html = renderToStaticMarkup(
+    createElement(TopicsScreen, {
+      locale: 'pl',
+      topics,
+      openId: topics[0]?.id ?? null,
+      panel: null,
+      controls: {
+        work: NO_TOPIC_WORK,
+        provider: null,
+        isOnline: false,
+        createSubject: ignore,
+        openPanel: ignore,
+        saveTopic: ignore,
+        moveTopic: ignore,
+        deleteTopic: ignore,
+        chooseFile: ignore,
+        receiveDrop: ignore,
+        removeFile: ignore,
+        makeMap: ignore,
+        cancelMap: ignore,
+      },
+      now: 0,
+      onOpen: ignore,
+      onOpenMap: ignore,
+      onOpenProvider: ignore,
+      onClosePanel: ignore,
+      onEscape: ignore,
+    }),
+  );
+  const places = ['class="topic-rows"', 'data-open-topic=', 'data-subject-files='].map((mark) =>
+    html.indexOf(mark),
+  );
+  expect(places).not.toContain(-1);
+  expect(places).toEqual([...places].sort((a, b) => a - b));
+  expect(html).toMatch(/<\/section><\/div>$/);
+  expect(html.split('data-subject-files=')[1]).not.toContain('data-open-topic');
+});
 
 it('lists every file of the subject with its type and its topic', () => {
   expect(textsIn(show(topics))).toEqual([

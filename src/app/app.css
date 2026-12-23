@@ -3480,11 +3480,29 @@ main[data-screen="topics"] .course-content {
   position: absolute;
 }
 
+/* The margin keeps the files clear of the Master when they are folded out. */
 .subject-files {
   grid-column: 1 / -1;
+  scroll-margin-block: var(--osa-space-4) 6rem;
 }
 
-/* The topics below stay near the top of the window, however many files there are. */
+/* The arrow stands above the files, and the target of the toggle reaches past it. */
+.subject-files h2 {
+  margin: calc(-1 * var(--osa-space-2));
+}
+
+.subject-files-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--osa-space-2);
+  width: 100%;
+  padding-inline: var(--osa-space-2);
+  background-color: transparent;
+  border-color: transparent;
+  text-align: start;
+}
+
+/* The heading of the card stays in the window with its files, however many there are. */
 .subject-files-list {
   max-height: 40vh;
   overflow-y: auto;
@@ -3646,6 +3664,8 @@ main[data-screen="topics"] .course-content {
 
 /* A control that takes the focus scrolls clear of the Master. */
 .topic-detail [data-action],
+.subject-files [data-action],
+.assessments-screen [data-action],
 .open-test :is(button, select, textarea) {
   scroll-margin-block-end: 6rem;
 }

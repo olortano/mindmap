@@ -106,7 +106,6 @@ export function TopicsScreen(props: TopicsScreenProps) {
           <Alert>{refusalText(shown.refusal, locale)}</Alert>
         </div>
       )}
-      <SubjectFiles locale={locale} topics={topics} />
       <section className="organizer-card topic-list" aria-labelledby="topics-title">
         <div className="topic-list-heading">
           <h2 id="topics-title">{t('nav.topics')}</h2>
@@ -159,6 +158,7 @@ export function TopicsScreen(props: TopicsScreenProps) {
           onClosePanel={closePanel}
         />
       )}
+      <SubjectFiles locale={locale} topics={topics} />
     </div>
   );
 }

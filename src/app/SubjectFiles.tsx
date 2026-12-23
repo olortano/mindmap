@@ -6,6 +6,7 @@ import {
   topicName,
 } from '../domain/course/topic';
 import { type Locale, translate } from '../i18n/translate';
+import { Icon } from './Icon';
 import { formatText } from './topic-text';
 
 interface SubjectFilesProps {
@@ -14,17 +15,48 @@ interface SubjectFilesProps {
 }
 
 const TITLE_ID = 'subject-files-title';
+const CONTENT_ID = 'subject-files-content';
 
-export function SubjectFiles({ locale, topics }: SubjectFilesProps) {
+export function SubjectFiles(props: SubjectFilesProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  return <SubjectFilesCard {...props} isOpen={isOpen} onToggle={() => setIsOpen(!isOpen)} />;
+}
+
+interface SubjectFilesCardProps extends SubjectFilesProps {
+  readonly isOpen: boolean;
+  readonly onToggle: () => void;
+}
+
+export function SubjectFilesCard({ locale, topics, isOpen, onToggle }: SubjectFilesCardProps) {
   const files = subjectFiles(topics);
+  const card = useRef<HTMLElement>(null);
+  // The card is the last one on the page, so what it folds out starts below the window.
+  useEffect(() => {
+    if (isOpen) card.current?.scrollIntoView({ block: 'nearest' });
+  }, [isOpen]);
   return (
-    <section className="organizer-card subject-files" data-subject-files={files.length}>
-      <h2 id={TITLE_ID}>{translate(locale, 'topics.allFiles', { count: files.length })}</h2>
-      {files.length === 0 ? (
-        <p className="hint">{translate(locale, 'topics.allFiles.none')}</p>
-      ) : (
-        <FileList files={files} />
-      )}
+    <section ref={card} className="organizer-card subject-files" data-subject-files={files.length}>
+      <h2 id={TITLE_ID}>
+        <button
+          type="button"
+          className="subject-files-toggle"
+          data-action="toggle-files"
+          aria-expanded={isOpen}
+          aria-controls={CONTENT_ID}
+          onClick={onToggle}
+        >
+          <Icon name={isOpen ? 'open' : 'closed'} />
+          {translate(locale, 'topics.allFiles', { count: files.length })}
+        </button>
+      </h2>
+      <div id={CONTENT_ID} hidden={!isOpen}>
+        {isOpen &&
+          (files.length === 0 ? (
+            <p className="hint">{translate(locale, 'topics.allFiles.none')}</p>
+          ) : (
+            <FileList files={files} />
+          ))}
+      </div>
     </section>
   );
 }

@@ -536,6 +536,7 @@ export function App() {
         case 'topics':
           return (
             <TopicsScreen
+              key={ownerOf(ready)?.id}
               locale={locale}
               topics={topicsOf(ready)}
               openId={open.openId}

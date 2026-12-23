@@ -6,6 +6,8 @@ const PATHS = {
     'M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6M10 3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM6 10a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
   chat: 'M2.5 3h11v8H7l-3 2.5V11H2.5z',
   send: 'M8 13V3M4 7l4-4 4 4',
+  closed: 'M6 3.5 10.5 8 6 12.5',
+  open: 'M3.5 6 8 10.5 12.5 6',
 } as const;
 
 /** Decoration beside a text or inside a control that has its own name. */
