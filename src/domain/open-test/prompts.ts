@@ -326,10 +326,11 @@ export interface Sourced {
 const SOURCE_SHAPE = {
   checks: [{ number: 1, asksFor: '...', rightAnswers: ['...'], faulty: false, why: '...' }],
 };
-const MAX_RIVALS = 10;
+const MAX_RIVALS = 16;
 const MAX_RIVAL = 300;
 const MIN_RIVAL_STEMS = 6;
 const RELATIVE = 1;
+const MAX_RELATIVES = 12;
 /** On the same slide or page, one above the other or side by side. */
 const isRelative = (one: Passage, other: Passage) =>
   one.within === other.about ||
@@ -414,16 +415,28 @@ function rivalsOf(
     .filter((passage) => !own.has(passage))
     .flatMap(piecesOf)
     .map((passage) => ({ passage, stems: stemsOf(`${passage.about}\n${passage.text}`) }));
+  const usedIn = new Map<string, number>();
+  for (const { stems } of others) {
+    for (const stem of stems) usedIn.set(stem, (usedIn.get(stem) ?? 0) + 1);
+  }
+  // "Projekt" stands all over a file about a project, and "slajdów" in the two lines that matter.
+  const weightOf = (stem: string) => Math.log(1 + others.length / (usedIn.get(stem) ?? 1));
   const nearest = written.map(({ question, passage: own }) => {
     const asked = [...stemsOf(`${question.text}\n${question.reference}`)];
+    // A file without parts puts all of its lines under one title, which brings none of them closer.
+    const relatives = new Set(passages.filter((passage) => isRelative(passage, own)));
+    const bonus = relatives.size > MAX_RELATIVES ? 0 : RELATIVE;
+    const isNear = (passage: Passage) => bonus > 0 && isRelative(passage, own);
     return others
       .map(({ passage, stems }) => {
-        const shared = asked.filter((stem) => stems.has(stem)).length;
+        const common = asked.filter((stem) => stems.has(stem));
+        const shared = common.length;
+        const weight = common.reduce((sum, stem) => sum + weightOf(stem), 0);
         // A short line of a slide shares few words, but most of its own.
-        const near = shared / Math.sqrt(Math.max(stems.size, MIN_RIVAL_STEMS));
-        return { passage, shared, near: isRelative(passage, own) ? near + RELATIVE : near };
+        const near = weight / Math.sqrt(Math.max(stems.size, MIN_RIVAL_STEMS));
+        return { passage, shared, near: isNear(passage) ? near + bonus : near };
       })
-      .filter(({ passage, shared }) => shared > 1 || (shared > 0 && isRelative(passage, own)))
+      .filter(({ passage, shared }) => shared > 1 || (shared > 0 && isNear(passage)))
       .toSorted((one, other) => other.near - one.near)
       .slice(0, MAX_RIVALS)
       .map(({ passage }) => passage);
@@ -431,15 +444,20 @@ function rivalsOf(
   const inTurns = Array.from({ length: MAX_RIVALS }, (_, turn) =>
     nearest.flatMap((list) => list.slice(turn, turn + 1)),
   ).flat();
-  const lines = [...new Set(inTurns)].map(
-    ({ about, within, text }) =>
-      `${within === undefined ? '' : `${oneLine(within, MAX_LINE)} / `}${oneLine(about, MAX_LINE)}: ${oneLine(text, 2 * MAX_RIVAL)}`,
-  );
+  // A slide with three such sentences has its title only once.
+  const byTitle = new Map<string, string[]>();
   let left = maxCharacters;
-  return lines.filter((line) => {
-    left -= line.length;
-    return left >= 0;
-  });
+  for (const { about, within, text } of new Set(inTurns)) {
+    const title = `${within === undefined ? '' : `${oneLine(within, MAX_LINE)} / `}${oneLine(about, MAX_LINE)}`;
+    const line = oneLine(text, 2 * MAX_RIVAL);
+    const under = byTitle.get(title);
+    const length = line.length + (under === undefined ? title.length : 0) + 3;
+    if (length > left) continue;
+    left -= length;
+    if (under === undefined) byTitle.set(title, [line]);
+    else under.push(line);
+  }
+  return [...byTitle].map(([title, texts]) => `${title}: ${texts.join(' … ')}`);
 }
 
 /** One place for each question of the request: what is wrong with it, or null when nothing is. */

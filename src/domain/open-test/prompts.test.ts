@@ -475,6 +475,18 @@ describe('the comparison with the material', () => {
     expect(shown.length).toBeLessThan(700);
   });
 
+  it('puts a line with a rare word of the question before those with a common one', () => {
+    const one = written('Pokaz projektu', 'Ile slajdów ma pokaz projektu?', 'Od 9 do 11 slajdów.');
+    const common = Array.from({ length: 20 }, (_, index) =>
+      passage(`Projekt ${index + 20}`, {
+        text: `Pokaz projektu trwa ${index + 20} minut. ${'o '.repeat(90)}`,
+      }),
+    );
+    const rare = passage('Zasady', { text: 'Na pokaz proponujemy najwyżej 10 slajdów.' });
+    const text = textOf(buildSourcePrompt([one], [...common, rare], 1500, 'pl'));
+    expect(/<material>\n(.*)/.exec(text)?.[1]).toContain('najwyżej 10 slajdów');
+  });
+
   it('leaves out the passages that the model has no room for', () => {
     const one = written('Rower', 'Ile kół ma rower miejski?', 'Dwa koła.');
     const rivals = Array.from({ length: 8 }, (_, index) =>
