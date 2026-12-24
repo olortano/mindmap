@@ -420,6 +420,16 @@ describe('questions from a model', () => {
     expect(abouts(await questionsFromModel(one, access(), environment()))).toBe('unusable-reply');
   });
 
+  it.each([
+    ['first', 0],
+    ['last', 8],
+  ])('go on when the %s request holds nothing to ask about', async (_, start) => {
+    const silent = Array.from({ length: 8 }, (_none, index) => `Temat ${start + index}`);
+    await modelSaying(asking((about) => !silent.includes(about)));
+    const request = await wanted([], { subject: subjectOf(16) });
+    expect(abouts(await questionsFromModel(request, access(), environment()))).toHaveLength(8);
+  });
+
   it('hold the same question once, also when it comes in two requests', async () => {
     const question = {
       question: 'Co działa, gdy pada deszcz?',
@@ -449,7 +459,12 @@ describe('questions from a model', () => {
   });
 
   it.each<[string, MockAnswer, string, number]>([
-    ['twice has nothing to use', says({ questions: [] }), 'unusable-reply', 2],
+    [
+      'has nothing to use in two requests, each sent twice',
+      says({ questions: [] }),
+      'unusable-reply',
+      4,
+    ],
     ['refuses the key', { status: 401, body: '{}' }, 'rejected-key', 1],
     ['is down', { status: 503, body: '' }, 'provider-error', 1],
   ])(

@@ -145,7 +145,7 @@ export async function questionsFromModel(
   ): Promise<TestFailure | null> => {
     const batches = questionBatches(asked, maxCharacters);
     total += batches.length;
-    for (const batch of batches) {
+    for (const [index, batch] of batches.entries()) {
       onProgress({ finished, total });
       const tries = faults === undefined ? TRIES : 1;
       for (let attempt = 0; attempt < tries && !batch.every(hasQuestion); attempt += 1) {
@@ -170,9 +170,11 @@ export async function questionsFromModel(
         // Also when a second try added nothing, or the requests after it would not be the same again.
         if (faults !== undefined || batch.some(hasQuestion)) reply.keep();
       }
-      // One passage alone may hold nothing to ask about.
+      // What earlier tests left out comes first and may hold nothing to ask about, so one request
+      // without a question does not end the test. A second one before any question does.
       const isExpected = batch.length > 1 && batch.some((part) => telling.has(part));
-      if (faults === undefined && isExpected && !batch.some(hasQuestion)) return 'unusable-reply';
+      if (faults === undefined && index > 0 && isExpected && made.size === 0)
+        return 'unusable-reply';
       finished += 1;
     }
     return null;
