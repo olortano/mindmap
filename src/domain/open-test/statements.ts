@@ -67,6 +67,15 @@ export function withoutHoles(text: string): string {
     .replace(/(?<=\p{L}|\d)\s+(?=\.(?:\s|$))/gu, '');
 }
 
+/** A model asks how to report a damage, and the answer can only say "to the address meant for it". */
+export const withoutLostAddresses = (text: string): string =>
+  text
+    .split(/((?<=[.!?])[ \t]+(?=\p{Lu})|\n+)/u)
+    .filter((part, index, parts) => !(LOST_ADDRESS.test(part) && isEnd(parts[index + 1])))
+    .join('');
+const LOST_ADDRESS = /(?<!\p{L})(?:adres(?:em)?|address):[\s.,]*$/iu;
+const isEnd = (gap: string | undefined) => gap !== '\n';
+
 /** The same length, so that every position still fits the material. */
 export function withoutNoise(text: string): string {
   return NOISE.reduce(

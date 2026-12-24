@@ -7,7 +7,7 @@ import { fold } from '../domain/knowledge/fold';
 import { passageParts, questionBatches } from '../domain/open-test/batches';
 import { doubtfulNumbers } from '../domain/open-test/concrete';
 import { deviceQuestions } from '../domain/open-test/device-questions';
-import { factsOf, saysSomething } from '../domain/open-test/facts';
+import { saysSomething } from '../domain/open-test/facts';
 import {
   type Grade,
   MAX_QUESTIONS,
@@ -21,6 +21,7 @@ import {
   buildReviewPrompt,
   buildSourcePrompt,
   type Fault,
+  isQuestionsReply,
   parseGradeReply,
   parseQuestionsReply,
   parseReviewReply,
@@ -114,7 +115,6 @@ export async function questionsFromModel(
   const maxCharacters = chunkCharacters(settings);
   const inOrder = leastAsked(passageParts(await passagesFor(wanted), maxCharacters), earlier);
   const known = subject.title[locale];
-  const telling = new Set(inOrder.filter((part) => factsOf(part, locale, known).length > 0));
   // A list of links gets no question, so it is never asked about. It would come first in every test.
   const [saying, rest] = [true, false].map((says) =>
     inOrder.filter((part) => saysSomething(part, locale, known) === says),
@@ -147,9 +147,10 @@ export async function questionsFromModel(
   ): Promise<TestFailure | null> => {
     const batches = questionBatches(asked, maxCharacters);
     total += batches.length;
-    for (const [index, batch] of batches.entries()) {
+    for (const batch of batches) {
       onProgress({ finished, total });
       const tries = faults === undefined ? TRIES : 1;
+      let isReadable = false;
       for (let attempt = 0; attempt < tries && !batch.every(hasQuestion); attempt += 1) {
         const passages = batch.filter((part) => !hasQuestion(part));
         const inThisTest = [...made.values()].map(({ text }) => text).reverse();
@@ -163,6 +164,7 @@ export async function questionsFromModel(
         });
         const reply = await replyTo(prompt);
         if (!reply.ok) return reply.code;
+        isReadable ||= isQuestionsReply(reply.text);
         const found = parseQuestionsReply(reply.text, passages, locale);
         const taken = new Set(inThisTest.map(fold));
         for (const [index, part] of passages.entries()) {
@@ -174,11 +176,9 @@ export async function questionsFromModel(
         // Also when a second try added nothing, or the requests after it would not be the same again.
         if (faults !== undefined || batch.some(hasQuestion)) reply.keep();
       }
-      // What earlier tests left out comes first and may hold nothing to ask about, so one request
-      // without a question does not end the test. A second one before any question does.
-      const isExpected = batch.length > 1 && batch.some((part) => telling.has(part));
-      if (faults === undefined && index > 0 && isExpected && made.size === 0)
-        return 'unusable-reply';
+      // What earlier tests left out comes first and may hold nothing to ask about, so only a reply
+      // that cannot be read ends the test.
+      if (faults === undefined && !isReadable && !batch.some(hasQuestion)) return 'unusable-reply';
       finished += 1;
     }
     return null;

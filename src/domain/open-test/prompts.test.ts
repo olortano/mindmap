@@ -409,6 +409,14 @@ describe('the check of written questions', () => {
   });
 });
 
+it('keeps a sentence that lost its address from the model', () => {
+  const text = 'Rower stoi w garażu. Szkody zgłasza się na adres:\n\nKlucz jest w biurze (pok. 3).';
+  const sent = textOf(buildQuestionsPrompt(request({ passages: [passage('Szkody', { text })] })));
+  expect(sent).toContain('Rower stoi w garażu.');
+  expect(sent).toContain('Klucz jest w biurze (pok. 3).');
+  expect(sent).not.toContain('Szkody zgłasza się');
+});
+
 describe('the comparison with the material', () => {
   const written = (about: string, text: string, reference: string) => ({
     question: sampleQuestion({ about, text, reference }),
@@ -441,6 +449,21 @@ describe('the comparison with the material', () => {
     expect(material).toBe('- Próbka pracy: Sprawdza umiejętności kandydata w działaniu.');
   });
 
+  it('shows the other lines of the same slide first, also when they share few words', () => {
+    const one = written('Rynki', 'Czym wygrywa Francja na rynku rowerów?', 'Ceną rowerów.');
+    const own = { ...one.passage, about: 'Rynki rowerów' };
+    const line = passage('Francja', { within: 'Rynki rowerów', text: 'Cena, serwis, trasy' });
+    const far = Array.from({ length: 8 }, (_, index) =>
+      passage(`Rok ${index}`, {
+        text: `Francja, rynek rowerów i cena rowerów. ${'o '.repeat(200)}`,
+      }),
+    );
+    const text = textOf(buildSourcePrompt([{ ...one, passage: own }], [...far, line], 2000, 'pl'));
+    expect(/<material>\n(.*)/.exec(text)?.[1]).toBe(
+      '- Rynki rowerów / Francja: Cena, serwis, trasy',
+    );
+  });
+
   it('leaves out the passages that the model has no room for', () => {
     const one = written('Rower', 'Ile kół ma rower miejski?', 'Dwa koła.');
     const rivals = Array.from({ length: 8 }, (_, index) =>
@@ -449,7 +472,7 @@ describe('the comparison with the material', () => {
     const listed = (max: number) =>
       countOf(textOf(buildSourcePrompt([one], rivals, max, 'pl')), /^- Koła/m);
     expect(listed(12_000)).toBe(8);
-    expect(listed(2000)).toBe(2);
+    expect(listed(2000)).toBe(3);
   });
 
   it('keeps a text of the material from ending the data', () => {
