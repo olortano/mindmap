@@ -143,8 +143,19 @@ export function describePassage(
 
 /** "Kryteria opisują kandydata. Z czym mają być związane?" is a sentence with a gap at its end. */
 const GAP =
-  /[.!][”"»)]*\s+(?:(?:w|z|ze|do|od|na|o|po|przed|za|dla|przez|bez|to|for|with|from|of)\s)?(?:co|czego|czemu|czym|kogo|komu|kim|kto|czyj\p{L}*|what|who|whose)(?!\p{L})[^.?]*\?$/iu;
-const isGap = (question: string) => GAP.test(question.trim());
+  /^(.+[.!][”"»)]*)\s+((?:(?:w|z|ze|do|od|na|o|po|przed|za|dla|przez|bez|to|for|with|from|of)\s)?(?:co|czego|czemu|czym|kogo|komu|kim|kto|czyj\p{L}*|what|who|whose)(?!\p{L})[^.?]*)\?$/isu;
+const MODAL = /^(?:powin|należy|dokładnie|should)/iu;
+const MAX_GAP_WORDS = 8;
+const MAX_NEW_IN_GAP = 1;
+/** "Cena rośnie o 5%. Co mówi o tym elastyczność popytu?" brings something new, so it is no gap. */
+function isGap(question: string): boolean {
+  const [, statement = '', asked = ''] = GAP.exec(question.trim()) ?? [];
+  if (asked === '' || asked.trim().split(/\s+/).length > MAX_GAP_WORDS) return false;
+  const said = stemsOf(statement);
+  const isNew = (word: string) => [...stemsOf(word)].some((stem) => !said.has(stem));
+  const words = asked.match(/\p{L}{6,}/gu) ?? [];
+  return words.filter((word) => !MODAL.test(word) && isNew(word)).length <= MAX_NEW_IN_GAP;
+}
 
 /** "Czego ludzie pragną oprócz prywatności?" with "prywatności" as the answer. */
 function givesAnswerAway(question: string, reference: string): boolean {

@@ -200,6 +200,14 @@ describe('the reply with questions', () => {
     expect(readItems(item(change), item())).toEqual([question, null, null]);
   });
 
+  it.each([
+    ['Popyt maleje wraz ze wzrostem. Z czym ten popyt powinien być związany?', false],
+    ['Popyt obejmuje pewne przygotowanie. Do czego ma to być przygotowanie?', false],
+    ['Cena rośnie. Co mówi o tym, że popyt maleje, elastyczność cenowa popytu?', true],
+  ])('tells a sentence with a gap from a question about a case: %s', (text, isTaken) => {
+    expect(readItems(item({ question: text }))[0] !== null).toBe(isTaken);
+  });
+
   it('follows the same rule in English', () => {
     const supply = passage('Supply', { text: 'Supply grows when the price goes up.' });
     const ask = (text: string) =>

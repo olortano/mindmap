@@ -118,7 +118,7 @@ const NAME_ONLY =
 /** "Jaką datą", "Jakie formy pracy", "Z czego wynika": a specific thing that the material does not name.
  * Also what one author says in a list of definitions. */
 const ASKS_FOR_KIND =
-  /„[^”]*defini[^”]*”.*\((?:19|20)\d{2}\)”|(?<!\p{L})(?:dat[aęąy]|ile|ilu|kiedy|godzin\p{L}*|z czego wynika|wymień jej punkty|(?:jak(?:i|a|ie|ą|ich|im|imi|iej|iego|iemu)|któr\p{L}+)\s(?!jest|są|był)\p{L}{4,})(?!\p{L})/iu;
+  /„[^”]*defini[^”]*”.*\((?:19|20)\d{2}\)”|(?<!\p{L})(?:dat[aęąy]|ile|ilu|czyj\p{L}*|kiedy|godzin\p{L}*|z czego wynika|wymień jej punkty|(?:jak(?:i|a|ie|ą|ich|im|imi|iej|iego|iemu)|któr\p{L}+)\s(?!jest|są|był)\p{L}{4,})(?!\p{L})/iu;
 
 const squeezed = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, '');
 const numbersIn = (text: string) =>
