@@ -6,7 +6,7 @@ import type { StudySubject } from '../domain/kb-intake/study-set';
 import { fold } from '../domain/knowledge/fold';
 import { passageParts, questionBatches } from '../domain/open-test/batches';
 import { deviceQuestions } from '../domain/open-test/device-questions';
-import { factsOf } from '../domain/open-test/facts';
+import { factsOf, saysSomething } from '../domain/open-test/facts';
 import {
   type Grade,
   MAX_QUESTIONS,
@@ -101,14 +101,13 @@ export async function questionsFromModel(
   const { subject, topics, earlier, scopeId, locale } = wanted;
   const maxCharacters = chunkCharacters(settings);
   const inOrder = leastAsked(passageParts(await passagesFor(wanted), maxCharacters), earlier);
+  const known = subject.title[locale];
+  const telling = new Set(inOrder.filter((part) => factsOf(part, locale, known).length > 0));
   // A list of links gets no question, so it is never asked about. It would come first in every test.
-  const telling = new Set(
-    inOrder.filter((part) => factsOf(part, locale, subject.title[locale]).length > 0),
+  const [saying, rest] = [true, false].map((says) =>
+    inOrder.filter((part) => saysSomething(part, locale, known) === says),
   );
-  const parts = [...telling, ...inOrder.filter((part) => !telling.has(part))].slice(
-    0,
-    MAX_QUESTIONS,
-  );
+  const parts = [...(saying ?? []), ...(rest ?? [])].slice(0, MAX_QUESTIONS);
   if (parts.length === 0) return failed('nothing-to-ask');
   const title = scopeTitle(scopeOf(scopeId, subject, topics), subject, locale);
   const inEarlierTests = textsOf(earlier);

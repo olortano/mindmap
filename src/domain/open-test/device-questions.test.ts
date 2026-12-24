@@ -54,7 +54,10 @@ describe('a question from the device', () => {
       'Tor ósmy: tylko szybkie pływanie.',
       'Co materiał podaje w części „Basen” pod hasłem „Tor ósmy”?',
     ],
-    ['Basen:\n- czepek\n- klapki\n- ręcznik', `${part} wymienia „czepek”. Co jeszcze wymienia?`],
+    [
+      'Basen:\n- czepek\n- klapki\n- ręcznik',
+      `${part} podaje listę, która zaczyna się od „czepek”. Wymień pozostałe punkty (2).`,
+    ],
   ])('asks about one thing that this says: %s', (text, question) => {
     expect(only({ about: 'Basen', text })).toMatchObject({ about: 'Basen', text: question });
     expect(text).toContain(only({ about: 'Basen', text })?.reference);
@@ -81,11 +84,15 @@ describe('a question from the device', () => {
     const term = { about: 'podaż', kind: 'term', terms: [] } as const;
     const text = 'Ilość dobra, którą firmy chcą sprzedać przy danej cenie.';
     const asked = only({ ...term, text })?.text ?? '';
-    expect(asked).toMatch(/^W opisie pojęcia „podaż” materiał mówi: „Ilość dobra, .*___”\./);
+    expect(asked).toBe(
+      'Co materiał opisuje słowami: „Ilość dobra, którą firmy chcą sprzedać przy danej cenie.”? Podaj nazwę.',
+    );
     expect(isConcrete(asked, passage({ ...term, text }), 'pl')).toBe(true);
     expect(
-      only({ ...term, about: 'supply', text: 'It grows when the price rises.' }, 'en')?.text,
-    ).toMatch(/^In the entry for the term “supply” the material/);
+      only({ ...term, about: 'supply', text: 'It grows when the price rises.' }, 'en'),
+    ).toBeUndefined();
+    const grown = { ...term, about: 'supply', text: 'Supply grows when the price rises.' };
+    expect(only(grown, 'en')?.text).toMatch(/^In the entry for the term “supply” the material/);
   });
 
   it('keeps the question of a flashcard, unless it only asks what a term is', () => {
@@ -147,7 +154,7 @@ describe('a test from the device', () => {
 
   it('asks for one missing number once, also in other words around it', () => {
     const pool = 'Dzieci do lat siedmiu pływają na basenie za 5 zł przez cały sezon letni.';
-    const same = 'Od 2019 r. dzieci do lat siedmiu pływają na basenie za 5 zł przez sezon letni.';
+    const same = 'Dzieci do lat siedmiu od 2019 r. pływają na basenie za 5 zł przez sezon letni.';
     const other = same.replace('5 zł', '8 zł');
     const ask = (text: string) =>
       texts([passage({ about: 'Cennik', text: pool }), passage({ about: 'Regulamin', text })]);
@@ -201,14 +208,14 @@ describe('a test from the device', () => {
   });
 });
 
-it('asks for the missing end of a sentence by the word before it', () => {
+it('never asks for the end of a sentence without saying what it asks about', () => {
   const asked = (text: string, locale: 'pl' | 'en') =>
     deviceQuestions([passage({ about: 'Klub', text, terms: [] })], locale)[0]?.text;
-  expect(asked('Zniżka obejmuje wejścia poranne dla studentów dziennych.', 'pl')).toMatch(
-    /dla ___”\. Dla kogo albo czego\?$/,
+  expect(asked('Zniżka obejmuje wejścia poranne dla studentów dziennych.', 'pl')).toBe(
+    'W części „Klub” materiał mówi: „Zniżka obejmuje …”. Co obejmuje?',
   );
-  expect(asked('The discount covers morning visits for students and teachers.', 'en')).toMatch(
-    /for ___”\. For whom or what\?$/,
+  expect(asked('The discount covers morning visits for students and teachers.', 'en')).toBe(
+    'In the part “Klub” the material says: “The discount covers …”. Covers what?',
   );
 });
 

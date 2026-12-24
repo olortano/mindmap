@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Locale } from '../tutor/words';
-import { factsOf } from './facts';
+import { factsOf, saysSomething } from './facts';
 import type { Passage } from './passages';
 
 const passage = (text: string, about = 'Wypożyczalnia rowerów'): Passage => ({
@@ -57,10 +57,18 @@ describe('what a question can ask about', () => {
       'Każda umowa wypożyczenia roweru zawiera następujące dane',
     ],
     [
-      'ending',
+      'object',
       'Regulamin nie dotyczy rowerów prywatnych, lecz tylko sprzętu klubowego.',
-      'Regulamin nie dotyczy rowerów prywatnych, lecz ___',
+      'Regulamin nie dotyczy',
     ],
+    ['comparison', 'Rower miejski jest cięższy niż szosowy.', 'Rower miejski jest cięższy'],
+    ['items', 'Klub naprawia trzy rzeczy: hamulce, opony i lampki.', 'Klub naprawia trzy rzeczy'],
+    [
+      'series',
+      'Umowa zawiera imię klienta, numer ramy, datę zwrotu i stawkę.',
+      'Umowa zawiera imię klienta',
+    ],
+    ['list', 'W zestawie pompka, klucze, łatki, olej i szmatka.', 'W zestawie pompka'],
   ])('is a %s', (ask, text, quote) => {
     const fact = first(text);
     expect(fact).toMatchObject({ ask, quote });
@@ -114,9 +122,9 @@ describe('what a question can ask about', () => {
 
   it('comes with the most specific one first', () => {
     const text =
-      'Punkt stoi obok dworca kolejowego i parku miejskiego. Klub liczy obecnie 340 osób. Kaucja wraca, jeśli rower jest cały.';
+      'Klub oferuje przejażdżki po parku. Klub liczy obecnie 340 osób. Kaucja wraca, jeśli rower jest cały.';
     const asks = factsOf(passage(text), 'pl').map(({ ask }) => ask);
-    expect(asks.slice(0, 3)).toEqual(['condition', 'number', 'ending']);
+    expect(asks.slice(0, 3)).toEqual(['condition', 'number', 'object']);
   });
 });
 
@@ -218,10 +226,8 @@ describe('nothing to ask about', () => {
 it('shows a readable quote of a long sentence, or does not ask', () => {
   const long = 'klient zwraca rower czysty, z kompletem kluczy, '.repeat(8);
   expect(first(`Zwykle ${long}jeśli umowa tak stanowi.`)).toBeUndefined();
-  const quote = first(`Klub liczy 340 osób, a ${long}co widać.`)?.quote ?? '';
-  expect(quote.length).toBeLessThanOrEqual(221);
-  expect(quote).toMatch(/^Klub liczy ___ osób.*…$/);
-  expect(first('Hasło „Dwa kółka” wraca co roku, bo „lubią je” dzieci.')?.quote).toBe(
+  expect(first(`Klub liczy 340 osób, a ${long}co widać.`)).toBeUndefined();
+  expect(first('Hasło „Dwa kółka” wraca co roku, bo „lubią kółka” dzieci.')?.quote).toBe(
     'Hasło «Dwa kółka» wraca co roku',
   );
 });
@@ -234,7 +240,7 @@ it('does not ask when the material says something', () => {
 
 it.each([
   ['Popyt sztywny', 'Klienci kupują mimo wyższej ceny.'],
-  ['Hamulce', '• klocki trzeba wymienić przed każdym sezonem'],
+  ['Przegląd', 'Serwis obejmuje łańcuch i hamulce.'],
 ])('asks about a short statement under its title: %s', (about, text) => {
   expect(factsOf(passage(text, about), 'pl')).not.toEqual([]);
 });
@@ -282,5 +288,65 @@ describe('a definition', () => {
 
   it('that points at another sentence cannot', () => {
     expect(definition('Pręt koła, który trzyma tę obręcz od środka.')).toEqual([]);
+  });
+});
+
+describe('a question about what a sentence says of its subject', () => {
+  const asked = (text: string, locale: Locale = 'pl') =>
+    factsOf(passage(text), locale).find(({ ask }) => ask === 'object')?.asked;
+
+  it.each([
+    ['Serwis wymaga zapisu na konkretną godzinę.', 'Czego wymaga'],
+    ['Klub nie oferuje własnego ubezpieczenia.', 'Czego nie oferuje'],
+    ['Cena zależy od długości wyprawy.', 'Od czego zależy'],
+    ['Biuro klubu zajmuje się zgłoszeniami szkód.', 'Czym się zajmuje'],
+    ['Zepsuty rower należy oddać do warsztatu klubu.', 'Dokąd należy oddać'],
+    ['Budżet kontroluje kierownik warsztatu.', 'Kto kontroluje'],
+  ])('uses the question that its verb takes: %s', (text, question) => {
+    expect(asked(text)).toBe(question);
+  });
+
+  it('works in English', () => {
+    expect(asked('Every rental requires a signed form.', 'en')).toBe('Requires what');
+  });
+
+  it.each([
+    ['nobody is named', 'Tworzy i promuje trasy po mieście.'],
+    ['the verb only leads to another one', 'Projekt ma pokazać zalety jazdy.'],
+    ['a preposition follows', 'Kluby mogą inwestować w szkolenia mechaników.'],
+    ['it says what is not there', 'Rowerów prawie nie ma w tej części miasta.'],
+  ])('is not asked when %s', (_, text) => {
+    expect(asked(text)).toBeUndefined();
+  });
+});
+
+describe('a sentence that cannot stand alone', () => {
+  it.each([
+    [
+      'two lines of a slide run into one',
+      'Fundamenty jazdy w mieście Li powiedział kto ma rower ten ma 2 koła',
+    ],
+    ['words that lost their link', 'Twoje hasło pojawia się w włamania — 3 klucze'],
+    ['no subject', 'a great way to learn 3 tricks'],
+    ['an end that the page cut off', '42% osób kupujących po'],
+    ['nothing but a choice of words', 'Oferujemy profesjonalne kursy jazdy'],
+    ['no data', 'Brak danych o cenach.'],
+  ])('is never asked about: %s', (_, text) => {
+    expect(factsOf(passage(text), 'pl')).toEqual([]);
+  });
+});
+
+describe('what a passage says', () => {
+  it('counts also in a form without a question from the device', () => {
+    const text = 'Stary łańcuch głośno skrzypi podczas jazdy.';
+    expect(factsOf(passage(text), 'pl')).toEqual([]);
+    expect(saysSomething(passage(text), 'pl')).toBe(true);
+  });
+
+  it.each([
+    ['links', 'Zobacz też:\nhttps://example.com/a', 'Linki'],
+    ['a plan', 'Pierwsze spotkanie klubu odbywa się w parku.', 'Plan zajęć'],
+  ])('is nothing in %s', (_, text, about) => {
+    expect(saysSomething(passage(text, about), 'pl')).toBe(false);
   });
 });

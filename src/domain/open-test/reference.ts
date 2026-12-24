@@ -1,6 +1,6 @@
 import { cutPlace, endsSentence } from '../course/sections';
 
-const MAX_REFERENCE = 1200;
+export const MAX_REFERENCE = 1200;
 
 /** What the student compares an answer with. A long text ends after a sentence, if it can. */
 export function referenceOf(text: string): string {

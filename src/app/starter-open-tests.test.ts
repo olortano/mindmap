@@ -4,11 +4,6 @@ import { passagesOf } from '../domain/open-test/passages';
 import type { Locale } from '../domain/tutor/words';
 import { starterSubjects } from '../kb/starter-subjects';
 
-/** The topic of descriptive statistics defines the median in the same words. */
-const ASKED_ELSEWHERE: Readonly<Record<string, readonly string[]>> = {
-  'statistics en': ['median'],
-};
-
 it.each(
   starterSubjects().flatMap((subject) =>
     (['pl', 'en'] as const).map((locale): [string, Locale] => [subject.id, locale]),
@@ -19,5 +14,5 @@ it.each(
   const passages = passagesOf([{ ...subject, flashcards: [] }], locale);
   const asked = new Set(deviceQuestions(passages, locale).map(({ about }) => about));
   const missed = passages.map(({ about }) => about).filter((about) => !asked.has(about));
-  expect(missed).toEqual(ASKED_ELSEWHERE[`${id} ${locale}`] ?? []);
+  expect(missed).toEqual([]);
 });

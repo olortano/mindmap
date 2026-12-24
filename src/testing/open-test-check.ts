@@ -9,6 +9,7 @@ import { type ListedTopic, topicName } from '../domain/course/topic';
 import type { StudySubject } from '../domain/kb-intake/study-set';
 import { fold } from '../domain/knowledge/fold';
 import type { OpenQuestion, OpenTest } from '../domain/open-test/open-test';
+import { withoutHoles } from '../domain/open-test/statements';
 import type { ProviderSettings } from '../domain/tutor/provider';
 import { readTopicFiles, readTopics } from '../storage/course-topics';
 import type { LocalDatabase } from '../storage/database';
@@ -146,7 +147,11 @@ function checked(
       .flatMap(([, quote = '']) => quote.split('___').map(squeezed))
       .filter((words) => words !== '' && !squeezed(about).includes(words))
       .some((words) => squeezed(source).includes(words));
-    const isQuoted = squeezed(source).includes(squeezed(reference));
+    // The device leaves out a bracket whose address or number is gone, and puts the title before the
+    // description when the title is the answer.
+    const quotable = own.map((piece) => `${piece.about}\n${withoutHoles(piece.text)}`).join('\n');
+    const said = reference.startsWith(`${about}: `) ? reference.slice(about.length + 2) : reference;
+    const isQuoted = [source, quotable].some((text) => squeezed(text).includes(squeezed(said)));
     const problems = [
       ...(own.length === 0 ? ['no such passage'] : []),
       ...(TEMPLATES.some((template) => template.test(ownWords(text))) || NAME_ONLY.test(text)

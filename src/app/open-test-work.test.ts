@@ -3,6 +3,7 @@ import type { AiEnvironment } from '../ai/ask-model';
 import { buildDeviceMap } from '../domain/course/device-map';
 import type { ListedTopic, TopicRecord } from '../domain/course/topic';
 import type { StudySubject } from '../domain/kb-intake/study-set';
+import type { Topic } from '../domain/knowledge/subject';
 import type { OpenQuestion } from '../domain/open-test/open-test';
 import type { ProviderSettings } from '../domain/tutor/provider';
 import { ApiKeySecret } from '../secrets/api-key-secret';
@@ -509,6 +510,38 @@ describe('questions from a model', () => {
     expect(passagesIn(server.requests[before]?.body ?? '').slice(0, 4)).toEqual(
       [100, 101, 102, 103].map((index) => `Temat ${index}`),
     );
+  });
+
+  describe('in a scope with over a hundred passages that the device can ask about', () => {
+    /** A statement in a form that no rule of the device knows. */
+    const unknown = (index: number): Topic => ({
+      ...(subjectOf(1).topics[0] as Topic),
+      id: `u${index}`,
+      title: both(`Osobno ${index}`),
+      body: both(`Stary łańcuch numer Z${index} głośno skrzypi podczas jazdy.`),
+    });
+    const { topics, ...rest } = subjectOf(110);
+
+    it('come from the other passages too, in the order of the material', async () => {
+      await modelSaying(asking());
+      const mixed = [unknown(0), ...topics.slice(0, 50), unknown(1), ...topics.slice(50)];
+      const request = await wanted([], { subject: { ...rest, topics: mixed } });
+      const outcome = await questionsFromModel(request, access(), environment());
+      expect(abouts(outcome)).toEqual(mixed.slice(0, 100).map(({ title }) => title.pl));
+    });
+
+    it('reach the other passages in the next test when the first had no room for them', async () => {
+      await modelSaying(asking());
+      const mixed = [...topics, unknown(0), unknown(1)];
+      const request = await wanted([], { subject: { ...rest, topics: mixed } });
+      const first = await questionsFromModel(request, access(), environment());
+      if (!first.ok) throw new Error(first.failure);
+      expect(abouts(first)).not.toContain('Osobno 0');
+      const answers = first.value.map((question) => sampleAnswer({ question }));
+      const earlier = [sampleOpenTest(1, { answers })];
+      const second = await questionsFromModel({ ...request, earlier }, access(), environment());
+      expect(abouts(second).slice(0, 12)).toEqual(mixed.slice(100).map(({ title }) => title.pl));
+    });
   });
 
   it('stop on Cancel', async () => {

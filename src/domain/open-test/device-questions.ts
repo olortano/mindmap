@@ -1,6 +1,6 @@
 import { shorten } from '../course/sections';
 import { fold } from '../knowledge/fold';
-import type { Locale } from '../tutor/words';
+import { isSameWord, type Locale, type Word, wordsOf } from '../tutor/words';
 import { isConcrete } from './concrete';
 import { type Ask, type Fact, factsOf, quotable } from './facts';
 import { MAX_QUESTIONS, type OpenQuestion } from './open-test';
@@ -10,64 +10,13 @@ import { isSameAnswer, type Stems, stemsOf, stemsWithNumber } from './same-answe
 import { usedTerms } from './used-terms';
 
 /** `place` is "w części „Popyt”", or empty when the quote says it already. */
-type Wording = (place: string, quote: string) => string;
+type Wording = (place: string, quote: string, fact: Fact) => string;
 
 const saysPl = (place: string) => (place === '' ? 'Materiał' : `W${place.slice(1)}materiał`);
 const saysEn = (place: string) =>
   place === '' ? 'The material' : `I${place.slice(1)}the material`;
 
-/** What the last word before the gap asks for: "Rabat jest dla ___" becomes "Dla kogo albo czego?". */
-const AFTER: Readonly<Record<Locale, Readonly<Record<string, string>>>> = {
-  pl: {
-    na: 'Na co albo na czym?',
-    do: 'Do czego?',
-    od: 'Od czego?',
-    przez: 'Przez co albo przez kogo?',
-    dla: 'Dla kogo albo czego?',
-    po: 'Po czym?',
-    przed: 'Przed czym?',
-    między: 'Między czym a czym?',
-    z: 'Z czego albo z czym?',
-    ze: 'Z czego albo z czym?',
-    w: 'W czym albo gdzie?',
-    we: 'W czym albo gdzie?',
-    za: 'Za co albo za czym?',
-    pod: 'Pod czym?',
-    nad: 'Nad czym?',
-    o: 'O czym albo o ile?',
-    i: 'Co jeszcze?',
-    oraz: 'Co jeszcze?',
-    lub: 'Jaka jest druga możliwość?',
-    albo: 'Jaka jest druga możliwość?',
-    ale: 'Jakie zastrzeżenie dodaje?',
-    lecz: 'Jakie zastrzeżenie dodaje?',
-  },
-  en: {
-    to: 'To what?',
-    of: 'Of what?',
-    for: 'For whom or what?',
-    by: 'By what or by how much?',
-    from: 'From what?',
-    with: 'With what?',
-    into: 'Into what?',
-    on: 'On what?',
-    in: 'In what, or where?',
-    and: 'What else?',
-    or: 'What is the other option?',
-    but: 'What does it add as a limit?',
-  },
-};
-
-/** "not only … but ___" adds something and limits nothing. */
-const NOT_ONLY = /(?<!\p{L})(?:nie tylko|not only)(?!\p{L})/iu;
-
-function askForEnd(quote: string, locale: Locale): string {
-  const [, last = ''] = /(\p{L}+) _+$/u.exec(quote) ?? [];
-  const general = { pl: 'Co mówi dalej?', en: 'What does it say next?' };
-  const word = last.toLowerCase();
-  const isAddition = NOT_ONLY.test(quote) && ['ale', 'lecz', 'but'].includes(word);
-  return AFTER[locale][isAddition ? { pl: 'i', en: 'and' }[locale] : word] ?? general[locale];
-}
+const points = (count: number | undefined) => (count === undefined ? '' : ` (${count})`);
 
 const WORDINGS: Readonly<Record<Locale, Readonly<Record<Ask, Wording>>>> = {
   pl: {
@@ -81,9 +30,14 @@ const WORDINGS: Readonly<Record<Locale, Readonly<Record<Ask, Wording>>>> = {
     reason: (place, quote) => `${saysPl(place)} mówi: „${quote}”. Jaki powód podaje?`,
     purpose: (place, quote) => `${saysPl(place)} mówi: „${quote}”. W jakim celu?`,
     value: (place, quote) => `Co materiał podaje ${place}pod hasłem „${quote}”?`,
-    items: (place, quote) => `${saysPl(place)} mówi: „${quote}: …”. Co podaje dalej?`,
-    list: (place, quote) => `${saysPl(place)} wymienia „${quote}”. Co jeszcze wymienia?`,
-    ending: (place, quote) => `${saysPl(place)} mówi: „${quote}”. ${askForEnd(quote, 'pl')}`,
+    name: (place, quote) => `Co materiał opisuje ${place}słowami: „${quote}”? Podaj nazwę.`,
+    items: (place, quote, { count }) =>
+      `${saysPl(place)} podaje listę: „${quote}: …”. Wymień jej punkty${points(count)}.`,
+    list: (place, quote, { count }) =>
+      `${saysPl(place)} podaje listę, która zaczyna się od „${quote}”. Wymień pozostałe punkty${points(count)}.`,
+    series: (place, quote) => `${saysPl(place)} wylicza: „${quote}, …”. Co jeszcze wymienia?`,
+    comparison: (place, quote) => `${saysPl(place)} mówi: „${quote} …”. Z czym to porównuje?`,
+    object: (place, quote, { asked }) => `${saysPl(place)} mówi: „${quote} …”. ${asked}?`,
   },
   en: {
     condition: (place, quote) => `${saysEn(place)} says: “${quote}”. When, or on what condition?`,
@@ -94,28 +48,39 @@ const WORDINGS: Readonly<Record<Locale, Readonly<Record<Ask, Wording>>>> = {
     reason: (place, quote) => `${saysEn(place)} says: “${quote}”. What reason does it give?`,
     purpose: (place, quote) => `${saysEn(place)} says: “${quote}”. For what purpose?`,
     value: (place, quote) => `What does the material say ${place}under “${quote}”?`,
-    items: (place, quote) => `${saysEn(place)} says: “${quote}: …”. What does it say next?`,
-    list: (place, quote) => `${saysEn(place)} lists “${quote}”. What else does it list?`,
-    ending: (place, quote) => `${saysEn(place)} says: “${quote}”. ${askForEnd(quote, 'en')}`,
+    name: (place, quote) => `What does the material describe ${place}as “${quote}”? Give its name.`,
+    items: (place, quote, { count }) =>
+      `${saysEn(place)} gives a list: “${quote}: …”. Name its points${points(count)}.`,
+    list: (place, quote, { count }) =>
+      `${saysEn(place)} gives a list that starts with “${quote}”. Name the other points${points(count)}.`,
+    series: (place, quote) => `${saysEn(place)} lists: “${quote}, …”. What else does it list?`,
+    comparison: (place, quote) =>
+      `${saysEn(place)} says: “${quote} …”. What does it compare this with?`,
+    object: (place, quote, { asked }) => `${saysEn(place)} says: “${quote} …”. ${asked}?`,
   },
 };
 
-const PLACES: Readonly<
-  Record<Locale, Readonly<Record<Passage['kind'], (about: string) => string>>>
-> = {
+type Place = (about: string, above?: string) => string;
+const PLACES: Readonly<Record<Locale, Readonly<Record<Passage['kind'], Place>>>> = {
   pl: {
-    topic: (about) => `w części „${about}” `,
+    topic: (about, above) => `w części „${about}”${above ? ` (dział „${above}”)` : ''} `,
     term: (about) => `w opisie pojęcia „${about}” `,
   },
   en: {
-    topic: (about) => `in the part “${about}” `,
+    topic: (about, above) => `in the part “${about}”${above ? ` (under “${above}”)` : ''} `,
     term: (about) => `in the entry for the term “${about}” `,
   },
 };
+/** "Dane" or "Etapy procesu" does not say of what. */
+const MAX_SHORT_TITLE = 3;
+const isShort = (title: string) => title.split(/\s+/).length <= MAX_SHORT_TITLE;
+/** The name of a file, a date, or the place of the files in the course is no title. */
+const NO_TITLE = /[_·<>]|\.\p{L}{2,4}(?!\p{L})|\d{2}|^\P{L}|^(?:mapa myśli|mind map|slajd|slide)/iu;
 const MAX_TITLE = 80;
 const SAME_START = 25;
 /** A quote of this length asks the same under every title. "ok. ___ zł" does not. */
 const LONG_QUOTE = 40;
+const LONG_NUMBER = 10;
 const startOf = (text: string) => fold(text).slice(0, SAME_START);
 
 /**
@@ -191,16 +156,30 @@ function candidates(
         fact.missing === undefined ? stemsOf(reference) : stemsWithNumber(fact.quote, fact.missing),
       keys: [
         fold(asked),
-        JSON.stringify([fact.ask, fact.ask === 'ending' ? null : fact.quote, squeezed]),
+        JSON.stringify([fact.ask, fact.quote, squeezed]),
         ...(fact.quote.length >= LONG_QUOTE ? [fold(fact.quote)] : []),
+        // Two sentences with the same date tell of the same event.
+        ...((fact.missing ?? '').length >= LONG_NUMBER ? [`date ${fold(fact.missing ?? '')}`] : []),
       ],
     };
   });
 }
 
-function questionAbout({ ask, quote }: Fact, { about, kind }: Passage, locale: Locale): string {
+function questionAbout(fact: Fact, { about, kind, within = '' }: Passage, locale: Locale): string {
+  const { ask, quote, name } = fact;
   const title = shorten(quotable(about), MAX_TITLE);
+  const above = NO_TITLE.test(within) || within.length > MAX_TITLE ? '' : quotable(within);
+  const places = PLACES[locale];
+  const word = WORDINGS[locale][ask];
+  if (name !== undefined) {
+    const isHint = (place: string) => wordsOf(place, locale).some((one) => isIn(one, name, locale));
+    const shown = [title, above].find((place) => place !== '' && !isHint(place));
+    return word(shown === undefined ? '' : places.topic(shown), quote, fact);
+  }
   // The start of a slide without a title is its title.
   const isRepeated = title.length >= SAME_START && startOf(quote) === startOf(title);
-  return WORDINGS[locale][ask](isRepeated ? '' : PLACES[locale][kind](title), quote);
+  return word(isRepeated ? '' : places[kind](title, isShort(title) ? above : ''), quote, fact);
 }
+
+const isIn = (word: Word, text: string, locale: Locale) =>
+  wordsOf(text, locale).some((other) => isSameWord(word, other, locale));

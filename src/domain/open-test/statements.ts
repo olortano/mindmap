@@ -54,6 +54,19 @@ export function linesOf(source: string): readonly Line[] {
   return lines;
 }
 
+/**
+ * A file loses its links and addresses on the way into the app. This takes out what they leave behind,
+ * "(tel. 4444, e-mail )" and "a szkodę mailem na .", so the rest of the sentence can be asked about.
+ */
+export function withoutHoles(text: string): string {
+  return text
+    .replace(/,\s\p{L}+\.?:?\s+(?=\))/gu, '')
+    .replace(/\s?\(\s*\)/g, '')
+    .replace(/,\s(?:a|i|oraz)\s[^,.;()\n]{3,80}\s(?:na|pod|przez)\s+(?=\.)/giu, '')
+    .replace(/,\s(?:spoza|z)\s\p{L}+\s+(?=\.)/giu, '')
+    .replace(/(?<=\p{L}|\d)\s+(?=\.(?:\s|$))/gu, '');
+}
+
 /** The same length, so that every position still fits the material. */
 export function withoutNoise(text: string): string {
   return NOISE.reduce(
@@ -75,6 +88,8 @@ function goesOn(line: Line, next: Line): boolean {
   if (next.isItem || isRow(line) || isRow(next)) return false;
   if (/^[,;)]/.test(next.text) || !isBalanced(line.text)) return true;
   if (!/^\p{Ll}/u.test(next.text) || /[.:;!?]$/.test(line.text)) return false;
+  // A heading stands apart from the text below it.
+  if (line.paragraph !== next.paragraph && !/[,–—-]$|\s\p{Ll}{1,3}$/u.test(line.text)) return false;
   return (
     line.text.length >= MIN_BROKEN ||
     / (?:\p{Ll}|na|do|od|ze|dla|oraz|the|of|and)$/u.test(line.text)
@@ -90,11 +105,15 @@ export function withoutBrackets(text: string): string {
   return text.replace(/\([^()]*\)/g, (found) => `(${'_'.repeat(found.length - 2)})`);
 }
 
+/** "Biuro ds. Studentów", "pok. 126": the sentence goes on. */
+const SHORTENED = /(?<!\p{L})(?:ds|pok|godz|tel|poz|maks|max|min|lit|dz|wewn|zewn)\.$/iu;
+
 /** The sentences of a place in `text`, and the parts of a sentence between semicolons. */
 export function sentencesOf(text: string, { start, end }: Omit<Span, 'text'>): readonly Span[] {
   const bare = withoutBrackets(text.slice(start, end));
   const semicolons = [...bare.matchAll(/;(?=\s)/g)].map(({ index }) => index + 1);
-  const ends = [...sentenceEnds(bare), ...semicolons, bare.length].sort((a, b) => a - b);
+  const marks = sentenceEnds(bare).filter((at) => !SHORTENED.test(bare.slice(0, at)));
+  const ends = [...marks, ...semicolons, bare.length].sort((a, b) => a - b);
   return ends
     .map((to, index) => spanOf(text, start + (ends[index - 1] ?? 0), start + to))
     .filter((span) => hasText(span.text));

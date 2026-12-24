@@ -3,6 +3,7 @@ import { fold } from '../knowledge/fold';
 import { isSameWord, type Locale, type Word, wordsOf } from '../tutor/words';
 import { isConcrete } from './concrete';
 import type { Passage } from './passages';
+import { MAX_REFERENCE } from './reference';
 import {
   isBalanced,
   isRow,
@@ -10,7 +11,9 @@ import {
   linesOf,
   type Span,
   sentencesOf,
+  spanOf,
   withoutBrackets,
+  withoutHoles,
   withoutNoise,
 } from './statements';
 
@@ -24,9 +27,12 @@ export const ASKS = [
   'reason',
   'purpose',
   'value',
+  'name',
   'items',
   'list',
-  'ending',
+  'series',
+  'object',
+  'comparison',
 ] as const;
 export type Ask = (typeof ASKS)[number];
 
@@ -39,6 +45,12 @@ export interface Fact {
   readonly reference: string;
   /** What stood in the gap of a question about a number. */
   readonly missing?: string;
+  /** What the student has to name. */
+  readonly name?: string;
+  /** "Czego wymaga", when the student has to say what a verb is about. */
+  readonly asked?: string;
+  /** How many points of a list the student has to name. */
+  readonly count?: number;
 }
 
 interface Found {
@@ -46,6 +58,10 @@ interface Found {
   readonly quote: string;
   readonly answer: string;
   readonly place: Omit<Span, 'text'>;
+  readonly count?: number;
+  readonly asked?: string;
+  /** The answer when it stands in the title, and not in the text. */
+  readonly title?: string;
   /** From 0 to 99. More comes first among facts of a kind. */
   readonly weight?: number;
 }
@@ -57,92 +73,119 @@ const MAX_QUOTE = 220;
 export function factsOf(passage: Passage, locale: Locale, known = ''): readonly Fact[] {
   const titles = passage.about.split(' · ');
   if (titles.some((title) => ABOUT_COURSE.test(title) || EXAMPLE.test(title))) return [];
-  // As long as the material, so the places in both are the same.
-  const text = withoutNoise(passage.text);
-  const lines = linesOf(passage.text);
+  if (/:\s?\?$/.test(passage.about) || EXERCISES.test(passage.within ?? '')) return [];
+  const source = withoutHoles(passage.text);
+  // As long as the source, so the places in both are the same.
+  const text = withoutNoise(source);
+  const lines = linesOf(source);
+  const tellingOf = (words: string) => wordsOf(words, locale).filter(isTelling).length;
   const isTitle = (words: string) => isPartOf(words, passage.about, locale);
-  const isDefinition = passage.kind === 'term' && lines.length === 1;
-  const isShort = lines.length <= 2;
-  const notes = passage.text.search(NOTES);
-  const endOfSlide = notes < 0 ? passage.text.length : notes;
-  const found = [
+  // "Hamulce" under "Hamulce i opony" is one of two things.
+  const isWholeTitle = (words: string) =>
+    isTitle(words) &&
+    !(/\s(?:i|oraz|and)\s/.test(passage.about) && tellingOf(words) < tellingOf(passage.about));
+  const notes = source.search(NOTES);
+  const endOfSlide = notes < 0 ? source.length : notes;
+  return [
     ...factsOfTables(lines),
     ...factsOfLeads(text, lines, isTitle),
+    ...factsOfTitledList(lines, passage),
+    ...factsOfDescription(text, lines, passage, locale),
     ...lines
       .filter((line) => !isRow(line))
-      .flatMap((line) =>
-        factsOfLine(text, line, isTitle, {
-          isDefinition,
-          isShort,
-          isFirst: line === lines[0],
+      .flatMap((line, index, all) =>
+        factsOfLine(text, line, isWholeTitle, {
           isItem: line.isItem,
+          isOneOfEntries: all.filter((other) => labelOf(other.text) !== null).length > 1,
+          goesOn: /^\p{Ll}/u.test(all[index + 1]?.text ?? '') && !all[index + 1]?.isItem,
         }),
       ),
-  ].filter(
-    (fact) =>
-      isAskable(fact, passage, locale, known) &&
-      isWhole(passage.text.slice(fact.place.start, fact.place.end)),
-  );
-  return found
-    .filter((fact) => !found.some((other) => isRepeatOf(fact, other)))
+  ]
+    .filter(
+      (fact) =>
+        isAskable(fact, passage, locale, known) &&
+        isWhole(source.slice(fact.place.start, fact.place.end)),
+    )
     .map((fact) => ({ fact, rank: rankOf(fact, fact.place.start > endOfSlide) }))
     .toSorted((a, b) => a.rank - b.rank)
-    .map(({ fact: { ask, quote, answer, place } }) => ({
-      ask,
-      quote,
-      ...(ask === 'number' ? { missing: answer } : {}),
-      reference: passage.text.slice(place.start, place.end),
-    }));
+    .map(({ fact: { ask, quote, answer, place, count, title, asked } }) => {
+      const said = source.slice(place.start, place.end);
+      return {
+        ask,
+        quote,
+        ...(ask === 'number' ? { missing: answer } : {}),
+        ...(ask === 'name' ? { name: answer } : {}),
+        ...(count === undefined ? {} : { count }),
+        ...(asked === undefined ? {} : { asked }),
+        reference: title === undefined ? said : `${title}: ${said}`,
+      };
+    });
 }
 
-/** The end of a sentence that another question about the same sentence asks for already. */
-function isRepeatOf(fact: Found, other: Found): boolean {
-  if (fact.ask !== 'ending' || other.ask === 'ending') return false;
-  if (fact.place.start !== other.place.start) return false;
-  const [own, others] = [fact.answer, other.answer].map((text) => text.replace(/[\s.;!…]+$/, ''));
-  return (
-    own !== undefined && others !== undefined && (own.includes(others) || others.includes(own))
+/** Also in a form that `factsOf` has no question for. A list of links and a plan say nothing. */
+export function saysSomething(passage: Passage, locale: Locale, known = ''): boolean {
+  if (factsOf(passage, locale, known).length > 0) return true;
+  if (passage.about.split(' · ').some((title) => ABOUT_COURSE.test(title))) return false;
+  return linesOf(passage.text).some(
+    ({ text }) =>
+      !text.endsWith(':') && countWords(text.replace(/\S*(?:https?:|www\.)\S*/g, '')) >= 4,
   );
 }
 
 /** Parts that list what a course holds, and teach nothing of it. */
 const ABOUT_COURSE =
-  /^\W*(?:agenda|plan (?:zajęć|wykład|kursu)|program (?:zajęć|przedmiotu|kursu)|tematy(?:ka)?$|zakres (?:materiału|do|tematyczny)|podsumowani[ea] zajęć|mapa myśli|lektur|literatura|bibliografia|[źż]ródła$|sources$|obowiązkowe|zalecane|dodatkowe$|efekty uczenia|treści programowe|kompetencje społeczne$|umiejętności$|wiedza$|ogłoszenia|zadania (?:z zajęć|do przećwiczenia)|syllabus|sylabus|reading list|bibliography|references|contents?(?: of the course)?$|course (?:plan|content|outline)|mind map|_|\S*_\S*_|krok \d+$|(?:wykład|zajęcia|spotkanie|lekcja|moduł|lecture|class|module)(?: nr)? ?(?:\d+|«[^»]*»|„[^”]*”)?$|po t(?:ych|ej) (?:zajęciach|lekcji)|efekty zajęć|opis zajęć|umi[eę]dzynarodowienie|zespół prowadzący|quiz$|do (?:wyjaśnienia|przemyślenia)$|pytania (?:do|na)|step \d+$|.*(?:harmonogram|zakres do samodzielnego))/iu;
+  /^\W*(?:agenda|plan (?:zajęć|wykład|kursu)|program (?:zajęć|przedmiotu|kursu)|tematy(?:ka)?$|zakres (?:materiału|do|tematyczny)|podsumowani[ea] zajęć|mapa myśli|lektur|literatura|bibliografia|[źż]ródła$|sources$|obowiązkowe|zalecane|dodatkowe$|efekty uczenia|treści programowe|kompetencje społeczne$|umiejętności$|wiedza$|ogłoszenia|zadania (?:z zajęć|do przećwiczenia)|syllabus|sylabus|reading list|bibliography|references|contents?(?: of the course)?$|course (?:plan|content|outline)|mind map|_|\S*_\S*_|krok \d+$|(?:wykład|zajęcia|spotkanie|lekcja|moduł|lecture|class|module)(?: nr)? ?(?:\d+|«[^»]*»|„[^”]*”)?$|po t(?:ych|ej) (?:zajęciach|lekcji)|efekty zajęć|opis zajęć|umi[eę]dzynarodowienie|zespół prowadzący|quiz$|do (?:wyjaśnienia|przemyślenia)$|pytania (?:do|na)|step \d+$|lista$|cele kształcenia|zakładane efekty|metody dydaktyczne|przygotowanie lub udział|polityka wobec|jak prowadzić|co mówię|głosowanie|.*(?:harmonogram|zakres do samodzielnego))/iu;
+/** The parts of a syllabus, and the made-up numbers of exercises. */
+const EXERCISES = /sylabus|syllabus|zadania (?:do |\()|- zadania/iu;
 /** The amounts of a made-up company are nothing to learn. */
 const EXAMPLE = /^\W*(?:przykład|example|zadanie|exercise|arkusz ?\d+|sheet ?\d+)(?!\p{L})/iu;
 /** What the material says about itself: its slides, its parts, and how far the student is. */
 const ABOUT_ITSELF =
-  /(?<!\p{L})(?:slajd|slide|agend|notatk|nietknięt|transkrypc|prezentacj\p{L}* (?:zaczyna|omawia|po angielsku|przedstawia)|(?:pierwsz|drug|trzeci|ostatni|zamykając|kolejn)\p{L}* (?:część|połowa) |część \d|(?:wykład|zajęcia|lekcja|szkolenie|kurs) (?:otwiera|zaczyna|omawia|obejmuj|kończy)|w (?:tym )?materia(?:le|łach)|materiał (?:nie|mówi|podaje)|w aplikacji|strona kursu|tekst nie|nie podaj[eą]|bez terminu|zaprasza(?:my|m)|zachęca(?:my|m)|dobry materiał do|nie zwlekaj|uzupełnij|(?:przejdziemy|przechodzimy) (?:do|teraz)|(?:następn|kolejn|czwart|trzeci|drug)\p{L}* (?:zajęciach|lekcj\p{L}+|spotkani\p{L}+)|nie komentujemy|interaktywnie|zacznijcie|omawiamy szczegółowo|w temacie \d|znajdziesz (?:tu|sylabus)|rozdział \d|twój wynik|sylabus|szczegółowo opisuje|kończy ją|instrukcja korzystania|część kursu|diagram|opracowanie własne|przegląd narzędzi|zad\. \d|quiz|login|logging in|zaloguj|hasło do|klik(?:nij|a|amy)|link (?:do|na)|adres e-mail|poradnik zawiera|praktyczne wskazówki|rozgrzewk|ćwiczeniu \p{L}?\d|wynikami|z planu wykład|podano|wybierz: |uprzejmie przypominam|zamieści(?:łem|łam|liśmy)|(?:zobaczy|sprawdzi|przyjrzy|prześledzi|uporządkuje|omówi|zajmie|pozna|dowie)my(?: się)?(?!\p{L}))|[—–-] ok$/iu;
+  /(?<!\p{L})(?:slajd|slide|agend|notatk|nietknięt|transkrypc|prezentacj\p{L}* (?:zaczyna|omawia|po angielsku|przedstawia)|(?:pierwsz|drug|trzeci|ostatni|zamykając|kolejn)\p{L}* (?:część|połowa) |część \d|(?:wykład|zajęcia|lekcja|szkolenie|kurs) (?:otwiera|zaczyna|omawia|obejmuj|kończy)|w (?:tym )?materia(?:le|łach)|materiał (?:nie|mówi|podaje)|dokument zawiera|artykuł (?:zaczyna|kończy|omawia)|strzałk|na rysunku|na wykresie|rozdzia(?:łu|le|ł) |w aplikacji|strona kursu|tekst nie|nie podaj[eą]|bez terminu|zaprasza(?:my|m)|zachęca(?:my|m)|dobry materiał do|nie zwlekaj|uzupełnij|(?:przejdziemy|przechodzimy) (?:do|teraz)|(?:następn|kolejn|czwart|trzeci|drug)\p{L}* (?:zajęciach|lekcj\p{L}+|spotkani\p{L}+)|nie komentujemy|interaktywnie|zacznijcie|omawiamy szczegółowo|w temacie \d|znajdziesz (?:tu|sylabus)|rozdział \d|twój wynik|sylabus|szczegółowo opisuje|kończy ją|instrukcja korzystania|część kursu|diagram|opracowanie własne|przegląd narzędzi|zad\. \d|quiz|login|logging in|zaloguj|hasło do|klik(?:nij|a|amy)|link (?:do|na)|adres e-mail|poradnik zawiera|praktyczne wskazówki|rozgrzewk|ćwiczeniu \p{L}?\d|wynikami|z planu wykład|spotkanie \d|(?:^|[^\p{L}])tabel(?:a|i|ę)(?!\p{L})|podano|wybierz: |uprzejmie przypominam|zamieści(?:łem|łam|liśmy)|(?:zobaczy|sprawdzi|przyjrzy|prześledzi|uporządkuje|omówi|zajmie|pozna|dowie)my(?: się)?(?!\p{L}))|[—–-] ok$/iu;
 /** "Definicje i różnice", "ich rola": it announces what a lecture says, and does not say it. */
 const ANNOUNCED =
-  /^(?:(?:ich|jej|jego|główne|podstawowe|the|its|their) )?(?:cele|nowa informacja|definicj[ae]|różnic[ae]|znaczenie|istota|rola|pojęci[ae]|metodyka|formy|wpływ|omówienie|wprowadzenie|aspekty|przykłady|charakterystyka|cechy|zasady|rodzaje|etapy|zalety|możliwości|korzyści|definitions?|differences?|meaning(?! that)|role|essence|examples|introduction|overview|characteristics)(?!\p{L})(?!.*(?:\d|: ))/iu;
+  /^(?:(?:ich|jej|jego|główne|podstawowe|the|its|their) )?(?:cele|skutki|nowa informacja|definicj[ae]|różnic[ae]|znaczenie|istota|rola|pojęci[ae]|metodyka|formy|wpływ|omówienie|wprowadzenie|aspekty|przykłady|charakterystyka|cechy|zasady|rodzaje|etapy|zalety|możliwości|korzyści|definitions?|differences?|meaning(?! that)|role|essence|examples|introduction|overview|characteristics)(?!\p{L})(?!.*(?:\d|: ))/iu;
 /** A sentence that needs the one before it, or that lost its subject. */
 const DEPENDENT =
-  /^\W*(?:(?:\p{L}+ )?(?:ta|ten|te|ci|tę|tego|tej|tym|taki|taka|takie|this|these|those|such)|to|tam|wtedy|także|też|również|natomiast|jednak|tylko|kto|w każdym|część (?:pokazuje|mówi|wskazuje)|zgłoś to|ponadto|dlatego|on|ona|ono|oni|one|ich|jego|jej|innych|są|jest|ma|mają|był\p{L}*|i|ale|oraz|it|they|he|she|also|is|are|and|but|however|therefore|osób|któr\p{L}+|\p{L}+(?:ów|ych|ich))(?!\p{L})/iu;
+  /^\W*(?:(?:\p{L}+ )?(?:ta|ten|te|ci|tę|tego|tej|tym|taki|taka|takie|this|these|those|such)|to|tam|wtedy|także|też|również|natomiast|jednak|tylko|kto|w każdym (?:z|przypadku|razie)|część (?:pokazuje|mówi|wskazuje)|zgłoś to|ponadto|dlatego|on|ona|ono|oni|one|ich|jego|jej|innych|stąd|hence|teraz|nie|za chwilę|najpierw|niemniej|z kolei|zatem|są|jest|ma|mają|był\p{L}*|i|ale|oraz|it|they|he|she|also|is|are|and|but|however|therefore|osób|któr\p{L}+|\p{L}+(?:ów|ych|ich))(?!\p{L})/iu;
 /** "mały rower z …" under its title is a definition, and further down it is half a sentence. */
 const HALF =
   /^(?:\p{Ll}\p{L}*(?:ują|ają)|mogą|można|przy|podobn\p{L}*|w|z|na|do|od|dla|po|bo|więc|że|aby)(?!\p{L})/u;
 /** A link or an address stood here, or the sentence starts in the middle. */
 const HOLE =
-  /https?:|www\.|\S@\S|\s,|^\W*[,…]|\(\s*\)|^\.{3}|(?<!\p{L})(?:link$|tutaj|click here)|→|->|^\d{1,2}\s\p{Lu}|:\s*\.$/u;
+  /https?:|www\.|\S@\S|\S\/\S+\/\S|\(w: |oraz(?=\p{L})|(?<!\p{L})lub(?=\p{Lu})|\p{L}\.\d|\.\s\p{Ll}{3,}\.$|☺|\s!|!\p{Lu}|\s’\p{L}|\p{L}\.(?:com|pl|org|html)(?!\p{L})|\s,|^\W*[,…]|\(\s*\)|^\.{3}|(?<!\p{L})(?:link$|tutaj|click here)|→|->|^\d{1,2}\s\p{Lu}|:\s*\.$|(?<!\p{L})(?=\p{L}{15})\p{Lu}\p{Ll}{4,}\p{Lu}\p{Ll}{4,}(?!\p{L})/u;
 
-const isWhole = (source: string) => !HOLE.test(source.trim());
-/** Where the files are. The end of such a sentence teaches nothing. */
+/** The last word asks for another one after it, so the page ended before the sentence. */
+const UNFINISHED =
+  /(?:[,(–—-]|(?<!\p{L})(?:i|a|w|z|o|u|na|do|od|po|za|ze|we|ku|dla|przez|przy|pod|nad|przed|między|bez|oraz|lub|albo|że|aby|by|się|jest|są|to|który|która|które|natomiast|może|do tego|po to|dlatego|tak|np|m\.in|the|an?|of|for|to|and|or|with|in|on|by|is|are|that|which)\.?)$/iu;
+
+const isWhole = (source: string) => {
+  const said = source.trim();
+  return (
+    said.length <= MAX_REFERENCE &&
+    !HOLE.test(said) &&
+    !UNFINISHED.test(said) &&
+    isBalanced(said) &&
+    said.split(/[„“”"«»]/).length % 2 === 1
+  );
+};
+/** Where the files are, and how a platform works. It teaches nothing of the subject. */
 const ABOUT_FILES =
-  /(?<!\p{L})(?:w aplikacji(?!\s\p{L}+ej)|blackboard|transkrypcj|plik(?!\p{L}*\scookie))/iu;
+  /(?<!\p{L})(?:w aplikacji(?!\s\p{L}+ej)|blackboard|transkrypcj|zalogow|kliknąć|safe exam browser|inspera|w kursach|plik(?!\p{L}*\scookie))/iu;
 /** "Czym różni się", "Podaj przykład": it sets a task and gives no answer. */
 const TASK =
-  /^(?:jak|kim|komu|kogo|czym|czego|czy|dlaczego|gdzie|ile|jaki\p{L}*|co(?! najmniej)|podaj|ustal|oblicz|wyjaśnij|porównaj|omów|opisz|uzasadnij|zastanów|how|what|why|explain|compare|describe|calculate)\s/iu;
+  /(?<!\p{L})(?:policz|oblicz)(?!\p{L})|(?<!\p{L})\p{L}+(?:jcie|rzcie|źcie|pcie|szcie|żcie)(?!\p{L})|^(?:rozpisz|opisz|zaznacz|wybierz|dopasuj|wpisz|napisz|przygotuj|jak|kim|komu|kogo|czym|czego|czy|dlaczego|gdzie|ile|jaki\p{L}*|co(?! najmniej)|podaj|ustal|oblicz|wyjaśnij|porównaj|omów|opisz|uzasadnij|zastanów|how|what|why|explain|compare|describe|calculate)\s/iu;
+/** A title of a journal with its pages. */
+const CITED = /journal of|research \d|\(red\.\)|review of|accepted version|,\s(?:19|20)\d{2},/iu;
 const NOTES = /\[(?:notatki|notes)\]/iu;
 const SHORT_VALUE = 80;
 
 /** What the speaker says beside a slide comes after the slide too. */
-function rankOf({ ask, quote, answer, weight = 0 }: Found, isNote: boolean): number {
+function rankOf({ ask, answer, weight = 0 }: Found, isNote: boolean): number {
   // "Waga: 40%" makes a clearer question than any sentence with a gap.
   const isClear = ask === 'value' && answer.length <= SHORT_VALUE;
   const rank = ASKS.indexOf(isClear ? 'number' : ask) - (isClear ? 0.5 : 0);
-  const isAside = isNote || ABOUT_FILES.test(`${quote} ${answer}`);
-  return rank - weight / 100 + (isAside ? ASKS.length : 0);
+  return rank - weight / 100 + (isNote ? ASKS.length : 0);
 }
 
 /** An answer that the student can read in the title or in the quote is no answer. */
@@ -157,12 +200,6 @@ const NAMED = /\p{Lu}{2}|\p{L}{3}/u;
 const BARE_TIME = /^\W*(?:(?:ok|ca)\.?\s)?_+\W*(?:min|minut\p{L}*|godz|sek|ms|h|s)?\W*$/iu;
 /** "gr01" in a plan of classes. */
 const CODE = /^\p{L}{1,3}\d+$/u;
-/** "na temat", "za pomocą": no question word fits the half of such a phrase. */
-const PHRASE =
-  /^(?:temat|pomoc|dużo|pierwsz|razu|określon|z? ?o\.o|podstaw|ramach|cel(?:u|em)|\p{L}*\s?interes|czas|trakcie|ciągu|lat(?!\p{L}{4})|poprzedni|rok|końc|względ|zakres|sposób|the (?:basis|end|case)|order|terms)/iu;
-/** "Miejska: 40 zł. Górska: 60 zł.": the next label ends the answer. */
-const NEXT_LABEL = /[.;]\s+(?:\d+[.)]\s)?\p{Lu}[^.:;]{2,40}:\s/u;
-
 function isAskable(
   { ask, quote, answer }: Found,
   passage: Passage,
@@ -171,7 +208,11 @@ function isAskable(
 ): boolean {
   if (!hasText(answer) || !isConcrete(quote, passage, locale)) return false;
   if (TASK.test(quote) || ABOUT_ITSELF.test(`${quote} ${answer}`)) return false;
-  if (ask !== 'items' && ANNOUNCED.test(answer.trim())) return false;
+  if (ABOUT_FILES.test(`${quote} ${answer}`) || CITED.test(`${quote} ${answer}`)) return false;
+  const isTerm = ask === 'name' && passage.kind !== 'topic';
+  if (ask !== 'items' && !isTerm && ANNOUNCED.test((ask === 'name' ? quote : answer).trim()))
+    return false;
+  if (ask === 'list' && ANNOUNCED.test(quote)) return false;
   if (
     GREETING.test(quote) ||
     !NAMED.test(quote) ||
@@ -181,13 +222,14 @@ function isAskable(
     return false;
   // The first slide of a lecture repeats the name of the subject, at times without spaces.
   if (squeezed(known).includes(squeezed(quote))) return false;
-  const shown = wordsOf([known, passage.about, quote].join(' '), locale);
+  // The question about a name does not show the title that is its answer.
+  const shown = wordsOf([known, ask === 'name' ? '' : passage.about, quote].join(' '), locale);
   const isNew = (word: Word) => !shown.some((other) => isSameWord(word, other, locale));
   const words = wordsOf(answer, locale).filter(isTelling);
   // A half of "12.05.2020" in the title is a hint too good.
-  if (ask === 'ending' && ABOUT_FILES.test(`${quote} ${answer}`)) return false;
-  if (ask === 'number') return words.every(isNew);
-  return words.filter(isNew).length >= (ask === 'ending' ? 2 : 1);
+  const isWholeNew = ask === 'number' || (ask === 'name' && !isTerm);
+  if (isWholeNew) return words.every(isNew);
+  return words.some(isNew);
 }
 
 const isTelling = ({ spellings: [word] }: Word) => word.length > 3 || /\d/.test(word);
@@ -241,9 +283,18 @@ function namedCells(cells: readonly string[], header: readonly string[] | null):
   return cells.map((value, index) => ({ name: header?.[index] ?? null, value }));
 }
 
+/** The plan of a day. */
+const HOUR_ONLY = /^\d{1,2}:\d{2}/;
+
 function factsOfRow(place: Line, cells: readonly Cell[]): readonly Found[] {
   const key = cells.find(({ value }) => /\p{L}{2}/u.test(value));
-  if (key === undefined || key.value.length > MAX_LABEL) return [];
+  if (key === undefined || key.value.length > MAX_LABEL || /^grupa \d/i.test(key.value)) return [];
+  if (
+    key.name === null
+      ? HOUR_ONLY.test(cells[0]?.value ?? '')
+      : /^(?:godziny|hours?)$/i.test(cells[0]?.name ?? '')
+  )
+    return [];
   const others = cells.filter((cell) => cell !== key && saysMuch(cell.value));
   // Two columns are often two lists side by side, and only an amount surely belongs to its row.
   if (cells.length === 2 && !others.every(({ value }) => /\d/.test(value))) return [];
@@ -275,17 +326,22 @@ function factsOfLeads(text: string, lines: readonly Line[], isTitle: IsTitle): r
     if (last === undefined || lead === undefined || lead.text.length > MAX_QUOTE) return [];
     const quote = lead.text.replace(/:$/, '');
     if (isTitle(quote)) return isCutShort(items) || !isRealList(items) ? [] : listOf(items);
-    if (EMPTY_LABEL.test(quote)) return [];
+    if (EMPTY_LABEL.test(quote) || POINTING.test(quote)) return [];
     if (isCutShort(items) || !isRealList(items)) return [];
     const answer = items.map((item) => item.text).join('\n');
     const place = { start: lead.start, end: last.end };
-    return [{ ask: askOfLabel(quote), quote: readable(quote), answer, place }];
+    if (DEPENDENT.test(quote) || !/^\W*[\p{Lu}\d]/u.test(quote)) return [];
+    return [{ ask: 'items', quote: readable(quote), answer, place, count: items.length }];
   });
 }
 
 /** Lines without a bullet or a mark at the end are the boxes of a diagram. */
 const isRealList = (items: readonly Line[]) =>
   items.length <= MAX_ITEMS &&
+  items.length > 1 &&
+  items.every(({ text }) => saysMuch(text) && !/\?|:$/.test(text) && !HOLE.test(text)) &&
+  // A point that starts in another way than the rest is a half of the one before it.
+  new Set(items.map(({ text }) => /^\P{L}*\p{Ll}/u.test(text))).size === 1 &&
   new Set(items.map(({ text }) => text)).size === items.length &&
   items.every(({ text, isItem }) => isItem || /[.;,!]$/.test(text));
 
@@ -308,12 +364,19 @@ function itemsBelow(lines: readonly Line[], lead: number): readonly Line[] {
     if (isLead(line)) break;
     const isApart = last !== undefined && last.paragraph !== line.paragraph;
     if (isApart && !/[,;]$/.test(last.text) && !(last.isItem && line.isItem)) break;
+    if (isClosedBy(items)) break;
     items.push(line);
   }
   return items;
 }
 
 const MAX_ITEMS = 15;
+
+/** "a, b, c." is over, and the next point is about something else. */
+const isClosedBy = (items: readonly Line[]) =>
+  items.length > 1 &&
+  /\.$/.test(items.at(-1)?.text ?? '') &&
+  items.slice(0, -1).every(({ text }) => /[,;]$/.test(text));
 
 /** The items under a colon that only repeats the title, so the question shows the first of them. */
 function listOf(items: readonly Line[]): readonly Found[] {
@@ -324,8 +387,110 @@ function listOf(items: readonly Line[]): readonly Found[] {
   const answer = others.map(({ text }) => text).join('\n');
   if (isGrid(answer)) return [];
   const place = { start: first.start, end: last.end };
-  return [{ ask: 'list', quote: readable(first.text), answer, place }];
+  return [{ ask: 'list', quote: readable(first.text), answer, place, count: others.length }];
 }
+
+/** A slide that holds nothing but points. Its title says what they are. */
+function factsOfTitledList(lines: readonly Line[], { about }: Passage): readonly Found[] {
+  const isPoint = ({ text, isItem }: Line) =>
+    isItem && countWords(text) <= MAX_POINT && !hasVerb(text) && !/[:=]/.test(text);
+  if (!lines.every(isPoint) || !isRealList(lines) || !isName(about)) return [];
+  return listOf(lines);
+}
+const MAX_POINT = 12;
+
+/** "Etapy: szukanie grupy, odrzucanie innych, izolacja." with the first word as the title. */
+/** "przycisk, który włącza alarm" is one item. */
+const CLAUSE_OF_ITEM = /,\s(?:\p{L}{1,5}\s)?(?:któr\p{L}+|which|that)\s[^,]*(?=,|\.?$)/giu;
+function listIn(sentence: Span, bare: string): readonly Found[] {
+  const { text } = sentence;
+  const main = bare.replace(CLAUSE_OF_ITEM, (clause) => ' '.repeat(clause.length));
+  if (hasVerb(main) || /[:–—=]/.test(main)) return [];
+  const commas = [...main.matchAll(/,\s/g)].map(({ index }) => index);
+  const parts = main.split(/,\s/);
+  if (parts.length < 3 || parts.length > MAX_ITEMS) return [];
+  const isItem = (part: string) => !NO_ITEM.test(part) && countWords(part) <= MAX_ITEM_WORDS;
+  if (!parts.every((part) => isItem(part) && /\p{L}{3}/u.test(part))) return [];
+  // "działania w sferze jazdy, naprawy" is one long name, and not two.
+  const [first = 0, ...others] = parts.map(countWords);
+  if (first > 4 && first > 2 * Math.max(...others)) return [];
+  const at = commas[0] ?? 0;
+  return [
+    {
+      ask: 'list',
+      quote: readable(text.slice(0, at)),
+      answer: text.slice(at + 1),
+      place: sentence,
+    },
+  ];
+}
+
+const MAX_NAME = 7;
+/** A title that names a thing. A sentence, the name of a file and "Wnioski" do not. */
+const isName = (title: string) =>
+  countWords(title) >= 1 &&
+  countWords(title) <= MAX_NAME &&
+  /^\W*\p{L}/u.test(title) &&
+  !/[?!:…_]|\.\p{L}{2,4}$|\d{2}\.\d{2}/u.test(title) &&
+  !hasVerb(title) &&
+  !CIRCUMSTANCE.test(title) &&
+  !/^\W*\p{L}{2,}[^ś]ć\s/u.test(title) &&
+  !NAMELESS.test(title);
+/** They say what kind of a text follows. */
+const NAMELESS =
+  /^\W*(?:.*obserwacj\p{L}*|porównani\p{L}* .*|oznaczenia .*|wnios\p{L}*|wynik\p{L}*|interpretacj\p{L}*|ciekawostk\p{L}*|uwag\p{L}*|podsumowani\p{L}*|przykład\p{L}*|kontekst|istota|definicj\p{L}*|teza|dane|cel\p{L}*|opis|wstęp|wprowadzenie|pytani\p{L}*|krok|etap|zadani\p{L}*|cytat|refleksja|forma|temat|slajd|slide|conclusions?|results?|note|summary|examples?|context|definitions?|aims?|introduction|questions?|step|task|quote|zastrzeżeni\p{L}*|nowa rola|do dyskusji|rozwiązani\p{L}*|co z tego wynika|dlaczego.*|pytanie.*|kontakt|obserwacje|aspiracje|bariera|motywacja|fakt|rezultat|korzyść|potencjalny problem|ćwiczeni\p{L}*(?: nr)?)(?:\s\d+)?\W*$/iu;
+
+/** A short text that says what its title names, without the title. The student names it. */
+function factsOfDescription(
+  text: string,
+  lines: readonly Line[],
+  { about, kind, within }: Passage,
+  locale: Locale,
+): readonly Found[] {
+  const [line] = lines;
+  if (line === undefined || isRow(line)) return [];
+  // An entry of the glossary is a name whatever it looks like.
+  if (kind === 'topic' && !isName(about)) return [];
+  if (kind === 'topic' && (lines.length > 1 || within === undefined)) return [];
+  const [sentence] = sentencesOf(text, line);
+  if (sentence === undefined || sentence.text.length > MAX_QUOTE) return [];
+  const said = sentence.text;
+  const bare = withoutBrackets(said);
+  if (/[?:]$/.test(said) || labelOf(said) !== null || NOTHING.test(said)) return [];
+  if (kind === 'topic') {
+    // A whole sentence says something about its title, and is no description of it.
+    const isAction = /^\p{Ll}/u.test(said) && DOES.test(said);
+    const main = bare.replace(/,\s(?:co|kto|jak|dlaczego|czego|gdzie|kiedy|któr\p{L}+)\s.*$/iu, '');
+    if (hasVerb(main) && !isAction && !PHENOMENON.test(about)) return [];
+    if (/[–—]|(?<!\p{L})np\.|^narzędzia jak/iu.test(said)) return [];
+    if (/^(?:["„“«(]|\W*\d)/u.test(said) || !/^\P{L}*\p{Lu}/u.test(about)) return [];
+    if (DEPENDENT.test(said) || HALF.test(said) || POINTING.test(said) || PRONOUN.test(bare))
+      return [];
+    if (!LINKED.test(said) || isGrid(said)) return [];
+    const list = listIn(sentence, bare);
+    if (list.length > 0) return list;
+  }
+  if (
+    countWords(said) < (kind === 'topic' ? MIN_DESCRIPTION : MIN_DEFINITION) ||
+    /^np\.|[–—]\s?\d/i.test(said)
+  )
+    return [];
+  const names = wordsOf(about, locale).filter(isTelling);
+  if (POINTING.test(bare) || /^(?:it|they|this|ono|oni|one)\s/iu.test(said)) return [];
+  const own = wordsOf(said, locale);
+  const shown = names.filter((name) => own.some((word) => isSameWord(word, name, locale)));
+  // "Cena" in what the glossary says of "cena równowagi" leaves the other word to find.
+  if (shown.length > 0 && (kind === 'topic' || shown.length === names.length)) return [];
+  return [{ ask: 'name', quote: readable(said), answer: about, place: sentence, title: about }];
+}
+/** Words that belong together, not the boxes of a diagram in a row. */
+const LINKED =
+  /[,;–—]|\s(?:i|oraz|lub|albo|z|w|na|do|od|o|dla|przez|bez|po|przed|ze|za|and|or|of|for|with|to|by|in|on|from)\s/iu;
+const MIN_DESCRIPTION = 4;
+const MIN_DEFINITION = 3;
+/** What it is called is the point, also when a whole sentence says what happens. */
+const PHENOMENON =
+  /^\W*(?:efekt|zasada|teoria|prawo|heurystyka|zjawisko|błąd|paradoks|reguła|syndrom|hipoteza|effect|principle|theory|law|paradox|rule)\s/iu;
 
 /** The cells of a table without its rows: "easy hard easy easy hard". */
 function isGrid(text: string): boolean {
@@ -338,7 +503,7 @@ function isGrid(text: string): boolean {
 const MAX_LABEL = 80;
 /** They say what kind of a text follows, not what it is about. */
 const EMPTY_LABEL =
-  /^(?:(?:główna |ważna |main )?(?:porównanie .*|przykład .*|ćwiczenie \d+|data wpisu|elementy \p{L}+|pamiętaj|zapamiętaj|podsumowanie|ćwiczenie|zadanie|krok \d+|wypełnij.*|remember|summary|exercise|step \d+|uwaga|definicja|przykład|przykłady|teza|zasada|opis|wniosek|treść|[źż]ródło|cytat|czas|wynik|score|na podstawie|based on|autor.*|author.*|w szczególności|w tym|e-?mail|telefon|grupa \d+|quote|source|note|definition|example|thesis|principle|description|pytanie|question|np\.?))$/iu;
+  /^(?:(?:główna |ważna |main )?(?:porównanie .*|przykład .*|ćwiczenie \d+|data wpisu|elementy \p{L}+|pamiętaj|zapamiętaj|podsumowanie|ćwiczenie|zadanie|krok \d+|wypełnij.*|remember|summary|exercise|step \d+|uwaga|definicja|przykład|przykłady|teza|zasada|opis|wniosek|treść|[źż]ródło|cytat|czas|wynik|score|na podstawie|based on|[źż]ródła?.*|fakty do.*|ciekawostka|zwróćcie uwagę|czyli|prośba|zasady|kontekst|cel|autor.*|author.*|w szczególności|w tym|e-?mail|telefon|grupa \d+|quote|source|note|definition|example|thesis|principle|description|pytanie|question|np\.?))$/iu;
 
 interface Label {
   readonly text: string;
@@ -368,27 +533,86 @@ function factsOfLine(
   isTitle: IsTitle,
   kind: KindOfText,
 ): readonly Found[] {
-  const factsIn = (place: Omit<Span, 'text'>) =>
-    sentencesOf(text, place).flatMap((sentence) => factsOfSentence(sentence, kind));
-  const label = labelOf(text.slice(line.start, line.end));
-  // The end of "Są dwie metody. Przykłady:" belongs to the lines below.
-  if (label === null) return factsIn(line);
-  const start = line.start + label.length;
-  const own = factsIn({ start, end: line.end });
-  const quote = readable(withoutMarkup(label.text));
-  const next = NEXT_LABEL.exec(text.slice(start, line.end));
-  const end = next === null ? line.end : start + next.index + 1;
-  const answer = withoutMarkup(text.slice(start, end));
-  const isUnanswered = /[?:]$/.test(answer);
-  if (EMPTY_LABEL.test(quote) || isTitle(quote) || !saysMuch(answer) || isUnanswered) return own;
-  // "Klub prosi o kask – to ważne" is a sentence, and not an entry.
-  if (askOfLabel(quote) === 'items') return own;
-  if (AUTHOR.test(answer)) return own;
-  if (!saysValue(answer) || EMPTY_END.test(answer) || /!$/.test(answer)) return own;
-  // "Klub – nowe rowery" is a line of a diagram.
-  if (label.isDash && (countWords(answer) < 3 || /^\p{Ll}/u.test(quote))) return own;
-  return [{ ask: askOfLabel(quote), quote, answer, place: { start: line.start, end } }, ...own];
+  const sentences = sentencesOf(text, line);
+  return sentences.flatMap((sentence, index) => {
+    const label = labelOf(sentence.text === '' ? '' : text.slice(sentence.start, sentence.end));
+    const said =
+      label === null ? sentence : spanOf(text, sentence.start + label.length, sentence.end);
+    const isLast = index === sentences.length - 1;
+    return [
+      ...(label === null ? [] : factsOfEntry(text, sentences.slice(index), label, isTitle, kind)),
+      ...factsOfSentence(said, { ...kind, goesOn: kind.goesOn && isLast }),
+    ];
+  });
 }
+
+/** "Waga: 40%." The answer goes on up to the next label, or to a place that lost its link. */
+function factsOfEntry(
+  text: string,
+  [first, ...others]: readonly Span[],
+  label: Label,
+  isTitle: IsTitle,
+  { isOneOfEntries }: KindOfText,
+): readonly Found[] {
+  if (first === undefined) return [];
+  const start = first.start + label.length;
+  const isHeading = labelOf(text.slice(start, first.end)) !== null;
+  const end = others.findIndex(
+    (one) =>
+      (!isHeading && labelOf(one.text) !== null) || HOLE.test(one.text) || /^\d/.test(one.text),
+  );
+  const more = end < 0 ? others : others.slice(0, end);
+  // The page may end before the last sentence does.
+  const to =
+    (/[.!;)"”»]$/.test(more.at(-1)?.text ?? '') ? more : more.slice(0, -1)).at(-1)?.end ??
+    first.end;
+  const quote = readable(withoutMarkup(label.text));
+  const answer = withoutMarkup(text.slice(start, to)).trim();
+  if (EMPTY_LABEL.test(quote) || isTitle(quote) || !saysMuch(answer) || /[?:]$/.test(answer)) {
+    return [];
+  }
+  // "w praktyce", "popyt, podaż i cena": what is below has no name of its own.
+  if (DEPENDENT.test(quote) || CIRCUMSTANCE.test(quote) || NO_LABEL.test(quote)) return [];
+  // "Place of return" is a name.
+  if (hasVerb(quote) && !/\sof\s\p{L}+$/u.test(quote))
+    return listAfter(quote, answer, { start: first.start, end: first.end });
+  if (PRONOUN.test(quote) || / · |%\s\p{L}+\s\d+%/u.test(answer)) return [];
+  if (!isWhole(quote)) return [];
+  if (/^\p{Ll}/u.test(quote) && (countWords(quote) > 2 || /,|\s(?:i|oraz|and)\s/.test(quote)))
+    return [];
+  // "Klub prosi o kask – to ważne" is a sentence, and not an entry.
+  if (askOfLabel(quote) === 'items' || AUTHOR.test(answer)) return [];
+  if (/^\p{L}+\s\p{L}+[.;]?$/u.test(answer) && COUNTED.test(answer)) return [];
+  if (fold(answer).startsWith(fold(quote))) return [];
+  const isEntry = isOneOfEntries && !label.isDash && countWords(answer) >= 2;
+  if (!(isEntry || saysValue(answer)) || EMPTY_END.test(answer) || /!$/.test(answer)) return [];
+  // "Klub – nowe rowery" is a line of a diagram.
+  if (label.isDash && (countWords(answer) < 3 || /^\p{Ll}/u.test(quote))) return [];
+  // "Ucieczka – jeśli możesz, uciekaj" is a sentence with a pause.
+  if (label.isDash && (hasVerb(answer) || GOES_ON.test(answer) || /\s[–—]\s/.test(answer)))
+    return [];
+  return [{ ask: 'value', quote, answer, place: { start: first.start, end: to } }];
+}
+
+/** "3 oceny", "23% dzieci", "Badanie 1", "Najszybciej", "← wyniki": they do not name what follows. */
+/** "Klub naprawia trzy rzeczy: hamulce, opony i lampki." A sentence leads to its list. */
+function listAfter(lead: string, said: string, place: Omit<Span, 'text'>): readonly Found[] {
+  const kind = { isItem: false, isOneOfEntries: false, goesOn: false };
+  if (!standsAlone(`${lead}.`, withoutBrackets(lead), kind)) return [];
+  const [answer = ''] = said.split(/(?<=\.)\s/);
+  const bare = withoutBrackets(answer).replace(/\.$/, '');
+  const parts = bare.split(/,\s|\s(?:i|oraz|lub|and|or)\s/);
+  const isItem = (part: string) => !NO_ITEM.test(part) && countWords(part) <= MAX_ITEM_WORDS;
+  if (parts.length < 3 || !parts.every(isItem) || hasVerb(bare) || /[:–—]/.test(bare)) return [];
+  return [{ ask: 'items', quote: lead, answer, place }];
+}
+const NO_LABEL =
+  /^(?:\W*[^\p{L}\d«"„“(\W]|[^\p{L}\p{N}«"„“(]|\d+\s?%|\d+\s\p{Ll}|(?:badanie|przykład|grupa|study)\s\d|naj\p{L}+ej(?!\p{L})|szczegóły)|\(\d+\)$/iu;
+const GOES_ON =
+  /^(?:zwłaszcza|a|ale|lecz|czyli|oraz|i|jeśli|jeżeli|gdy|to|and|but|if|especially)\s/iu;
+
+/** "Dojrzałość: dwie strony" announces what comes next. */
+const COUNTED = /^(?:dwa|dwie|trzy|cztery|pięć|sześć|kilka|two|three|four|five|six|several)\s/iu;
 
 /** Not the year of a report, and not "MP3". */
 const AMOUNT = /(?<![\p{L}\d.])(?!(?:19|20)\d{2}(?!\d))\d/u;
@@ -407,8 +631,12 @@ const CONDITION =
   /,?\s(?:(?:a|i|oraz|tylko|dopiero|only)\s)?(?:(?:wtedy|wówczas|w (?:sytuacj\p{L}+|przypadk\p{L}+|razie|chwili|momencie)),?\s)?(?<!(?:nawet|podczas|chyba|teraz|even|as|check|know)\s)(?:jeśli|jeżeli|gdy|o ile|pod warunkiem,? że|if|when|provided that|as long as)\s/iu;
 const REASON = /,?\s(?:ponieważ|gdyż|bo|bowiem|dlatego,? że|z powodu|because(?: of)?|due to)\s/iu;
 const PURPOSE =
-  /(?<!(?:prawo|chce|chcą|wymaga|wymagają|ważne|istotne|prosi|proszę|sprawia|sprawi|tak|potrzeba|trzeba|zależy|dba|dbają|oczekuje|zaleca|mimo|powoduje|poproszon[yaei]))(?:,\s(?:aby|żeby|by|po to,? (?:aby|by|żeby))|,?\s(?:w celu|in order to|so that))\s/iu;
+  /(?<!(?:prawo|chce|chcą|wymaga|wymagają|ważne|istotne|prosi|proszę|sprawia|sprawi|tak|potrzeba|trzeba|zależy|dba|dbają|oczekuje|zaleca|mimo|powoduje|poproszon[yaei]|pamiętać|zadbać|uważać|dbać|prosić|chcieć))(?:,\s(?:aby|żeby|by|po to,? (?:aby|by|żeby))(?!\s(?:następnie|potem|później))|,?\s(?:w celu|in order to|so that))\s/iu;
 const EXCEPTION = /,?\s(?:chyba,? że|z wyjątkiem|z wyłączeniem|except(?: for)?|unless)\s/iu;
+
+/** "Rower miejski jest cięższy niż szosowy." */
+const COMPARISON =
+  /(?<=(?:szy|sza|sze|si|ziej|cej|niej|lepiej|gorzej|er|more|less)(?:\s\p{L}+){0,3})\s(?:niż|than)\s(?!\d)/iu;
 
 const CLAUSES: readonly Finder[] = [
   number,
@@ -416,6 +644,7 @@ const CLAUSES: readonly Finder[] = [
   cutBefore('exception', EXCEPTION),
   cutBefore('reason', REASON),
   cutBefore('purpose', PURPOSE),
+  cutBefore('comparison', COMPARISON),
   opening(
     'outcome',
     /^(?:jeśli|jeżeli|gdy|o ile|w przypadku|w przypadkach|if|when|in case of)\s/iu,
@@ -424,54 +653,123 @@ const CLAUSES: readonly Finder[] = [
 ];
 
 interface KindOfText {
-  /** All that a term has. It says something with its title, so it needs no verb of its own. */
-  readonly isDefinition: boolean;
-  /** So short that its title tells what an amount in it is. */
-  readonly isShort: boolean;
-  /** The first line goes on from the title. */
-  readonly isFirst: boolean;
   /** A point of a list is whole without a full stop. */
   readonly isItem: boolean;
+  /** Other lines have a label too, so a colon is no accident. */
+  readonly isOneOfEntries: boolean;
+  /** The next line starts in the middle of a sentence. */
+  readonly goesOn: boolean;
 }
 
 function factsOfSentence(sentence: Span, kind: KindOfText): readonly Found[] {
-  const { isDefinition, isShort, isFirst } = kind;
-  const { text } = sentence;
-  const bare = withoutBrackets(text);
-  if (POINTING.test(bare) || /\s(?:wyd|red|(?!\p{Script=Greek})\p{L})\.$/u.test(text)) return [];
-  if (/^\d+[–-]\d+\s[–—-]\s/.test(text)) return [];
-  if (NOTHING.test(text) || /[?:]["”»)]?$/.test(text)) return [];
-  if (isDefinition) {
-    return [...CLAUSES.flatMap((find) => find(sentence, bare)), ...ending(sentence, bare, kind)];
-  }
-  if (DEPENDENT.test(text)) return [];
-  if (!isReadable(text)) return [];
-  if (!hasVerb(bare)) return isShort && text.length <= MAX_MEASURE ? measure(sentence, bare) : [];
-  if (/^\W*\p{Ll}/u.test(text) && (!isFirst || HALF.test(text))) return [];
-  return [...CLAUSES.flatMap((find) => find(sentence, bare)), ...ending(sentence, bare, kind)];
+  const bare = withoutBrackets(sentence.text);
+  if (!standsAlone(sentence.text, bare, kind)) return listInSentence(sentence, bare);
+  return [...CLAUSES, definition, series, object].flatMap((find) => find(sentence, bare));
 }
 
-/** "do 200 ms" says enough under its title. */
-const measure: Finder = (place, bare) =>
-  number(place, bare).filter(({ weight, quote }) => weight === 1 && !/_ ?min/.test(quote));
+/**
+ * True for a sentence that a student understands without the page: it starts and ends, has a verb and
+ * a subject, and points at nothing outside. What does not show all of it is not asked about.
+ */
+const MIN_LONG_LIST = 4;
+/** "W wyposażeniu pompka, klucze, łatki i olej." has no verb, and is long enough to be a list. */
+function listInSentence(sentence: Span, bare: string): readonly Found[] {
+  const { text } = sentence;
+  if (!/^\p{Lu}.*\.$/su.test(text) || bare.split(/,\s/).length < MIN_LONG_LIST) return [];
+  if (DEPENDENT.test(text) || PRONOUN.test(bare) || POINTING.test(bare)) return [];
+  return listIn(sentence, bare);
+}
 
-const MAX_MEASURE = 60;
+function standsAlone(text: string, bare: string, { goesOn }: KindOfText): boolean {
+  if (/[?:]["”»)]?$/.test(text) || NOTHING.test(text) || /^\d+[–-]\d+\s[–—-]\s/.test(text))
+    return false;
+  if (/\s(?:wyd|red|(?!\p{Script=Greek})\p{L})\.$/u.test(text)) return false;
+  if (!/^["„“«]?(?!\d+[.)]\d*\.?\s)[\p{Lu}\d]/u.test(text)) return false;
+  if (!/[.!;]["”»)]*$/.test(text) && (goesOn || UNFINISHED.test(text))) return false;
+  if (DEPENDENT.test(text) || POINTING.test(bare) || PRONOUN.test(bare)) return false;
+  const main = bare.replace(RELATIVE, ' ');
+  if (/^\d{4}\s\p{L}/u.test(text) || /^\p{Lu}\p{Ll}+ing\s/u.test(text)) return false;
+  if (GLUED.test(bare) || isRunOn(bare) || !isReadable(text) || !hasVerb(main)) return false;
+  return hasSubject(main);
+}
+
+/** "…, które ukończyły 60 lat" has a verb that is not the one of the sentence. */
+const RELATIVE = /,\s(?:\p{L}{1,5}\s)?(?:któr\p{L}+|which|who|whose)\s[^,]*(?:,|$)/giu;
+
+/** Two sentences without a mark between them: "projekt będzie gotowy osoba nieobecna otrzyma". */
+function isRunOn(bare: string): boolean {
+  const verbs = new RegExp(VERB_PL.source, 'giu');
+  return bare
+    .split(
+      /[,;:–—()"„”«»]|\s(?:i|oraz|lub|albo|a|ale|niż|czy|jak|że|więc|to|aby|gdy|jeśli|jeżeli|bo|co)\s/iu,
+    )
+    .some((part) => {
+      const at = [...part.matchAll(verbs)].map(({ index }) => index);
+      const [first, second] = [at[0], at.at(-1)];
+      return at.length > 1 && countWords(part.slice(first, second)) > 3;
+    });
+}
+
+/** What it stands for is in another sentence. */
+const PRONOUN =
+  /(?<!\p{L})(?:go|ją|mu|jemu|niego|niej|nią|nim|nich|nimi|im|je|tutaj|tu|poniżej|powyżej|powyższ\p{L}+|poniższ\p{L}+|below|above|him|her|them)(?!\p{L})/iu;
+/** A heading and the sentence after it, without a mark between them. */
+const GLUED =
+  /(?<=[\p{Ll}\d]\s)(?:Każd\p{L}+|\p{Lu}\p{Ll}+(?:anie|enie)|Wszystkie|To|Nie|W|Na|Dla|Jest|Są|Jak|Co|Czy|Po|Przy|The|This|It|(?:\p{Lu}\p{Ll}{1,3}|\p{Lu}\p{Ll}*[^iyąęm\s]) (?:to|jest|są|powiedział\p{L}?|musi|muszą|może|mogą|is|are))\s/u;
+
+/** "Omawia podstawę prawną": who does it, says the sentence before. */
+const DOES =
+  /^(?:nie )?(?:ma|mają|jest|są|był\p{L}*|będzie|będą|może|mogą|musi|muszą|daje|dają|działa|trwa|dba|chroni|robi|służy|dotyczy|tworzy|łączy|liczy|uczy|\p{L}{2,}(?:uje|ują|aje|ają|eje|eją|ywa|iwa|awia|iera|ędza|adza|ada|aga|ega|ala|ala|nia|cza|ści|nosi|dzi|emy|amy|ymy|imy|ął|ęła|ił|iła|ał|ała|iły|ały|ili|ali))\s/iu;
+const DOES_EN =
+  /^(?:is|are|was|has|have|can|must|may|will|(?:provid|includ|requir|allow|help|show|mean|giv|mak|creat|contain|describ|depend|support|enabl|reduc|increas|improv|focus|offer|cover)\p{L}*s)\s/iu;
+/** It has no doer, or the student is the one. */
+const IMPERSONAL =
+  /(?<!\p{L})(?:się|należy|trzeba|można|wolno|warto|wymagan[aey]|potrzebn[aey]|konieczn[aey]|\p{L}{3,}(?:ano|ono|ęto|yto)|musisz|możesz|masz|zachowaj|zabierz|zamknij|używaj|korzystaj|pomóż|słuchaj|powiadom|wezwij|zadzwoń|zgłoś|unikaj|reaguj|poinformuj|idź|prosimy|jesteś|powinieneś|you)(?!\p{L})/iu;
+const EXISTS =
+  /(?<!\p{L})(?:są|jest|czuwa|działa|działają|znajduj\p{L}+|obowiązuj\p{L}+|istniej\p{L}+|powstaj\p{L}+|there)(?!\p{L})/iu;
+/** The sentence opens with a circumstance, and the subject comes later, if at all. */
+const CIRCUMSTANCE =
+  /^\W*(?:w|we|na|do|od|z|ze|za|po|pod|nad|przed|przy|dla|przez|o|u|bez|między|podczas|według|zgodnie|dzięki|poza|oprócz|mimo|wśród|wobec|często|zawsze|najczęściej|zwykle|zazwyczaj|dodatkowo|natychmiast|wciąż|nadal|regularnie|obecnie|dziś|dzisiaj|już|potem|następnie|razem|łącznie|średnio|rocznie|codziennie|in|on|at|for|by|with|from|after|before|often|usually|always)(?!\p{L})/iu;
+/** "klienta wystawia" has no subject, and "ubezpieczenie wygasa" has one. */
+const NOMINATIVE =
+  /(?:(?:a|e)nie|(?:ę|i|y)cie|ość|cja|zja|sja|ctwo|stwo|[^aąeęiouóy]|[^i]e|i|y|o|ia|ka|ma)$/iu;
+const OBLIQUE = /(?:ów|ach|ami|om|em|ym|im|ych|ich|ej|ego|emu|ami)$/iu;
+
+/** "Zasada" and "uczelnia" end like verbs, and a real verb comes after them. */
+function lacksDoer(text: string): boolean {
+  const found = DOES.exec(text);
+  return found !== null && (hasVerb(found[0]) || !hasVerb(text.slice(found[0].length)));
+}
+
+function hasSubject(bare: string): boolean {
+  const text = bare.replace(/^\W+/u, '');
+  if (IMPERSONAL.test(text)) return true;
+  if (lacksDoer(text) || DOES_EN.test(text)) return false;
+  if (!CIRCUMSTANCE.test(text)) return true;
+  if (EXISTS.test(text)) return true;
+  const verb = (VERB_PL.exec(text) ?? VERB_EN.exec(text))?.index ?? 0;
+  const before =
+    /(\p{L}+)\s(?:(?:nie|też|także|już|zawsze)\s)?$/u.exec(text.slice(0, verb))?.[1] ?? '';
+  return before.length > 2 && NOMINATIVE.test(before) && !OBLIQUE.test(before);
+}
+
 /** "Klub zna tę trasę": which one, says another sentence. "Tę samą trasę" points at nothing. */
 const POINTING =
-  /(?<!\p{L})(?:ta|taka|taki|tę|taką|tej|tych|tego samego|this|these|such) (?!sam(?:a|ą|ej|ych)(?!\p{L}))\p{L}{4,}(?![\p{L},])/iu;
+  /(?<!\p{L})(?:przedstawion|wspomnian|omówion|wymienion)\p{L}+\s|wszystki\p{L}+ (?:dwa|dwie|trzy|cztery)(?!\p{L})|(?<!\p{L})(?:jest|są) to(?!\p{L})|(?<!\p{L})(?:ta|ten|taka|taki|takie|takim|takich|takiego|takiej|tę|taką|tej|tych|tego|tym|this|these|such) (?!sam(?:a|ą|ej|ych|ym|ego)(?!\p{L}))\p{L}{4,}(?![\p{L},])/iu;
 const NOTHING = /^(?:brak (?:danych|informacji)|no (?:data|information))(?!\p{L})/iu;
 
 /** A finite verb, by the common endings and by the common verbs without one. A title has none. */
 const VERBS_PL = [
-  'jest|są|ma|mają|może|mogą|musi|muszą|można|trzeba|należy|warto|będzie|będą|daje|dają|bierze|biorą|działa|biegnie|czeka|czekają|płynie|mija|trwa|trwają|bada|badają|stoi|stoją|rośnie|rosną|maleje|spada|traci|ponosi|to',
-  String.raw`był[aoiy]?|powin\p{L}+|został[aoiy]?|zosta(?:je|ją|nie|ną)|\p{L}{2,}(?:uje|ują|ujemy|uj|aje|ają|eje|eją|ywa|iwa|awia|awiają|iemy|ymy|amy|isz|esz|asz|ysz|ało|iło|yło|ano|iono|ęto)`,
+  'zachowaj|zabierz|zamknij|używaj|korzystaj|pomóż|słuchaj|powiadom|wezwij|zadzwoń|zgłoś|unikaj|reaguj|poinformuj|idź',
+  'jest|są|ma|mają|sprzyja|sprzyjają|możemy|możesz|musisz|oswaja|może|mogą|musi|muszą|można|trzeba|należy|warto|będzie|będą|daje|dają|bierze|biorą|działa|biegnie|odnosi|odnoszą|przynosi|przynoszą|czeka|czekają|płynie|mija|trwa|trwają|bada|badają|stoi|stoją|rośnie|rosną|maleje|spada|traci|ponosi|to',
+  String.raw`był[aoiy]?|powin\p{L}+|został[aoiy]?|zosta(?:je|ją|nie|ną)|\p{L}{2,}(?:uje|ują|ujemy|uj|aje|ają|eje|eją|ywa|iwa|awia|awiają|iemy|ymy|imy|amy|uję|isz|esz|asz|ysz|ało|iło|yło|ano|iono|ęto)`,
   String.raw`\p{L}{2,}(?:ał|ała|ali|ały|ił|iła|ili|iły|ył|yła|yli)(?=\s)`,
   String.raw`\p{L}*(?:wynos|prowadz|chron|płac|rob|mów|dziel|stanow|pochodz|groz|różn|wchodz|zachodz|przychodz|widz|twierdz|mieśc)(?:i|ą)|(?:dotycz|służ|tworz|zależ|licz|łącz|ucz|wierz|kończ|leż|znacz|ważn)(?:y|ą)`,
   String.raw`\p{L}*(?:zawier|wymag|podleg|określ|pozwal|poleg|pomag|zwrac|wrac|powst|umożliwi|otrzym|wspier|składa|opier|sprawdz|wykon|zapewni|spełni|zmieni|używ|zamyk|otwier|ogranicz|zwiększ|zmniejsz|ułatwi|utrudni|wyjaśni|stawi|oznacz|obniż|podnos|korzyst|pyt|czyt|kup|sprzed|szuk|ocen|rozumi|trzym|tract)(?:a|ają|ą)`,
 ];
 const VERBS_EN = [
   'is|are|was|were|has|have|had|can|cannot|must|may|might|will|would|does|did|should',
-  '(?:cost|cover|need|come|swim|open|clos|giv|tak|get|mak|pay|mean|show|hold|keep|start|last|work|help|ris|fall|grow|lead|depend|includ|requir|allow|provid|appl[iy]|measur|contain|describ|increas|decreas|shift|lie|say|buy|sell|mov|reduc|rais|caus|lower|equal|remain|becom|differ|compar|reject|stay|goes|run|leav|clean|tell|know|want|bring|learn|exceed|fail|respond|repair|not|connect|convert|consist|refer|belong|produc|creat|return|support|explain|represent|identif[iy]|assum|follow|improv|enabl|happen|vary|organi[sz]|combin)(?:e|es|s|ed|d)?',
+  '(?:cost|cover|need|come|swim|open|clos|giv|tak|get|mak|pay|mean|show|hold|keep|start|last|work|help|ris|fall|grow|doubl|lead|depend|includ|requir|allow|provid|appl[iy]|measur|contain|describ|increas|decreas|shift|lie|say|buy|sell|mov|reduc|rais|caus|lower|equal|remain|becom|differ|compar|reject|stay|goes|run|leav|clean|tell|know|want|bring|learn|exceed|fail|respond|repair|not|connect|convert|consist|refer|belong|produc|creat|return|support|explain|represent|identif[iy]|assum|follow|improv|enabl|happen|vary|organi[sz]|combin)(?:e|es|s|ed|d)?',
 ];
 const NOUNS = 'rodzaje|kraje|zwyczaje|koleje|nadzieje|dzieje';
 const wholeWord = (words: readonly string[]) =>
@@ -483,14 +781,17 @@ const SENTENCE = wholeWord([...VERBS_PL, ...VERBS_EN.slice(0, 1)]);
 
 /** "Start" and "help" are nouns in a Polish sentence. */
 const hasVerb = (text: string) =>
-  VERB_PL.test(text) || (!/[ąćęłńóśźż]/iu.test(text) && VERB_EN.test(text));
+  VERB_PL.test(text) ||
+  (!/[ąćęłńóśźż]/iu.test(text.replace(/(?<!\p{L})zł/gu, '')) && VERB_EN.test(text));
 
 /** Not a slide in capitals or a row of names and numbers. */
 function isReadable(text: string): boolean {
   const all = text.split(/\s+/).filter(hasText);
   const words = all.filter((word) => /^\W*\p{L}/u.test(word));
   const capitals = words.slice(1).filter((word) => /^\W*\p{Lu}/u.test(word)).length;
-  return words.length >= 4 && capitals <= words.length * 0.4 && words.length >= all.length * 0.65;
+  // Names in a sentence with its full stop: "Nadzór sprawuje Klub Rowerowy."
+  const most = /\.$/.test(text) ? 0.6 : 0.4;
+  return words.length >= 4 && capitals <= words.length * most && words.length >= all.length * 0.65;
 }
 
 /** "Wskaźnik mówi, jeśli …": what it says is missing, not when it says so. */
@@ -510,9 +811,12 @@ function cutBefore(ask: Ask, marker: RegExp): Finder {
     const answer = text.slice(found.index + found[0].length);
     // "Rabat to 8%, a gdy …" is about another case.
     if (/^,?\sa\s/i.test(found[0]) || (ask === 'purpose' && DEMAND.test(head))) return [];
-    if (countWords(head) < 2 || countWords(answer) < 2 || head.length > MAX_QUOTE) return [];
+    // "cięższy niż szosowy" compares with one word.
+    const least = ask === 'comparison' ? 1 : 2;
+    if (countWords(head) < 2 || countWords(answer) < least || head.length > MAX_QUOTE) return [];
     if (!hasVerb(head)) return [];
-    if (!isBalanced(head) || !isClosed(head) || SAYING.test(head)) return [];
+    if (UNFINISHED.test(head.trim()) || !isBalanced(head) || !isClosed(head) || SAYING.test(head))
+      return [];
     return [{ ask, quote: readable(head), answer, place }];
   };
 }
@@ -529,6 +833,11 @@ function opening(ask: Ask, start: RegExp): Finder {
     // "Gdy brak dowodu, albo …, albo …": the first choice is in the quote already.
     if (/(?<!\p{L})(?:albo|bądź|either)(?!\p{L})|:\s/iu.test(quote)) return [];
     if (countWords(quote) < 4 || countWords(answer) < 2 || quote.length > MAX_QUOTE) return [];
+    if (!hasVerb(answer)) return [];
+    // "Gdy nie mają ubezpieczenia": who?
+    const clause = bare.slice(0, comma.index).replace(start, '');
+    if (DOES.test(`${clause} `) && !IMPERSONAL.test(bare)) return [];
+    if (ask === 'requirement' && hasVerb(clause)) return [];
     return [{ ask, quote: readable(quote), answer, place }];
   };
 }
@@ -555,7 +864,10 @@ const UNIT =
 
 function number(place: Span, bare: string): readonly Found[] {
   const { text } = place;
-  const found = [...bare.matchAll(NUMBER)].filter(({ 0: value, index }) => {
+  const open = text.replace(/\((?!(?:wewn|tel)\.)[^()]*\)/gu, (inside) =>
+    '_'.repeat(inside.length),
+  );
+  const found = [...open.matchAll(NUMBER)].filter(({ 0: value, index }) => {
     const before = bare.slice(0, index);
     if (COUNTED_THING.test(before) || NAME.test(before)) return false;
     // "Poradnik 2.0" at the start is a name too.
@@ -569,6 +881,9 @@ function number(place: Span, bare: string): readonly Found[] {
     if (index === 0 && /^\s[–—-]\s/.test(bare.slice(value.length))) return false;
     // "Wydawnictwo, 2020"
     if (/^(?:19|20)\d{2}$/.test(value) && (!hasVerb(bare) || /,\s$/.test(before))) return false;
+    // A piece of a phone number.
+    if (/\d[ \u00A0]$/.test(before) || /^[ \u00A0]\d/.test(bare.slice(index + value.length)))
+      return false;
     return bare.split(value).length === 2;
   });
   const hasUnit = ({ 0: value, index }: RegExpExecArray) =>
@@ -576,75 +891,203 @@ function number(place: Span, bare: string): readonly Found[] {
   const best = found.find(hasUnit) ?? found[0];
   if (best === undefined) return [];
   const [value] = best;
-  if (best.index > MAX_QUOTE) return [];
-  const gapped = `${text.slice(0, best.index)}${GAP}${text.slice(best.index + value.length)}`;
-  const quote = readable(clipAround(gapped, best.index));
-  // "do 200 ms" says enough under its title, and "15." does not.
-  if (countWords(quote) < (hasUnit(best) ? 1 : 4)) return [];
+  const rest = bare.slice(best.index + value.length);
+  // "22% nie próbowało": of whom?
+  if (
+    !hasText(bare.slice(0, best.index)) &&
+    !/^\s?%\s(?:osób|firm|\p{L}+(?:ów|ych|ich|ek|ci|gu))\s/iu.test(rest)
+  ) {
+    return [];
+  }
+  if (text.length > MAX_QUOTE * 1.5) return [];
+  const quote = readable(
+    `${text.slice(0, best.index)}${GAP}${text.slice(best.index + value.length)}`,
+  );
+  if (countWords(quote) < 4) return [];
   return [{ ask: 'number', quote, answer: value, place, weight: hasUnit(best) ? 1 : 0 }];
 }
 
-/** Where a sentence can stop, the best first. */
-const CUTS: readonly RegExp[] = [
-  /,\s(?:lecz|a nie|ale|tylko|but|not)\s/giu,
-  /(?<=\p{L}),\s|\s[–—]\s|:\s/gu,
-  /\s(?:na|do|od|przez|dla|po|przed|między|ze?|we?|za|pod|nad|o|i|oraz|lub|albo|to|of|for|by|from|with|into|on|in|and|or|is|are)\s/giu,
-  /\s(?!(?:i|oraz|lub|albo|and|or)\s|[(–—-])/giu,
-];
-const MIN_START = 12;
-const MIN_ENDING = 8;
-/** In a shorter sentence the end is a guess, or stands in the title. */
-const MIN_WORDS = 6;
-/** The title says what the only sentence below it is about. */
-const MIN_WORDS_UNDER_TITLE = 4;
 /** "Wyjaśniamy, dlaczego …", "zasady, na których stoi": the end says no more than the start. */
 const EMPTY_END =
   /^(?:\p{L}{1,3} )?(?:dlaczego|jak|jaki\p{L}*|czy|co|czego|czym|gdzie|kiedy|któr\p{L}+|why|how|what|which|where|when|whose)(?!\p{L})/iu;
-const MAX_ENDING = 110;
 
-/** The last resort: the student ends the sentence. One fact for each kind of a cut. */
-function ending(place: Span, bare: string, kind: KindOfText): readonly Found[] {
-  const { isDefinition, isShort, isFirst, isItem } = kind;
-  const text = place.text.replace(/[\s.;!…]+$/, '');
-  // A long remark in brackets at the end comes with the answer.
-  const { length } = bare.replace(/\s\(_*\)[\s.;!…]*$/, '').replace(/[\s.;!…]+$/, '');
-  const isFair = (at: number) =>
-    at >= length * 0.4 && length - at >= MIN_ENDING && length - at <= MAX_ENDING;
-  const isVerbal = hasVerb(bare);
-  if (countWords(text) < (isDefinition || (isShort && isFirst) ? MIN_WORDS_UNDER_TITLE : MIN_WORDS))
+/** "Szprycha to pręt, który łączy obręcz z piastą." The student gives the name for the description. */
+function definition(place: Span, bare: string): readonly Found[] {
+  const isEnglish = /(?<!\p{L})(?:the|of|and|is|are)(?!\p{L})/iu.test(bare);
+  const link = isEnglish
+    ? /^(\p{Lu}[^,.:;?!–—]{1,60}?)\s(?:is an?|are)\s/u
+    : /^(\p{Lu}[^,.:;?!–—]{1,60}?)\sto\s/u;
+  const found = link.exec(bare);
+  const name = found?.[1]?.trim() ?? '';
+  if (found === null || !isName(name) || countWords(name) > 5) return [];
+  if (
+    /(?:ano|ono|ęto|łby|łoby|ć)$/iu.test(name) ||
+    CIRCUMSTANCE.test(name) ||
+    /^(?:if|when|gdy|jeśli)\s/iu.test(name)
+  )
     return [];
-  // Without its mark the sentence may go on where the slide ended.
-  if (!isDefinition && !isItem && !/[.;!][)"”»]?$/.test(place.text)) return [];
-  return CUTS.flatMap((pattern, kind): readonly Found[] => {
-    const cuts = [...bare.matchAll(pattern)]
-      .map(({ 0: found, index }) => index + found.length)
-      .filter(
-        (at) =>
-          isFair(at) &&
-          (kind > 1 || countWords(text.slice(at)) >= 2) &&
-          !(kind > 1 && PHRASE.test(text.slice(at))) &&
-          !EMPTY_END.test(text.slice(at)),
-      );
-    if (cuts.length === 0) return [];
-    const at = cuts.reduce((best, cut) =>
-      Math.abs(cut - length * 0.6) < Math.abs(best - length * 0.6) ? cut : best,
-    );
-    const head = text.slice(0, at).trim();
-    if (head.length > MAX_QUOTE) return [];
-    const answer = text.slice(at);
-    if (countWords(head) < 2 || head.length < MIN_START) return [];
-    if (
-      /(?<!\p{L})(?:się|dlaczego|jak|czy|co|gdzie|kiedy|że|why|how|what|that|which)$/u.test(head) ||
-      !(isDefinition || hasVerb(head))
+  const { text } = place;
+  const said = text.slice(found[0].length);
+  if (countWords(said) < MIN_DESCRIPTION || said.length > MAX_QUOTE || /!/.test(said)) return [];
+  if (
+    /^(?:nie|tylko|także|też|również|że|not|only|also)\s|,\s(?:a|natomiast)\s\p{L}+\sto\s/iu.test(
+      said,
     )
-      return [];
-    const weight =
-      (CUTS.length - kind) * 2 +
-      (isVerbal ? 3 : 0) +
-      (countWords(text) >= 8 ? 2 : 0) +
-      (countWords(answer) >= 2 ? 2 : 0);
-    return [{ ask: 'ending', quote: readable(`${head} ${GAP}`), answer, place, weight }];
-  });
+  )
+    return [];
+  if (CIRCUMSTANCE.test(said) || hasVerb(said.split(' ').slice(0, 2).join(' '))) return [];
+  return [{ ask: 'name', quote: readable(said), answer: text.slice(0, name.length), place }];
+}
+
+type Question =
+  | 'Co'
+  | 'Czego'
+  | 'Na czym'
+  | 'Na co'
+  | 'Do czego'
+  | 'Od czego'
+  | 'Z czego'
+  | 'Za co'
+  | 'Przed czym'
+  | 'Czym'
+  | 'W czym'
+  | 'Dokąd'
+  | 'Kto'
+  | 'Gdzie';
+/** What the verb of a sentence is about, and the question that this verb takes. */
+const OBJECTS: readonly (readonly [Question, RegExp])[] = (
+  [
+    [
+      'Na czym',
+      'polega\\p{L}* na|opiera\\p{L}* się na|skupia\\p{L}* się na|koncentruj\\p{L}+ się na',
+    ],
+    ['W czym', 'pomaga(?:ją)?'],
+    [
+      'Dokąd',
+      '(?:należy|trzeba|można) (?:przekazać|zgłosić|skierować|wysłać|dostarczyć|oddać|zwrócić) do',
+    ],
+    ['Na co', 'wpływa\\p{L}* na|pozwala\\p{L}* na|wskazuj\\p{L}+ na'],
+    [
+      'Do czego',
+      'prowadz(?:i|ą) do|dąż(?:y|ą) do|służ(?:y|ą) do|odnos(?:i|zą) się do|przyczynia\\p{L}* się do|sprowadza\\p{L}* się do',
+    ],
+    ['Od czego', '(?:zależ(?:y|ą)|biegn(?:ie|ą)|licz(?:y|ą) się|zaczyna(?:ją)? się) od'],
+    ['Z czego', 'składa\\p{L}* się z|wynika\\p{L}* z|korzysta\\p{L}* z'],
+    ['Za co', 'odpowiada\\p{L}* za'],
+    ['Przed czym', 'chroni(?:ą)? przed'],
+    [
+      'Czym',
+      String.raw`(?:jest|są)(?=\s(?:\p{L}+(?:ym|im|ą)\s)*\p{L}{3,}(?:em|ą)(?!\p{L}))|(?:jest|są) (?:zabezpieczon|potwierdzon|mierzon|spowodowan|uwarunkowan|ograniczon|objęt)\p{L}+|(?:zajmuj|różni|charakteryzuj|kieruj)(?:e|ą)? się`,
+    ],
+    [
+      'Gdzie',
+      String.raw`(?:znajduj(?:e|ą)|mieści|mieszczą|odbywa(?:ją)?) się(?=\s(?:w|na|przy|we)\s)`,
+    ],
+    [
+      'Co',
+      String.raw`(?:pokazuj|wskazuj|zakłada|podkreśla|oznacza|twierdz|przewiduj)(?:e|ą|ją|i)?(?=,\sże\s)|(?:pokaza|wykaza|stwierdzi)(?:ł|ła|ło|li|ły)(?=,\sże\s)`,
+    ],
+    [
+      'Co',
+      String.raw`(?:może|mogą|musi|muszą|powin\p{L}+) (?:\p{L}+ować|zwiększać|zmniejszać|zwiększyć|zmniejszyć|wzmacniać|ograniczać|ograniczyć|ułatwiać|utrudniać|zapewnić|zapewniać|wspierać|poprawić|poprawiać|obniżyć|obniżać|zmienić|zmieniać|tworzyć|stworzyć|osiągnąć|spełniać|spełnić|zawierać|obejmować)`,
+    ],
+    ['Czego', 'wymaga(?:ją)?|dotycz(?:y|ą)|używa(?:ją)?|potrzebuj(?:e|ą)|unika(?:ją)?'],
+    [
+      'Co',
+      '(?:obejmuj|oferuj|pokazuj|opisuj|powoduj|monitoruj|stosuj|wykorzystuj|buduj|analizuj|porównuj|reprezentuj|przechowuj|generuj|kształtuj|organizuj|koordynuj|przyjmuj|otrzymuj|kupuj|definiuj|eliminuj|integruj|zastępuj|przejmuj|realizuj|identyfikuj|hamuj|dopuszczaj|utrwalaj|kontroluj|sprawuj|prowokuj|oferuj|wymusz|rekomenduj|proponuj|akceptuj|sugeruj|konsumuj|produkuj|finansuj|gwarantuj|wyróżniaj|traktuj|zgłaszaj|promuj|odzwierciedl|zajmuj)(?:e|ą)|(?:umożliwia|zapewnia|zwiększa|zmniejsza|ogranicza|zawiera|określa|wyznacza|wspiera|przedstawia|obniża|poprawia|ułatwia|utrudnia|wyraża|ustala|sprawdza|ocenia|bada|przetwarza|wspomaga|wybiera|wprowadza|dostarcza|posiada|spełnia|osiąga|uwzględnia|wzmacnia|wyjaśnia|rozwija|napędza|sygnalizuje|zabezpiecza|oznacza|ma|dopuszcza|rozróżnia|porządkuje|daje|przyciąga|uruchamia|zmienia)(?:ją)?|(?:mierz|łącz)(?:y|ą)|(?:podnos|ponos|stanow|gromadz)(?:i|ą|zą)',
+    ],
+  ] as const
+).map(([question, verbs]) => [question, new RegExp(`\\s(?:${verbs})(?=[\\s,])`, 'iu')]);
+/** The verb first, because the question for it repeats it: "Good brakes require …. Require what?" */
+const OBJECTS_EN =
+  /\s(?:(?:require|include|provide|support|improve|increase|reduce|show|contain|create|define|describe|measure|enable|cover|mean|represent|produce|explain|identif(?:y|ie)|combine|compare)s?|depends? on|consists? of|leads? to|refers? to|focus(?:es)? on)(?=\s)/iu;
+/** "Projekt ma pokazać": what it is for, not what it has. */
+const INFINITIVE = /^\s(?:\p{L}+\s)?(?:być|zostać|\p{L}+(?:[aeiyąu]ć|[^o]ść|źć|óc|ec))(?!\p{L})/iu;
+/** "Mogą inwestować w szkolenia" does not say what they invest. */
+const PREPOSITION = /^\s(?:w|we|na|do|od|z|ze|za|po|pod|dla|przez|przy|o)\s/iu;
+const MAX_SUBJECT = 90;
+const MAX_OBJECT = 260;
+
+/** "Help Point umożliwia szybki kontakt z ochroną." Who or what is named, and what it does to what. */
+function object(place: Span, bare: string): readonly Found[] {
+  const { text } = place;
+  if (!/[.;!]["”»)]*$/.test(text)) return [];
+  const main = (VERB_PL.exec(bare) ?? VERB_EN.exec(bare))?.index ?? -1;
+  const polish = OBJECTS.flatMap(([question, verb]) => {
+    const found = verb.exec(bare);
+    return found === null ? [] : [{ question, found }];
+  }).toSorted((a, b) => a.found.index - b.found.index || b.found[0].length - a.found[0].length)[0];
+  const english = polish === undefined ? OBJECTS_EN.exec(bare) : null;
+  const found = polish?.found ?? english;
+  if (!found || found.index + 1 !== main || main > MAX_SUBJECT) return [];
+  const subject = bare.slice(0, main).trim();
+  const denied = /\s(nie(?:\szawsze)?)$/iu.exec(subject)?.[1]?.toLowerCase();
+  if (/\s(?:zawsze|często|tylko|też|także|również)$/iu.test(subject) && denied === undefined)
+    return [];
+  if (countWords(subject) < 1 || /,/.test(subject) || CIRCUMSTANCE.test(subject)) return [];
+  // "Tworzy i promuje marki" names nobody, and "Biur prawie nie ma" is about what is not there.
+  if (/^\p{L}:|\s(?:i|oraz|a|and|or|prawie nie)$|^(?:the|an?|this|to)$/iu.test(subject)) return [];
+  const end = found.index + found[0].length;
+  const answer = text.slice(end);
+  if (!saysMuch(answer) || answer.length > MAX_OBJECT || EMPTY_END.test(answer.trim())) return [];
+  if (
+    /^,(?!\sże\s)|^\s(?:się|że|to|tylko|również|także|jednak|więc|też|tak|on|to|of|that)\s/iu.test(
+      answer,
+    )
+  )
+    return [];
+  const verb = found[0].trim().toLowerCase();
+  if (/^(?:ma|mają)$/.test(verb) && INFINITIVE.test(answer)) return [];
+  if (/^(?:Co|Czego|Czym)$/.test(polish?.question ?? '') && PREPOSITION.test(answer)) return [];
+  // "Budżet kontroluje kierownik": what comes first is what the other one does something with.
+  const isTurned = /^(?:nadzór|budżet|kontrolę|opiekę|władzę)(?!\p{L})/iu.test(subject);
+  const usual = isTurned && polish?.question === 'Co' ? 'Kto' : polish?.question;
+  const question = denied !== undefined && usual === 'Co' ? 'Czego' : usual;
+  const asked =
+    question === undefined
+      ? `${verb.charAt(0).toUpperCase()}${verb.slice(1)} what`
+      : `${question} ${withoutPreposition(denied === undefined ? verb : `${denied} ${verb}`, question)}`;
+  return [{ ask: 'object', quote: readable(text.slice(0, end)), answer, place, asked }];
+}
+
+/** "Czym się zajmuje?": "się" comes before the verb, and the preposition is in the question. */
+function withoutPreposition(verb: string, question: Question): string {
+  if (/^(?:Co|Czego|Kto)$/.test(question)) return verb;
+  const bare = verb.replace(/\s(?:na|do|od|z|za|przed)$/u, '');
+  return bare.endsWith(' się') ? `się ${bare.slice(0, -' się'.length)}` : bare;
+}
+
+/** What stands between two commas and is no item: a clause, or a remark. */
+const NO_ITEM =
+  /^\s*(?:(?:\p{L}{1,4}\s)?(?:któr\p{L}+|że|aby|by|żeby|gdy|jeśli|jeżeli|gdzie|co|jak|jaki\p{L}*|kiedy|ale|lecz|więc|czyli|np|m\.in|bo|ponieważ|gdyż|dlatego|zwłaszcza|szczególnie|także|również|w tym|tj|tzn|natomiast|chociaż|choć|a|(?:polegając|wynikając|obejmując|dotycząc)\p{L}+|which|that|who|when|if|because|such as|including|but|so|especially))(?![\p{L}])/iu;
+const MAX_ITEM_WORDS = 9;
+const INSTRUCTION =
+  /^\s*(?:nie )?(?:zachowaj|zabierz|zamknij|używaj|korzystaj|pomóż|słuchaj|powiadom|wezwij|zadzwoń|zgłoś|unikaj|reaguj|poinformuj|idź)(?!\p{L})/iu;
+
+/** "Kamery obejmują wejścia, korytarze, sale i parking." The first item shows what is listed. */
+function series(place: Span, bare: string): readonly Found[] {
+  const { text } = place;
+  const commas = [...bare.matchAll(/,\s/g)].map(({ index }) => index);
+  if (commas.length < 2) return [];
+  const parts = commas.map((at, index) => bare.slice(at + 1, commas[index + 1] ?? bare.length));
+  const isItem = (part: string) =>
+    !NO_ITEM.test(part) &&
+    !/^\s*(?:w|we|na|do|od|z|ze|za|po|pod|bez|dla|przez|przy|in|on|at|with|without)\s/iu.test(
+      part,
+    ) &&
+    (!hasVerb(part) || INSTRUCTION.test(part)) &&
+    countWords(part) >= 1 &&
+    countWords(part) <= MAX_ITEM_WORDS;
+  const lastOther = parts.findLastIndex((part) => !isItem(part));
+  const from = lastOther + 1;
+  if (parts.length - from < 2) return [];
+  // Without "i" before the last one it may be a remark, or a list that goes on.
+  if (parts.length - from < 3 && !/\s(?:i|oraz|lub|albo|and|or)\s/iu.test(parts.at(-1) ?? ''))
+    return [];
+  const at = commas[from] ?? 0;
+  const head = text.slice(0, at);
+  if (head.length > MAX_QUOTE || countWords(head) < 2 || !isBalanced(head)) return [];
+  return [{ ask: 'series', quote: readable(head), answer: text.slice(at + 1), place }];
 }
 
 // --- Words
@@ -653,7 +1096,7 @@ const countWords = (text: string) => text.match(/\p{L}{2,}/gu)?.length ?? 0;
 
 /** Not "Dla spółki, " or "Rośnie i ": the main part of the sentence comes later. */
 const isClosed = (text: string) =>
-  !/:$|(?<!\p{L})(?:i|a|oraz|lub|albo|że|ale|to|nie|and|or|that|but|not|jest|są|is|are)$/iu.test(
+  !/:$|(?<!\p{L})(?:i|a|oraz|lub|albo|że|ale|to|nie|może|mogą|musi|muszą|również|także|też|and|or|that|but|not|also|may|jest|są|is|are)$/iu.test(
     text,
   ) &&
   (hasVerb(text) || !/^(?:dla|przy|for|with)\s/iu.test(text));
@@ -674,12 +1117,3 @@ export function quotable(quote: string): string {
 }
 
 const readable = (quote: string) => quotable(quote.replace(/[\s,;:–—-]+$/, ''));
-
-function clipAround(text: string, at: number): string {
-  if (text.length <= MAX_QUOTE) return text;
-  const to = Math.min(text.length, at + MAX_QUOTE / 2);
-  const after = text.slice(at, to);
-  const stop =
-    to === text.length ? after.length : Math.max(after.lastIndexOf(', '), after.lastIndexOf(' '));
-  return `${text.slice(0, at + stop)}${to === text.length ? '' : '…'}`;
-}
