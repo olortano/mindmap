@@ -1,4 +1,4 @@
-$ pnpm verify:offline   # 2bf91a7, macOS 27.2.1
+$ pnpm verify:offline   # a94d60a, macOS 27.2.1
 $ node scripts/verify-offline-boot.ts
 $ tauri build --debug --no-bundle --features verify --config '{"identifier":"io.github.olortano.mindmap.verify","app":{"windows":[{"label":"main","title":"MindMap","width":1280,"height":800,"minWidth":960,"minHeight":640,"proxyUrl":"http://127.0.0.1:47811"}]}}'
         Info Looking up installed tauri packages to check mismatched versions...
@@ -44,12 +44,55 @@ dist/assets/ibm-plex-sans-latin-600-normal-CuJfVYMP.woff2          24.25 kB
 dist/assets/source-serif-4-latin-600-normal-DeJomR3S.woff          25.71 kB
 dist/assets/source-serif-4-latin-700-normal-C30JPKlG.woff          25.80 kB
 dist/assets/index-DR4FypOj.css                                     67.29 kB │ gzip:  11.25 kB
-dist/assets/index-B_H3dq7Z.js                                     975.08 kB │ gzip: 313.80 kB
-dist/assets/elk.bundled-COGCxlUo.js                             1,452.65 kB │ gzip: 450.66 kB
+dist/assets/index-DmO6C8xj.js                                   1,006.88 kB │ gzip: 326.10 kB
+dist/assets/elk.bundled-CZa1m1fK.js                             1,452.65 kB │ gzip: 450.66 kB
 
-✓ built in 541ms
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.94s
-       Built application at: ~/Projects/mindmap-stage-6-6/src-tauri/target/debug/mindmap
+✓ built in 511ms
+   Compiling objc2-exception-helper v0.1.1
+   Compiling objc2 v0.6.5
+   Compiling ring v0.17.14
+   Compiling libsqlite3-sys v0.40.0
+   Compiling objc2-foundation v0.3.2
+   Compiling objc2-core-foundation v0.3.2
+   Compiling block2 v0.6.2
+   Compiling objc2-javascript-core v0.3.2
+   Compiling wry v0.58.2
+   Compiling dispatch2 v0.3.1
+   Compiling objc2-core-text v0.3.2
+   Compiling objc2-core-graphics v0.3.2
+   Compiling objc2-core-video v0.3.2
+   Compiling objc2-security v0.3.2
+   Compiling rustls v0.23.49
+   Compiling sqlx-sqlite v0.9.1
+   Compiling rustls-webpki v0.103.17
+   Compiling sqlx-macros-core v0.9.1
+   Compiling sqlx-macros v0.9.1
+   Compiling sqlx v0.9.1
+   Compiling tokio-rustls v0.26.6
+   Compiling hyper-rustls v0.27.11
+   Compiling reqwest v0.12.28
+   Compiling objc2-core-data v0.3.2
+   Compiling objc2-uniform-type-identifiers v0.3.2
+   Compiling objc2-cloud-kit v0.3.2
+   Compiling objc2-core-image v0.3.2
+   Compiling objc2-quartz-core v0.3.2
+   Compiling objc2-app-kit v0.3.2
+   Compiling objc2-web-kit v0.3.2
+   Compiling tao v0.38.0
+   Compiling muda v0.22.3
+   Compiling window-vibrancy v0.8.1
+   Compiling rfd v0.18.0
+   Compiling tauri-runtime v2.13.1
+   Compiling tauri-runtime-wry v2.14.0
+   Compiling tauri v2.13.1
+   Compiling tauri-plugin-fs v2.8.0
+   Compiling tauri-plugin-sql v2.7.0
+   Compiling tauri-plugin-opener v2.7.3
+   Compiling tauri-plugin-http v2.10.0
+   Compiling tauri-plugin-dialog v2.9.0
+   Compiling mindmap v1.0.0 (<project>/src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 33.67s
+       Built application at: <project>/src-tauri/target/debug/mindmap
 PASS  sandbox denies sockets: connect exits 0 outside the sandbox and 1 inside
 PASS  starter subjects are listed: microeconomics, statistics
 PASS  starter subjects are in SQLite: microeconomics (4 topics), statistics (4 topics)
@@ -66,23 +109,23 @@ PASS  System is a choice of its own, which is saved and takes the theme of the s
 PASS  the outline and the search are in a drawer, which is closed at first and stays open in full screen: {"expanded":"false","items":0,"pane":false,"search":false}, then {"expanded":"true","items":52,"pane":true,"search":true}
 PASS  Cover keeps every hidden label out of the page: 51 labels
 PASS  Cover shows the way out: Pokaż mapę Esc
-PASS  the ratings of "supply-and-demand" in Cover are saved in SQLite: {"subject_id":"microeconomics","card_id":"topic:supply-and-demand","mastery":0.9773510971786833,"review_count":3,"fsrs_stability":3.94605407,"fsrs_difficulty":2.98473668,"fsrs_reviewed_at":1798070136458}
-PASS  the ratings of "demand-curve" in Cover are saved in SQLite: {"subject_id":"microeconomics","card_id":"node:demand-curve","mastery":0.17575757575757575,"review_count":1,"fsrs_stability":0.212,"fsrs_difficulty":6.4133,"fsrs_reviewed_at":1798070135705}
+PASS  the ratings of "supply-and-demand" in Cover are saved in SQLite: {"subject_id":"microeconomics","card_id":"topic:supply-and-demand","mastery":0.9773510971786833,"review_count":3,"fsrs_stability":3.94605407,"fsrs_difficulty":2.98473668,"fsrs_reviewed_at":1798077495838}
+PASS  the ratings of "demand-curve" in Cover are saved in SQLite: {"subject_id":"microeconomics","card_id":"node:demand-curve","mastery":0.17575757575757575,"review_count":1,"fsrs_stability":0.212,"fsrs_difficulty":6.4133,"fsrs_reviewed_at":1798077495139}
 PASS  rated points turn mastered and weak on the map: mastered, weak, untouched
 PASS  every point pairs a glyph, words and a color: 52 points
-PASS  a card rated in a review session is saved in SQLite: {"subject_id":"microeconomics","card_id":"node:price-moves-along-demand","mastery":0.5999999999999999,"review_count":1,"fsrs_stability":2.3065,"fsrs_difficulty":2.11810397,"fsrs_reviewed_at":1798070137260}
+PASS  a card rated in a review session is saved in SQLite: {"subject_id":"microeconomics","card_id":"node:price-moves-along-demand","mastery":0.5999999999999999,"review_count":1,"fsrs_stability":2.3065,"fsrs_difficulty":2.11810397,"fsrs_reviewed_at":1798077496636}
 PASS  the reviewed card changes its point on the map: node:price-moves-along-demand: Cena zmienia wielkość popytu △ Do przećwiczenia
 PASS  practice starts with the first exercise: equilibrium-price
 PASS  H shows a hint, and is only text in the answer field: 1 hint
 PASS  text that is not a number is no attempt: 0 attempts
-PASS  a wrong answer is saved with its flashcard: {"subject_id":"microeconomics","exercise_id":"equilibrium-price","answered_at":1798070138815,"variant":1,"answer":68,"unit":"","outcome":"wrong-value","hints_used":1,"card_id":"exercise:equilibrium-price"} {"subject_id":"microeconomics","card_id":"exercise:equilibrium-price","mastery":0.17575757575757575,"review_count":1,"fsrs_stability":0.212,"fsrs_difficulty":6.4133,"fsrs_reviewed_at":1798070138815}
+PASS  a wrong answer is saved with its flashcard: {"subject_id":"microeconomics","exercise_id":"equilibrium-price","answered_at":1798077498543,"variant":1,"answer":68,"unit":"","outcome":"wrong-value","hints_used":1,"card_id":"exercise:equilibrium-price"} {"subject_id":"microeconomics","card_id":"exercise:equilibrium-price","mastery":0.17575757575757575,"review_count":1,"fsrs_stability":0.212,"fsrs_difficulty":6.4133,"fsrs_reviewed_at":1798077498543}
 PASS  a wrong answer lowers the topic by the expected amount: 0.9773510971786833 to 0.8670635189068521
 PASS  the verdict has the focus and shows the flashcard: exercise:equilibrium-price
 PASS  H shows the hints one by one until none is left: 3 of 3
 PASS  the solution ends with the result and is set in IBM Plex Mono: Krok 1: (140 + 30) / (3 + 2) | Krok 2: = 170 / 5 | Krok 3: = 34 PLN in IBM Plex Mono, ui-monospace, monospace
 PASS  an answer within the tolerance is correct: 10.9745 for 10.909090909090908
 PASS  a correct answer raises the topic by the expected amount: 0.8670635189068521 to 0.9719941051516212
-PASS  a correct answer reviews the flashcard that already exists: {"subject_id":"microeconomics","card_id":"exercise:equilibrium-price","mastery":0.5662288930581614,"review_count":2,"fsrs_stability":0.24668919,"fsrs_difficulty":6.40211507,"fsrs_reviewed_at":1798070139987}
+PASS  a correct answer reviews the flashcard that already exists: {"subject_id":"microeconomics","card_id":"exercise:equilibrium-price","mastery":0.5662288930581614,"review_count":2,"fsrs_stability":0.24668919,"fsrs_difficulty":6.40211507,"fsrs_reviewed_at":1798077499615}
 PASS  the page shows the saved mastery: Opanowanie tematu: 97%
 PASS  the assessments name the day under their title: Zaliczenia Czwartek, 24 grudnia 2026
 PASS  the sidebar counts the pressing assessments alone and marks their subjects without any deadline: no badge; microeconomics unmarked, statistics unmarked
@@ -90,10 +133,10 @@ PASS  the typed line is read while it is typed: "mikro kolokwium pt 10:00" shows
 PASS  the preview writes nothing: no row in SQLite
 PASS  a line that cannot be read gets an alert with Polish and English examples: "mikro kolokwium 31.02 10:00": ⚠ Takiego dnia nie ma w kalendarzu. Na przykład: „mikro kolokwium pt 10:00” albo „stats exam Fri 14:30”.
 PASS  keys typed into the quick add are only text: "zfh 3", 0 new reviews
-PASS  "mikro kolokwium pt 10:00" is saved in SQLite: {"id":"635364ac-924f-415f-a22d-5e948534863b","subject_id":"microeconomics","kind":"test","note":"","due_date":"2026-12-25","due_time":"10:00","weight":40,"is_completed":0,"updated_at":1798070141498}
+PASS  "mikro kolokwium pt 10:00" is saved in SQLite: {"id":"fe7c4059-1956-4457-a2db-25065bb2cf6f","subject_id":"microeconomics","kind":"test","note":"","due_date":"2026-12-25","due_time":"10:00","weight":40,"is_completed":0,"updated_at":1798077501026}
 PASS  the field is ready for the next line: empty and focused
 PASS  the alert speaks English too: ⚠ There is no such day in the calendar. For example: “mikro kolokwium pt 10:00” or “stats exam Fri 14:30”.
-PASS  "stats exam Fri 14:30" is saved in SQLite: "Fri 25 Dec · 14:30" {"id":"d0e5d4f1-44d9-4363-8139-e986a3831c7a","subject_id":"statistics","kind":"exam","note":"","due_date":"2026-12-25","due_time":"14:30","weight":60,"is_completed":0,"updated_at":1798070141594}
+PASS  "stats exam Fri 14:30" is saved in SQLite: "Fri 25 Dec · 14:30" {"id":"d7af9fc2-ac1f-444d-a804-b1e55801f9b5","subject_id":"statistics","kind":"exam","note":"","due_date":"2026-12-25","due_time":"14:30","weight":60,"is_completed":0,"updated_at":1798077501125}
 PASS  text typed into the quick add is still there after the calendar, a map and a topic: "oddać"
 PASS  "stats credit in 9 days 12:15" is saved in SQLite: statistics, credit, , 2027-01-02, 12:15, 50, 0
 PASS  "zarządzanie egzamin za 22 dni 9:00 70%" is saved in SQLite: , exam, zarządzanie, 2027-01-15, 09:00, 70, 0
@@ -107,8 +150,8 @@ PASS  rating a topic raises the mastery that the risk of its deadline follows: p
 PASS  every deadline shows its risk in 8 segments with a glyph, words and the mastery after a topic is rated: ◆ Krytyczne · 39% opanowane (6 of 8), ◆ Krytyczne · 0% opanowane (8 of 8), ◆ Krytyczne · 0% opanowane (6 of 8), ▲ Średnie · 0% opanowane (4 of 8), ▲ Średnie · opanowanie nieznane (3 of 8), ✓ Niskie · opanowanie nieznane (2 of 8), ▲ Średnie · opanowanie nieznane (3 of 8)
 PASS  each subject is one row with its exams and projects in two aligned columns after a topic is rated: Mikroekonomia 1 | 0, Statystyka 2 | 1, Bez przedmiotu 2 | 1
 PASS  Command+2 works while a checkbox has the focus: data-screen="calendar", nothing completed
-PASS  a completed deadline is saved and leaves the list: 8725078f-992d-4cad-ac15-6d1c46fff623
-PASS  a deleted deadline can be brought back with the keyboard alone: {"id":"f89fe89f-cdfb-485b-a33c-1665dcd6c3aa","subject_id":null,"kind":"exam","note":"zarządzanie","due_date":"2027-01-15","due_time":"09:00","weight":70,"is_completed":0,"updated_at":1798070141785}
+PASS  a completed deadline is saved and leaves the list: 34db8bbf-cc6c-4b74-bbed-fe57e4880b2f
+PASS  a deleted deadline can be brought back with the keyboard alone: {"id":"512eb559-07d9-4a90-9ece-33f56fd1bf1c","subject_id":null,"kind":"exam","note":"zarządzanie","due_date":"2027-01-15","due_time":"09:00","weight":70,"is_completed":0,"updated_at":1798077501359}
 PASS  the calendar follows the arrow keys, Home, End and Page keys: right 2026-12-25, down 2027-01-01, left 2026-12-31, end 2027-01-03, home 2026-12-28, pageDown 2027-01-28, pageUp 2026-12-28, up 2026-12-21
 PASS  days with deadlines carry a risk glyph, and the agenda names them: [{"day":"2026-12-25","glyph":"◆↻","mark":"high"}] Pt 25 gru 10:00 Mikroekonomia: Kolokwium ◆ Krytyczne 14:30 Statystyka: Egzamin ◆ Krytyczne ↻ Powtórki: 3
 PASS  the week view shows the chosen week: 2026-12-21, 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25, 2026-12-26, 2026-12-27
@@ -254,13 +297,13 @@ PASS  a question the model links to a topic pins that topic: tutor_threads.topic
 PASS  Prościej, Na przykładzie and Analogia send their instructions and show the answers: each one request with its task, a student message with its request, the answer shown
 PASS  a term in an answer opens its definition, and Escape closes it and returns the focus: standard-error: aria-expanded true, focus in the popover, then back on the term
 PASS  asking an answered question again starts a quiz and asks the model nothing: 3 questions on p-value, null-hypothesis, significance-level, 0 requests
-PASS  a wrong quiz answer is saved as an Again review of its term: {"subject_id":"statistics","card_id":"term:p-value","mastery":0.17575757575757575,"review_count":1,"fsrs_stability":0.212,"fsrs_difficulty":6.4133,"fsrs_reviewed_at":1798070341045}
+PASS  a wrong quiz answer is saved as an Again review of its term: {"subject_id":"statistics","card_id":"term:p-value","mastery":0.17575757575757575,"review_count":1,"fsrs_stability":0.212,"fsrs_difficulty":6.4133,"fsrs_reviewed_at":1798077698875}
 PASS  a finished quiz shows every answer, and right answers add no review: wrong, right, right, data-position="done"
 PASS  the Master changes with the state of the Tutor: neutral, then explaining, then quiz_challenging, then encouraging
 PASS  a pasted API key and a sentence with it are blocked before they are saved or sent: Command+V pasted the key alone and in a sentence, data-tutor-failure="pasted-key" twice, 0 requests, 0 new messages, 0 places with a piece of the key
 PASS  an answer still arrives after the student has gone to another screen: asked on the map, answered on calendar
 PASS  the page of the Master and the floating chat are one conversation: messages, subject, draft, view and provider form: 5 switches over the calendar with 4 messages, "szkic pytania" and "szkic-modelu"
-PASS  a question asked before a switch is answered after it, on the page and in the floating chat: 2 requests for 2 questions, "TUTOR AI · 00:59 W skrócie: popyt to tu najważniejsze pojęcie. Pojęcia ze słownika: popyt" and "TUTOR AI · 00:59 W skrócie: popyt to tu najważniejsze pojęcie. Pojęcia ze słownika: popyt", "drugi szkic" kept
+PASS  a question asked before a switch is answered after it, on the page and in the floating chat: 2 requests for 2 questions, "TUTOR AI · 03:01 W skrócie: popyt to tu najważniejsze pojęcie. Pojęcia ze słownika: popyt" and "TUTOR AI · 03:01 W skrócie: popyt to tu najważniejsze pojęcie. Pojęcia ze słownika: popyt", "drugi szkic" kept
 PASS  a double click on the Master leaves the answer of an open chat on its way: asking on the professor page, answered by 1 request
 PASS  the export holds the provider and every thread, and no piece of the API key: 2 threads, 19 messages, 3 quiz questions
 PASS  Tutor with a mock model: no console errors: []
@@ -288,7 +331,7 @@ PASS  the chat stays open with its draft on every screen: the full-screen map, m
 PASS  the chat changes its subject on the screens without one of their own, and the screen stays: microeconomics with 8 messages, then statistics with 47 messages
 PASS  one click on the Master opens the floating chat at 380x500, and another one closes it: 380x500 over the calendar
 PASS  a double click on the Master and the expand button open his page, without the floating chat and ready to type: a double click with the chat closed and open, the button with Enter
-PASS  the page has more room for a question than the floating chat: the field grows from 281x44 to 747x104
+PASS  the page has more room for a question than the floating chat: the field grows from 298x44 to 764x104
 PASS  Back leads from the page of the Master to the screen behind it as it was, with the chat open: a covered branch in full screen, a topic with its explanation, an uncovered review card, an exercise with a hint, a week of the calendar, a line in the quick add, the material studio, the settings
 PASS  another subject chosen on the page of the Master brings its conversation, and its map in place of the old course: 2 subjects over map, study, review, calendar
 PASS  MM-07: Escape on the page of the Master closes the definition, then the page and the chat, and keeps the draft: from the question field and from the definition, to the assessments
@@ -401,7 +444,7 @@ PASS  Study locally saves the whole set in the tables of the study sets: 5 topic
 PASS  the applied subject is on the map at once, as a tree: 1 root, 2 vat, 3 vat-return, 3 vat-exemption, 3 vat-audit-b, 3 vat-audit-c, 6 points
 PASS  no text, bytes, name or folder of the material are in the app data after studying it: 4 files and a transcript, looked for in every file and table
 PASS  a flashcard asks, shows its answer only on request and is rated: Kiedy składa się deklarację JPK_V7M? Do 25. dnia następnego miesiąca, razem z zapłatą.
-PASS  the rating of a flashcard is saved under its own card id: {"subject_id":"value-added-tax","card_id":"flashcard:a02e4c5990fa94a1","mastery":0.5999999999999999,"review_count":1,"fsrs_stability":2.3065,"fsrs_difficulty":2.11810397,"fsrs_reviewed_at":1798070445756}
+PASS  the rating of a flashcard is saved under its own card id: {"subject_id":"value-added-tax","card_id":"flashcard:a02e4c5990fa94a1","mastery":0.5999999999999999,"review_count":1,"fsrs_stability":2.3065,"fsrs_difficulty":2.11810397,"fsrs_reviewed_at":1798077804169}
 PASS  Export JSON saves one file with this set and nothing else of the student: 1 study set, 8939 bytes
 PASS  before anything is sent the app says that the PR is public, its license, and that flashcards stay: GitHub Wysłać zestaw publicznie? Do mindmap-kb trafią: mapa myśli, tematy, słownik i zadania. PR jest publiczny i pokazuje Twój login z GitHuba. Treść dostaje licencję CC BY-SA 4.0. Fiszki Q&A zostają na tym komputerze. Wyślij publicznie Anuluj | 0 requests
 PASS  the device code is in view and Copy puts it on the clipboard: WDJB-MJHT, no token in the keychain yet
@@ -478,7 +521,7 @@ Dobra normalne
 Z materiału: elastycznosc-slajdy.pptx, slajd 3
 
 popyt rośnie razem z dochodem.
-PASS  the map of a topic can be covered, read and reviewed like any other: topic:elastycznosc-slajdy is saved under topic-ffa6ccbe-6bcb-40a9-b0c2-6e98bddf728c
+PASS  the map of a topic can be covered, read and reviewed like any other: topic:elastycznosc-slajdy is saved under topic-faeb4788-5cd0-4193-a336-1417a5cbc512
 PASS  Back leads from the map to its topic, and its subject is the active row: data-screen="topics", the active row is ekonomia-menedzerska
 PASS  below the topics, a folded card counts the files and shows each with its type and its topic with files in 2 topics: .md popyt-i-podaz-notatki.md (Wykład 1 · Popyt i podaż) | .pdf zadania-z-popytu-i-podazy-na-cwiczenia-w-semestrze-zimowym.pdf (Wykład 1 · Popyt i podaż) | .pptx elastycznosc-slajdy.pptx (Wykład 3 · Elastyczność popytu) | .md notatki-z-wykladu.md (Wykład 3 · Elastyczność popytu) | .txt transkrypcja-wykladu.txt (Wykład 3 · Elastyczność popytu) | .pdf elastycznosc-skrypt.pdf (Wykład 3 · Elastyczność popytu)
 PASS  the files of the overview are in two topics and of all four types: Wykład 1 · Popyt i podaż, Wykład 3 · Elastyczność popytu
@@ -526,13 +569,13 @@ PASS  Tab reaches every control and shows the focus ring in the grid of assessme
 PASS  screenshots have 1 pixel per CSS pixel in the grid of assessments: 16 files
 PASS  each subject is one row with its exams and projects in two aligned columns after one is completed: Mikroekonomia 1 | 0, Bez przedmiotu 2 | 0, Statystyka 3 | 1
 PASS  each subject is one row with its exams and projects in two aligned columns among the completed ones: Ekonomia menedżerska 0 | 1
-PASS  an assessment added on the assessments is saved without a subject, with its hour and weight: , project, Kampania marki, 2027-01-05, 09:30, 25, 0, then {"action":"edit-entry","focused":"5ab28c64-fdef-4679-bafb-4d5721c5c566","message":"✓ Zapisano: Kampania marki: Projekt"}
+PASS  an assessment added on the assessments is saved without a subject, with its hour and weight: , project, Kampania marki, 2027-01-05, 09:30, 25, 0, then {"action":"edit-entry","focused":"a2760935-32bd-4a21-9789-5559bec0a819","message":"✓ Zapisano: Kampania marki: Projekt"}
 PASS  each subject is one row with its exams and projects in two aligned columns after one is added on the screen: Mikroekonomia 1 | 0, Bez przedmiotu 2 | 1, Statystyka 3 | 1
 PASS  each subject is one row with its exams and projects in two aligned columns after an edit to exam with statistics: Mikroekonomia 1 | 0, Bez przedmiotu 2 | 0, Statystyka 4 | 1
 PASS  each subject is one row with its exams and projects in two aligned columns after an edit to project with statistics: Mikroekonomia 1 | 0, Bez przedmiotu 2 | 0, Statystyka 3 | 2
 PASS  each subject is one row with its exams and projects in two aligned columns after an edit to exam with no subject: Mikroekonomia 1 | 0, Bez przedmiotu 3 | 0, Statystyka 3 | 1
 PASS  an edit moves an assessment between the columns, to a subject and back to none, and keeps the rest: exam with statistics, project with statistics, exam with no subject
-PASS  a weight of 0 is refused with an alert, and Escape in a field closes the form and writes nothing: entry,1,true, "Kampania marki 2fz3", then assessments,,5ab28c64-fdef-4679-bafb-4d5721c5c566,edit-entry
+PASS  a weight of 0 is refused with an alert, and Escape in a field closes the form and writes nothing: entry,1,true, "Kampania marki 2fz3", then assessments,,a2760935-32bd-4a21-9789-5559bec0a819,edit-entry
 PASS  an edited assessment stays completed, and no form loses the focus: ekonomia-menedzerska, project, Oddany w terminie, 2027-01-01, , 30, 1, lost on nothing
 PASS  nothing overflows sideways in the form on the assessments: 24 views from 960x640 to 1440x900
 PASS  every control is at least 44x44 in the form on the assessments: 24 views from 960x640 to 1440x900
@@ -639,24 +682,24 @@ PASS  screenshots have 1 pixel per CSS pixel before an open-ended test: 16 files
 PASS  F, Z, the digits, Space and Escape in an answer are only for the text: open-test, answering, fz1234 , 0 new reviews
 PASS  an answer in progress is kept on the way to the map and to another subject: the other subject shows setup, then [["1/16","answering","Pierwsza linia odpowiedzi.\n\nDruga, z polskimi znakami: zażółć."],["1/16","answering","Pierwsza linia odpowiedzi.\n\nDruga, z polskimi znakami: zażółć."]]
 PASS  Escape closes the question about giving up, then leaves, and the test waits: quit-test, then ["open-test",null,"quit-test","Pierwsza linia odpowiedzi.\n\nDruga, z polskimi znakami: zażółć."], then assessments, back at ["1/16","answering","Pierwsza linia odpowiedzi.\n\nDruga, z polskimi znakami: zażółć."]
-PASS  the self-check shows the reference and which of its terms the answer uses: popyt: true, krzywa obojętności: false, references of 210, 113, 105, 111, 102, 90, 100, 129, 141, 59, 101, 152, 94, 88, 59, 99 characters
+PASS  the self-check shows the reference and which of its terms the answer uses: krzywa obojętności: true, references of 107, 113, 105, 127, 102, 100, 100, 157, 154, 108, 121, 180, 99, 88, 102, 117 characters
 PASS  a test of a whole starter subject asks about each of its topics and terms, with their texts: 16 questions: Popyt i podaż, popyt, Elastyczność cenowa popytu, cena równowagi, Wybór konsumenta, niedobór, Koszty i zysk, elastyczność cenowa popytu, wzór łukowy, linia budżetu, krzywa obojętności, krańcowa stopa substytucji, koszt krańcowy, przeciętny koszt zmienny, zysk ekonomiczny, próg rentowności
 PASS  a finished test is one row, with every answer as typed and judged: 0 tests before the end, then 16 answers: partial, incorrect, correct, partial, partial, partial, partial, partial, partial, partial, partial, partial, partial, partial, partial, partial
 PASS  giving a test up is asked about first, and saves nothing: Cancel stays at 2/16,answering, then SQLite is unchanged with 2 tests
-PASS  the next test starts with what was asked about least, and still covers everything: 4 questions about supply-and-demand, then 1 of 16: Materiał mówi: „Elastyczność cenowa popytu E mówi, o ile procent zmieni się w przybliżeniu wielkość popytu, gdy cena wzrośnie o ___%, a pozostałe czynniki się nie zmienią.”. Jakiej liczby lub daty brakuje?
-PASS  a test of one topic with files asks about every statement in that topic, and about nothing else: the scopes are all, course:6d9519eb-75f0-4d99-940a-f29e2d43c580, course:ffa6ccbe-6bcb-40a9-b0c2-6e98bddf728c, asked about Elastyczność cenowa, Popyt sztywny, Dobra niższego rzędu, Dzisiaj zajmiemy się tym, jak kupujący reagują na ceny, Zażółć gęślą jaźń
-PASS  the history opens each finished test as it was saved: microeconomics: 2 tests, 4 answers, ekonomia-menedzerska: 1 tests, 5 answers
+PASS  the next test starts with what was asked about least, and still covers everything: 4 questions about supply-and-demand, then 1 of 16: W części „Mikroekonomia” materiał mówi: „Elastyczność cenowa popytu E mówi, o ile procent zmieni się w przybliżeniu wielkość popytu, gdy cena wzrośnie o ___%, a pozostałe czynniki się nie zmienią.”. Jakiej liczby lub daty brakuje?
+PASS  a test of one topic with files asks about every statement in that topic, and about nothing else: the scopes are all, course:efe9a573-e057-4941-a32e-f88f3d48a893, course:faeb4788-5cd0-4193-a336-1417a5cbc512, asked about Elastyczność cenowa, Dzisiaj zajmiemy się tym, jak kupujący reagują na ceny, Zażółć gęślą jaźń
+PASS  the history opens each finished test as it was saved: microeconomics: 2 tests, 4 answers, ekonomia-menedzerska: 1 tests, 3 answers
 PASS  open tests without a provider: no console errors: []
 PASS  open tests without a provider: app quits cleanly: exit 0
 PASS  open tests without a provider: no Rust errors: ""
-PASS  export holds every row: 2 settings, 3 subjects, 1 progress, 0 attempts, 0 entries, 0 checks, 0 provider, 0 threads, 0 messages, 0 questions, 0 drafts, 0 studySubjects, 0 studyTopics, 0 studyTerms, 0 studyExercises, 0 flashcards, 3 topics, 6 topicFiles, 1 topicMaps, 3 openTests, 25 openAnswers
-PASS  finished tests survive a restart: 2 settings, 3 subjects, 1 progress, 0 attempts, 0 entries, 0 checks, 0 provider, 0 threads, 0 messages, 0 questions, 0 drafts, 0 studySubjects, 0 studyTopics, 0 studyTerms, 0 studyExercises, 0 flashcards, 3 topics, 6 topicFiles, 1 topicMaps, 3 openTests, 25 openAnswers
-PASS  the history opens each finished test as it was saved after a restart: microeconomics: 2 tests, 4 answers, ekonomia-menedzerska: 1 tests, 5 answers
+PASS  export holds every row: 2 settings, 3 subjects, 1 progress, 0 attempts, 0 entries, 0 checks, 0 provider, 0 threads, 0 messages, 0 questions, 0 drafts, 0 studySubjects, 0 studyTopics, 0 studyTerms, 0 studyExercises, 0 flashcards, 3 topics, 6 topicFiles, 1 topicMaps, 3 openTests, 23 openAnswers
+PASS  finished tests survive a restart: 2 settings, 3 subjects, 1 progress, 0 attempts, 0 entries, 0 checks, 0 provider, 0 threads, 0 messages, 0 questions, 0 drafts, 0 studySubjects, 0 studyTopics, 0 studyTerms, 0 studyExercises, 0 flashcards, 3 topics, 6 topicFiles, 1 topicMaps, 3 openTests, 23 openAnswers
+PASS  the history opens each finished test as it was saved after a restart: microeconomics: 2 tests, 4 answers, ekonomia-menedzerska: 1 tests, 3 answers
 PASS  open tests after a restart: no console errors: []
 PASS  open tests after a restart: app quits cleanly: exit 0
 PASS  open tests after a restart: no Rust errors: ""
-PASS  an export brings the finished tests to an empty install: 2 settings, 3 subjects, 1 progress, 0 attempts, 0 entries, 0 checks, 0 provider, 0 threads, 0 messages, 0 questions, 0 drafts, 0 studySubjects, 0 studyTopics, 0 studyTerms, 0 studyExercises, 0 flashcards, 3 topics, 6 topicFiles, 1 topicMaps, 3 openTests, 25 openAnswers
-PASS  the history opens each finished test as it was saved after an import: microeconomics: 2 tests, 4 answers, ekonomia-menedzerska: 1 tests, 5 answers
+PASS  an export brings the finished tests to an empty install: 2 settings, 3 subjects, 1 progress, 0 attempts, 0 entries, 0 checks, 0 provider, 0 threads, 0 messages, 0 questions, 0 drafts, 0 studySubjects, 0 studyTopics, 0 studyTerms, 0 studyExercises, 0 flashcards, 3 topics, 6 topicFiles, 1 topicMaps, 3 openTests, 23 openAnswers
+PASS  the history opens each finished test as it was saved after an import: microeconomics: 2 tests, 4 answers, ekonomia-menedzerska: 1 tests, 3 answers
 PASS  open tests from a file: no console errors: []
 PASS  open tests from a file: app quits cleanly: exit 0
 PASS  open tests from a file: no Rust errors: ""
@@ -665,7 +708,7 @@ PASS  open tests with a cloud provider: no console errors: []
 PASS  open tests with a cloud provider: app quits cleanly: exit 0
 PASS  open tests with a cloud provider: no Rust errors: ""
 PASS  open-ended tests send nothing until a button of the model is pressed: 0 at the mock, 0 at the trap
-PASS  a model is asked for questions once, only after its button, and only about the chosen topic: 0 requests before, 1 after, 4485 characters, Piekarnia podnosi cenę chleba o 10%, a sprzedaż spada o 4%. Oceń, czy popyt jest elastyczny, i wyjaśnij, co stanie się z utargiem.
+PASS  a model is asked for questions and then to check them, only after its button, and only about the chosen topic: 0 requests before, 2 after, 5992 characters, Piekarnia podnosi cenę chleba o 10%, a sprzedaż spada o 4%. Oceń, czy popyt jest elastyczny, i wyjaśnij, co stanie się z utargiem.
 PASS  an answer goes to the model once, only after its button, and comes back with its reasons: 0 requests while typing, 1 after, 65/100, partial, 2 right and 2 missing
 PASS  cancelling a grade keeps the answer, and a late reply changes nothing: grading,cancel-test-request, then ["answering",null,"grade-with-model","Cena kawy jest na osi, więc jej zmiana to ruch wzdłuż krzywej. Herbata to substytut kawy: gdy tanieje, ludzie kupują mniej kawy przy każdej cenie."]
 PASS  a reply that is no grade gives an alert, keeps the answer and leaves the self-check: answering,unusable-reply,1, 1 request, then 0 for the self-check
@@ -689,6 +732,6 @@ PASS  screenshots have 1 pixel per CSS pixel in an open-ended test: 48 files
 PASS  open tests with a mock model: no console errors: []
 PASS  open tests with a mock model: app quits cleanly: exit 0
 PASS  open tests with a mock model: no Rust errors: ""
-PASS  every request of the open-ended tests went to the loopback mock and nowhere else: 49 POST and 7 OPTIONS to http://127.0.0.1:47812/v1/chat/completions, none at the trap
+PASS  every request of the open-ended tests went to the loopback mock and nowhere else: 79 POST and 7 OPTIONS to http://127.0.0.1:47812/v1/chat/completions, none at the trap
 PASS  zero mixels: the Master in every photograph is the sprite of his mood, pixel for pixel: 729 sprites at the resolution of the display, every mood in both themes, in the corner and on his page
 exit 0
