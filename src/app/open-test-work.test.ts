@@ -333,7 +333,7 @@ describe('questions from a model', () => {
     );
     expect(askedOf(server).map((body) => passagesIn(body).length)).toEqual([8, 8, 4]);
     expect(progress.slice(0, 3)).toEqual([0, 1, 2].map((finished) => ({ finished, total: 3 })));
-    expect(progress.at(-1)).toEqual({ finished: 3, total: 4 });
+    expect(progress.at(-1)).toEqual({ finished: 4, total: 5 });
     // The keychain can ask the student each time.
     expect(readKey).toHaveBeenCalledTimes(1);
     // The questions of this test come before those of the finished ones.
@@ -559,13 +559,13 @@ describe('questions from a model', () => {
   describe('that the model checks after writing them', () => {
     /** Refuses a question when `isFaulty` says so about its text. */
     const checking =
-      (isFaulty: (question: string) => boolean) =>
+      (isFaulty: (question: string) => boolean, tag: 'questions' | 'written' = 'questions') =>
       (request: ReceivedRequest): MockAnswer => {
         if (sentIn(request.body).length > 0) {
           return asking()(request, request.body.includes('<faulty>') ? 2 : 1);
         }
         const { messages } = JSON.parse(request.body) as { messages: { content: string }[] };
-        const [, asked = ''] = (messages.at(-1)?.content ?? '').split('<questions>');
+        const [, asked = ''] = (messages.at(-1)?.content ?? '').split(`<${tag}>`);
         const checks = [...asked.matchAll(/^(\d+)\. (.+)$/gm)].map(([, number, text = '']) => ({
           number: Number(number),
           faulty: isFaulty(text),
@@ -584,6 +584,20 @@ describe('questions from a model', () => {
       const [, again = ''] = askedOf(server);
       expect(passagesIn(again)).toEqual(['Temat 1']);
       expect(again).toContain('Powtórka.');
+    });
+
+    it('are compared with their passages, and written once more when those say otherwise', async () => {
+      const isFaulty = (text: string) => text.includes('P1 działa,”, wersja A');
+      const server = await modelSaying(checking(isFaulty, 'written'));
+      const request = await wanted([], { subject: subjectOf(5) });
+      const outcome = await questionsFromModel(request, access(), environment());
+      if (!outcome.ok) throw new Error(outcome.failure);
+      expect(outcome.value[1]?.text).toBe(questionOf('Punkt P1 działa,', 2));
+      const compared = server.requests
+        .map(({ body }) => body)
+        .find((body) => /<written>/.test(body));
+      expect(compared).toContain('Passage: Punkt P1 działa, gdy pada deszcz.');
+      expect(askedOf(server).slice(1).map(passagesIn)).toEqual([['Temat 1']]);
     });
 
     it('are left out when they are faulty again, and the next test starts there', async () => {

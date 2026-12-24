@@ -18,11 +18,14 @@ import {
   buildGradingPrompt,
   buildQuestionsPrompt,
   buildReviewPrompt,
+  buildSourcePrompt,
   type Fault,
   parseGradeReply,
   parseQuestionsReply,
   parseReviewReply,
   reviewBatches,
+  type Sourced,
+  sourceBatches,
 } from '../domain/open-test/prompts';
 import { isSameAnswer, type Stems, stemsOf } from '../domain/open-test/same-answer';
 import { redactApiKeys } from '../domain/redaction/redact-api-keys';
@@ -175,7 +178,7 @@ export async function questionsFromModel(
     return null;
   };
 
-  /** What is wrong with the questions about `asked`, by the passage. */
+  /** Checks the questions about `asked` first without the material, and those that pass against it. */
   const check = async (
     asked: readonly Passage[],
   ): Promise<TestFailure | ReadonlyMap<Passage, Fault>> => {
@@ -195,6 +198,24 @@ export async function questionsFromModel(
         const why = found[index] ?? null;
         if (why === null) before.push(question);
         else if (part !== undefined) faults.set(part, { question: question.text, why });
+      }
+      finished += 1;
+    }
+    const written = asked.flatMap((passage): readonly Sourced[] => {
+      const question = made.get(passage);
+      return question === undefined || faults.has(passage) ? [] : [{ question, passage }];
+    });
+    const comparisons = sourceBatches(written, maxCharacters);
+    total += comparisons.length;
+    for (const batch of comparisons) {
+      onProgress({ finished, total });
+      const reply = await replyTo(buildSourcePrompt(batch, inOrder, maxCharacters, locale));
+      if (!reply.ok) return reply.code;
+      reply.keep();
+      const found = parseReviewReply(reply.text, batch);
+      for (const [index, { question, passage }] of batch.entries()) {
+        const why = found[index] ?? null;
+        if (why !== null) faults.set(passage, { question: question.text, why });
       }
       finished += 1;
     }
