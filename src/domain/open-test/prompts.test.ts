@@ -464,6 +464,17 @@ describe('the comparison with the material', () => {
     );
   });
 
+  it('shows the sentence of a long passage that fits the question, without the rest of it', () => {
+    const one = written('Kobiety', 'Czego częściej obawiają się kobiety?', 'Braku bezpieczeństwa.');
+    const other = 'Sklep wysyła paczki w poniedziałki, środy i piątki. '.repeat(20);
+    const long = passage('Zakupy w sieci', {
+      text: `${other}\nKobiety częściej obawiają się oszustwa.\n${other}`,
+    });
+    const [, shown = ''] = textOf(buildSourcePrompt([one], [long], 4000, 'pl')).split('material>');
+    expect(shown).toContain('Kobiety częściej obawiają się oszustwa.');
+    expect(shown.length).toBeLessThan(700);
+  });
+
   it('leaves out the passages that the model has no room for', () => {
     const one = written('Rower', 'Ile kół ma rower miejski?', 'Dwa koła.');
     const rivals = Array.from({ length: 8 }, (_, index) =>

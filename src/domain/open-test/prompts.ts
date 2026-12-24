@@ -326,8 +326,8 @@ export interface Sourced {
 const SOURCE_SHAPE = {
   checks: [{ number: 1, asksFor: '...', rightAnswers: ['...'], faulty: false, why: '...' }],
 };
-const MAX_RIVALS = 8;
-const MAX_RIVAL = 800;
+const MAX_RIVALS = 10;
+const MAX_RIVAL = 300;
 const MIN_RIVAL_STEMS = 6;
 const RELATIVE = 1;
 /** On the same slide or page, one above the other or side by side. */
@@ -390,6 +390,20 @@ function describeSourced({ question, passage }: Sourced, number: number): string
   ].join('\n');
 }
 
+/** A long passage would take the room of the others for one sentence that matters. */
+function piecesOf(passage: Passage): readonly Passage[] {
+  const texts: string[] = [];
+  for (const line of passage.text.split(/\n+|(?<=[.;!?])\s+(?=[\p{Lu}•])/u)) {
+    const last = texts.at(-1);
+    if (last !== undefined && last.length + line.length < MAX_RIVAL) {
+      texts[texts.length - 1] = `${last}\n${line}`;
+    } else {
+      texts.push(line);
+    }
+  }
+  return texts.map((text) => ({ ...passage, text }));
+}
+
 function rivalsOf(
   written: readonly Sourced[],
   passages: readonly Passage[],
@@ -398,6 +412,7 @@ function rivalsOf(
   const own = new Set(written.map(({ passage }) => passage));
   const others = passages
     .filter((passage) => !own.has(passage))
+    .flatMap(piecesOf)
     .map((passage) => ({ passage, stems: stemsOf(`${passage.about}\n${passage.text}`) }));
   const nearest = written.map(({ question, passage: own }) => {
     const asked = [...stemsOf(`${question.text}\n${question.reference}`)];
@@ -418,7 +433,7 @@ function rivalsOf(
   ).flat();
   const lines = [...new Set(inTurns)].map(
     ({ about, within, text }) =>
-      `${within === undefined ? '' : `${oneLine(within, MAX_LINE)} / `}${oneLine(about, MAX_LINE)}: ${oneLine(text, MAX_RIVAL)}`,
+      `${within === undefined ? '' : `${oneLine(within, MAX_LINE)} / `}${oneLine(about, MAX_LINE)}: ${oneLine(text, 2 * MAX_RIVAL)}`,
   );
   let left = maxCharacters;
   return lines.filter((line) => {
