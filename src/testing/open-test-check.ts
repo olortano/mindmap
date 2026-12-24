@@ -37,9 +37,10 @@ export async function subjectIds(database: LocalDatabase): Promise<readonly stri
   return (await readSubjects(database)).map(({ id }) => id);
 }
 
-export async function checkTests(
+/** Gives each test when it is ready, because a model needs many minutes for one. */
+export async function* checkTests(
   job: TestJob,
-): Promise<readonly (readonly CheckedQuestion[] | string)[]> {
+): AsyncGenerator<readonly CheckedQuestion[] | string> {
   const { database, subjectId, settings } = job;
   const subject = (await readSubjects(database)).find(({ id }) => id === subjectId);
   if (subject === undefined) throw new Error(`No subject ${subjectId}`);
@@ -53,7 +54,6 @@ export async function checkTests(
   if (chosen === undefined) throw new Error(`No topic with files is named ${job.topic}`);
   const material = await materialOf(database, chosen === null ? topics : [chosen]);
   const earlier: OpenTest[] = [];
-  const results: (readonly CheckedQuestion[] | string)[] = [];
   const replies = new Map();
   for (let round = 1; round <= job.tests; round += 1) {
     const wanted = {
@@ -79,14 +79,13 @@ export async function checkTests(
             { readKey: async () => null, isOnline: () => true },
           );
     if (!outcome.ok) {
-      results.push(outcome.failure);
-      break;
+      yield outcome.failure;
+      return;
     }
     const madeBy = settings === null ? 'device' : 'model';
-    results.push(checked(outcome.value, material, madeBy));
+    yield checked(outcome.value, material, madeBy);
     earlier.unshift(finishedTest(subjectId, round, madeBy, outcome.value));
   }
-  return results;
 }
 
 interface Piece {

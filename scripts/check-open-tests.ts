@@ -29,7 +29,7 @@ interface CheckedQuestion {
 /** `src/testing/open-test-check.ts`, which only Vite can load. */
 interface OpenTestCheckModule {
   subjectIds(database: object): Promise<readonly string[]>;
-  checkTests(job: object): Promise<readonly (readonly CheckedQuestion[] | string)[]>;
+  checkTests(job: object): AsyncIterable<readonly CheckedQuestion[] | string>;
 }
 
 const {
@@ -72,7 +72,7 @@ const wanted = (await module.subjectIds(database)).filter((id) => id.includes(pa
 let failures = 0;
 const counts: { readonly name: string; readonly questions: number }[] = [];
 for (const subjectId of wanted) {
-  const results = await module.checkTests({
+  const results = module.checkTests({
     database,
     subjectId,
     topic: topic ?? null,
@@ -80,8 +80,10 @@ for (const subjectId of wanted) {
       model === undefined || url === undefined ? null : { provider: 'custom', model, baseUrl: url },
     tests: Number(tests),
   });
-  for (const [index, result] of results.entries()) {
-    const name = [subjectId, topic, model ?? 'device', index + 1].filter(Boolean).join('--');
+  let made = 0;
+  for await (const result of results) {
+    made += 1;
+    const name = [subjectId, topic, model ?? 'device', made].filter(Boolean).join('--');
     if (typeof result === 'string') {
       failures += 1;
       console.log(`FAIL  ${name} | ${result}`);
