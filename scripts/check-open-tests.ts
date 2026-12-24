@@ -6,9 +6,11 @@
  *       [--topic <part of its name>] [--tests <how many in a row>] [--model <name> --url <address>]
  *
  * The questions, each with its passage and the specific thing it asks about, go to
- * `artifacts/open-tests/`. They hold the student's own files, so they never go into the repository.
+ * `artifacts/open-tests/`, and the counts and the commit to `summary.md` there. The folder holds the
+ * student's own files, so it never goes into the repository.
  * With `--model` a server that speaks like OpenAI makes the questions, and gets the material.
  */
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
@@ -68,6 +70,7 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').replaceAll('|', '\\|
 mkdirSync(OUTPUT, { recursive: true });
 const wanted = (await module.subjectIds(database)).filter((id) => id.includes(part));
 let failures = 0;
+const counts: { readonly name: string; readonly questions: number }[] = [];
 for (const subjectId of wanted) {
   const results = await module.checkTests({
     database,
@@ -84,6 +87,7 @@ for (const subjectId of wanted) {
       console.log(`FAIL  ${name} | ${result}`);
       continue;
     }
+    counts.push({ name, questions: result.length });
     const broken = result.filter(({ problems }) => problems.length > 0);
     if (broken.length > 0) failures += 1;
     console.log(
@@ -106,5 +110,19 @@ for (const subjectId of wanted) {
     );
   }
 }
+const git = (...args: string[]) =>
+  execFileSync('git', args, { cwd: PROJECT, encoding: 'utf8' }).trim();
+const isChanged = git('status', '--porcelain', '--untracked-files=no') !== '';
+const total = counts.reduce((sum, { questions }) => sum + questions, 0);
+const summary = [
+  `Commit: ${git('rev-parse', 'HEAD')}${isChanged ? ' with changes that are not committed' : ''}`,
+  '',
+  '| Test | Questions |',
+  '| --- | --- |',
+  ...counts.map(({ name, questions }) => `| ${name} | ${questions} |`),
+  `| Total | ${total} |`,
+];
+writeFileSync(join(OUTPUT, 'summary.md'), `${summary.join('\n')}\n`);
+console.log(`${total} questions in ${counts.length} tests`);
 console.log(`${wanted.length} subjects, ${failures} tests with problems. See ${OUTPUT}`);
 process.exitCode = wanted.length > 0 && failures === 0 ? 0 : 1;
