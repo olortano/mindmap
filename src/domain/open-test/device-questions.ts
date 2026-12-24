@@ -29,7 +29,12 @@ const WORDINGS: Readonly<Record<Locale, Readonly<Record<Ask, Wording>>>> = {
     number: (place, quote) => `${saysPl(place)} mówi: „${quote}”. Jakiej liczby lub daty brakuje?`,
     reason: (place, quote) => `${saysPl(place)} mówi: „${quote}”. Jaki powód podaje?`,
     purpose: (place, quote) => `${saysPl(place)} mówi: „${quote}”. W jakim celu?`,
-    value: (place, quote) => `Co materiał podaje ${place}pod hasłem „${quote}”?`,
+    value: (place, quote) => {
+      const [row, column] = quote.split(' · ');
+      return column === undefined
+        ? `Co materiał podaje ${place}pod hasłem „${quote}”?`
+        : `Co materiał podaje ${place}w wierszu „${row}” i kolumnie „${column}”?`;
+    },
     name: (place, quote) => `Co materiał opisuje ${place}słowami: „${quote}”? Podaj nazwę.`,
     items: (place, quote, { count }) =>
       `${saysPl(place)} podaje listę: „${quote}: …”. Wymień jej punkty${points(count)}.`,
@@ -47,7 +52,12 @@ const WORDINGS: Readonly<Record<Locale, Readonly<Record<Ask, Wording>>>> = {
     number: (place, quote) => `${saysEn(place)} says: “${quote}”. Which number or date is missing?`,
     reason: (place, quote) => `${saysEn(place)} says: “${quote}”. What reason does it give?`,
     purpose: (place, quote) => `${saysEn(place)} says: “${quote}”. For what purpose?`,
-    value: (place, quote) => `What does the material say ${place}under “${quote}”?`,
+    value: (place, quote) => {
+      const [row, column] = quote.split(' · ');
+      return column === undefined
+        ? `What does the material say ${place}under “${quote}”?`
+        : `What does the material say ${place}in the row “${row}” and the column “${column}”?`;
+    },
     name: (place, quote) => `What does the material describe ${place}as “${quote}”? Give its name.`,
     items: (place, quote, { count }) =>
       `${saysEn(place)} gives a list: “${quote}: …”. Name its points${points(count)}.`,
@@ -76,6 +86,10 @@ const MAX_SHORT_TITLE = 3;
 const isShort = (title: string) => title.split(/\s+/).length <= MAX_SHORT_TITLE;
 /** The name of a file, a date, or the place of the files in the course is no title. */
 const NO_TITLE = /[_·<>]|\.\p{L}{2,4}(?!\p{L})|\d{2}|^\P{L}|^(?:mapa myśli|mind map|slajd|slide)/iu;
+/** The labels of a diagram run into one, or a title in another alphabet. */
+const isMessy = (title: string) =>
+  /[åæøß]|\*$|^\d+$|^\d+ \p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+$/iu.test(title) ||
+  (!/\p{Ll}/u.test(title) && title.split(/\s+/).length > 5);
 const MAX_TITLE = 80;
 const SAME_START = 25;
 /** A quote of this length asks the same under every title. "ok. ___ zł" does not. */
@@ -141,7 +155,23 @@ function candidates(
     return [{ question: own, stems: stemsOf(own.reference), keys: [fold(question)] }];
   }
   const facts = factsOf(passage, locale, subject).filter(
-    ({ ask, quote, reference }) =>
+    ({ ask, quote, reference, name }) =>
+      // "AI ACT" and "Customer 6.0" are names only for who sees the part they are in.
+      !(
+        name !== undefined &&
+        reference.startsWith(`${name}: `) &&
+        (/\d|^\P{Ll}{1,7}$/u.test(name) || quote.split(/\s+/).length < 7) &&
+        passage.kind === 'topic' &&
+        placeOfName(name, placesFor(passage), locale) === undefined
+      ) &&
+      // "Definicja IoT" sends whoever looks for another name the wrong way.
+      !(
+        name !== undefined &&
+        /^\W*(?:definicja|definition)/iu.test(passage.about) &&
+        !wordsOf(name, locale).some((word) => isIn(word, passage.about, locale))
+      ) &&
+      // A row of a table that lost its lines.
+      !/^[^|]{2,60}: \|/.test(reference) &&
       !titles.has(bareOf(reference)) &&
       (ask !== 'value' || !titles.has(bareOf(reference).slice(bareOf(quote).length).trim())),
   );
@@ -157,7 +187,7 @@ function candidates(
       keys: [
         fold(asked),
         JSON.stringify([fact.ask, fact.quote, squeezed]),
-        ...(fact.quote.length >= LONG_QUOTE ? [fold(fact.quote)] : []),
+        ...(fact.quote.length >= LONG_QUOTE || fact.ask === 'name' ? [bareOf(fact.quote)] : []),
         // Two sentences with the same date tell of the same event.
         ...((fact.missing ?? '').length >= LONG_NUMBER ? [`date ${fold(fact.missing ?? '')}`] : []),
       ],
@@ -165,20 +195,47 @@ function candidates(
   });
 }
 
+/** The title and the one above it, each empty when it says nothing. */
+function placesFor({ about, within = '' }: Pick<Passage, 'about' | 'within'>): readonly string[] {
+  // "Kryteria oceny (z obrazków w pliku)"
+  const [title = '', above = ''] = [about, within].map((one) =>
+    one.replace(/\s*\([^()]*(?:plik|slajd|obraz|file|slide)[^()]*\)/giu, ''),
+  );
+  return [
+    isMessy(title) ? '' : shorten(quotable(title), MAX_TITLE),
+    isMessy(above) || NO_TITLE.test(above) || above.length > MAX_TITLE ? '' : quotable(above),
+  ];
+}
+
 function questionAbout(fact: Fact, { about, kind, within = '' }: Passage, locale: Locale): string {
   const { ask, quote, name } = fact;
-  const title = shorten(quotable(about), MAX_TITLE);
-  const above = NO_TITLE.test(within) || within.length > MAX_TITLE ? '' : quotable(within);
+  const [title = '', above = ''] = placesFor({ about, within });
   const places = PLACES[locale];
   const word = WORDINGS[locale][ask];
   if (name !== undefined) {
-    const isHint = (place: string) => wordsOf(place, locale).some((one) => isIn(one, name, locale));
-    const shown = [title, above].find((place) => place !== '' && !isHint(place));
+    const shown = placeOfName(name, [title, above], locale);
     return word(shown === undefined ? '' : places.topic(shown), quote, fact);
   }
   // The start of a slide without a title is its title.
-  const isRepeated = title.length >= SAME_START && startOf(quote) === startOf(title);
-  return word(isRepeated ? '' : places[kind](title, isShort(title) ? above : ''), quote, fact);
+  const isRepeated =
+    title === '' ||
+    quote === title ||
+    (title.length >= SAME_START && startOf(quote) === startOf(title));
+  if (isRepeated) return word(above === '' ? '' : places.topic(above), quote, fact);
+  return word(places[kind](title, isShort(title) ? above : ''), quote, fact);
+}
+
+/** The part to look in, when it does not give the name away: "Solutionism" for "Solucjonizm". */
+function placeOfName(name: string, places: readonly string[], locale: Locale): string | undefined {
+  const startsOf = (text: string) =>
+    new Set(fold(text).match(/(?<!\p{L})\p{L}{4}(?=\p{L})/gu) ?? []);
+  const starts = startsOf(name);
+  return places.find(
+    (place) =>
+      place !== '' &&
+      !wordsOf(place, locale).some((one) => isIn(one, name, locale)) &&
+      ![...startsOf(place)].some((start) => starts.has(start)),
+  );
 }
 
 const isIn = (word: Word, text: string, locale: Locale) =>

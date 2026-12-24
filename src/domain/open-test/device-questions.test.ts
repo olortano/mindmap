@@ -211,11 +211,11 @@ describe('a test from the device', () => {
 it('never asks for the end of a sentence without saying what it asks about', () => {
   const asked = (text: string, locale: 'pl' | 'en') =>
     deviceQuestions([passage({ about: 'Klub', text, terms: [] })], locale)[0]?.text;
-  expect(asked('Zniżka obejmuje wejścia poranne dla studentów dziennych.', 'pl')).toBe(
-    'W części „Klub” materiał mówi: „Zniżka obejmuje …”. Co obejmuje?',
+  expect(asked('Zniżka klubowa obejmuje wejścia poranne dla studentów dziennych.', 'pl')).toBe(
+    'W części „Klub” materiał mówi: „Zniżka klubowa obejmuje …”. Co obejmuje?',
   );
-  expect(asked('The discount covers morning visits for students and teachers.', 'en')).toBe(
-    'In the part “Klub” the material says: “The discount covers …”. Covers what?',
+  expect(asked('The club discount covers morning visits for students and teachers.', 'en')).toBe(
+    'In the part “Klub” the material says: “The club discount covers …”. Covers what?',
   );
 });
 
