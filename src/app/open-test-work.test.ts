@@ -633,6 +633,22 @@ describe('questions from a model', () => {
       expect(askedOf(server).slice(1).map(passagesIn)).toEqual([['Temat 1']]);
     });
 
+    it('are checked once more when the reply about them cannot be read', async () => {
+      const check = checking((text) => text.includes('P1 działa,”, wersja A'), 'written');
+      let unread = 1;
+      const server = await modelSaying((request) => {
+        if (!request.body.includes('<written>') || unread === 0) return check(request);
+        unread -= 1;
+        return says({ note: 'Nie wiem.' });
+      });
+      const request = await wanted([], { subject: subjectOf(5) });
+      const outcome = await questionsFromModel(request, access(), environment());
+      if (!outcome.ok) throw new Error(outcome.failure);
+      expect(outcome.value[1]?.text).toBe(questionOf('Punkt P1 działa,', 2));
+      const compared = server.requests.filter(({ body }) => body.includes('<written>'));
+      expect(compared[1]?.body).toBe(compared[0]?.body);
+    });
+
     it('are left out when they are faulty again, and the next test starts there', async () => {
       const server = await modelSaying(checking((text) => text.includes('P1 działa,')));
       const request = await wanted([], { subject: subjectOf(5) });

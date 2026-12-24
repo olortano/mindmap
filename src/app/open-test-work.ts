@@ -22,6 +22,7 @@ import {
   buildSourcePrompt,
   type Fault,
   isQuestionsReply,
+  isReviewReply,
   parseGradeReply,
   parseQuestionsReply,
   parseReviewReply,
@@ -184,6 +185,15 @@ export async function questionsFromModel(
     return null;
   };
 
+  const verdictOn = async (prompt: TutorPrompt) => {
+    let reply = await replyTo(prompt);
+    for (let tries = 1; tries < TRIES && reply.ok && !isReviewReply(reply.text); tries += 1) {
+      reply = await replyTo(prompt);
+    }
+    if (reply.ok) reply.keep();
+    return reply;
+  };
+
   /** Checks the questions about `asked` first without the material, and those that pass against it. */
   const check = async (
     asked: readonly Passage[],
@@ -195,9 +205,8 @@ export async function questionsFromModel(
     total += batches.length;
     for (const questions of batches) {
       onProgress({ finished, total });
-      const reply = await replyTo(buildReviewPrompt({ questions, before, locale }));
+      const reply = await verdictOn(buildReviewPrompt({ questions, before, locale }));
       if (!reply.ok) return reply.code;
-      reply.keep();
       const found = parseReviewReply(reply.text, questions);
       for (const [index, question] of questions.entries()) {
         const part = partOf.get(question);
@@ -215,9 +224,8 @@ export async function questionsFromModel(
     total += comparisons.length;
     for (const batch of comparisons) {
       onProgress({ finished, total });
-      const reply = await replyTo(buildSourcePrompt(batch, inOrder, maxCharacters, locale));
+      const reply = await verdictOn(buildSourcePrompt(batch, inOrder, maxCharacters, locale));
       if (!reply.ok) return reply.code;
-      reply.keep();
       const found = parseReviewReply(reply.text, batch);
       for (const [index, { question, passage }] of batch.entries()) {
         const why = found[index] ?? null;

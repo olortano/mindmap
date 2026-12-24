@@ -77,7 +77,8 @@ export function buildQuestionsPrompt(request: QuestionsRequest): TutorPrompt {
       'Do not ask for what the passage does not say, and put no number or fact in the question that is not in the passage. Never ask for yes or no, or for a choice from a list.',
       'A question names the thing that it is about, so that it makes sense to a student who does not see the passage. A label of the material, such as "idea no. 2" or "the third era", means nothing to that student: say what it stands for. The question also says what kind of thing it asks for: "What else does it cover?" and "What must it be told apart from?" have many right answers.',
       `Put the question word and its verb side by side, and keep the question to one clause where you can. ${ORDER[locale]}`,
-      'When you ask for the name of a method, a tool, a person or a term, the answer says that name, which often stands after "About". Add what tells it apart from similar things in the other passages.',
+      'A course often has two names for one thing. When you can, put the name in the question and ask for what the passage says about the thing: "Od czego zależy premia uznaniowa?", not "Jak nazywa się premia, która zależy od oceny szefa?". Ask for a name only when the passage says nothing else. Then the answer says that name, which often stands after "About", and the question tells it apart from similar things in the other passages.',
+      'A course often lists the elements, the sources or the features of one thing in more than one place, each time a little differently. Do not ask for "the elements of X" or for "the key element of X". Ask what one of them does, or name the author, the year or the criterion that belongs to this one list.',
       'The answer is not in the question, not even in part, and does not follow from its words, and it is something definite that a student can be right or wrong about. When the passage only says that something should be done "well" or "responsibly", ask about another thing in it.',
       'When you ask for a number or a percentage, say what it counts, and a share of whom, as the passage does. When the passage does not say it, do not ask for that number.',
       'When the passage says something only for some people, cases or times, the question names them.',
@@ -427,14 +428,20 @@ function rivalsOf(
 }
 
 /** One place for each question of the request: what is wrong with it, or null when nothing is. */
+const checksIn = (reply: string): readonly unknown[] | null => {
+  const data = readObject(reply);
+  return isRecord(data) && Array.isArray(data.checks) ? data.checks : null;
+};
+
+/** A reply that cannot be read says nothing about the questions, and not that they are good. */
+export const isReviewReply = (reply: string): boolean => checksIn(reply) !== null;
+
 export function parseReviewReply(
   reply: string,
   questions: readonly unknown[],
 ): readonly (string | null)[] {
-  const data = readObject(reply);
-  const items: readonly unknown[] = isRecord(data) && Array.isArray(data.checks) ? data.checks : [];
   const faults = new Map<unknown, string>();
-  for (const item of items) {
+  for (const item of checksIn(reply) ?? []) {
     if (isRecord(item) && item.faulty === true)
       faults.set(item.number, remark(item.why, MAX_REMARK));
   }
