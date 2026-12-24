@@ -2832,8 +2832,9 @@ function readLinesAsked(asked: string): object {
   return { items };
 }
 
-/** The first words of the two prompts in src/domain/open-test/prompts.ts. */
+/** The first words of the three prompts in src/domain/open-test/prompts.ts. */
 const QUESTIONS_TASK = 'You write open-ended questions that check how well a student understands';
+const CHECKING_TASK = 'You check the questions of an open-ended test before a student gets them';
 const GRADING_TASK = 'You grade the answer of a student to an open-ended question';
 
 /** Makes the mock think about one piece of material until it is told to go on. */
@@ -2858,9 +2859,10 @@ function mockAnswer(body: string): MockAnswer {
   }
   const testLocale: Locale = / in English[.,]/.test(system) ? 'en' : 'pl';
   if (system.startsWith(QUESTIONS_TASK)) {
-    const count = Number(/^- Write exactly (\d+) different questions/m.exec(system)?.[1]);
+    const count = Number(/^- Write the questions in \w+, up to (\d+) of them/m.exec(system)?.[1]);
     return { content: JSON.stringify(questionsAbout(last, count, testLocale)), named: null };
   }
+  if (system.startsWith(CHECKING_TASK)) return { content: '{"checks":[]}', named: null };
   if (system.startsWith(GRADING_TASK)) {
     return { content: gradeOf(last, testLocale), named: null };
   }
@@ -9024,8 +9026,11 @@ function placesOf(
 /** Questions that only name a topic or a term. */
 const NAMES_ONLY = /własnymi słowami|najważniejsze|^Co oznacza pojęcie/i;
 
-const quotes = (text: string, reference: unknown) =>
-  text.includes(String(reference).replace(/…$/, ''));
+/** The answer to "Podaj nazwę" is the title, and it stands before the words that describe it. */
+const quotes = ({ about, text }: Askable, reference: unknown) => {
+  const said = String(reference).replace(/…$/, '');
+  return text.includes(said.startsWith(`${about}: `) ? said.slice(about.length + 2) : said);
+};
 
 /** Questions that are not about any of `places`, only name one, or whose reference says something else. */
 function strayQuestions(
@@ -9035,10 +9040,10 @@ function strayQuestions(
   return answers
     .filter((row) => {
       const isAboutPlace = places.some(
-        ({ about, text, question }) =>
-          about === row.about &&
-          quotes(text, row.reference) &&
-          (question === undefined || question === row.question),
+        (place) =>
+          place.about === row.about &&
+          quotes(place, row.reference) &&
+          (place.question === undefined || place.question === row.question),
       );
       return !isAboutPlace || NAMES_ONLY.test(String(row.question));
     })
@@ -9055,8 +9060,7 @@ const missedPlaces = (
 ): string[] =>
   places
     .filter(
-      ({ about, text }) =>
-        !answers.some((row) => row.about === about && quotes(text, row.reference)),
+      (place) => !answers.some((row) => row.about === place.about && quotes(place, row.reference)),
     )
     .map(({ about }) => `no question about ${about}`);
 
@@ -9167,10 +9171,10 @@ async function checkSubjectTest(app: App): Promise<void> {
   const subject = starterSubject();
   const [first] = subject.topics;
   const total = await questionTotal(app);
-  const terms: string[] = subject.glossary
-    .filter(({ id }: { id: string }) => first.glossaryIds.includes(id))
-    .map(({ term }: { term: LocalizedText }) => term.pl);
+  const terms: string[] = subject.glossary.map(({ term }: { term: LocalizedText }) => term.pl);
   const answer = `  W tym temacie najważniejsze jest pojęcie: ${terms[0]}.\n\nReszty muszę się nauczyć 😅  `;
+  // A question has only the terms that its reference uses, and few have one.
+  const allTerms = `Pojęcia: ${terms.join(', ')}.`;
   const given = [await selfCheck(app, answer, 'partial')];
   await goToNextQuestion(app);
   given.push(await selfCheck(app, '', 'incorrect'));
@@ -9180,18 +9184,14 @@ async function checkSubjectTest(app: App): Promise<void> {
   );
   for (let index = given.length; index < total; index += 1) {
     await goToNextQuestion(app);
-    given.push(await selfCheck(app, '', 'partial'));
+    given.push(await selfCheck(app, allTerms, 'partial'));
   }
   const early = query(TABLES.openTests).length;
   const saved = await finishTest(app);
   const answers = answersOf(saved.id);
 
-  // The first and the third answer name the first term, and no other answer names any.
-  const expectedTerms = answers.map((row, index) =>
-    JSON.parse(String(row.terms)).map((term: string) => [
-      term,
-      term === terms[0] && [0, 2].includes(index),
-    ]),
+  const expectedTerms = answers.map((row) =>
+    JSON.parse(String(row.terms)).map((term: string) => [term, String(row.answer).includes(term)]),
   );
   check(
     'the self-check shows the reference and which of its terms the answer uses',
@@ -9199,7 +9199,7 @@ async function checkSubjectTest(app: App): Promise<void> {
       given.map((one) => one.terms),
       expectedTerms,
     ) &&
-      [true, false].every((isUsed) => expectedTerms.flat().some(([, used]) => used === isUsed)) &&
+      expectedTerms.flat().some(([, isUsed]) => isUsed) &&
       given.every(({ reference }, index) => reference === answers[index]?.reference),
     `${given
       .flatMap((one) => one.terms)
@@ -9229,7 +9229,7 @@ async function checkSubjectTest(app: App): Promise<void> {
           question,
           [answer, '', "Własnymi słowami: popyt działa <b>tak</b> & 'nie inaczej'."][
             index
-          ]?.trim() ?? '',
+          ]?.trim() ?? allTerms,
           verdict,
           null,
         ]),
@@ -9413,15 +9413,18 @@ async function checkModelTest(app: App, mock: readonly MockRequest[]): Promise<v
   await sleep(500);
   const early = mock.length;
   const asking = await countPosts(mock, () => startModelTest(app));
-  const sent = posted(mock).at(-1)?.body ?? '';
+  const [sent = '', checked = ''] = posted(mock)
+    .slice(-asking)
+    .map(({ body }) => body);
   const question = await app.evaluate<string>(TEST_QUESTION_TEXT);
   check(
-    'a model is asked for questions once, only after its button, and only about the chosen topic',
+    'a model is asked for questions and then to check them, only after its button, and only about the chosen topic',
     early === 0 &&
-      asking === 1 &&
+      asking === 2 &&
       question === first.question.pl &&
       sent.includes('wzór łukowy') &&
-      !sent.includes('linia budżetu'),
+      checked.includes(CHECKING_TASK) &&
+      ![sent, checked].join().includes('linia budżetu'),
     `${early} requests before, ${asking} after, ${sent.length} characters, ${question}`,
   );
 
@@ -9528,7 +9531,11 @@ async function checkLongTest(app: App, mock: readonly MockRequest[]): Promise<vo
   }
   await app.waitForValue(TEST_VIEW, 'answering');
   const sent = posted(mock).slice(before);
-  const asked = sent.map(({ body }) => [...body.matchAll(/<passage number=/g)].length);
+  // After the requests for questions come those that check them.
+  const asked = sent
+    .map(({ body }) => [...body.matchAll(/<passage number=/g)].length)
+    .filter((count) => count > 0);
+  const checks = sent.filter(({ body }) => body.includes(CHECKING_TASK)).length;
   const material = sent
     .map(({ body }) => {
       const messages: { role: string; content: string }[] = JSON.parse(body).messages;
@@ -9549,9 +9556,12 @@ async function checkLongTest(app: App, mock: readonly MockRequest[]): Promise<vo
           .filter((paragraph) => !material.includes(paragraph.slice(0, 60)))
           .map((paragraph) => `${about}: "${paragraph.slice(0, 60)}" was not sent`),
       ),
-      ...(sent.length > 1 && String(sent.length) === parts
+      ...(asked.length > 1 && String(asked.length) === parts
         ? []
-        : [`${sent.length} requests, the screen says ${parts}`]),
+        : [`${asked.length} requests for questions, the screen says ${parts}`]),
+      ...(checks > 0 && asked.length + checks === sent.length
+        ? []
+        : [`${checks} requests that check, ${sent.length} in all`]),
       ...(total === asked.reduce((sum, count) => sum + count, 0) ? [] : [`${total} questions`]),
     ],
   );

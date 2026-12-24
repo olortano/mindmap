@@ -90,6 +90,9 @@ function sentIn(body: string): readonly { about: string; start: string }[] {
     start: line.split(' ').slice(0, 3).join(' '),
   }));
 }
+/** The requests for questions, without those that check what was written. */
+const askedOf = (server: MockAiServer) =>
+  server.requests.map(({ body }) => body).filter((body) => sentIn(body).length > 0);
 const passagesIn = (body: string) => sentIn(body).map(({ about }) => about);
 /** Quotes the passage, so that it is about something in it. A letter stands for the request. */
 const questionOf = (start: string, request: number) =>
@@ -97,8 +100,8 @@ const questionOf = (start: string, request: number) =>
 
 function asking(hasQuestion = (_about: string, _request: number) => true) {
   let requests = 0;
-  return ({ body }: ReceivedRequest): MockAnswer => {
-    requests += 1;
+  return ({ body }: ReceivedRequest, round = requests + 1): MockAnswer => {
+    requests = round;
     return says({
       questions: sentIn(body).flatMap(({ about, start }, index) =>
         hasQuestion(about, requests)
@@ -306,7 +309,7 @@ describe('questions from a model', () => {
       ok: true,
       value: [{ about: 'Termin' }, { about: 'Organ' }],
     });
-    expect(server.requests).toHaveLength(1);
+    expect(askedOf(server)).toHaveLength(1);
     const body = server.requests[0]?.body ?? '';
     expect(body).toContain('Termin biegnie od dnia');
     expect(body).toContain('Czym jest');
@@ -328,8 +331,9 @@ describe('questions from a model', () => {
     expect(outcome.value.map(({ about }) => about)).toEqual(
       request.subject.topics.map(({ title }) => title.pl),
     );
-    expect(server.requests.map(({ body }) => passagesIn(body).length)).toEqual([8, 8, 4]);
-    expect(progress).toEqual([0, 1, 2].map((finished) => ({ finished, total: 3 })));
+    expect(askedOf(server).map((body) => passagesIn(body).length)).toEqual([8, 8, 4]);
+    expect(progress.slice(0, 3)).toEqual([0, 1, 2].map((finished) => ({ finished, total: 3 })));
+    expect(progress.at(-1)).toEqual({ finished: 3, total: 4 });
     // The keychain can ask the student each time.
     expect(readKey).toHaveBeenCalledTimes(1);
     // The questions of this test come before those of the finished ones.
@@ -390,7 +394,7 @@ describe('questions from a model', () => {
       environment(),
     );
     expect(abouts(outcome)).toEqual(['Temat 0', 'Temat 1', 'Temat 2']);
-    expect(server.requests.map(({ body }) => passagesIn(body))).toEqual([
+    expect(askedOf(server).map(passagesIn)).toEqual([
       ['Temat 0', 'Temat 1', 'Temat 2'],
       ['Temat 1'],
     ]);
@@ -404,7 +408,7 @@ describe('questions from a model', () => {
       environment(),
     );
     expect(abouts(outcome)).toEqual(['Temat 0', 'Temat 2']);
-    expect(server.requests).toHaveLength(2);
+    expect(askedOf(server)).toHaveLength(2);
   });
 
   it('do without a passage that is alone in its request, unless it is the only one', async () => {
@@ -417,7 +421,11 @@ describe('questions from a model', () => {
   });
 
   it('hold the same question once, also when it comes in two requests', async () => {
-    const question = { question: 'Co działa, gdy pada deszcz?', reference: 'Punkt.', terms: [] };
+    const question = {
+      question: 'Co działa, gdy pada deszcz?',
+      reference: 'Dzwonek alarmowy.',
+      terms: [],
+    };
     const same = await modelSaying(({ body }) =>
       says({
         questions: sentIn(body).map(({ about, start }, index) => ({
@@ -437,7 +445,7 @@ describe('questions from a model', () => {
     const texts = outcome.value.map(({ text }) => text);
     expect(texts.filter((text) => text === question.question)).toHaveLength(1);
     expect(texts).toHaveLength(9);
-    expect(same.requests).toHaveLength(3);
+    expect(askedOf(same)).toHaveLength(3);
   });
 
   it.each<[string, MockAnswer, string, number]>([
@@ -472,12 +480,16 @@ describe('questions from a model', () => {
     isDown = false;
     const outcome = await questionsFromModel(request, { ...access(), replies }, environment());
     expect(abouts(outcome)).toHaveLength(19);
-    expect(server.requests.slice(4).map(({ body }) => passagesIn(body)[0])).toEqual(['Temat 16']);
+    expect(
+      askedOf(server)
+        .slice(4)
+        .map((body) => passagesIn(body)[0]),
+    ).toEqual(['Temat 16']);
 
     // Another model gets nothing that this one wrote.
     const other = { ...OPENAI, model: 'other-model' };
     await questionsFromModel(request, { ...access(other), replies }, environment());
-    expect(server.requests).toHaveLength(9);
+    expect(askedOf(server)).toHaveLength(9);
   });
 
   it('stop between two requests on Cancel, and go on from there', async () => {
@@ -495,7 +507,7 @@ describe('questions from a model', () => {
     });
     expect(server.requests).toHaveLength(1);
     await questionsFromModel(request, { ...access(), replies }, environment());
-    expect(server.requests).toHaveLength(3);
+    expect(askedOf(server)).toHaveLength(3);
   });
 
   it('start in the next test with what the first had no room for', async () => {
@@ -541,6 +553,81 @@ describe('questions from a model', () => {
       const earlier = [sampleOpenTest(1, { answers })];
       const second = await questionsFromModel({ ...request, earlier }, access(), environment());
       expect(abouts(second).slice(0, 12)).toEqual(mixed.slice(100).map(({ title }) => title.pl));
+    });
+  });
+
+  describe('that the model checks after writing them', () => {
+    /** Refuses a question when `isFaulty` says so about its text. */
+    const checking =
+      (isFaulty: (question: string) => boolean) =>
+      (request: ReceivedRequest): MockAnswer => {
+        if (sentIn(request.body).length > 0) {
+          return asking()(request, request.body.includes('<faulty>') ? 2 : 1);
+        }
+        const { messages } = JSON.parse(request.body) as { messages: { content: string }[] };
+        const [, asked = ''] = (messages.at(-1)?.content ?? '').split('<questions>');
+        const checks = [...asked.matchAll(/^(\d+)\. (.+)$/gm)].map(([, number, text = '']) => ({
+          number: Number(number),
+          faulty: isFaulty(text),
+          why: 'Powtórka.',
+        }));
+        return says({ checks });
+      };
+
+    it('are written once more when they are faulty, with the reason', async () => {
+      const server = await modelSaying(checking((text) => text.includes('P1 działa,”, wersja A')));
+      const request = await wanted([], { subject: subjectOf(5) });
+      const outcome = await questionsFromModel(request, access(), environment());
+      if (!outcome.ok) throw new Error(outcome.failure);
+      expect(abouts(outcome)).toEqual(request.subject.topics.map(({ title }) => title.pl));
+      expect(outcome.value[1]?.text).toBe(questionOf('Punkt P1 działa,', 2));
+      const [, again = ''] = askedOf(server);
+      expect(passagesIn(again)).toEqual(['Temat 1']);
+      expect(again).toContain('Powtórka.');
+    });
+
+    it('are left out when they are faulty again, and the next test starts there', async () => {
+      const server = await modelSaying(checking((text) => text.includes('P1 działa,')));
+      const request = await wanted([], { subject: subjectOf(5) });
+      const first = await questionsFromModel(request, access(), environment());
+      if (!first.ok) throw new Error(first.failure);
+      expect(abouts(first)).toEqual(['Temat 0', 'Temat 2', 'Temat 3', 'Temat 4']);
+      expect(askedOf(server).slice(1).map(passagesIn)).toEqual([['Temat 1'], ['Temat 1']]);
+      const answers = first.value.map((question) => sampleAnswer({ question }));
+      const before = askedOf(server).length;
+      const earlier = [sampleOpenTest(1, { answers })];
+      await questionsFromModel({ ...request, earlier }, access(), environment());
+      expect(passagesIn(askedOf(server)[before] ?? '')[0]).toBe('Temat 1');
+    });
+
+    it('are left out also when most of them are faulty', async () => {
+      await modelSaying(checking((text) => !text.includes('P1 działa,')));
+      const request = await wanted([], { subject: subjectOf(5) });
+      const outcome = await questionsFromModel(request, access(), environment());
+      expect(abouts(outcome)).toEqual(['Temat 1']);
+    });
+
+    it('all stay when the model refuses every one of them', async () => {
+      const server = await modelSaying(checking(() => true));
+      const request = await wanted([], { subject: subjectOf(5) });
+      const outcome = await questionsFromModel(request, access(), environment());
+      expect(abouts(outcome)).toHaveLength(5);
+      expect(askedOf(server)).toHaveLength(1);
+    });
+
+    it('are not written again when only the check failed', async () => {
+      let isDown = true;
+      const server = await modelSaying((request) =>
+        isDown && sentIn(request.body).length === 0 ? { status: 503, body: '' } : asking()(request),
+      );
+      const request = await wanted([], { subject: subjectOf(5) });
+      const { replies } = access();
+      const failure = await questionsFromModel(request, { ...access(), replies }, environment());
+      expect(failure).toEqual({ ok: false, failure: 'provider-error' });
+      isDown = false;
+      const outcome = await questionsFromModel(request, { ...access(), replies }, environment());
+      expect(abouts(outcome)).toHaveLength(5);
+      expect(askedOf(server)).toHaveLength(1);
     });
   });
 

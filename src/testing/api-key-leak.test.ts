@@ -317,7 +317,8 @@ describe.each(Object.entries(SECRETS).filter(([name]) => name !== 'custom'))(
         question: null,
       };
       const asked = `Kiedy klucz leży w notatce?\n${pasted}`;
-      const reply = { passage: 1, question: asked, reference: pasted, terms: [pasted] };
+      const answer = `Gdy student wklei go obok opisu.\n${pasted}`;
+      const reply = { passage: 1, question: asked, reference: answer, terms: [pasted] };
       const [question] = parseQuestionsReply(
         JSON.stringify({ questions: [reply] }),
         [passage],
