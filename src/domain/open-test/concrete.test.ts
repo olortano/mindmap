@@ -68,6 +68,33 @@ describe('a question about one thing in the material', () => {
   });
 });
 
+describe('a title that says something itself', () => {
+  const rule: Passage = {
+    about: 'Kierowca nie płaci kary, gdy zatrzymał się z powodu awarii albo wezwania policji.',
+    kind: 'topic',
+    text: 'Podstawa i przepisy',
+    terms: [],
+    question: null,
+  };
+
+  it('can be asked about, when the question leaves its answer out', () => {
+    expect(isConcrete('Kiedy kierowca nie płaci kary?', rule, 'pl')).toBe(true);
+    const short = { ...rule, about: 'OSZCZĘDZAJ CZAS, ALE NIE REZYGNUJ ZE SNU.' };
+    expect(isConcrete('Z czego nie rezygnować, gdy oszczędza się czas?', short, 'pl')).toBe(true);
+  });
+
+  it('is no question when it is repeated whole', () => {
+    const whole = `Wyjaśnij własnymi słowami temat „${rule.about}”.`;
+    expect(isConcrete(whole, rule, 'pl')).toBe(false);
+  });
+
+  it('is not a heading, however long', () => {
+    const about = 'Od czego zacząć remont: kolejne prace i koszty dla każdego etapu';
+    const heading = { ...rule, about };
+    expect(isConcrete('Omów prace i koszty każdego etapu.', heading, 'pl')).toBe(false);
+  });
+});
+
 it('refuses what the material does not hold', () => {
   expect(isConcrete('Jak nazywa się stolica Francji?', leave.pl, 'pl')).toBe(false);
   expect(isConcrete('Dlaczego pracownik ma 35 dni urlopu?', leave.pl, 'pl')).toBe(false);

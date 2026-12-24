@@ -58,6 +58,15 @@ const CONTEXT: Readonly<Record<Locale, RegExp>> = {
 };
 const MAX_NAME = 4;
 
+const MIN_STATEMENT = 8;
+const SAYS = /\p{L}{4}[.!](?:\s|$)|\s(?:nie|to|jest|są|ma|mają|is|are|has|have|not)\s/iu;
+
+/** "Brak artefaktów nie dowodzi autentyczności obrazu" is a title that says something itself. */
+const isStatement = (title: string): boolean =>
+  !title.trim().endsWith('?') &&
+  (SAYS.test(title) ||
+    (!title.includes(':') && (title.match(/\p{L}{2,}/gu)?.length ?? 0) >= MIN_STATEMENT));
+
 /**
  * The rule of every open-ended question, whoever wrote it: it asks about a thing that the material
  * says, not only about the title of a topic or a term.
@@ -69,15 +78,19 @@ export function isConcrete(question: string, passage: Passage, locale: Locale): 
   const isIn = (words: readonly Word[]) => (word: Word) =>
     words.some((other) => isSameWord(word, other, locale));
   const isFacet = isIn(FACETS[locale]);
-  const said = wordsOf(question, locale).filter(
-    (word) => isFacet(word) || !isIn(EMPTY_WORDS[locale])(word),
-  );
+  const isTelling = (word: Word) => isFacet(word) || !isIn(EMPTY_WORDS[locale])(word);
+  const said = wordsOf(question, locale).filter(isTelling);
   // A flashcard without a topic is titled with its own question.
   const title = about === own ? [] : wordsOf(about, locale);
   const rest = said.filter((word) => !isIn(title)(word));
+  const isDefinition = asksForDefinition(question, said, locale) && !said.some(isFacet);
+  if (isStatement(about) && !isDefinition && said.some(isIn(title))) {
+    // The part of the statement that the question leaves out is its answer.
+    if (title.filter(isTelling).some((word) => !isIn(said)(word))) return true;
+  }
   if (rest.length === 0) return false;
   if (terms.some((term) => rest.every(isIn(wordsOf(term, locale))))) return false;
-  if (asksForDefinition(question, said, locale) && !said.some(isFacet)) return false;
+  if (isDefinition) return false;
 
   const isKnown = isIn(wordsOf([text, own ?? ''].join('\n'), locale));
   return rest.some(isKnown) || (rest.some(isFacet) && said.some(isKnown));
