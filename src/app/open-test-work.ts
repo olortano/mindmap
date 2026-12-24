@@ -5,6 +5,7 @@ import { type ListedTopic, topicStatus } from '../domain/course/topic';
 import type { StudySubject } from '../domain/kb-intake/study-set';
 import { fold } from '../domain/knowledge/fold';
 import { passageParts, questionBatches } from '../domain/open-test/batches';
+import { doubtfulNumbers } from '../domain/open-test/concrete';
 import { deviceQuestions } from '../domain/open-test/device-questions';
 import { factsOf, saysSomething } from '../domain/open-test/facts';
 import {
@@ -134,6 +135,7 @@ export async function questionsFromModel(
     return { ok: true, text, keep: () => void replies.set(request, text) } as const;
   };
 
+  const isDoubtful = doubtfulNumbers(inOrder);
   const made = new Map<Passage, OpenQuestion>();
   const hasQuestion = (part: Passage) => made.has(part);
   let finished = 0;
@@ -165,7 +167,9 @@ export async function questionsFromModel(
         const taken = new Set(inThisTest.map(fold));
         for (const [index, part] of passages.entries()) {
           const question = found[index];
-          if (question && !taken.has(fold(question.text))) made.set(part, question);
+          if (question === null || question === undefined || taken.has(fold(question.text)))
+            continue;
+          if (!isDoubtful(question.reference)) made.set(part, question);
         }
         // Also when a second try added nothing, or the requests after it would not be the same again.
         if (faults !== undefined || batch.some(hasQuestion)) reply.keep();

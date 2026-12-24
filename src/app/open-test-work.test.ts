@@ -430,6 +430,28 @@ describe('questions from a model', () => {
     expect(abouts(await questionsFromModel(request, access(), environment()))).toHaveLength(8);
   });
 
+  it('leave out a number that the material spells in two ways', async () => {
+    const spelled = subjectOf(3);
+    const numbers = ['444', '4444', '112'];
+    const topics = spelled.topics.map((topic, index) => ({
+      ...topic,
+      body: both(`Serwis P${index} odbiera pod numerem ${numbers[index]}, gdy pada deszcz.`),
+    }));
+    await modelSaying(({ body }) =>
+      says({
+        questions: sentIn(body).map(({ about }, index) => ({
+          passage: index + 1,
+          question: `Pod jakim numerem odbiera serwis P${about.at(-1)} podczas deszczu?`,
+          reference: `Pod numerem ${numbers[Number(about.at(-1))]}.`,
+          terms: [],
+        })),
+      }),
+    );
+    const request = await wanted([], { subject: { ...spelled, topics } });
+    const outcome = await questionsFromModel(request, access(), environment());
+    expect(abouts(outcome)).toEqual(['Temat 2']);
+  });
+
   it('hold the same question once, also when it comes in two requests', async () => {
     const question = {
       question: 'Co działa, gdy pada deszcz?',
@@ -611,7 +633,7 @@ describe('questions from a model', () => {
       const compared = server.requests
         .map(({ body }) => body)
         .find((body) => /<written>/.test(body));
-      expect(compared).toContain('Passage: Punkt P1 działa, gdy pada deszcz.');
+      expect(compared).toMatch(/Passage: [^\n]*Punkt P1 działa, gdy pada deszcz\./);
       expect(askedOf(server).slice(1).map(passagesIn)).toEqual([['Temat 1']]);
     });
 

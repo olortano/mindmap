@@ -120,3 +120,12 @@ function numbersIn(text: string): ReadonlySet<string> {
   const joined = text.replace(/(?<=\d)[ \u00A0\u202F.,](?=\d{3}(?!\d))/g, '');
   return new Set((joined.match(/\d+/g) ?? []).map((run) => run.replace(/^0+(?=\d)/, '')));
 }
+
+/** "444" and "4444" in one material: a digit was lost in one of them, and nobody can tell in which. */
+export function doubtfulNumbers(passages: readonly Passage[]): (text: string) => boolean {
+  const spelled = new Set(passages.flatMap(({ text }) => text.match(/\d{3,}/g) ?? []));
+  return (text) =>
+    (text.match(/(?<!\d)(\d)\1{2,}(?!\d)/g) ?? []).some(
+      (number) => spelled.has(number.slice(1)) || spelled.has(`${number}${number.slice(0, 1)}`),
+    );
+}

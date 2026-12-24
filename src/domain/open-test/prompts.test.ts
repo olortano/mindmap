@@ -422,7 +422,14 @@ describe('the comparison with the material', () => {
       buildSourcePrompt([{ ...one, passage: { ...one.passage, text: long } }], [], 4000, 'pl'),
     );
     expect(text).toContain('1. Kiedy popyt maleje?\n   Answer: Gdy cena rośnie.\n   About: Popyt');
-    expect(text).toContain(`Passage: ${long}`);
+    expect(text).toContain(`Passage: Popyt: ${long}`);
+  });
+
+  it('counts a title that states something as part of the passage', () => {
+    const about = '§ 2. Nie płaci ten, kto oddał rower przed terminem.';
+    const one = written(about, 'Kto nie płaci za rower?', 'Ten, kto oddał go przed terminem.');
+    const text = textOf(buildSourcePrompt([one], [], 4000, 'pl'));
+    expect(text).toContain(`Passage: ${about}`);
   });
 
   it('shows other passages that may hold a second right answer, and not the own one', () => {
