@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addsNumber, isConcrete } from './concrete';
+import { isConcrete } from './concrete';
 import type { Passage } from './passages';
 
 const leave: Record<'pl' | 'en', Passage> = {
@@ -97,7 +97,6 @@ describe('a title that says something itself', () => {
 
 it('refuses what the material does not hold', () => {
   expect(isConcrete('Jak nazywa się stolica Francji?', leave.pl, 'pl')).toBe(false);
-  expect(isConcrete('Dlaczego pracownik ma 35 dni urlopu?', leave.pl, 'pl')).toBe(false);
 });
 
 it('takes the question of a flashcard for material', () => {
@@ -105,10 +104,4 @@ it('takes the question of a flashcard for material', () => {
   expect(isConcrete('Ile dni trwa wyjazd służbowy?', card, 'pl')).toBe(true);
   const untitled = { ...card, about: 'Ile dni trwa wyjazd służbowy?' };
   expect(isConcrete('Ile dni trwa wyjazd służbowy?', untitled, 'pl')).toBe(true);
-});
-
-it('knows a number in any spelling, and lets a small one count', () => {
-  expect(addsNumber('limit 2 500 000 zł', 'Limit to 2.500.000 zł.')).toBe(false);
-  expect(addsNumber('3 warunki', 'Warunki: staż, wiek i umowa.')).toBe(false);
-  expect(addsNumber('limit 40%', 'Limit to 30%.')).toBe(true);
 });

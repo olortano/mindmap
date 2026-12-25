@@ -574,7 +574,7 @@
   "openTest.notice.answer.cloud": "Pytanie, odpowiedź wzorcowa i Twoja odpowiedź trafią do: {{name}}. Nic nie wyślemy, dopóki nie naciśniesz „Oceń z AI”.",
   "openTest.notice.answer.device": "Model działa na tym komputerze. Twoja odpowiedź nigdzie nie wychodzi.",
   "openTest.notice.answer.offline": "Brak połączenia z internetem, a {{name}} działa w chmurze. Odpowiedź sprawdzisz samodzielnie też bez internetu.",
-  "openTest.notice.questions.cloud": "Cały materiał z wybranego zakresu, razem z nazwiskami, podobne zdania z innych tematów przedmiotu i wcześniejsze pytania trafią do: {{name}}. Duży materiał wyślemy w kilku częściach. Nic nie wyślemy, dopóki nie naciśniesz „Ułóż pytania z AI”.",
+  "openTest.notice.questions.cloud": "Cały materiał z wybranego zakresu, razem z nazwiskami, i wcześniejsze pytania trafią do: {{name}}. Duży materiał wyślemy w kilku częściach. Nic nie wyślemy, dopóki nie naciśniesz „Ułóż pytania z AI”.",
   "openTest.notice.questions.device": "Model działa na tym komputerze. Materiały nigdzie nie wychodzą.",
   "openTest.notice.questions.offline": "Brak połączenia z internetem, a {{name}} działa w chmurze. Pytania ułożysz z AI, gdy wróci połączenie.",
   "openTest.position": "Pytanie {{position}} z {{total}}",

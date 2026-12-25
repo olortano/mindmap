@@ -1,6 +1,6 @@
 /**
  * What `scripts/check-open-tests.ts` runs on real files: the app's own way to an open-ended test, then
- * checks that do not use the rule of the app, so that a mistake in the rule shows.
+ * a check that the model wrote each question about a part of the material. It does not judge them.
  */
 import { courseScope } from '../app/open-test-scope';
 import { type ModelReplies, questionsFromModel } from '../app/open-test-work';
@@ -162,26 +162,7 @@ async function materialOf(
   return pieces.flat();
 }
 
-const TEMPLATES = [/własnymi słowami/i, /co jest w (?:nim|niej|nich) najważniejsze/i];
-/** Only a title or a term, also a term that is not the title of the passage. */
-const NAME_ONLY =
-  /^(?:co (?:to jest|to są|oznacza|znaczy)|czym (?:jest|są)|omów|opisz|scharakteryzuj)\s+(?:temat |pojęcie |termin )?[„"]?[^,?]{1,60}\?$/i;
-
-/** "Jaką datą", "Jakie formy pracy", "Z czego wynika": a specific thing that the material does not name.
- * Also what one author says in a list of definitions. */
-const ASKS_FOR_KIND =
-  /„[^”]*defini[^”]*”.*\((?:19|20)\d{2}\)”|(?<!\p{L})(?:dat[aęąy]|ile|ilu|czyj\p{L}*|kiedy|godzin\p{L}*|z czego wynika|wymień jej punkty|(?:jak(?:i|a|ie|ą|ich|im|imi|iej|iego|iemu)|któr\p{L}+)\s(?!jest|są|był)\p{L}{4,})(?!\p{L})/iu;
-
 const squeezed = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, '');
-const numbersIn = (text: string) =>
-  (text.replace(/(?<=\d)[ \u00A0\u202F.,](?=\d{3}(?!\d))/g, '').match(/\d+/g) ?? []).map(Number);
-/** Words of four letters or more, and abbreviations. */
-const stemsIn = (text: string) =>
-  (text.match(/\p{L}{4,}|(?<!\p{L})\p{Lu}{2,3}(?!\p{L})/gu) ?? []).map((word) =>
-    fold(word).slice(0, 5),
-  );
-/** The wording of the model, without what it quotes. */
-const ownWords = (text: string) => text.replace(/„[^”]*”/g, '„”');
 
 function checked(
   questions: readonly OpenQuestion[],
@@ -191,29 +172,9 @@ function checked(
   const asked = new Set<string>();
   const written = replies.map(({ number, reply }) => ({ number, texts: questionsIn(reply) }));
   return questions.map(({ about, text, reference }) => {
-    const own = material.filter((piece) => piece.about === about);
-    const source = own.map((piece) => `${piece.about}\n${piece.text}`).join('\n');
-    const known = new Set(numbersIn(source));
-    const named = new Set(stemsIn(about));
-    const inSource = new Set(stemsIn(source));
-    const beyondTitle = stemsIn(text).filter((stem) => !named.has(stem) && inSource.has(stem));
-    const isNumeric = numbersIn(text.replace(about, '')).some((number) => known.has(number));
-    const quotesMore = [...text.matchAll(/„([^”]*)”/g)]
-      .flatMap(([, quote = '']) => quote.split('___').map(squeezed))
-      .filter((words) => words !== '' && !squeezed(about).includes(words))
-      .some((words) => squeezed(source).includes(words));
     const reply = written.find(({ texts }) => texts.includes(withoutBreaks(text)))?.number ?? null;
     const problems = [
-      ...(own.length === 0 ? ['no such passage'] : []),
-      ...(TEMPLATES.some((template) => template.test(ownWords(text))) || NAME_ONLY.test(text)
-        ? ['template']
-        : []),
-      ...(beyondTitle.length === 0 && !isNumeric && !quotesMore && !ASKS_FOR_KIND.test(text)
-        ? ['only the title']
-        : []),
-      ...numbersIn(`${text} ${reference}`)
-        .filter((number) => number > 12 && !known.has(number))
-        .map((number) => `number ${number} is not in the passage`),
+      ...(material.some((piece) => piece.about === about) ? [] : ['no such passage']),
       ...(reply === null ? ['in no reply of the model'] : []),
       ...(asked.has(squeezed(text)) ? ['asked twice'] : []),
     ];

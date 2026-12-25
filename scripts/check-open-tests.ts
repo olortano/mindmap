@@ -1,6 +1,6 @@
 /**
  * Makes open-ended tests from a copy of the app's database, and checks that the model wrote each
- * question and that it asks about something specific in the material:
+ * question about a part of the material. It does not judge whether a question is correct:
  *
  *     node scripts/check-open-tests.ts <copy of mindmap.db> [part of a subject id] \
  *       --model <name> --url <address> [--as-cloud] [--topic <part of its name>] \

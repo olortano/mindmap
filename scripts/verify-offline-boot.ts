@@ -2832,10 +2832,8 @@ function readLinesAsked(asked: string): object {
   return { items };
 }
 
-/** The first words of the three prompts in src/domain/open-test/prompts.ts. */
+/** The first words of the two prompts in src/domain/open-test/prompts.ts. */
 const QUESTIONS_TASK = 'You write open-ended questions that check how well a student understands';
-const CHECKING_TASK = 'You check the questions of an open-ended test before a student gets them';
-const COMPARING_TASK = 'You compare the questions of an open-ended test';
 const GRADING_TASK = 'You grade the answer of a student to an open-ended question';
 
 /** Makes the mock think about one piece of material until it is told to go on. */
@@ -2866,8 +2864,6 @@ function mockAnswer(body: string): MockAnswer {
     const count = Number(/^- Write the questions in \w+, up to (\d+) of them/m.exec(system)?.[1]);
     return { content: JSON.stringify(questionsAbout(last, count, testLocale)), named: null };
   }
-  if (system.startsWith(CHECKING_TASK) || system.startsWith(COMPARING_TASK))
-    return { content: '{"checks":[]}', named: null };
   if (system.startsWith(GRADING_TASK)) {
     return { content: gradeOf(last, testLocale), named: null };
   }
@@ -9669,24 +9665,16 @@ async function checkModelTest(app: App, mock: readonly MockRequest[]): Promise<v
   await sleep(500);
   const early = mock.length - before;
   const asking = await countPosts(mock, () => startModelTest(app));
-  const [sent = '', checked = '', ...later] = posted(mock)
-    .slice(-asking)
-    .map(({ body }) => body);
-  const compared = later.slice(0, -1);
-  const checkedAgain = later.at(-1) ?? '';
+  const sent = posted(mock).at(-1)?.body ?? '';
   const question = await app.evaluate<string>(TEST_QUESTION_TEXT);
   check(
-    'a model is asked for questions only about the chosen topic and only after its button, then to check them, to compare them with the material, and to check them once more',
+    'a model is asked for questions once, only about the chosen topic and only after its button',
     early === 0 &&
-      compared.length > 0 &&
-      compared.every((body) => body.includes(COMPARING_TASK)) &&
+      asking === 1 &&
       question === first.question.pl &&
       sent.includes('wzór łukowy') &&
-      checked.includes(CHECKING_TASK) &&
-      checkedAgain.includes(CHECKING_TASK) &&
-      // The comparison may show similar sentences of other topics, as its notice says.
-      ![sent, checked, checkedAgain].join().includes('linia budżetu'),
-    `${early} requests before, ${asking} after (${compared.length} compare), ${sent.length} characters, ${question}`,
+      !sent.includes('linia budżetu'),
+    `${early} requests before, ${asking} after, ${sent.length} characters, ${question}`,
   );
 
   await typeInto(app, 'test-answer', first.answer.pl);
@@ -9792,13 +9780,7 @@ async function checkLongTest(app: App, mock: readonly MockRequest[]): Promise<vo
   }
   await app.waitForValue(TEST_VIEW, 'answering');
   const sent = posted(mock).slice(before);
-  // After the requests for questions come those that check them, alone and against the material.
-  const asked = sent
-    .map(({ body }) => [...body.matchAll(/<passage number=/g)].length)
-    .filter((count) => count > 0);
-  const [checks = 0, comparisons = 0] = [CHECKING_TASK, COMPARING_TASK].map(
-    (task) => sent.filter(({ body }) => body.includes(task)).length,
-  );
+  const asked = sent.map(({ body }) => [...body.matchAll(/<passage number=/g)].length);
   const material = sent
     .map(({ body }) => {
       const messages: { role: string; content: string }[] = JSON.parse(body).messages;
@@ -9822,9 +9804,6 @@ async function checkLongTest(app: App, mock: readonly MockRequest[]): Promise<vo
       ...(asked.length > 1 && String(asked.length) === parts
         ? []
         : [`${asked.length} requests for questions, the screen says ${parts}`]),
-      ...(checks > 0 && comparisons > 0 && asked.length + checks + comparisons === sent.length
-        ? []
-        : [`${checks} requests that check, ${comparisons} that compare, ${sent.length} in all`]),
       ...(total === asked.reduce((sum, count) => sum + count, 0) ? [] : [`${total} questions`]),
     ],
   );

@@ -574,7 +574,7 @@
   "openTest.notice.answer.cloud": "The question, the reference answer and your answer go to: {{name}}. Nothing is sent until you press “Grade with AI”.",
   "openTest.notice.answer.device": "The model runs on this computer. Your answer does not leave it.",
   "openTest.notice.answer.offline": "No internet connection, and {{name}} runs in the cloud. You can check the answer yourself without internet too.",
-  "openTest.notice.questions.cloud": "All the material you chose, names included, similar sentences from other topics of the subject, and earlier questions go to: {{name}}. A lot of material is sent in several parts. Nothing is sent until you press “Write questions with AI”.",
+  "openTest.notice.questions.cloud": "All the material you chose, names included, and earlier questions go to: {{name}}. A lot of material is sent in several parts. Nothing is sent until you press “Write questions with AI”.",
   "openTest.notice.questions.device": "The model runs on this computer. The material does not leave it.",
   "openTest.notice.questions.offline": "No internet connection, and {{name}} runs in the cloud. You can write questions with AI when the connection is back.",
   "openTest.position": "Question {{position}} of {{total}}",

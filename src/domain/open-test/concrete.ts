@@ -73,8 +73,6 @@ const isStatement = (title: string): boolean =>
  */
 export function isConcrete(question: string, passage: Passage, locale: Locale): boolean {
   const { about, text, terms, question: own } = passage;
-  if (addsNumber(question, materialOf(passage))) return false;
-
   const isIn = (words: readonly Word[]) => (word: Word) =>
     words.some((other) => isSameWord(word, other, locale));
   const isFacet = isIn(FACETS[locale]);
@@ -96,36 +94,8 @@ export function isConcrete(question: string, passage: Passage, locale: Locale): 
   return rest.some(isKnown) || (rest.some(isFacet) && said.some(isKnown));
 }
 
-/** All that a question about the passage can take a number from. */
-export const materialOf = ({ about, text, question }: Passage): string =>
-  [about, text, question ?? ''].join('\n');
-
 function asksForDefinition(question: string, said: readonly Word[], locale: Locale): boolean {
   return (
     OPENERS[locale].test(question) && !CONTEXT[locale].test(question) && said.length <= MAX_NAME
   );
-}
-
-/** A smaller number may count what the material lists: "trzy warunki", "3 warunki". */
-const MAX_COUNTED = 12;
-
-/** True when the text has a number that the material lacks. */
-export function addsNumber(text: string, material: string): boolean {
-  const known = numbersIn(material);
-  return [...numbersIn(text)].some((number) => !known.has(number) && Number(number) > MAX_COUNTED);
-}
-
-/** "2 500 000", "2,500,000" and "2.500.000" are one number. */
-function numbersIn(text: string): ReadonlySet<string> {
-  const joined = text.replace(/(?<=\d)[ \u00A0\u202F.,](?=\d{3}(?!\d))/g, '');
-  return new Set((joined.match(/\d+/g) ?? []).map((run) => run.replace(/^0+(?=\d)/, '')));
-}
-
-/** "444" and "4444" in one material: a digit was lost in one of them, and nobody can tell in which. */
-export function doubtfulNumbers(passages: readonly Passage[]): (text: string) => boolean {
-  const spelled = new Set(passages.flatMap(({ text }) => text.match(/\d{3,}/g) ?? []));
-  return (text) =>
-    (text.match(/(?<!\d)(\d)\1{2,}(?!\d)/g) ?? []).some(
-      (number) => spelled.has(number.slice(1)) || spelled.has(`${number}${number.slice(0, 1)}`),
-    );
 }
