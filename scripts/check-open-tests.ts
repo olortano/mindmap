@@ -3,9 +3,11 @@
  * question and that it asks about something specific in the material:
  *
  *     node scripts/check-open-tests.ts <copy of mindmap.db> [part of a subject id] \
- *       --model <name> --url <address> [--topic <part of its name>] [--tests <how many in a row>]
+ *       --model <name> --url <address> [--as-cloud] [--topic <part of its name>] \
+ *       [--tests <how many in a row>]
  *
- * A server at the address that speaks like OpenAI gets the material and writes the questions.
+ * A server at the address that speaks like OpenAI gets the material and writes the questions. With
+ * `--as-cloud` it gets the longer requests that the app sends to a provider in the cloud.
  * They go to `artifacts/open-tests/`, each with its passage, the specific thing it asks about and the
  * number of the reply that holds it. The replies go to a `.replies.json` file beside each list, and
  * the counts and the commit to `summary.md`. The folder holds the student's own files, so it never
@@ -40,7 +42,7 @@ interface OpenTestCheckModule {
 
 const {
   positionals: [path, part = ''],
-  values: { topic, tests, model, url },
+  values: { topic, tests, model, url, 'as-cloud': asCloud },
 } = parseArgs({
   allowPositionals: true,
   options: {
@@ -48,6 +50,7 @@ const {
     tests: { type: 'string', default: '1' },
     model: { type: 'string' },
     url: { type: 'string' },
+    'as-cloud': { type: 'boolean', default: false },
   },
 });
 if (path === undefined || resolve(path).includes('/Library/Application Support/')) {
@@ -71,6 +74,15 @@ const database = {
     throw new Error('The check only reads');
   },
 };
+if (asCloud) {
+  const cloud = 'https://api.openai.com/v1';
+  const send = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const address = String(input);
+    if (!address.startsWith(cloud)) throw new Error(`No request may go to ${address}`);
+    return send(`${url}${address.slice(cloud.length)}`, init);
+  };
+}
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').replaceAll('|', '\\|').trim();
 
 mkdirSync(OUTPUT, { recursive: true });
@@ -82,7 +94,9 @@ for (const subjectId of wanted) {
     database,
     subjectId,
     topic: topic ?? null,
-    settings: { provider: 'custom', model, baseUrl: url },
+    model,
+    url,
+    asCloud,
     tests: Number(tests),
   });
   let made = 0;

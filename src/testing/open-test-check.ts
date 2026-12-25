@@ -13,6 +13,7 @@ import { fold } from '../domain/knowledge/fold';
 import type { OpenQuestion, OpenTest } from '../domain/open-test/open-test';
 import type { TutorPrompt } from '../domain/tutor/prompt';
 import type { ProviderSettings } from '../domain/tutor/provider';
+import { ApiKeySecret } from '../secrets/api-key-secret';
 import { readTopicFiles, readTopics } from '../storage/course-topics';
 import type { LocalDatabase } from '../storage/database';
 import { readSubjects } from '../storage/subjects';
@@ -22,7 +23,11 @@ interface TestJob {
   readonly subjectId: string;
   /** A part of the name of a topic. Null for the whole subject. */
   readonly topic: string | null;
-  readonly settings: ProviderSettings;
+  readonly model: string;
+  /** Of a server that speaks like OpenAI. */
+  readonly url: string;
+  /** Asks as OpenAI in the cloud is asked. The caller sends its requests to `url`. */
+  readonly asCloud: boolean;
   /** How many tests to make, each after the one before is finished. */
   readonly tests: number;
 }
@@ -56,7 +61,10 @@ export async function subjectIds(database: LocalDatabase): Promise<readonly stri
 
 /** Gives each test when it is ready, because a model needs many minutes for one. */
 export async function* checkTests(job: TestJob): AsyncGenerator<CheckedTest | string> {
-  const { database, subjectId, settings } = job;
+  const { database, subjectId, model, url } = job;
+  const settings: ProviderSettings = job.asCloud
+    ? { provider: 'openai', model, baseUrl: null }
+    : { provider: 'custom', model, baseUrl: url };
   const subject = (await readSubjects(database)).find(({ id }) => id === subjectId);
   if (subject === undefined) throw new Error(`No subject ${subjectId}`);
   const topics = (await readTopics(database)).filter((topic) => topic.subjectId === subjectId);
@@ -81,16 +89,26 @@ export async function* checkTests(job: TestJob): AsyncGenerator<CheckedTest | st
     } as const;
     // The app starts every test without the replies of the last one too.
     const kept: ModelReplies = new Map();
-    const outcome = await questionsFromModel(
-      wanted,
-      {
-        settings,
-        signal: new AbortController().signal,
-        replies: kept,
-        onProgress: ({ finished, total }) => console.log(`      ${finished}/${total}`),
-      },
-      { readKey: async () => null, isOnline: () => true },
-    );
+    const ask = () =>
+      questionsFromModel(
+        wanted,
+        {
+          settings,
+          signal: new AbortController().signal,
+          replies: kept,
+          onProgress: ({ finished, total }) => console.log(`      ${finished}/${total}`),
+        },
+        {
+          readKey: async () => (job.asCloud ? new ApiKeySecret('no-key-is-needed') : null),
+          isOnline: () => true,
+        },
+      );
+    let outcome = await ask();
+    // A student presses the button once more, and the replies so far are not asked for again.
+    for (let tries = 1; tries < TRIES && !outcome.ok; tries += 1) {
+      console.log(`      ${outcome.failure}, once more`);
+      outcome = await ask();
+    }
     if (!outcome.ok) {
       yield outcome.failure;
       return;
@@ -100,6 +118,8 @@ export async function* checkTests(job: TestJob): AsyncGenerator<CheckedTest | st
     earlier.unshift(finishedTest(subjectId, round, outcome.value));
   }
 }
+
+const TRIES = 3;
 
 /** Each request is kept as its settings and its prompt. */
 function usedReplies(kept: ModelReplies): readonly UsedReply[] {
