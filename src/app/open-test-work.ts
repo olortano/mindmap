@@ -110,6 +110,7 @@ export async function questionsFromModel(
   );
   const parts = [...(saying ?? []), ...(rest ?? [])].slice(0, MAX_QUESTIONS);
   if (parts.length === 0) return failed('nothing-to-ask');
+  const material = [...inOrder, ...(await outsideOf(inOrder, wanted, maxCharacters))];
   const title = scopeTitle(scopeOf(scopeId, subject, topics), subject, locale);
   const inEarlierTests = textsOf(earlier);
   const asking = { ...environment, readKey: readingOnce(environment.readKey) };
@@ -124,7 +125,7 @@ export async function questionsFromModel(
     return { ok: true, text, keep: () => void replies.set(request, text) } as const;
   };
 
-  const isDoubtful = doubtfulNumbers(inOrder);
+  const isDoubtful = doubtfulNumbers(material);
   const made = new Map<Passage, OpenQuestion>();
   const hasQuestion = (part: Passage) => made.has(part);
   let finished = 0;
@@ -182,10 +183,8 @@ export async function questionsFromModel(
     return reply;
   };
 
-  /** Checks the questions about `asked` first without the material, and those that pass against it. */
-  const check = async (
-    asked: readonly Passage[],
-  ): Promise<TestFailure | ReadonlyMap<Passage, Fault>> => {
+  /** Without the material, as the student sees them. */
+  const review = async (asked: readonly Passage[]): Promise<TestFailure | Map<Passage, Fault>> => {
     const partOf = new Map(asked.flatMap((part) => pairOf(made.get(part), part)));
     const before = [...made.values()].filter((question) => !partOf.has(question));
     const faults = new Map<Passage, Fault>();
@@ -204,6 +203,15 @@ export async function questionsFromModel(
       }
       finished += 1;
     }
+    return faults;
+  };
+
+  /** Reviews the questions about `asked`, and compares those that pass with the material. */
+  const check = async (
+    asked: readonly Passage[],
+  ): Promise<TestFailure | ReadonlyMap<Passage, Fault>> => {
+    const faults = await review(asked);
+    if (typeof faults === 'string') return faults;
     const written = asked.flatMap((passage): readonly Sourced[] => {
       const question = made.get(passage);
       return question === undefined || faults.has(passage) ? [] : [{ question, passage }];
@@ -212,7 +220,7 @@ export async function questionsFromModel(
     total += comparisons.length;
     for (const batch of comparisons) {
       onProgress({ finished, total });
-      const reply = await verdictOn(buildSourcePrompt(batch, inOrder, maxCharacters, locale));
+      const reply = await verdictOn(buildSourcePrompt(batch, material, maxCharacters, locale));
       if (!reply.ok) return reply.code;
       const found = parseReviewReply(reply.text, batch);
       for (const [index, { question, passage }] of batch.entries()) {
@@ -242,6 +250,12 @@ export async function questionsFromModel(
     if (failedAgain !== null) return failed(failedAgain);
     dropRepeats(made, parts);
     faults = await check(refused);
+  }
+  if (canTell) {
+    // Next to other questions the model sees faults that it passed over before.
+    const lastFaults = await review(parts.toReversed());
+    if (typeof lastFaults === 'string') return failed(lastFaults);
+    if (lastFaults.size < made.size) for (const part of lastFaults.keys()) made.delete(part);
   }
   return { ok: true, value: parts.flatMap((part) => made.get(part) ?? []) };
 }
@@ -292,6 +306,22 @@ export async function hasPastedKey(
 
 async function passagesFor(wanted: QuestionsWanted): Promise<readonly Passage[]> {
   return passagesOf(await sourcesOf(wanted), wanted.locale);
+}
+
+/**
+ * The rest of the subject. The student learns all of it, so a second right answer from another topic
+ * counts too.
+ */
+async function outsideOf(
+  parts: readonly Passage[],
+  wanted: QuestionsWanted,
+  maxCharacters: number,
+): Promise<readonly Passage[]> {
+  if (wanted.scopeId === null) return [];
+  const keyOf = ({ about, text }: Passage) => JSON.stringify([about, text]);
+  const inScope = new Set(parts.map(keyOf));
+  const all = passageParts(await passagesFor({ ...wanted, scopeId: null }), maxCharacters);
+  return all.filter((part) => !inScope.has(keyOf(part)));
 }
 
 async function sourcesOf(wanted: QuestionsWanted): Promise<readonly StudySubject[]> {

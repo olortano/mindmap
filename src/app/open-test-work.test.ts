@@ -305,7 +305,7 @@ describe('questions from a model', () => {
     );
     expect(askedOf(server).map((body) => passagesIn(body).length)).toEqual([8, 8, 4]);
     expect(progress.slice(0, 3)).toEqual([0, 1, 2].map((finished) => ({ finished, total: 3 })));
-    expect(progress.at(-1)).toEqual({ finished: 4, total: 5 });
+    expect(progress.at(-1)).toEqual({ finished: 5, total: 6 });
     // The keychain can ask the student each time.
     expect(readKey).toHaveBeenCalledTimes(1);
     // The questions of this test come before those of the finished ones.
@@ -556,6 +556,18 @@ describe('questions from a model', () => {
       expect(again).toContain('Powtórka.');
     });
 
+    it('are looked at once more beside other questions, and then only left out', async () => {
+      const isLast = ({ body }: ReceivedRequest) =>
+        /<questions>.n1\. [^?]*P4 działa/.test(body.replaceAll('\\', '.'));
+      const server = await modelSaying((request) =>
+        checking((text) => isLast(request) && text.includes('P1 działa,'))(request),
+      );
+      const request = await wanted([], { subject: subjectOf(5) });
+      const outcome = await questionsFromModel(request, access(), environment());
+      expect(abouts(outcome)).toEqual(['Temat 0', 'Temat 2', 'Temat 3', 'Temat 4']);
+      expect(askedOf(server)).toHaveLength(1);
+    });
+
     it('are compared with their passages, and written once more when those say otherwise', async () => {
       const isFaulty = (text: string) => text.includes('P1 działa,”, wersja A');
       const server = await modelSaying(checking(isFaulty, 'written'));
@@ -613,6 +625,23 @@ describe('questions from a model', () => {
       const outcome = await questionsFromModel(request, access(), environment());
       expect(abouts(outcome)).toHaveLength(5);
       expect(askedOf(server)).toHaveLength(1);
+    });
+
+    it('are compared with the rest of the subject too, but none is asked about it', async () => {
+      const server = await modelSaying(asking());
+      const request = await wanted([notes], { scopeId: courseScope(notes.id) });
+      const other = both('Organ kontroli przyjmuje odwołanie w terminie 14 dni, gdy pada deszcz.');
+      const [topic] = subject.topics;
+      if (topic === undefined) throw new Error('expected a topic');
+      const topics = [{ ...topic, title: both('Odwołanie'), body: other }];
+      await questionsFromModel(
+        { ...request, subject: { ...subject, topics } },
+        access(),
+        environment(),
+      );
+      expect(askedOf(server).flatMap(passagesIn)).not.toContain('Odwołanie');
+      const compared = server.requests.filter(({ body }) => body.includes('<written>'));
+      expect(compared.map(({ body }) => body).join()).toContain('Organ kontroli przyjmuje');
     });
 
     it('are not written again when only the check failed', async () => {

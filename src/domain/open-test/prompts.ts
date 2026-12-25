@@ -77,9 +77,10 @@ export function buildQuestionsPrompt(request: QuestionsRequest): TutorPrompt {
       'Do not ask for what the passage does not say, and put no number or fact in the question that is not in the passage. Never ask for yes or no, or for a choice from a list.',
       'A question names the thing that it is about, so that it makes sense to a student who does not see the passage. A label of the material, such as "idea no. 2" or "the third era", means nothing to that student: say what it stands for. The question also says what kind of thing it asks for: "What else does it cover?" and "What must it be told apart from?" have many right answers.',
       `Put the question word and its verb side by side, and keep the question to one clause where you can. ${ORDER[locale]}`,
+      'Never take a sentence of the passage and put a question word in the place of its end: "Rachunek obejmuje operacje związane z jaką działalnością?" makes the student guess a phrase. Start with the question word, also after a short clause such as "W bilansie, ".',
       'A course often has two names for one thing. When you can, put the name in the question and ask for what the passage says about the thing: "Od czego zależy premia uznaniowa?", not "Jak nazywa się premia, która zależy od oceny szefa?". Ask for a name only when the passage says nothing else. Then the answer says that name, which often stands after "About", and the question tells it apart from similar things in the other passages.',
       'A course often lists the elements, the sources or the features of one thing in more than one place, each time a little differently. Do not ask for "the elements of X" or for "the key element of X". Ask what one of them does, or name the author, the year or the criterion that belongs to this one list.',
-      'The answer is not in the question, not even in part, and does not follow from its words, and it is something definite that a student can be right or wrong about. When the passage only says that something should be done "well" or "responsibly", ask about another thing in it.',
+      'The answer is not in the question, not even in part, and does not follow from its words, and it is something definite that a student can be right or wrong about. When the passage only says that something should be done "well" or "responsibly", or that things "differ" or "become participants" of something, ask about another thing in it.',
       'When you ask for a number or a percentage, say what it counts, and a share of whom, as the passage does. When the passage does not say it, do not ask for that number.',
       'When the passage says something only for some people, cases or times, the question names them.',
       'Ask "why" only when the passage gives the reason. Never ask what something is not, or what should not be done.',
@@ -87,6 +88,7 @@ export function buildQuestionsPrompt(request: QuestionsRequest): TutorPrompt {
       '"passage" is the number of the passage that the question is about. "asksFor" names the one thing that the answer must hold, in a few words. Write it before the question.',
       `"reference" is a model answer in ${language} of one to five sentences. It answers exactly what the question asks and uses only what the passage says.`,
       `"terms" holds up to ${MAX_TERMS} words or short phrases that a good answer uses. It may be empty.`,
+      'Name a classification or a list as the passage does. Never describe it by groups that you know from another passage: two lists under one title can divide the same things in two ways.',
       'Do not repeat a question from <earlier>.',
       ...(faults !== undefined
         ? [
@@ -169,6 +171,19 @@ function isGap(question: string): boolean {
   return words.filter((word) => !MODAL.test(word) && isNew(word)).length <= MAX_NEW_IN_GAP;
 }
 
+const ASKING =
+  /(?<!\p{L})(?:jak(?:i|a|ie|ą|ich|im|imi|iej|iego|iemu)|któr\p{L}+|czego|czemu|czym|kogo|komu|kim|co|ile|ilu|what|which|who|whom|whose)(?!\p{L})/iu;
+const MAX_AFTER_ASKING = 2;
+/** "Rachunek obejmuje operacje związane z jaką działalnością?" is a sentence with its end cut off. */
+function asksAtItsEnd(question: string): boolean {
+  const at = ASKING.exec(question);
+  if (at === null || at.index === 0) return false;
+  const start = question.slice(0, at.index).trim();
+  const rest = question.slice(at.index + at[0].length).match(/\p{L}+/gu) ?? [];
+  const isAfterClause = /,(?:\s\p{L}{1,4})?$/u.test(start);
+  return !isAfterClause && start.split(/\s+/).length > 2 && rest.length <= MAX_AFTER_ASKING;
+}
+
 /** "Czego ludzie pragną oprócz prywatności?" with "prywatności" as the answer. */
 function givesAnswerAway(question: string, reference: string): boolean {
   const shown = stemsOf(question);
@@ -207,7 +222,7 @@ export function parseQuestionsReply(
     const reference = typeof item.reference === 'string' ? referenceOf(clean(item.reference)) : '';
     if (passage === undefined || !hasText(text) || !hasText(reference)) continue;
     if (found.has(passage) || asked.has(fold(text))) continue;
-    if (UNNAMED_CASE.test(text) || isGap(text)) continue;
+    if (UNNAMED_CASE.test(text) || isGap(text) || asksAtItsEnd(text)) continue;
     if (!isConcrete(text, passage, locale) || addsNumber(reference, materialOf(passage))) continue;
     if (givesAnswerAway(text, reference)) continue;
     asked.add(fold(text));
@@ -343,7 +358,7 @@ export const sourceBatches = (
 ): readonly (readonly Sourced[])[] =>
   batchesOf(written, (one) => describeSourced(one, 100).length, maxCharacters / 3);
 
-/** `passages` are those of the whole scope, because another one can hold a second right answer. */
+/** `passages` are those of the whole subject, because another topic can hold a second right answer. */
 export function buildSourcePrompt(
   written: readonly Sourced[],
   passages: readonly Passage[],

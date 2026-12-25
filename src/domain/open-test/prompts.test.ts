@@ -217,6 +217,14 @@ describe('the reply with questions', () => {
     expect(readItems(item({ question: text }))[0] !== null).toBe(isTaken);
   });
 
+  it.each([
+    ['Popyt maleje wraz ze wzrostem jakiej wielkości?', false],
+    ['Gdy cena rośnie, jak nazywa się to, co maleje?', true],
+    ['Wraz ze wzrostem czego maleje popyt na dany towar?', true],
+  ])('tells a sentence with its end cut off from a question: %s', (text, isTaken) => {
+    expect(readItems(item({ question: text, reference: 'Ceny.' }))[0] !== null).toBe(isTaken);
+  });
+
   it('follows the same rule in English', () => {
     const supply = passage('Supply', { text: 'Supply grows when the price goes up.' });
     const ask = (text: string) =>
