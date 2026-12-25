@@ -511,7 +511,10 @@ export function questionsAbout(asked: string, count: number, locale: 'pl' | 'en'
         terms: terms[locale],
       };
     }
-    const opening = text.split(/\s+/).slice(0, 8).join(' ');
+    // The app refuses a question that only repeats the title, or holds its whole answer.
+    const beyondTitle = text.startsWith(about) ? text.slice(about.length).trim() : '';
+    const words = (beyondTitle || text).split(/\s+/);
+    const opening = words.slice(0, Math.min(8, Math.ceil(words.length / 2))).join(' ');
     return {
       passage: Number(number),
       question: both(

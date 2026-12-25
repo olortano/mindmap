@@ -2844,6 +2844,9 @@ let heldNotes: { readonly startsWith: string; readonly until: Promise<void> } | 
 /** The same for a question to the Tutor. */
 let heldAnswer: Promise<void> | null = null;
 
+/** Spoils the replies to requests for questions: the server is down, or writes no JSON. */
+let questionsFault: 'down' | 'unusable' | null = null;
+
 /** What a model would answer, worked out from the request alone: the same body, the same answer. */
 function mockAnswer(body: string): MockAnswer {
   if (body.includes(NOTES_TASK)) {
@@ -2932,7 +2935,13 @@ async function startMock(requests: MockRequest[]): Promise<HttpServer> {
         if (materialOf(body).startsWith(heldNotes.startsWith)) await heldNotes.until;
       }
       if (!asksToRead(body)) await heldAnswer;
-      const message = { role: 'assistant', content: answer.content };
+      const fault = body.includes(QUESTIONS_TASK) ? questionsFault : null;
+      if (fault === 'down') {
+        response.writeHead(503).end();
+        return;
+      }
+      const content = fault === 'unusable' ? 'Nie wiem, o co zapytać.' : answer.content;
+      const message = { role: 'assistant', content };
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ choices: [{ message, finish_reason: 'stop' }] }));
     });
@@ -8922,6 +8931,7 @@ type SelfVerdict = 'correct' | 'partial' | 'incorrect';
 const TEST_VIEW = dataOf('openTest');
 const TEST_POSITION = dataOf('testPosition');
 const TEST_FAILURE = dataOf('testFailure');
+const FAILURE_TEXT = `(document.querySelector('[data-test-failure]')?.innerText.replace(/\\s+/g, ' ').trim() ?? null)`;
 const TEST_SCORE = dataOf('testScore');
 const TEST_VERDICT = dataOf('testVerdict');
 const TEST_DRAFT = `(document.querySelector('[data-action="test-answer"]')?.value ?? null)`;
@@ -8958,13 +8968,9 @@ async function openTestSetup(app: App, subjectId?: string): Promise<void> {
   await scrollToTop(app);
 }
 
-async function startTest(
-  app: App,
-  madeBy: 'device' | 'model',
-  { scopeId = '' } = {},
-): Promise<void> {
+async function startTest(app: App, { scopeId = '' } = {}): Promise<void> {
   await chooseOption(app, '[data-action="test-scope"]', scopeId);
-  await app.click(`[data-action="start-${madeBy}-test"]`);
+  await app.click('[data-action="start-model-test"]');
   await app.waitForValue(TEST_VIEW, 'answering');
 }
 
@@ -9002,8 +9008,6 @@ async function finishTest(app: App, subjectId = OPEN_TEST_SUBJECT) {
 interface Askable {
   readonly about: string;
   readonly text: string;
-  /** Only a flashcard brings one. */
-  readonly question?: string;
 }
 
 /** Everything in a subject that a question can be about, from its content in SQLite. */
@@ -9020,50 +9024,64 @@ function placesOf(
     ...flashcards.map(({ topicId, question, answer }) => ({
       about: subject.topics.find(({ id }) => id === topicId)?.title.pl ?? question.pl,
       text: answer.pl,
-      question: question.pl,
     })),
   ];
 }
 
-/** Questions that only name a topic or a term. */
-const NAMES_ONLY = /własnymi słowami|najważniejsze|^Co oznacza pojęcie/i;
+interface WrittenQuestion {
+  readonly about: string;
+  readonly question: string;
+  readonly reference: string;
+  readonly terms: readonly string[];
+}
 
-/** The answer to "Podaj nazwę" is the title, and it stands before the words that describe it. */
-const quotes = ({ about, text }: Askable, reference: unknown) => {
-  const said = String(reference).replace(/…$/, '');
-  return text.includes(said.startsWith(`${about}: `) ? said.slice(about.length + 2) : said);
-};
+/** Every question that the mock model wrote in its replies to `requests`. */
+function questionsWritten(requests: readonly MockRequest[]): readonly WrittenQuestion[] {
+  return posted(requests)
+    .filter(({ body }) => body.includes(QUESTIONS_TASK))
+    .flatMap(({ body }) => {
+      const messages: { content: string }[] = JSON.parse(body).messages;
+      const abouts = [...(messages.at(-1)?.content ?? '').matchAll(/^About: (.+)$/gm)];
+      const { questions } = JSON.parse(mockAnswer(body).content) as {
+        questions: (Omit<WrittenQuestion, 'about'> & { passage: number })[];
+      };
+      return questions.map(({ passage, question, reference, terms }) => ({
+        about: abouts[passage - 1]?.[1] ?? '',
+        question,
+        reference: reference.trim(),
+        terms,
+      }));
+    });
+}
 
-/** Questions that are not about any of `places`, only name one, or whose reference says something else. */
+/** Saved questions that no reply of the model holds just so, each with its answer and its place. */
 function strayQuestions(
   answers: readonly Record<string, unknown>[],
-  places: readonly Askable[],
+  written: readonly WrittenQuestion[],
 ): string[] {
   return answers
-    .filter((row) => {
-      const isAboutPlace = places.some(
-        (place) =>
-          place.about === row.about &&
-          quotes(place, row.reference) &&
-          (place.question === undefined || place.question === row.question),
-      );
-      return !isAboutPlace || NAMES_ONLY.test(String(row.question));
-    })
-    .map(({ about, question }) => `"${question}" about ${about}`);
+    .filter(
+      (row) =>
+        !written.some(
+          (one) =>
+            one.about === row.about &&
+            one.question === row.question &&
+            one.reference === row.reference &&
+            isDeepStrictEqual(one.terms, JSON.parse(String(row.terms))),
+        ),
+    )
+    .map(({ about, question }) => `"${question}" about ${about} is in no reply`);
 }
 
 /** Not a heading, and long enough to leave a part of it out. */
 const isStatement = (line: string) => /(?:\p{L}{2,}\P{L}+){6,}$/u.test(line) && /[.;]$/.test(line);
 
-/** A long text may be asked about in parts. */
 const missedPlaces = (
   answers: readonly Record<string, unknown>[],
   places: readonly Askable[],
 ): string[] =>
   places
-    .filter(
-      (place) => !answers.some((row) => row.about === place.about && quotes(place, row.reference)),
-    )
+    .filter(({ about }) => !answers.some((row) => row.about === about))
     .map(({ about }) => `no question about ${about}`);
 
 const starterSubject = () =>
@@ -9072,35 +9090,113 @@ const starterSubject = () =>
 const questionTotal = async (app: App) =>
   Number((await app.evaluate<string>(TEST_POSITION)).split('/')[1]);
 
-async function checkOfflineSetup(app: App): Promise<void> {
+/** What the start of a test must never offer, because only a model writes the questions. */
+const WITHOUT_AI =
+  /Pytania z materiałów|bez AI|bez internetu|na tym urządzeniu|Questions from the material|without AI|without internet|on this device/i;
+
+const NEW_TEST_CARD = `document.querySelector('[aria-labelledby="open-test-title"]')`;
+const actionsIn = (place: string) =>
+  `[...${place}.querySelectorAll('[data-action]')].map(({ dataset }) => dataset.action)`;
+
+async function checkNoProvider(app: App): Promise<void> {
+  const problems: string[] = [];
+  const messages: string[] = [];
+  for (const locale of ['en', 'pl'] as const) {
+    await applyLayout(app, { ...WALKTHROUGH_LAYOUT, locale });
+    for (const subjectId of [OPEN_TEST_SUBJECT, OWN_SUBJECT.id]) {
+      await openTestSetup(app, subjectId);
+      const shown = await app.evaluate<{ actions: string[]; message: string | null; card: string }>(
+        `({ actions: ${actionsIn(NEW_TEST_CARD)}, card: ${NEW_TEST_CARD}.innerText,
+          message: document.querySelector('[data-test-no-provider]')?.innerText ?? null })`,
+      );
+      const alerts = await app.evaluate<number>(ALERT_COUNT);
+      const expected = readJson(join(PROJECT, `src/i18n/${locale}.json`))[
+        'openTest.start.noProvider'
+      ];
+      if (shown.message !== expected) problems.push(`${subjectId} says "${shown.message}"`);
+      if (!isDeepStrictEqual(shown.actions, ['open-provider'])) {
+        problems.push(`${subjectId} offers ${shown.actions.join(', ')}`);
+      }
+      if (WITHOUT_AI.test(shown.card)) problems.push(`${subjectId} in ${locale}: ${shown.card}`);
+      if (alerts > 0) problems.push(`${alerts} alerts`);
+      if (subjectId === OPEN_TEST_SUBJECT) messages.push(String(shown.message));
+    }
+  }
+  await app.click('[data-action="open-provider"]');
+  await app.waitForValue(TUTOR_VIEW, 'provider');
+  await setChat(app, false);
+  checkAll(
+    'without a provider there is only a message and the way to choose a model: no start, no scope',
+    messages.join(' | '),
+    problems,
+  );
+}
+
+async function checkSetup(app: App): Promise<void> {
   await openTestSetup(app);
   const text = await app.evaluate<string>(MAIN_TEXT);
   const shown = await app.evaluate<object>(`({
-    device: document.querySelector('[data-action="start-device-test"]') !== null,
-    model: document.querySelector('[data-action="start-model-test"]') !== null,
+    actions: ${actionsIn(NEW_TEST_CARD)},
     alerts: ${ALERT_COUNT},
     tests: ${TEST_ROWS}.length,
   })`);
-  const choices = await app.evaluate<string[]>(
-    `[...document.querySelectorAll('main select, main input')].map(({ dataset }) => dataset.action)`,
-  );
   const hint = await app.evaluate<string | null>(`(() => {
     const id = document.querySelector('[data-action="test-scope"]').getAttribute('aria-describedby');
     return document.getElementById(id)?.innerText ?? null;
   })()`);
   check(
-    'a new test asks only for its scope, and says that it covers all of the material there',
-    isDeepStrictEqual(choices, ['test-scope']) &&
+    'a new test asks only for its scope, says that it covers all of the material there, and starts only with AI',
+    isDeepStrictEqual(shown, {
+      actions: ['test-scope', 'start-model-test', 'open-provider'],
+      alerts: 0,
+      tests: 0,
+    }) &&
       !text.includes('Liczba pytań') &&
+      text.includes('Tu znajdziesz skończone testy') &&
       (hint ?? '').includes('100'),
-    `${choices.join(', ')}: ${hint}`,
+    `${JSON.stringify(shown)}: ${hint}`,
   );
-  check(
-    'without a provider an open-ended test is offered calmly, from the materials and offline',
-    isDeepStrictEqual(shown, { device: true, model: false, alerts: 0, tests: 0 }) &&
-      text.includes('Cały test działa bez internetu i bez AI') &&
-      text.includes('Tu znajdziesz skończone testy'),
-    `${JSON.stringify(shown)}, ${text.slice(text.indexOf('Nowy test'))}`,
+}
+
+/** A model that does not write the questions leaves a message, and nothing else. */
+async function checkFailedQuestions(app: App, mock: readonly MockRequest[]): Promise<void> {
+  await openTestSetup(app);
+  const before = readDatabase();
+  const problems: string[] = [];
+  const seen: string[] = [];
+  for (const { fault, failure, tries } of [
+    { fault: 'down', failure: 'provider-error', tries: 1 },
+    { fault: 'unusable', failure: 'unusable-reply', tries: 2 },
+  ] as const) {
+    questionsFault = fault;
+    let sent = 0;
+    try {
+      sent = await countPosts(mock, async () => {
+        await chooseOption(app, '[data-action="test-scope"]', `kb:${ASKED_TOPIC}`);
+        await press(app, '[data-action="start-model-test"]', problems);
+        await app.waitForValue(TEST_FAILURE, failure);
+      });
+    } finally {
+      questionsFault = null;
+    }
+    const shown = await app.evaluate<unknown[]>(
+      `[${TEST_VIEW}, ${ALERT_COUNT}, ${TEST_QUESTION_TEXT}, ${FOCUSED_ACTION}, ${actionsIn(NEW_TEST_CARD)}]`,
+    );
+    const card = await app.evaluate<string>(`${NEW_TEST_CARD}.innerText`);
+    const actions = ['test-scope', 'start-model-test', 'open-provider'];
+    if (!isDeepStrictEqual(shown, ['setup', 1, null, 'start-model-test', actions])) {
+      problems.push(`${failure} shows ${JSON.stringify(shown)}`);
+    }
+    if (WITHOUT_AI.test(card)) problems.push(card);
+    if (sent !== tries) problems.push(`${failure} after ${sent} requests`);
+    seen.push(`${failure} after ${sent}: ${await app.evaluate<string>(FAILURE_TEXT)}`);
+    await photographStep(app, `open-test-${failure}`);
+  }
+  if (!isDeepStrictEqual(readDatabase(), before)) problems.push('SQLite has changed');
+  checkAll(
+    'a failed reply and an unusable one give a message, no questions and nothing in SQLite',
+    seen.join(' | '),
+    problems,
   );
 }
 
@@ -9165,86 +9261,96 @@ async function checkDraftOfTest(app: App): Promise<void> {
   await typeInto(app, 'test-answer', '');
 }
 
-async function checkSubjectTest(app: App): Promise<void> {
+async function checkSubjectTest(app: App, mock: readonly MockRequest[]): Promise<void> {
   await openTestSetup(app);
-  await startTest(app, 'device');
+  const before = mock.length;
+  await startTest(app);
+  const written = questionsWritten(mock.slice(before));
+  const sent = posted(mock).length;
   await checkDraftOfTest(app);
 
   const subject = starterSubject();
   const [first] = subject.topics;
   const total = await questionTotal(app);
-  const terms: string[] = subject.glossary.map(({ term }: { term: LocalizedText }) => term.pl);
-  const answer = `  W tym temacie najważniejsze jest pojęcie: ${terms[0]}.\n\nReszty muszę się nauczyć 😅  `;
-  // A question has only the terms that its reference uses, and few have one.
-  const allTerms = `Pojęcia: ${terms.join(', ')}.`;
-  const given = [await selfCheck(app, answer, 'partial')];
-  await goToNextQuestion(app);
-  given.push(await selfCheck(app, '', 'incorrect'));
-  await goToNextQuestion(app);
-  given.push(
-    await selfCheck(app, "Własnymi słowami: popyt działa <b>tak</b> & 'nie inaczej'.", 'correct'),
+  const termsNow = async () => {
+    const question = await app.evaluate<string>(TEST_QUESTION_TEXT);
+    return written.find((one) => one.question === question)?.terms ?? [];
+  };
+  const given: (Awaited<ReturnType<typeof selfCheck>> & { answer: string })[] = [];
+  const give = async (answer: string, verdict: SelfVerdict) =>
+    given.push({ ...(await selfCheck(app, answer, verdict)), answer });
+  const [term = ''] = await termsNow();
+  await give(
+    `  W tym temacie najważniejsze jest pojęcie: ${term}.\n\nReszty muszę się nauczyć 😅  `,
+    'partial',
   );
+  await goToNextQuestion(app);
+  await give('', 'incorrect');
+  await goToNextQuestion(app);
+  await give("Własnymi słowami: popyt działa <b>tak</b> & 'nie inaczej'.", 'correct');
   for (let index = given.length; index < total; index += 1) {
     await goToNextQuestion(app);
-    given.push(await selfCheck(app, allTerms, 'partial'));
+    const terms = await termsNow();
+    await give(index % 2 === 0 ? 'Nie pamiętam.' : `Pojęcia: ${terms.join(', ')}.`, 'partial');
   }
-  const early = query(TABLES.openTests).length;
+  const early = testsOf(OPEN_TEST_SUBJECT).length;
   const saved = await finishTest(app);
   const answers = answersOf(saved.id);
+  await sleep(300);
+  const late = posted(mock).length - sent;
 
   const expectedTerms = answers.map((row) =>
-    JSON.parse(String(row.terms)).map((term: string) => [term, String(row.answer).includes(term)]),
+    JSON.parse(String(row.terms)).map((one: string) => [
+      one,
+      String(row.answer).toLowerCase().includes(one.toLowerCase()),
+    ]),
   );
+  const uses = expectedTerms.flat().map(([, isUsed]) => isUsed);
   check(
-    'the self-check shows the reference and which of its terms the answer uses',
+    'the self-check shows the reference and which of its terms the answer uses, and sends nothing',
     isDeepStrictEqual(
       given.map((one) => one.terms),
       expectedTerms,
     ) &&
-      expectedTerms.flat().some(([, isUsed]) => isUsed) &&
+      uses.includes(true) &&
+      uses.includes(false) &&
+      late === 0 &&
       given.every(({ reference }, index) => reference === answers[index]?.reference),
-    `${given
-      .flatMap((one) => one.terms)
-      .map(([term, isUsed]) => `${term}: ${isUsed}`)
-      .join(
-        ', ',
-      )}, references of ${given.map(({ reference }) => reference.length).join(', ')} characters`,
+    `${uses.filter(Boolean).length} of ${uses.length} terms used in ${given.length} answers, ${late} requests`,
   );
   checkAll(
-    'a test of a whole starter subject asks about each of its topics and terms, with their texts',
+    'a test of a whole starter subject asks what the model wrote about each of its topics and terms',
     `${answers.length} questions: ${answers.map(({ about }) => about).join(', ')}`,
     [
-      ...strayQuestions(answers, placesOf(subject)),
+      ...strayQuestions(answers, written),
       ...missedPlaces(answers, placesOf(subject)),
-      ...(answers.length === placesOf(subject).length ? [] : [`${answers.length} questions`]),
+      ...(answers.length === total ? [] : [`${answers.length} questions of ${total}`]),
     ],
   );
   check(
     'a finished test is one row, with every answer as typed and judged',
     early === 0 &&
-      saved.made_by === 'device' &&
+      saved.made_by === 'model' &&
       saved.locale === 'pl' &&
       isDeepStrictEqual(
         answers.map((row) => [row.position, row.question, row.answer, row.verdict, row.score]),
-        given.map(({ question, verdict }, index) => [
+        given.map(({ question, answer, verdict }, index) => [
           index,
           question,
-          [answer, '', "Własnymi słowami: popyt działa <b>tak</b> & 'nie inaczej'."][
-            index
-          ]?.trim() ?? allTerms,
+          answer.trim(),
           verdict,
           null,
         ]),
       ),
     `${early} tests before the end, then ${answers.length} answers: ${answers.map(({ verdict }) => verdict).join(', ')}`,
   );
-  await checkQuitTest(app, first.id);
+  await checkQuitTest(app, first.id, total);
 }
 
 /** Needs a finished test of everything. */
-async function checkQuitTest(app: App, topicId: string): Promise<void> {
+async function checkQuitTest(app: App, topicId: string, everything: number): Promise<void> {
   await openTestSetup(app);
-  await startTest(app, 'device', { scopeId: `kb:${topicId}` });
+  await startTest(app, { scopeId: `kb:${topicId}` });
   const total = await questionTotal(app);
   for (let index = 0; index < total; index += 1) {
     if (index > 0) await goToNextQuestion(app);
@@ -9254,7 +9360,7 @@ async function checkQuitTest(app: App, topicId: string): Promise<void> {
 
   const before = readDatabase();
   await openTestSetup(app);
-  await startTest(app, 'device');
+  await startTest(app);
   const question = await app.evaluate<string>(TEST_QUESTION_TEXT);
   const whole = await questionTotal(app);
   await selfCheck(app, 'Odpowiedź, która zniknie.', 'correct');
@@ -9276,12 +9382,12 @@ async function checkQuitTest(app: App, topicId: string): Promise<void> {
   );
   check(
     'the next test starts with what was asked about least, and still covers everything',
-    asked.every((row) => row.question !== question) && whole === placesOf(starterSubject()).length,
+    asked.every((row) => row.question !== question) && whole === everything,
     `${asked.length} questions about ${topicId}, then 1 of ${whole}: ${question}`,
   );
 }
 
-async function checkTopicTest(app: App): Promise<void> {
+async function checkTopicTest(app: App, mock: readonly MockRequest[]): Promise<void> {
   await openTestSetup(app, OWN_SUBJECT.id);
   const topicId = topicNamed(FULL_TOPIC.title);
   const scopes = await app.evaluate<string[]>(
@@ -9290,7 +9396,9 @@ async function checkTopicTest(app: App): Promise<void> {
   const withFiles = query(TABLES.topics)
     .filter(({ id }) => filesOf(String(id)).length > 0)
     .map(({ id }) => `course:${id}`);
-  await startTest(app, 'device', { scopeId: `course:${topicId}` });
+  const before = mock.length;
+  await startTest(app, { scopeId: `course:${topicId}` });
+  const written = questionsWritten(mock.slice(before));
   const round = ['correct', 'partial', 'incorrect'] as const;
   const verdicts = Array.from(
     { length: await questionTotal(app) },
@@ -9308,7 +9416,10 @@ async function checkTopicTest(app: App): Promise<void> {
     'a test of one topic with files asks about every statement in that topic, and about nothing else',
     `the scopes are ${scopes.map((scope) => scope || 'all').join(', ')}, asked about ${answers.map(({ about }) => about).join(', ')}`,
     [
-      ...strayQuestions(answers, places),
+      ...strayQuestions(answers, written),
+      ...answers
+        .filter(({ about }) => !places.some((place) => place.about === about))
+        .map(({ about }) => `${about} is not in the topic`),
       ...missedPlaces(
         answers,
         places.filter(({ text }) => text.split('\n').some(isStatement)),
@@ -9324,11 +9435,68 @@ async function checkTopicTest(app: App): Promise<void> {
   );
 }
 
+/** Older versions of the app wrote questions like these on the device. */
+const DEVICE_TEST = {
+  id: randomUUID(),
+  subjectId: 'statistics',
+  answers: [
+    {
+      about: 'Mediana',
+      question: 'Materiał mówi: „Mediana dzieli dane na pół”. Kiedy albo pod jakim warunkiem?',
+      reference: 'Mediana dzieli dane na pół, gdy są ułożone od najmniejszej do największej.',
+      terms: ['mediana'],
+      answer: 'Gdy dane są po kolei.',
+      verdict: 'correct',
+    },
+    {
+      about: 'Średnia',
+      question: 'Materiał podaje cel: „Policzyć średnią”. Co jest do tego potrzebne?',
+      reference: 'Suma wszystkich wartości i ich liczba.',
+      terms: [],
+      answer: '',
+      verdict: 'incorrect',
+    },
+  ],
+} as const;
+
+/** Only while the app is closed. */
+function saveDeviceTest(): void {
+  const { id, subjectId, answers } = DEVICE_TEST;
+  const day = Date.parse('2026-12-20T10:00:00Z');
+  const sqlite = new DatabaseSync(join(APP_DATA, 'mindmap.db'));
+  try {
+    sqlite
+      .prepare("INSERT INTO open_tests VALUES (?, ?, 'pl', 'device', ?, ?)")
+      .run(id, subjectId, day, day + 60_000);
+    const insert = sqlite.prepare(
+      `INSERT INTO open_test_answers (test_id, position, about, question, reference, terms, answer, verdict)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const [position, row] of answers.entries()) {
+      const { about, question, reference, terms, answer, verdict } = row;
+      insert.run(id, position, about, question, reference, JSON.stringify(terms), answer, verdict);
+    }
+  } finally {
+    sqlite.close();
+  }
+}
+
+const TESTED_SUBJECTS = [OPEN_TEST_SUBJECT, OWN_SUBJECT.id, DEVICE_TEST.subjectId];
+const WRITTEN_BY = {
+  device: 'Pytania powstały na tym urządzeniu.',
+  model: 'Pytania ułożył model AI.',
+};
+
 /** Opens the newest test of each subject from its history and compares it with SQLite. */
-async function checkTestHistory(app: App, when: string): Promise<void> {
+async function checkTestHistory(
+  app: App,
+  when: string,
+  subjects: readonly string[] = TESTED_SUBJECTS,
+): Promise<void> {
+  const before = readDatabase();
   const problems: string[] = [];
   const opened: string[] = [];
-  for (const subjectId of [OPEN_TEST_SUBJECT, OWN_SUBJECT.id]) {
+  for (const subjectId of subjects) {
     await openTestSetup(app, subjectId);
     const ids = testsOf(subjectId).map(({ id }) => String(id));
     const rows = await app.evaluate<string[]>(TEST_ROWS);
@@ -9353,6 +9521,10 @@ async function checkTestHistory(app: App, when: string): Promise<void> {
       verdict,
     }));
     if (!isDeepStrictEqual(shown, saved)) problems.push(`${subjectId} shows other answers`);
+    const madeBy = testsOf(subjectId)[0]?.made_by === 'device' ? 'device' : 'model';
+    if (!(await app.evaluate<string>(MAIN_TEXT)).includes(WRITTEN_BY[madeBy])) {
+      problems.push(`${subjectId} does not say who wrote the questions`);
+    }
     await pressAndSettle(app, KEYS.escape);
     const back = await app.evaluate<unknown[]>(
       `[${TEST_VIEW}, document.activeElement?.dataset.testRow ?? null]`,
@@ -9362,6 +9534,7 @@ async function checkTestHistory(app: App, when: string): Promise<void> {
     }
     opened.push(`${subjectId}: ${ids.length} tests, ${shown.length} answers`);
   }
+  if (!isDeepStrictEqual(readDatabase(), before)) problems.push('SQLite has changed');
   checkAll(
     `the history opens each finished test as it was saved${when}`,
     opened.join(', '),
@@ -9369,23 +9542,103 @@ async function checkTestHistory(app: App, when: string): Promise<void> {
   );
 }
 
-async function checkCloudTest(app: App): Promise<void> {
+/** WebKit asks the machine, which stays online, so the page is told otherwise. */
+async function setOnline(app: App, isOnline: boolean): Promise<void> {
+  await app.evaluate(`(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => ${isOnline} });
+    dispatchEvent(new Event(${isOnline ? "'online'" : "'offline'"}));
+  })()`);
+}
+
+/** Both servers count what the page sends to them. */
+async function checkCloudTest(
+  app: App,
+  mock: readonly MockRequest[],
+  requests: readonly string[],
+): Promise<void> {
   await applyLayout(app, WALKTHROUGH_LAYOUT);
   await openTestSetup(app, OWN_SUBJECT.id);
-  const topicId = topicNamed(FULL_TOPIC.title);
-  await chooseOption(app, '[data-action="test-scope"]', `course:${topicId}`);
+  await chooseOption(app, '[data-action="test-scope"]', `course:${topicNamed(FULL_TOPIC.title)}`);
   await app.waitForValue(dataOf('notice'), 'cloud');
-  const notices = [await app.evaluate<string>(NOTICE_TEXT)];
-  await sleep(500);
-  await startTest(app, 'device', { scopeId: `course:${topicId}` });
-  await typeInto(app, 'test-answer', 'Odpowiedź, której nikt nie wysyła.');
-  notices.push(await app.evaluate<string>(NOTICE_TEXT));
+  const notice = await app.evaluate<string>(NOTICE_TEXT);
   await sleep(500);
   check(
-    'a cloud provider is named beside the buttons that send a test to it',
-    notices.every((text) => text.includes('OpenAI') && text.includes('Nic nie wyślemy')),
-    notices.map((text) => text.replace(/\s+/g, ' ')).join(' | '),
+    'a cloud provider is named beside the button that sends the material to it',
+    notice.includes('OpenAI') && notice.includes('Nic nie wyślemy'),
+    notice.replace(/\s+/g, ' '),
   );
+
+  const before = readDatabase();
+  const sent = mock.length + requests.length;
+  await setOnline(app, false);
+  await app.waitForValue(dataOf('notice'), 'offline');
+  const read = () =>
+    app.evaluate<unknown[]>(
+      `[${TEST_VIEW}, document.querySelector('[data-action="start-model-test"]')?.ariaDisabled ?? null, ${TEST_QUESTION_TEXT}, ${TEST_FAILURE}]`,
+    );
+  const offline = await read();
+  const card = await app.evaluate<string>(`${NEW_TEST_CARD}.innerText`);
+  await photographStep(app, 'open-test-offline');
+  await app.click('[data-action="start-model-test"]');
+  await sleep(500);
+  const pressed = await read();
+  const late = mock.length + requests.length - sent;
+  const isUnchanged = isDeepStrictEqual(readDatabase(), before);
+  await setOnline(app, true);
+  await app.waitForValue(dataOf('notice'), 'cloud');
+  const back = await read();
+  check(
+    'without internet a cloud model writes no questions: a message, a dimmed button, and a click that does nothing',
+    isDeepStrictEqual(offline, ['setup', 'true', null, null]) &&
+      isDeepStrictEqual(pressed, offline) &&
+      isDeepStrictEqual(back, ['setup', 'false', null, null]) &&
+      card.includes('Brak połączenia z internetem') &&
+      card.includes('gdy wróci połączenie') &&
+      !WITHOUT_AI.test(card) &&
+      late === 0 &&
+      isUnchanged,
+    `${JSON.stringify(pressed)}, ${late} requests, ${card.slice(card.indexOf('Brak')).replace(/\s+/g, ' ')}`,
+  );
+}
+
+/** A test goes on with the provider that the student chooses meanwhile, and without internet. */
+async function checkAnswerForCloud(
+  app: App,
+  mock: readonly MockRequest[],
+  requests: readonly string[],
+): Promise<void> {
+  await openTestSetup(app);
+  await startTest(app, { scopeId: `kb:${ASKED_TOPIC}` });
+  await app.click('[data-action="open-provider"]');
+  await app.waitForValue(TUTOR_VIEW, 'provider');
+  await app.click('[data-provider-choice="openai"]');
+  await typeInto(app, 'provider-model', 'gpt-5-mini');
+  await app.click('[data-action="save-provider"]');
+  await app.waitForValue("document.querySelector('[data-provider-saved]') !== null", true);
+  await setChat(app, false);
+  const sent = mock.length + requests.length;
+  await typeInto(app, 'test-answer', 'Odpowiedź, której nikt nie wysyła.');
+  await app.waitForValue(dataOf('notice'), 'cloud');
+  const notice = await app.evaluate<string>(NOTICE_TEXT);
+  await setOnline(app, false);
+  await app.waitForValue(dataOf('notice'), 'offline');
+  await app.click('[data-action="grade-with-model"]');
+  await sleep(500);
+  const waiting = await app.evaluate<string>(TEST_VIEW);
+  const { reference } = await selfCheck(app, '', 'correct');
+  await sleep(300);
+  const late = mock.length + requests.length - sent;
+  await setOnline(app, true);
+  check(
+    'an answer is not sent to a cloud provider before its button or without internet, where the self-check still works',
+    notice.includes('OpenAI') &&
+      notice.includes('Nic nie wyślemy') &&
+      waiting === 'answering' &&
+      reference.length > 0 &&
+      late === 0,
+    `${notice.replace(/\s+/g, ' ')}, then ${waiting} offline, ${late} requests`,
+  );
+  await openTestSetup(app);
 }
 
 /** How many requests `action` sends, with those that come late. */
@@ -9396,7 +9649,7 @@ async function countPosts(mock: readonly MockRequest[], action: () => Promise<vo
   return posted(mock).length - before;
 }
 
-const startModelTest = (app: App) => startTest(app, 'model', { scopeId: `kb:${ASKED_TOPIC}` });
+const startModelTest = (app: App) => startTest(app, { scopeId: `kb:${ASKED_TOPIC}` });
 
 async function gradeAnswer(app: App, answer: string): Promise<void> {
   await typeInto(app, 'test-answer', answer);
@@ -9411,9 +9664,10 @@ async function checkModelTest(app: App, mock: readonly MockRequest[]): Promise<v
   }
   await applyLayout(app, WALKTHROUGH_LAYOUT);
   await openTestSetup(app);
+  const before = mock.length;
   await chooseOption(app, '[data-action="test-scope"]', `kb:${ASKED_TOPIC}`);
   await sleep(500);
-  const early = mock.length;
+  const early = mock.length - before;
   const asking = await countPosts(mock, () => startModelTest(app));
   const [sent = '', checked = '', ...compared] = posted(mock)
     .slice(-asking)
@@ -9433,7 +9687,7 @@ async function checkModelTest(app: App, mock: readonly MockRequest[]): Promise<v
 
   await typeInto(app, 'test-answer', first.answer.pl);
   await sleep(500);
-  const typing = posted(mock).length - asking;
+  const typing = posted(mock.slice(before)).length - asking;
   const grading = await countPosts(mock, () => gradeAnswer(app, first.answer.pl));
   const expected = JSON.parse(mockAnswer(posted(mock).at(-1)?.body ?? '').content);
   const shown = await app.evaluate<{ score: string; verdict: string; text: string }>(
@@ -9635,20 +9889,30 @@ async function typedAnswer(app: App): Promise<string> {
   return asked.answer[locale];
 }
 
+const NO_MODEL_VIEWS: readonly View[] = [
+  { name: 'open-test-no-provider', open: (app) => openTestSetup(app) },
+];
+/** Only while the page is told that there is no internet. */
 const OFFLINE_TEST_VIEWS: readonly View[] = [
   { name: 'open-test-setup-offline', open: (app) => openTestSetup(app) },
-  {
-    name: 'open-test-question-offline',
-    open: async (app) => {
-      await openTestSetup(app);
-      await startTest(app, 'device');
-      await scrollToTop(app);
-    },
-  },
 ];
 /** The feedback goes on from the question. */
 const MODEL_TEST_VIEWS: readonly View[] = [
   { name: 'open-test-setup-model', open: (app) => openTestSetup(app) },
+  {
+    name: 'open-test-failure',
+    open: async (app) => {
+      await openTestSetup(app);
+      questionsFault = 'down';
+      try {
+        await app.click('[data-action="start-model-test"]');
+        await app.waitForValue(TEST_FAILURE, 'provider-error');
+      } finally {
+        questionsFault = null;
+      }
+      await scrollToTop(app);
+    },
+  },
   {
     name: 'open-test-comparing',
     open: async (app) => {
@@ -9725,20 +9989,49 @@ async function checkOpenTests(
   mock.splice(0);
   const topics: ExportFile = readJson(join(ARTIFACTS, 'export-topics.json'));
   rmSync(APP_DATA, { recursive: true });
-  const path = join(ARTIFACTS, 'export-open-tests.json');
-  const file = await runApp('open tests without a provider', path, async (app) => {
+  await runApp('open tests without a provider', null, async (app) => {
     await importFile(app, 'backup.json', topics);
+    await checkNoProvider(app);
+    await checkLayouts(app, exported, NO_MODEL_VIEWS, ' where a test needs a provider');
+  });
+  check(
+    'without a provider nothing is asked for and no test is made',
+    mock.length === 0 && requests.length === trapped && query(TABLES.openTests).length === 0,
+    `${mock.length} at the mock, ${requests.length - trapped} at the trap, ${query(TABLES.openTests).length} tests`,
+  );
+
+  saveDeviceTest();
+  saveProvider('openai', 'gpt-5-mini', null);
+  await runApp('open tests with a cloud provider', null, async (app) => {
     await applyLayout(app, WALKTHROUGH_LAYOUT);
-    await checkOfflineSetup(app);
-    await checkLayouts(app, exported, OFFLINE_TEST_VIEWS, ' before an open-ended test');
+    await checkTestHistory(app, ', also with questions that an older version made on the device', [
+      DEVICE_TEST.subjectId,
+    ]);
+    await checkCloudTest(app, mock, requests);
+    await setOnline(app, false);
+    await checkLayouts(app, exported, OFFLINE_TEST_VIEWS, ' where a test needs the internet');
+  });
+  check(
+    'open-ended tests send nothing until a button of the model is pressed',
+    mock.length === 0 && requests.length === trapped,
+    `${mock.length} at the mock, ${requests.length - trapped} at the trap`,
+  );
+
+  saveProvider('custom', 'mock-notes', `${MOCK_ORIGIN}/v1`);
+  const path = join(ARTIFACTS, 'export-open-tests.json');
+  const file = await runApp('open tests with a self-check', path, async (app) => {
     await applyLayout(app, WALKTHROUGH_LAYOUT);
-    await checkSubjectTest(app);
-    await checkTopicTest(app);
+    await checkSetup(app);
+    await checkFailedQuestions(app, mock);
+    await checkSubjectTest(app, mock);
+    await checkTopicTest(app, mock);
+    await checkAnswerForCloud(app, mock, requests);
     await checkTestHistory(app, '');
     return exportTo(app, path);
   });
   const saved = readDatabase();
   checkExport(file, saved);
+  checkMadeByModel(mock, 3);
 
   await runApp('open tests after a restart', null, async (app) => {
     check(
@@ -9754,19 +10047,11 @@ async function checkOpenTests(
     await importFile(app, 'backup.json', file);
     check(
       'an export brings the finished tests to an empty install',
-      isDeepStrictEqual(readDatabase(), saved) && saved.openTests.length === 3,
+      isDeepStrictEqual(readDatabase(), saved) && saved.openTests.length === 4,
       countRows(readDatabase()),
     );
     await checkTestHistory(app, ' after an import');
   });
-
-  saveProvider('openai', 'gpt-5-mini', null);
-  await runApp('open tests with a cloud provider', null, checkCloudTest);
-  check(
-    'open-ended tests send nothing until a button of the model is pressed',
-    mock.length === 0 && requests.length === trapped,
-    `${mock.length} at the mock, ${requests.length - trapped} at the trap`,
-  );
 
   saveProvider('custom', 'mock-notes', `${MOCK_ORIGIN}/v1`);
   forgetOpenTests();
@@ -9776,7 +10061,26 @@ async function checkOpenTests(
     await takeEnglishTest(app);
     await checkLayouts(app, exported, MODEL_TEST_VIEWS, ' in an open-ended test');
   });
+  checkMadeByModel(mock, 2, ' with a grade');
   checkMockTraffic('the open-ended tests', mock, requests.slice(trapped));
+}
+
+/** All the tests in SQLite, except the one that `saveDeviceTest` wrote there by hand. */
+function checkMadeByModel(mock: readonly MockRequest[], count: number, of = ''): void {
+  const written = questionsWritten(mock);
+  const tests = query(TABLES.openTests).filter(({ id }) => id !== DEVICE_TEST.id);
+  const answers = tests.flatMap(({ id }) => answersOf(id));
+  checkAll(
+    `every question of the finished tests${of} is one that the model wrote`,
+    `${answers.length} questions in ${tests.length} tests, ${written.length} written`,
+    [
+      ...strayQuestions(answers, written),
+      ...tests
+        .filter(({ made_by }) => made_by !== 'model')
+        .map(({ id }) => `${id} was not made by a model`),
+      ...(tests.length === count ? [] : [`${tests.length} tests, not ${count}`]),
+    ],
+  );
 }
 
 async function main(): Promise<void> {
