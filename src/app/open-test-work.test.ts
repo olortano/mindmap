@@ -3,7 +3,6 @@ import type { AiEnvironment } from '../ai/ask-model';
 import { buildDeviceMap } from '../domain/course/device-map';
 import type { ListedTopic, TopicRecord } from '../domain/course/topic';
 import type { StudySubject } from '../domain/kb-intake/study-set';
-import type { Topic } from '../domain/knowledge/subject';
 import type { OpenQuestion } from '../domain/open-test/open-test';
 import type { ProviderSettings } from '../domain/tutor/provider';
 import { ApiKeySecret } from '../secrets/api-key-secret';
@@ -30,7 +29,6 @@ import {
   type ModelReplies,
   type Outcome,
   type QuestionsWanted,
-  questionsFromDevice,
   questionsFromModel,
 } from './open-test-work';
 
@@ -194,73 +192,46 @@ const access = (
 const abouts = (outcome: Outcome<readonly OpenQuestion[]>) =>
   outcome.ok ? outcome.value.map(({ about }) => about) : outcome.failure;
 
-async function aboutOf(request: QuestionsWanted): Promise<readonly string[]> {
-  const outcome = await questionsFromDevice(request);
-  return outcome.ok ? outcome.value.map(({ about }) => about) : [];
+/** What the model gets to ask about. */
+async function offered(request: QuestionsWanted): Promise<readonly string[]> {
+  const server = await modelSaying(asking());
+  await questionsFromModel(request, access(), environment());
+  return [...new Set(askedOf(server).flatMap(passagesIn))];
 }
 
-describe('questions from the device', () => {
-  it('come from the knowledge base and from the files of the topics, without a request', async () => {
-    const server = await modelSaying(asking());
-    const about = await aboutOf(await wanted([notes]));
+describe('the material of a test', () => {
+  it('comes from the knowledge base and from the files of the topics', async () => {
+    const about = await offered(await wanted([notes]));
     expect(about).toEqual(expect.arrayContaining(['Motion (pl)', 'speed (pl)', 'Termin', 'Organ']));
-    expect(server.requests).toEqual([]);
   });
 
-  it('are about the chosen topic alone', async () => {
+  it('is that of the chosen topic alone', async () => {
     const own = await wanted([notes], { scopeId: courseScope(notes.id) });
-    expect(await aboutOf(own)).toEqual(expect.arrayContaining(['Termin', 'Organ']));
-    expect(await aboutOf(own)).not.toContain('Motion (pl)');
-    const inBase = await aboutOf({ ...own, scopeId: kbScope('motion') });
+    expect(await offered(own)).toEqual(['Termin', 'Organ']);
+    const inBase = await offered({ ...own, scopeId: kbScope('motion') });
     expect(inBase).toContain('Motion (pl)');
     expect(inBase).not.toContain('Termin');
   });
 
-  it('use the map of a topic while it is up to date', async () => {
-    const plain = sampleTopic(1);
-    if (plain.map === null) throw new Error('expected a map');
-    const { set } = plain.map;
-    const topics = set.subject.topics.map((topic) => ({
-      ...topic,
-      body: both('Ciało zwalnia, gdy działa na nie tarcie.'),
-    }));
-    const map = { ...plain.map, set: { ...set, subject: { ...set.subject, topics } } };
-    const mapped = { ...plain, map };
+  it('is the map of a topic while it is up to date', async () => {
+    const mapped = sampleTopic(1);
     const request = await wanted([mapped], { scopeId: courseScope(mapped.id) });
     const titles = mapped.map?.set.subject.topics.map(({ title }) => title.pl) ?? [];
-    expect(await aboutOf(request)).toEqual(expect.arrayContaining(titles));
+    expect(titles).not.toEqual([]);
+    expect(await offered(request)).toEqual(expect.arrayContaining(titles));
   });
 
-  it('cover every topic, term and flashcard of the subject once', async () => {
-    const outcome = await questionsFromDevice(await wanted([notes], { subject: LARGE }));
-    if (!outcome.ok) throw new Error('expected questions');
-    const texts = outcome.value.map(({ text }) => text);
-    expect(new Set(texts).size).toBe(texts.length);
-    const about = outcome.value.map((question) => question.about);
+  it('holds every topic, term and flashcard of the subject', async () => {
+    const server = await modelSaying(asking());
+    await questionsFromModel(await wanted([notes], { subject: LARGE }), access(), environment());
+    const sent = askedOf(server);
+    const about = sent.flatMap(passagesIn);
     for (const { title } of LARGE.topics) expect(about).toContain(title.pl);
     for (const { term } of LARGE.glossary) expect(about).toContain(term.pl);
-    for (const { question } of LARGE.flashcards) expect(texts).toContain(question.pl);
-    expect(texts.join()).not.toMatch(/własnymi słowami|Co oznacza pojęcie/);
-    const inFiles = 2;
-    expect(texts).toHaveLength(
-      LARGE.topics.length + LARGE.glossary.length + LARGE.flashcards.length + inFiles,
-    );
+    for (const { question } of LARGE.flashcards) expect(sent.join()).toContain(question.pl);
   });
 
-  it('stop at a hundred, and the next test starts with the rest', async () => {
-    const request = await wanted([], { subject: subjectOf(130) });
-    const first = await questionsFromDevice(request);
-    if (!first.ok) throw new Error('expected questions');
-    expect(first.value).toHaveLength(100);
-    const answers = first.value.map((question) => sampleAnswer({ question }));
-    const second = await aboutOf({ ...request, earlier: [sampleOpenTest(1, { answers })] });
-    const all = request.subject.topics.map(({ title }) => title.pl);
-    const left = all.filter((title) => first.value.every(({ about }) => about !== title));
-    expect(left).toHaveLength(30);
-    expect(second.slice(0, 30)).toEqual(left);
-  });
-
-  it('reach the text that a saved map had no room for', async () => {
+  it('reaches the text that a saved map had no room for', async () => {
     const lines = Array.from({ length: 200 }, (_, index) => `Zdanie ${index} mówi o popycie.`);
     const text = `# A\n\n${lines.join(' ')}\n\n## B\n\nTekst.\n\n# C\n\nTekst.`;
     const files = [
@@ -288,10 +259,11 @@ describe('questions from the device', () => {
     });
     const request = await wanted([empty], { scopeId: courseScope(topicId(2)) });
     const server = await modelSaying(asking());
-    const nothing = { ok: false, failure: 'nothing-to-ask' };
-    expect(await questionsFromDevice(request)).toEqual(nothing);
-    const { readKey, ...others } = environment();
-    expect(await questionsFromModel(request, access(), { readKey, ...others })).toEqual(nothing);
+    const { readKey, isOnline } = environment();
+    expect(await questionsFromModel(request, access(), { readKey, isOnline })).toEqual({
+      ok: false,
+      failure: 'nothing-to-ask',
+    });
     expect(server.requests).toEqual([]);
     expect(readKey).not.toHaveBeenCalled();
   });
@@ -485,16 +457,13 @@ describe('questions from a model', () => {
     ['cannot be read twice', says({ answer: 'no' }), 'unusable-reply', 2],
     ['refuses the key', { status: 401, body: '{}' }, 'rejected-key', 1],
     ['is down', { status: 503, body: '' }, 'provider-error', 1],
-  ])(
-    'fail when it %s, and none from the device take their place',
-    async (_, answer, code, sent) => {
-      const server = await modelSaying(answer);
-      const request = await wanted([], { subject: subjectOf(20) });
-      const outcome = await questionsFromModel(request, access(), environment());
-      expect(outcome).toEqual({ ok: false, failure: code });
-      expect(server.requests).toHaveLength(sent);
-    },
-  );
+  ])('fail when it %s, and no others take their place', async (_, answer, code, sent) => {
+    const server = await modelSaying(answer);
+    const request = await wanted([], { subject: subjectOf(20) });
+    const outcome = await questionsFromModel(request, access(), environment());
+    expect(outcome).toEqual({ ok: false, failure: code });
+    expect(server.requests).toHaveLength(sent);
+  });
 
   it('are not asked for again after a failure in the middle', async () => {
     let isDown = true;
@@ -555,38 +524,6 @@ describe('questions from a model', () => {
     expect(passagesIn(server.requests[before]?.body ?? '').slice(0, 4)).toEqual(
       [100, 101, 102, 103].map((index) => `Temat ${index}`),
     );
-  });
-
-  describe('in a scope with over a hundred passages that the device can ask about', () => {
-    /** A statement in a form that no rule of the device knows. */
-    const unknown = (index: number): Topic => ({
-      ...(subjectOf(1).topics[0] as Topic),
-      id: `u${index}`,
-      title: both(`Osobno ${index}`),
-      body: both(`Stary łańcuch numer Z${index} głośno skrzypi podczas jazdy.`),
-    });
-    const { topics, ...rest } = subjectOf(110);
-
-    it('come from the other passages too, in the order of the material', async () => {
-      await modelSaying(asking());
-      const mixed = [unknown(0), ...topics.slice(0, 50), unknown(1), ...topics.slice(50)];
-      const request = await wanted([], { subject: { ...rest, topics: mixed } });
-      const outcome = await questionsFromModel(request, access(), environment());
-      expect(abouts(outcome)).toEqual(mixed.slice(0, 100).map(({ title }) => title.pl));
-    });
-
-    it('reach the other passages in the next test when the first had no room for them', async () => {
-      await modelSaying(asking());
-      const mixed = [...topics, unknown(0), unknown(1)];
-      const request = await wanted([], { subject: { ...rest, topics: mixed } });
-      const first = await questionsFromModel(request, access(), environment());
-      if (!first.ok) throw new Error(first.failure);
-      expect(abouts(first)).not.toContain('Osobno 0');
-      const answers = first.value.map((question) => sampleAnswer({ question }));
-      const earlier = [sampleOpenTest(1, { answers })];
-      const second = await questionsFromModel({ ...request, earlier }, access(), environment());
-      expect(abouts(second).slice(0, 12)).toEqual(mixed.slice(100).map(({ title }) => title.pl));
-    });
   });
 
   describe('that the model checks after writing them', () => {
@@ -773,12 +710,26 @@ describe('an answer that nobody sends', () => {
   });
 });
 
-it('saves a test made of questions from the device', async () => {
-  const outcome = await questionsFromDevice(await wanted([notes]));
-  if (!outcome.ok) throw new Error('expected questions');
+it('fails without internet before anything is sent, unless the model is on this computer', async () => {
+  const server = await modelSaying(asking());
+  const offline = environment({ isOnline: () => false });
+  const request = await wanted([notes], { scopeId: courseScope(notes.id) });
+  expect(await questionsFromModel(request, access(), offline)).toEqual({
+    ok: false,
+    failure: 'offline',
+  });
+  expect(server.requests).toEqual([]);
+  const here = await questionsFromModel(request, access(OLLAMA), offline);
+  expect(abouts(here)).toEqual(['Termin', 'Organ']);
+});
+
+it('saves a test made of questions from a model', async () => {
+  await modelSaying(asking());
+  const outcome = await questionsFromModel(await wanted([notes]), access(), environment());
+  if (!outcome.ok) throw new Error(outcome.failure);
   const answers = outcome.value.map((question) =>
     sampleAnswer({ question, text: '', grade: { by: 'self', verdict: 'partial' } }),
   );
-  const test = sampleOpenTest(1, { answers, madeBy: 'device' });
+  const test = sampleOpenTest(1, { answers });
   expect(await saveOpenTest(database, test)).toEqual(test);
 });

@@ -1,18 +1,19 @@
 import { expect, it } from 'vitest';
-import { deviceQuestions } from '../domain/open-test/device-questions';
+import { saysSomething } from '../domain/open-test/facts';
 import { passagesOf } from '../domain/open-test/passages';
-import type { Locale } from '../domain/tutor/words';
+import { LOCALES } from '../i18n/translate';
 import { starterSubjects } from '../kb/starter-subjects';
 
 it.each(
   starterSubjects().flatMap((subject) =>
-    (['pl', 'en'] as const).map((locale): [string, Locale] => [subject.id, locale]),
+    LOCALES.map((locale) => [subject.id, locale, subject] as const),
   ),
-)('a test of %s in %s asks about every topic and every term', (id, locale) => {
-  const subject = starterSubjects().find((one) => one.id === id);
-  if (subject === undefined) throw new Error('expected a subject');
+)('a model gets every topic and term of %s in %s to ask about', (_, locale, subject) => {
   const passages = passagesOf([{ ...subject, flashcards: [] }], locale);
-  const asked = new Set(deviceQuestions(passages, locale).map(({ about }) => about));
-  const missed = passages.map(({ about }) => about).filter((about) => !asked.has(about));
-  expect(missed).toEqual([]);
+  const offered = passages.filter((passage) => saysSomething(passage, locale));
+  const named = [
+    ...subject.topics.map(({ title }) => title[locale]),
+    ...subject.glossary.map(({ term }) => term[locale]),
+  ];
+  expect(new Set(offered.map(({ about }) => about))).toEqual(new Set(named));
 });

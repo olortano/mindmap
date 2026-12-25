@@ -6,7 +6,6 @@ import type { StudySubject } from '../domain/kb-intake/study-set';
 import { fold } from '../domain/knowledge/fold';
 import { passageParts, questionBatches } from '../domain/open-test/batches';
 import { doubtfulNumbers } from '../domain/open-test/concrete';
-import { deviceQuestions } from '../domain/open-test/device-questions';
 import { saysSomething } from '../domain/open-test/facts';
 import {
   type Grade,
@@ -54,16 +53,6 @@ export interface QuestionsWanted {
   readonly scopeId: string | null;
   readonly locale: Locale;
   readonly now: number;
-}
-
-/** It is given no provider, no key and no way to send anything. */
-export async function questionsFromDevice(
-  wanted: QuestionsWanted,
-): Promise<Outcome<readonly OpenQuestion[]>> {
-  const { subject, earlier, locale } = wanted;
-  const passages = leastAsked(await passagesFor(wanted), earlier);
-  const questions = deviceQuestions(passages, locale, textsOf(earlier), subject.title[locale]);
-  return questions.length === 0 ? failed('nothing-to-ask') : { ok: true, value: questions };
 }
 
 /** A summary of a lecture leads to the questions of the lecture once more. */
