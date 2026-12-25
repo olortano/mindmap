@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Passage } from './passages';
-import { saysSomething } from './says-something';
+import { isAboutItself, saysSomething } from './says-something';
 
 const passage = (text: string, about = 'Wypożyczalnia rowerów'): Passage => ({
   about,
@@ -34,3 +34,13 @@ it.each(['Plan zajęć', 'Wypożyczalnia · Literatura', 'Course outline'])(
     );
   },
 );
+
+it.each([
+  ['Zakres materiału', true],
+  ['Cel szkolenia i podstawa prawna', true],
+  ['Purpose of the course', true],
+  ['Cel wypożyczalni', false],
+  ['Zakres ruchu kierownicy', false],
+])('tells a part about the course itself from the material: %s', (about, isItself) => {
+  expect(isAboutItself(passage('Szkolenie pomaga jeździć bezpiecznie.', about))).toBe(isItself);
+});

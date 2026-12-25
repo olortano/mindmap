@@ -11,6 +11,12 @@ export function saysSomething({ about, text }: Passage): boolean {
   return said.reduce((sum, line) => sum + countWords(line.text), 0) >= MIN_WORDS;
 }
 
+/** "Zakres materiału" and "Cel szkolenia" tell about the course itself, and so would a question. */
+export const isAboutItself = ({ about }: Passage): boolean => ABOUT_ITSELF.test(about);
+
+const ABOUT_ITSELF =
+  /^\W*(?:zakres materiału|cele? (?:szkolenia|kursu|zajęć|wykładu|przedmiotu)|scope of the (?:material|course)|(?:aims?|goals?|purpose) of the (?:training|course))(?!\p{L})/iu;
+
 const countWords = (text: string) => text.match(/\p{L}{2,}/gu)?.length ?? 0;
 
 /** Parts that list what a course holds, and teach nothing of it. */

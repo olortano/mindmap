@@ -29,7 +29,7 @@ import {
   sourceBatches,
 } from '../domain/open-test/prompts';
 import { isSameAnswer, type Stems, stemsOf } from '../domain/open-test/same-answer';
-import { saysSomething } from '../domain/open-test/says-something';
+import { isAboutItself, saysSomething } from '../domain/open-test/says-something';
 import { redactApiKeys } from '../domain/redaction/redact-api-keys';
 import type { TutorPrompt } from '../domain/tutor/prompt';
 import { isOnDevice, type ProviderSettings } from '../domain/tutor/provider';
@@ -110,7 +110,7 @@ export async function questionsFromModel(
   const [saying, rest] = [true, false].map((says) =>
     inOrder.filter((part) => saysSomething(part) === says),
   );
-  const queue = [...(saying ?? []), ...(rest ?? [])];
+  const queue = [...(saying ?? []), ...(rest ?? [])].filter((part) => !isAboutItself(part));
   if (queue.length === 0) return failed('nothing-to-ask');
   const material = [...inOrder, ...(await outsideOf(inOrder, wanted, maxCharacters))];
   const title = scopeTitle(scopeOf(scopeId, subject, topics), subject, locale);
