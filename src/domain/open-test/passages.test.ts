@@ -217,6 +217,21 @@ describe('leastAsked', () => {
     ]);
   });
 
+  it('knows a passage by the words that a question of a model shares with it', () => {
+    const [first] = passages;
+    if (first === undefined) throw new Error('expected a passage');
+    const place = ['Popyt maleje, gdy cena rośnie.', 'Podaż rośnie, gdy koszty spadają.'].map(
+      (text) => ({ ...first, text }),
+    );
+    const question = sampleQuestion({
+      about: 'A',
+      text: 'Kiedy rośnie podaż?',
+      reference: 'Przy spadku kosztów.',
+    });
+    const test = sampleOpenTest(1, { answers: [sampleAnswer({ question })] });
+    expect(leastAsked(place, [test])).toEqual(place);
+  });
+
   it('counts a question of a model by what it is about', () => {
     const question = sampleQuestion({ about: 'A', reference: 'Inne słowa.' });
     const test = sampleOpenTest(1, { answers: [sampleAnswer({ question })] });

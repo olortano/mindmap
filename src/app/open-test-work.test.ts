@@ -526,6 +526,15 @@ describe('questions from a model', () => {
     );
   });
 
+  it('go on past what gets no question, so that no test stops at it', async () => {
+    const isSilent = (about: string) => Number(about.replace('Temat ', '')) < 110;
+    const server = await modelSaying(asking((about) => !isSilent(about)));
+    const request = await wanted([], { subject: subjectOf(130) });
+    const outcome = await questionsFromModel(request, access(), environment());
+    expect(abouts(outcome)).toEqual(Array.from({ length: 20 }, (_, i) => `Temat ${i + 110}`));
+    expect(askedOf(server).flatMap(passagesIn)).toContain('Temat 129');
+  });
+
   describe('that the model checks after writing them', () => {
     /** Refuses a question when `isFaulty` says so about its text. */
     const checking =
@@ -554,6 +563,15 @@ describe('questions from a model', () => {
       const [, again = ''] = askedOf(server);
       expect(passagesIn(again)).toEqual(['Temat 1']);
       expect(again).toContain('Powtórka.');
+    });
+
+    it('are left out also when there is only one, and it stays faulty', async () => {
+      await modelSaying(checking(() => true));
+      const request = await wanted([], { subject: subjectOf(1) });
+      expect(await questionsFromModel(request, access(), environment())).toEqual({
+        ok: false,
+        failure: 'unusable-reply',
+      });
     });
 
     it('are looked at once more beside other questions, and then only left out', async () => {

@@ -3,6 +3,7 @@ import type { StudySubject } from '../kb-intake/study-set';
 import type { Locale } from '../tutor/words';
 import type { OpenTest } from './open-test';
 import { referenceOf } from './reference';
+import { type Stems, stemsOf } from './same-answer';
 
 /** A piece of the material that one question can ask about. */
 export interface Passage {
@@ -119,6 +120,7 @@ export function leastAsked(
   const counted = passages.map((passage) => ({
     passage,
     reference: referenceOf(passage.text),
+    stems: stemsOf(passage.text),
     used: 0,
   }));
   const places = new Map<string, typeof counted>();
@@ -138,8 +140,11 @@ export function leastAsked(
     // Older tests made on the device quote the sentence that they asked about, which can end with "…".
     const quoted = question.reference.replace(/…$/, '');
     const source = place.filter(({ passage }) => passage.text.includes(quoted)).toSorted(byUse)[0];
-    // A model writes a reference of its own, but it was given the passages of a place in this order.
-    const asked = own ?? source ?? place.toSorted(byUse)[0];
+    // A model writes a reference of its own, so the passage that shares most of its words was asked.
+    const said = [...stemsOf(`${question.text}\n${question.reference}`)];
+    const shared = ({ stems }: { stems: Stems }) => said.filter((stem) => stems.has(stem)).length;
+    const asked =
+      own ?? source ?? place.toSorted((a, b) => shared(b) - shared(a) || byUse(a, b))[0];
     if (asked !== undefined) asked.used += 1;
   }
   const askedAbout = new Map(

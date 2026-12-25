@@ -91,6 +91,8 @@ export interface QuestionsAccess extends ModelAccess {
 const TRIES = 2;
 /** How many times a question that the check refused is written again. */
 const REWRITES = 2;
+/** From this many questions on, a check that refuses every one says more about the model. */
+const MANY = 3;
 
 /**
  * Sends the material of the scope to the provider in `settings`, so only a click on its own button
@@ -108,8 +110,8 @@ export async function questionsFromModel(
   const [saying, rest] = [true, false].map((says) =>
     inOrder.filter((part) => saysSomething(part) === says),
   );
-  const parts = [...(saying ?? []), ...(rest ?? [])].slice(0, MAX_QUESTIONS);
-  if (parts.length === 0) return failed('nothing-to-ask');
+  const queue = [...(saying ?? []), ...(rest ?? [])];
+  if (queue.length === 0) return failed('nothing-to-ask');
   const material = [...inOrder, ...(await outsideOf(inOrder, wanted, maxCharacters))];
   const title = scopeTitle(scopeOf(scopeId, subject, topics), subject, locale);
   const inEarlierTests = textsOf(earlier);
@@ -179,7 +181,7 @@ export async function questionsFromModel(
     for (let tries = 1; tries < TRIES && reply.ok && !isReviewReply(reply.text); tries += 1) {
       reply = await replyTo(prompt);
     }
-    if (reply.ok) reply.keep();
+    if (reply.ok && isReviewReply(reply.text)) reply.keep();
     return reply;
   };
 
@@ -232,25 +234,40 @@ export async function questionsFromModel(
     return faults;
   };
 
-  const failure = await write(parts);
-  if (failure !== null) return failed(failure);
-  dropRepeats(made, parts);
-  if (made.size === 0) return failed('unusable-reply');
-
-  let faults = await check(parts);
-  // A model that refuses all that it wrote cannot tell, so its questions stay.
-  const canTell = typeof faults === 'string' || faults.size < made.size;
-  for (let round = 0; canTell; round += 1) {
-    if (typeof faults === 'string') return failed(faults);
-    // What is left out counts as never asked, so the next test starts with its passage.
-    for (const part of faults.keys()) made.delete(part);
-    if (faults.size === 0 || round === REWRITES) break;
-    const refused = [...faults.keys()];
-    const failedAgain = await write(refused, faults);
-    if (failedAgain !== null) return failed(failedAgain);
+  /** Writes about `asked` and keeps the questions that pass. False when the model cannot tell. */
+  const add = async (asked: readonly Passage[]): Promise<TestFailure | boolean> => {
+    const failure = await write(asked);
+    if (failure !== null) return failure;
     dropRepeats(made, parts);
-    faults = await check(refused);
+    const written = asked.filter(hasQuestion).length;
+    if (written === 0) return true;
+    let faults = await check(asked);
+    // A model that refuses all of many questions cannot tell, so its questions stay.
+    if (typeof faults !== 'string' && faults.size === written && written >= MANY) return false;
+    for (let round = 0; ; round += 1) {
+      if (typeof faults === 'string') return faults;
+      // What is left out counts as never asked, so the next test starts with its passage.
+      for (const part of faults.keys()) made.delete(part);
+      if (faults.size === 0 || round === REWRITES) return true;
+      const refused = [...faults.keys()];
+      const failedAgain = await write(refused, faults);
+      if (failedAgain !== null) return failedAgain;
+      dropRepeats(made, parts);
+      faults = await check(refused);
+    }
+  };
+
+  const parts: Passage[] = [];
+  let canTell = true;
+  // What gets no question comes first in every test, so a test that is mostly empty goes on past it.
+  while (queue.length > 0 && made.size < MAX_QUESTIONS / 2) {
+    const next = queue.splice(0, MAX_QUESTIONS - made.size);
+    parts.push(...next);
+    const outcome = await add(next);
+    if (typeof outcome === 'string') return failed(outcome);
+    canTell &&= outcome;
   }
+  if (made.size === 0) return failed('unusable-reply');
   if (canTell) {
     // Next to other questions the model sees faults that it passed over before.
     const lastFaults = await review(parts.toReversed());
