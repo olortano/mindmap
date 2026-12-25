@@ -9669,20 +9669,24 @@ async function checkModelTest(app: App, mock: readonly MockRequest[]): Promise<v
   await sleep(500);
   const early = mock.length - before;
   const asking = await countPosts(mock, () => startModelTest(app));
-  const [sent = '', checked = '', ...compared] = posted(mock)
+  const [sent = '', checked = '', ...later] = posted(mock)
     .slice(-asking)
     .map(({ body }) => body);
+  const compared = later.slice(0, -1);
+  const checkedAgain = later.at(-1) ?? '';
   const question = await app.evaluate<string>(TEST_QUESTION_TEXT);
   check(
-    'a model is asked for questions, then to check them and to compare them with the material, only after its button, and only about the chosen topic',
+    'a model is asked for questions only about the chosen topic and only after its button, then to check them, to compare them with the material, and to check them once more',
     early === 0 &&
       compared.length > 0 &&
       compared.every((body) => body.includes(COMPARING_TASK)) &&
       question === first.question.pl &&
       sent.includes('wzór łukowy') &&
       checked.includes(CHECKING_TASK) &&
-      ![sent, checked, ...compared].join().includes('linia budżetu'),
-    `${early} requests before, ${asking} after, ${sent.length} characters, ${question}`,
+      checkedAgain.includes(CHECKING_TASK) &&
+      // The comparison may show similar sentences of other topics, as its notice says.
+      ![sent, checked, checkedAgain].join().includes('linia budżetu'),
+    `${early} requests before, ${asking} after (${compared.length} compare), ${sent.length} characters, ${question}`,
   );
 
   await typeInto(app, 'test-answer', first.answer.pl);
