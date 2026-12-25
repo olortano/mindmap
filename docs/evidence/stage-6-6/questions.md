@@ -1,67 +1,45 @@
 # Questions of real tests
 
-Counts for tests made by `scripts/check-open-tests.ts` on a copy of a student's database. The questions
-quote private files, so the lists are not in the repository. Agents that did not write the code read
-every question and marked it.
+Only an AI model writes the questions. `scripts/check-open-tests.ts` makes the tests on a copy of a
+student's database. The questions quote private files, so the lists are not in the repository. The
+counts of the last export and of its readings are in the pull request, because the export comes from
+the last commit.
+
+## How the questions are read
+
+Agents that did not write the code read every question. They compare the question and its reference
+with all files of the subject.
 
 A question is faulty when it asks only about a title, is garbled, is about the files or the platform,
-lacks its subject, has a cut-off reference, asks to guess how a sentence goes on, does not fit its
-answer, or repeats another one. A question marked faulty once stays faulty until it is gone.
+lacks its subject, has a cut-off reference, has more than one right answer in the material, says what
+the material does not say, does not fit its answer, or repeats another one.
 
-## On the device, one whole test for each of 13 subjects
+## One topic in each of 10 subjects, and the subject on health and safety
 
-|                                           | Before 6.6 | First version | Now |
-| ----------------------------------------- | ---------- | ------------- | --- |
-| Questions                                 | 1023       | 825           | 560 |
-| "Explain the topic" or "what does X mean" | 1023       | 0             | 0   |
-| End in "Co mówi dalej?"                   | 0          | 263           | 0   |
-| Faulty, by the last reading               | 1023       | 46 of 823     | 0   |
+| Code                                                  | Questions | Faulty |
+| ----------------------------------------------------- | --------- | ------ |
+| First version of 6.6, without the source files        | 617       | 27     |
+| With the check of the model, without the source files | 419       | 4      |
+| 6.6d, compared with the whole subject                 | 455       | 6      |
+| 6.6d, with a last look at all questions               | 391       | 2      |
 
-| Reading | Questions read | Faulty |
-| ------- | -------------- | ------ |
-| 1       | 713            | 131    |
-| 2       | 604            | 45     |
-| 3       | 563            | 17     |
-| 4       | 52             | 6      |
-| 5       | 5              | 1      |
-| 6       | 22             | 0      |
-| 7       | 1              | 0      |
+All faults of the two rounds of 6.6d were borderline, by their readers. Each led to a rule.
 
-Readings 1 to 3 covered the whole tests. After that only questions that nobody had read went to a
-reader. Each faulty question led to a stricter rule, so the tests got shorter.
+## Why the check compares with the whole subject
 
-## Passages without a question on the device
+The check was measured on 21 questions that readers had marked faulty and 187 that they had not.
 
-812 passages had a question before 6.6 and had none in three tests of the new version. Two agents
-marked each one.
+| What the check sees                  | Faulty questions found | Good questions refused |
+| ------------------------------------ | ---------------------- | ---------------------- |
+| The chosen topic, 4,000 characters   | 16                     | 10                     |
+| The chosen topic, 12,000 characters  | 16                     | 5                      |
+| The whole subject, 4,000 characters  | 17                     | 9                      |
+| The whole subject, 12,000 characters | 20                     | 9                      |
 
-| The passage                                           | Passages |
-| ----------------------------------------------------- | -------- |
-| States nothing, such as a heading or a list of files  | 460      |
-| Is asked about by another question, named in the list | 61       |
-| Got a question again after that                       | 16       |
-| States something and has no question on the device    | 275      |
+The first row counts a question as found when one of three tries found it, the second row has one try,
+and the last two have two tries. More tries did not help: a missed question was missed each time,
+because its second right answer was in another topic, which the check did not see.
 
-Rules for words cannot ask about the last group without the faults above. The path with a model does not
-depend on these rules.
-
-In the subject of the review, 10 passages are in the last group. Two tests by a model in a row, of 64 and
-55 questions, ask about 8 of them, and the second test starts with a passage that the first one left out.
-Two sentences have no question at all. The other subjects were not checked in this way.
-
-## By a model, one topic in each of 10 subjects
-
-|                      | Questions | Faulty |
-| -------------------- | --------- | ------ |
-| First version of 6.6 | 617       | 27     |
-| New prompt           | 498       | 18     |
-| Now, with the check  | 419       | 4      |
-
-The model now checks its questions, and those that it refuses are written again up to twice. The 4 that
-are left are in 3 topics, and their readers called each one borderline. The other 7 topics have none.
-Another run gives other questions, so a few such questions can be expected in every few hundred.
-
-Six of the 10 lists were made before the last rule, which refuses a statement with "Do czego?" after it.
-None of their questions has that shape.
+A model on the student's own computer gets the shorter requests, so its check finds less.
 
 The model was Claude Sonnet behind a server on the same computer that speaks like OpenAI.
