@@ -78,6 +78,7 @@ export interface QuestionsAccess extends ModelAccess {
   readonly onProgress: (progress: TestProgress) => void;
 }
 
+/** For passages without a question. A try that adds one is followed by another one. */
 const TRIES = 2;
 
 /**
@@ -112,7 +113,13 @@ export async function questionsFromModel(
     for (const batch of batches) {
       onProgress({ finished, total });
       let isReadable = false;
-      for (let attempt = 0; attempt < TRIES && !batch.every(hasQuestion); attempt += 1) {
+      let isAdding = true;
+      for (
+        let attempt = 0;
+        (attempt < TRIES || isAdding) && !batch.every(hasQuestion);
+        attempt += 1
+      ) {
+        const before = made.size;
         const passages = batch.filter((part) => !hasQuestion(part));
         const inThisTest = [...made.values()].map(({ text }) => text).reverse();
         const prompt = buildQuestionsPrompt({
@@ -136,6 +143,7 @@ export async function questionsFromModel(
           const question = found[index];
           if (question && !taken.has(fold(question.text))) made.set(part, question);
         }
+        isAdding = made.size > before;
         // Also when a second try added nothing, or the requests after it would not be the same again.
         if (batch.some(hasQuestion)) replies.set(request, text);
       }

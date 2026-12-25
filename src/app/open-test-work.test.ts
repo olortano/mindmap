@@ -369,6 +369,14 @@ describe('questions from a model', () => {
     ]);
   });
 
+  it('are asked for again while a model that writes one at a time still adds some', async () => {
+    const server = await modelSaying(asking((about, request) => about === `Temat ${request - 1}`));
+    const request = await wanted([], { subject: subjectOf(5) });
+    const outcome = await questionsFromModel(request, access(), environment());
+    expect(abouts(outcome)).toEqual([0, 1, 2, 3, 4].map((index) => `Temat ${index}`));
+    expect(server.requests).toHaveLength(5);
+  });
+
   it('leave out a passage that a model twice has no question about', async () => {
     const server = await modelSaying(asking((about) => about !== 'Temat 1'));
     const outcome = await questionsFromModel(
