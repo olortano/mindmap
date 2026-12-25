@@ -3,13 +3,15 @@
  * checks that do not use the rule of the app, so that a mistake in the rule shows.
  */
 import { courseScope } from '../app/open-test-scope';
-import { type Outcome, questionsFromDevice, questionsFromModel } from '../app/open-test-work';
+import { type ModelReplies, questionsFromModel } from '../app/open-test-work';
 import { buildDeviceMap } from '../domain/course/device-map';
 import { type ListedTopic, topicName } from '../domain/course/topic';
+import { isRecord } from '../domain/decoding/decoder';
+import { readObject } from '../domain/decoding/json';
 import type { StudySubject } from '../domain/kb-intake/study-set';
 import { fold } from '../domain/knowledge/fold';
 import type { OpenQuestion, OpenTest } from '../domain/open-test/open-test';
-import { withoutHoles } from '../domain/open-test/statements';
+import type { TutorPrompt } from '../domain/tutor/prompt';
 import type { ProviderSettings } from '../domain/tutor/provider';
 import { readTopicFiles, readTopics } from '../storage/course-topics';
 import type { LocalDatabase } from '../storage/database';
@@ -20,7 +22,7 @@ interface TestJob {
   readonly subjectId: string;
   /** A part of the name of a topic. Null for the whole subject. */
   readonly topic: string | null;
-  readonly settings: ProviderSettings | null;
+  readonly settings: ProviderSettings;
   /** How many tests to make, each after the one before is finished. */
   readonly tests: number;
 }
@@ -28,9 +30,24 @@ interface TestJob {
 interface CheckedQuestion {
   readonly about: string;
   readonly question: string;
-  /** The specific thing that it asks about, in the words of the material or of the model. */
+  /** The specific thing that it asks about, in the words of the model. */
   readonly asksAbout: string;
   readonly problems: readonly string[];
+  /** The number of the reply that holds this very question. Null when none does. */
+  readonly reply: number | null;
+}
+
+/** What the model answered to one request of the test, before the app reads it. */
+interface UsedReply {
+  /** From 1, in the order of the requests. */
+  readonly number: number;
+  readonly prompt: TutorPrompt;
+  readonly reply: string;
+}
+
+interface CheckedTest {
+  readonly questions: readonly CheckedQuestion[];
+  readonly replies: readonly UsedReply[];
 }
 
 export async function subjectIds(database: LocalDatabase): Promise<readonly string[]> {
@@ -38,9 +55,7 @@ export async function subjectIds(database: LocalDatabase): Promise<readonly stri
 }
 
 /** Gives each test when it is ready, because a model needs many minutes for one. */
-export async function* checkTests(
-  job: TestJob,
-): AsyncGenerator<readonly CheckedQuestion[] | string> {
+export async function* checkTests(job: TestJob): AsyncGenerator<CheckedTest | string> {
   const { database, subjectId, settings } = job;
   const subject = (await readSubjects(database)).find(({ id }) => id === subjectId);
   if (subject === undefined) throw new Error(`No subject ${subjectId}`);
@@ -54,7 +69,6 @@ export async function* checkTests(
   if (chosen === undefined) throw new Error(`No topic with files is named ${job.topic}`);
   const material = await materialOf(database, chosen === null ? topics : [chosen]);
   const earlier: OpenTest[] = [];
-  const replies = new Map();
   for (let round = 1; round <= job.tests; round += 1) {
     const wanted = {
       database,
@@ -65,27 +79,46 @@ export async function* checkTests(
       locale: 'pl',
       now: 0,
     } as const;
-    const outcome: Outcome<readonly OpenQuestion[]> =
-      settings === null
-        ? await questionsFromDevice(wanted)
-        : await questionsFromModel(
-            wanted,
-            {
-              settings,
-              signal: new AbortController().signal,
-              replies,
-              onProgress: ({ finished, total }) => console.log(`      ${finished}/${total}`),
-            },
-            { readKey: async () => null, isOnline: () => true },
-          );
+    // The app starts every test without the replies of the last one too.
+    const kept: ModelReplies = new Map();
+    const outcome = await questionsFromModel(
+      wanted,
+      {
+        settings,
+        signal: new AbortController().signal,
+        replies: kept,
+        onProgress: ({ finished, total }) => console.log(`      ${finished}/${total}`),
+      },
+      { readKey: async () => null, isOnline: () => true },
+    );
     if (!outcome.ok) {
       yield outcome.failure;
       return;
     }
-    const madeBy = settings === null ? 'device' : 'model';
-    yield checked(outcome.value, material, madeBy);
-    earlier.unshift(finishedTest(subjectId, round, madeBy, outcome.value));
+    const replies = usedReplies(kept);
+    yield { questions: checked(outcome.value, material, replies), replies };
+    earlier.unshift(finishedTest(subjectId, round, outcome.value));
   }
+}
+
+/** Each request is kept as its settings and its prompt. */
+function usedReplies(kept: ModelReplies): readonly UsedReply[] {
+  return [...kept].map(([request, reply], index) => {
+    const [, prompt] = JSON.parse(request) as [ProviderSettings, TutorPrompt];
+    return { number: index + 1, prompt, reply };
+  });
+}
+
+const withoutBreaks = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+/** Every question that a reply holds, with the spaces that the app puts between its words. */
+function questionsIn(reply: string): readonly string[] {
+  const data = readObject(reply);
+  const items: readonly unknown[] =
+    isRecord(data) && Array.isArray(data.questions) ? data.questions : [];
+  return items.flatMap((item) =>
+    isRecord(item) && typeof item.question === 'string' ? [withoutBreaks(item.question)] : [],
+  );
 }
 
 interface Piece {
@@ -127,15 +160,16 @@ const stemsIn = (text: string) =>
   (text.match(/\p{L}{4,}|(?<!\p{L})\p{Lu}{2,3}(?!\p{L})/gu) ?? []).map((word) =>
     fold(word).slice(0, 5),
   );
-/** The wording of the app or the model, without what it quotes. */
+/** The wording of the model, without what it quotes. */
 const ownWords = (text: string) => text.replace(/„[^”]*”/g, '„”');
 
 function checked(
   questions: readonly OpenQuestion[],
   material: readonly Piece[],
-  madeBy: OpenTest['madeBy'],
+  replies: readonly UsedReply[],
 ): readonly CheckedQuestion[] {
   const asked = new Set<string>();
+  const written = replies.map(({ number, reply }) => ({ number, texts: questionsIn(reply) }));
   return questions.map(({ about, text, reference }) => {
     const own = material.filter((piece) => piece.about === about);
     const source = own.map((piece) => `${piece.about}\n${piece.text}`).join('\n');
@@ -148,11 +182,7 @@ function checked(
       .flatMap(([, quote = '']) => quote.split('___').map(squeezed))
       .filter((words) => words !== '' && !squeezed(about).includes(words))
       .some((words) => squeezed(source).includes(words));
-    // The device leaves out a bracket whose address or number is gone, and puts the title before the
-    // description when the title is the answer.
-    const quotable = own.map((piece) => `${piece.about}\n${withoutHoles(piece.text)}`).join('\n');
-    const said = reference.startsWith(`${about}: `) ? reference.slice(about.length + 2) : reference;
-    const isQuoted = [source, quotable].some((text) => squeezed(text).includes(squeezed(said)));
+    const reply = written.find(({ texts }) => texts.includes(withoutBreaks(text)))?.number ?? null;
     const problems = [
       ...(own.length === 0 ? ['no such passage'] : []),
       ...(TEMPLATES.some((template) => template.test(ownWords(text))) || NAME_ONLY.test(text)
@@ -164,25 +194,24 @@ function checked(
       ...numbersIn(`${text} ${reference}`)
         .filter((number) => number > 12 && !known.has(number))
         .map((number) => `number ${number} is not in the passage`),
-      ...(madeBy === 'device' && !isQuoted ? ['the reference is not a quote'] : []),
+      ...(reply === null ? ['in no reply of the model'] : []),
       ...(asked.has(squeezed(text)) ? ['asked twice'] : []),
     ];
     asked.add(squeezed(text));
-    return { about, question: text, asksAbout: reference, problems };
+    return { about, question: text, asksAbout: reference, problems, reply };
   });
 }
 
 function finishedTest(
   subjectId: string,
   round: number,
-  madeBy: OpenTest['madeBy'],
   questions: readonly OpenQuestion[],
 ): OpenTest {
   return {
     id: `00000000-0000-4000-8000-${String(round).padStart(12, '0')}`,
     subjectId,
     locale: 'pl',
-    madeBy,
+    madeBy: 'model',
     startedAt: round,
     finishedAt: round,
     answers: questions.map((question) => ({

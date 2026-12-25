@@ -1,14 +1,15 @@
 /**
- * Makes open-ended tests from a copy of the app's database, and checks that each question asks about
- * something specific in the material:
+ * Makes open-ended tests from a copy of the app's database, and checks that the model wrote each
+ * question and that it asks about something specific in the material:
  *
  *     node scripts/check-open-tests.ts <copy of mindmap.db> [part of a subject id] \
- *       [--topic <part of its name>] [--tests <how many in a row>] [--model <name> --url <address>]
+ *       --model <name> --url <address> [--topic <part of its name>] [--tests <how many in a row>]
  *
- * The questions, each with its passage and the specific thing it asks about, go to
- * `artifacts/open-tests/`, and the counts and the commit to `summary.md` there. The folder holds the
- * student's own files, so it never goes into the repository.
- * With `--model` a server that speaks like OpenAI makes the questions, and gets the material.
+ * A server at the address that speaks like OpenAI gets the material and writes the questions.
+ * They go to `artifacts/open-tests/`, each with its passage, the specific thing it asks about and the
+ * number of the reply that holds it. The replies go to a `.replies.json` file beside each list, and
+ * the counts and the commit to `summary.md`. The folder holds the student's own files, so it never
+ * goes into the repository.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -25,11 +26,16 @@ interface CheckedQuestion {
   readonly question: string;
   readonly asksAbout: string;
   readonly problems: readonly string[];
+  readonly reply: number | null;
+}
+interface CheckedTest {
+  readonly questions: readonly CheckedQuestion[];
+  readonly replies: readonly object[];
 }
 /** `src/testing/open-test-check.ts`, which only Vite can load. */
 interface OpenTestCheckModule {
   subjectIds(database: object): Promise<readonly string[]>;
-  checkTests(job: object): AsyncIterable<readonly CheckedQuestion[] | string>;
+  checkTests(job: object): AsyncIterable<CheckedTest | string>;
 }
 
 const {
@@ -48,8 +54,8 @@ if (path === undefined || resolve(path).includes('/Library/Application Support/'
   console.error('Give the path of a copy of mindmap.db, not the database of the app itself.');
   process.exit(2);
 }
-if ((model === undefined) !== (url === undefined)) {
-  console.error('--model and --url go together.');
+if (model === undefined || url === undefined) {
+  console.error('Give --model and --url, because only a model writes the questions.');
   process.exit(2);
 }
 
@@ -76,40 +82,46 @@ for (const subjectId of wanted) {
     database,
     subjectId,
     topic: topic ?? null,
-    settings:
-      model === undefined || url === undefined ? null : { provider: 'custom', model, baseUrl: url },
+    settings: { provider: 'custom', model, baseUrl: url },
     tests: Number(tests),
   });
   let made = 0;
   for await (const result of results) {
     made += 1;
-    const name = [subjectId, topic, model ?? 'device', made].filter(Boolean).join('--');
+    const name = [subjectId, topic, model, made].filter(Boolean).join('--');
     if (typeof result === 'string') {
       failures += 1;
       console.log(`FAIL  ${name} | ${result}`);
       continue;
     }
-    counts.push({ name, questions: result.length });
-    const broken = result.filter(({ problems }) => problems.length > 0);
+    const { questions, replies } = result;
+    counts.push({ name, questions: questions.length });
+    const broken = questions.filter(({ problems }) => problems.length > 0);
     if (broken.length > 0) failures += 1;
     console.log(
-      `${broken.length === 0 ? 'PASS' : 'FAIL'}  ${name} | ${result.length} questions, ${broken.length} with problems`,
+      `${broken.length === 0 ? 'PASS' : 'FAIL'}  ${name} | ${questions.length} questions, ${broken.length} with problems`,
     );
-    const rows = result.map(
-      ({ about, question, asksAbout, problems }, row) =>
-        `| ${[`${row + 1}`, about, question, asksAbout, problems.join(', ') || 'ok'].map(oneLine).join(' | ')} |`,
-    );
+    const rows = questions.map(({ about, question, asksAbout, problems, reply }, row) => {
+      const cells = [
+        `${row + 1}`,
+        about,
+        question,
+        asksAbout,
+        problems.join(', ') || 'ok',
+        `${reply ?? 'none'}`,
+      ];
+      return `| ${cells.map(oneLine).join(' | ')} |`;
+    });
     const table = [
       `# ${name}`,
       '',
-      '| # | Passage | Question | The specific thing it asks about | Check |',
-      '| --- | --- | --- | --- | --- |',
+      '| # | Passage | Question | The specific thing it asks about | Check | Written in reply |',
+      '| --- | --- | --- | --- | --- | --- |',
       ...rows,
     ];
-    writeFileSync(
-      join(OUTPUT, `${name.replace(/[^\p{L}\p{N}.-]+/gu, '_')}.md`),
-      `${table.join('\n')}\n`,
-    );
+    const file = join(OUTPUT, name.replace(/[^\p{L}\p{N}.-]+/gu, '_'));
+    writeFileSync(`${file}.md`, `${table.join('\n')}\n`);
+    writeFileSync(`${file}.replies.json`, `${JSON.stringify(replies, null, 2)}\n`);
   }
 }
 const git = (...args: string[]) =>
