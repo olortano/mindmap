@@ -22,8 +22,12 @@ the material does not say, does not fit its answer, or repeats another one.
 | With the check of the model, without the source files | 419       | 4      |
 | 6.6d, compared with the whole subject                 | 455       | 6      |
 | 6.6d, with a last look at all questions               | 391       | 2      |
+| 6.6d, with the rules from the two rounds above        | 425       | 0      |
 
-All faults of the two rounds of 6.6d were borderline, by their readers. Each led to a rule.
+The readers called all 8 faults of 6.6d borderline. The first round led to the last look at all
+questions and to a rule against sentences with their end cut off. The second led to rules against
+asking which question to answer and against asking what a training recommends. The second test on
+health and safety was read only in the last round.
 
 ## Why the check compares with the whole subject
 
