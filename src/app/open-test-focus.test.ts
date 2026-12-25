@@ -6,7 +6,6 @@ import { NO_TEST, type TestState } from './open-test-state';
 const at = (view: TestView, change: Partial<TestMoment> = {}): TestMoment => ({
   view,
   panel: null,
-  preparing: null,
   ...change,
 });
 const test: OpenTestPanel = { type: 'test', id: 'a' };
@@ -14,12 +13,10 @@ const quit: OpenTestPanel = { type: 'quit' };
 const target = (before: TestMoment, after: TestMoment) => focusAfter(before, after)?.selectors[0];
 
 it('goes from the start to Cancel, and then to the question or back to the button', () => {
-  const byModel = at('preparing', { preparing: 'model' });
-  expect(target(at('setup'), byModel)).toBe('[data-action="cancel-test-request"]');
-  expect(target(byModel, at('answering'))).toBe('[data-test-heading="question"]');
-  expect(target(byModel, at('setup'))).toBe('[data-action="start-model-test"]');
-  const byDevice = at('preparing', { preparing: 'device' });
-  expect(target(byDevice, at('setup'))).toBe('[data-action="start-device-test"]');
+  const preparing = at('preparing');
+  expect(target(at('setup'), preparing)).toBe('[data-action="cancel-test-request"]');
+  expect(target(preparing, at('answering'))).toBe('[data-test-heading="question"]');
+  expect(target(preparing, at('setup'))).toBe('[data-action="start-model-test"]');
 });
 
 it('goes to the feedback after grading, and to the next question after that', () => {
@@ -57,9 +54,10 @@ it('opens an earlier test at its heading, and goes back to its row', () => {
 });
 
 it('shows a panel only when there is something in it', () => {
-  const preparing: TestState = { status: 'preparing', provider: null, progress: null };
+  const provider = { provider: 'openai', model: 'some-model', baseUrl: null } as const;
+  const preparing: TestState = { status: 'preparing', provider, progress: null };
   expect(testMoment(NO_TEST, quit, false)).toEqual(at('setup'));
   expect(testMoment(NO_TEST, test, false)).toEqual(at('setup'));
   expect(testMoment(NO_TEST, test, true)).toEqual(at('review', { panel: test }));
-  expect(testMoment(preparing, null, false)).toEqual(at('preparing', { preparing: 'device' }));
+  expect(testMoment(preparing, null, false)).toEqual(at('preparing'));
 });

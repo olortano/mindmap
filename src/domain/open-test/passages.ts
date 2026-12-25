@@ -3,10 +3,13 @@ import type { StudySubject } from '../kb-intake/study-set';
 import type { Locale } from '../tutor/words';
 import type { OpenTest } from './open-test';
 import { referenceOf } from './reference';
+import { type Stems, stemsOf } from './same-answer';
 
 /** A piece of the material that one question can ask about. */
 export interface Passage {
   readonly about: string;
+  /** The title above, which often names the case that a short title leaves out. */
+  readonly within?: string;
   readonly kind: 'topic' | 'term';
   readonly text: string;
   readonly terms: readonly string[];
@@ -61,17 +64,24 @@ function flashcardPassages({ flashcards, topics }: StudySubject, locale: Locale)
   }));
 }
 
-function topicPassages({ topics, glossary }: StudySubject, locale: Locale): Passage[] {
+function topicPassages({ mindMap, topics, glossary }: StudySubject, locale: Locale): Passage[] {
+  const labels = new Map(mindMap.nodes.map(({ id, label }) => [id, label[locale]]));
+  const above = new Map(
+    mindMap.nodes.map(({ topicId, parentId }) => [topicId, labels.get(parentId ?? '')]),
+  );
   return topics
     .filter(({ body }) => saysSomething(body[locale]))
-    .map(({ title, body, glossaryIds }) => ({
+    .map(({ id, title, body, glossaryIds }) => ({
       about: title[locale],
+      ...withinOf(above.get(id)),
       kind: 'topic',
       text: body[locale],
       terms: glossary.filter(({ id }) => glossaryIds.includes(id)).map(({ term }) => term[locale]),
       question: null,
     }));
 }
+
+const withinOf = (parent: string | undefined) => (parent === undefined ? {} : { within: parent });
 
 const MIN_WORDS = 3;
 
@@ -110,6 +120,7 @@ export function leastAsked(
   const counted = passages.map((passage) => ({
     passage,
     reference: referenceOf(passage.text),
+    stems: stemsOf(passage.text),
     used: 0,
   }));
   const places = new Map<string, typeof counted>();
@@ -118,6 +129,7 @@ export function leastAsked(
     if (place === undefined) places.set(item.passage.about, [item]);
     else place.push(item);
   }
+  const byUse = (a: { used: number }, b: { used: number }) => a.used - b.used;
   for (const { question } of tests.toReversed().flatMap(({ answers }) => answers)) {
     const place = places.get(question.about) ?? [];
     const own = place.find(
@@ -125,8 +137,14 @@ export function leastAsked(
         reference === question.reference &&
         (passage.question === null || passage.question === question.text),
     );
-    // A model writes a reference of its own, but it was given the passages of a place in this order.
-    const asked = own ?? place.toSorted((a, b) => a.used - b.used)[0];
+    // Older tests made on the device quote the sentence that they asked about, which can end with "…".
+    const quoted = question.reference.replace(/…$/, '');
+    const source = place.filter(({ passage }) => passage.text.includes(quoted)).toSorted(byUse)[0];
+    // A model writes a reference of its own, so the passage that shares most of its words was asked.
+    const said = [...stemsOf(`${question.text}\n${question.reference}`)];
+    const shared = ({ stems }: { stems: Stems }) => said.filter((stem) => stems.has(stem)).length;
+    const asked =
+      own ?? source ?? place.toSorted((a, b) => shared(b) - shared(a) || byUse(a, b))[0];
     if (asked !== undefined) asked.used += 1;
   }
   const askedAbout = new Map(

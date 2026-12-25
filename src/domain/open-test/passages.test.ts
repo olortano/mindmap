@@ -6,7 +6,6 @@ import { sampleTopic } from '../../testing/sample-topics';
 import { buildDeviceMap } from '../course/device-map';
 import type { TopicFile } from '../course/topic';
 import type { StudySubject } from '../kb-intake/study-set';
-import { deviceQuestions } from './device-questions';
 import type { OpenTest } from './open-test';
 import { leastAsked, type Passage, passagesOf } from './passages';
 import { referenceOf } from './reference';
@@ -46,7 +45,15 @@ function subjectOf(
 
 const testAbout = (passages: readonly Passage[]): OpenTest =>
   sampleOpenTest(1, {
-    answers: deviceQuestions(passages, 'pl').map((question) => sampleAnswer({ question })),
+    answers: passages.map(({ about, text, question }) =>
+      sampleAnswer({
+        question: sampleQuestion({
+          about,
+          text: question ?? `Co mówi ${about}?`,
+          reference: referenceOf(text),
+        }),
+      }),
+    ),
   });
 const abouts = (passages: readonly Passage[]) => passages.map(({ about }) => about);
 
@@ -66,6 +73,7 @@ describe('passagesOf', () => {
       { about: 'speed', kind: 'term', text: 'Distance over time.', terms: [], question: null },
       {
         about: 'Motion',
+        within: 'Physics',
         kind: 'topic',
         text: 'First paragraph.\n\nSecond paragraph.',
         terms: ['speed'],
@@ -188,6 +196,40 @@ describe('leastAsked', () => {
     expect(leastAsked(place, [first])).toEqual([place[2], place[3], place[0], place[1]]);
     const second = sampleOpenTest(2, { answers: [byModel('Trzy?')] });
     expect(leastAsked(place, [second, first])[0]).toEqual(place[3]);
+  });
+
+  it('knows a passage by the sentence that a question quotes from it, also a cut one', () => {
+    const [first] = passages;
+    if (first === undefined) throw new Error('expected a passage');
+    const place = ['Jeden. Dwa.', 'Trzy. Cztery.', 'Pięć. Sześć.'].map((text) => ({
+      ...first,
+      text,
+    }));
+    const quoting = (reference: string) =>
+      sampleAnswer({ question: sampleQuestion({ about: 'A', reference }) });
+    const test = sampleOpenTest(1, { answers: [quoting('Trzy.'), quoting('Sze…')] });
+    expect(leastAsked(place, [test])).toEqual([place[0], place[1], place[2]]);
+    const next = sampleOpenTest(2, { answers: [quoting('Dwa.')] });
+    expect(leastAsked(place, [sampleOpenTest(1, { answers: [quoting('Trzy.')] }), next])).toEqual([
+      place[2],
+      place[0],
+      place[1],
+    ]);
+  });
+
+  it('knows a passage by the words that a question of a model shares with it', () => {
+    const [first] = passages;
+    if (first === undefined) throw new Error('expected a passage');
+    const place = ['Popyt maleje, gdy cena rośnie.', 'Podaż rośnie, gdy koszty spadają.'].map(
+      (text) => ({ ...first, text }),
+    );
+    const question = sampleQuestion({
+      about: 'A',
+      text: 'Kiedy rośnie podaż?',
+      reference: 'Przy spadku kosztów.',
+    });
+    const test = sampleOpenTest(1, { answers: [sampleAnswer({ question })] });
+    expect(leastAsked(place, [test])).toEqual(place);
   });
 
   it('counts a question of a model by what it is about', () => {

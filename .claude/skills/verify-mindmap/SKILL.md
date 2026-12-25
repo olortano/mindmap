@@ -123,20 +123,27 @@ run and do not click the dialog.
     model, nothing is sent before the question is confirmed, Cancel keeps the old map, and the new map
     opens. Last, a removed file marks the map as older than the files, and a deleted topic takes its files
     and its map along.
-12. **Open-ended tests**, on an empty install with the subject of step 11. Without a provider the tab
-    `Test otwarty AI` offers a test from the materials. The only choice is the scope. A test of the whole
-    starter subject asks about each topic and term in SQLite, one of the topic with files about everything
-    in its map and nothing else, and the next test starts with what was asked about least. F, Z,
+12. **Open-ended tests**, on an empty install with the subject of step 11. Only a model writes the
+    questions. Without a provider the tab `Test otwarty AI` has a message and the way to choose a model,
+    in both languages, with no start and no scope, and sends and saves nothing. With a cloud provider the
+    notice names it. Then the page is told that there is no internet: the notice says so, the button is
+    dimmed, and a click on it does nothing. A test that an older version made on the device is written to
+    SQLite by hand and opens from the history as it was. With the mock model a server that is down and a
+    reply that is no JSON each leave a message, no question and nothing in SQLite. The only choice is the
+    scope. A test of the whole starter subject asks about each topic and term in SQLite, one of the topic
+    with files about every statement in its map and nothing else, and the next test starts with what was
+    asked about least. Each saved question, with its answer and its terms, is one that the mock wrote. F, Z,
     the digits, Space and Escape in the answer field do nothing else, and a typed answer waits while the
     map or another subject shows. Escape closes the question about giving up, then leaves, and giving up
-    saves nothing. The self-check shows the reference and the terms used. A finished test is one row, with
+    saves nothing. The self-check shows the reference and the terms used and sends nothing, also without
+    internet and with a cloud provider chosen in the middle of a test. A finished test is one row, with
     each answer as typed and judged. The history opens it after a restart too, and an export brings it to
-    an empty install. A cloud provider is named and gets nothing until its button is pressed. With the
-    mock model a test of one topic takes one request, and a test of the whole subject several, which
-    together hold all of its texts while the screen counts them. Each press on a grade sends one. The questions, the score and the reasons are on the screen
-    and in SQLite as the mock gave them. A cancelled grade and a reply that is no grade keep the answer.
-    Last, the views of the tab pass the layout checks. Nothing in them ends up under the Master, and
-    nothing on the assessments and the topics does either.
+    an empty install. A test of one topic takes one request for questions, and a test of the whole subject
+    several, which together hold all of its texts while the screen counts them. Each press on a grade
+    sends one. The questions, the score and the reasons are on the screen and in SQLite as the mock gave
+    them. A cancelled grade and a reply that is no grade keep the answer. Last, the views of the tab pass
+    the layout checks. Nothing in them ends up under the Master, and nothing on the assessments and the
+    topics does either.
 
 Every photograph of the run, before it is halved, is compared with the spritesheet: each pixel of the
 Master is one square of one color, and each color of the sheet is one color of its own. The snapshot has
@@ -208,6 +215,8 @@ made of page events, because the native click has no click count.
 | `a finished test is one row ...`, `the history opens ...`, `an export brings the finished tests ...`                                 | `src/storage/open-tests.ts`, `src/app/OpenTestReview.tsx`, migration 0011                                                                |
 | `a model is asked for questions ...`, `an answer goes to the model ...`, `a reply that is no grade ...`                              | `src/domain/open-test/prompts.ts`, and `questionsAbout` and `gradeOf` in `scripts/intake-materials.ts`                                   |
 | `a new test asks only for its scope ...`, `a test of ... asks about ...`, `a model is asked about a whole subject ...`               | `src/domain/open-test/`, `src/app/open-test-work.ts`, `src/app/OpenTestStart.tsx`, and `questionsAbout` in `scripts/intake-materials.ts` |
+| `without a provider there is only a message ...`, `without internet a cloud model ...`                                               | `src/app/OpenTestStart.tsx`, `src/app/use-open-tests.ts`, `src/app/ModelAction.tsx`                                                      |
+| `a failed reply and an unusable one ...`, `every question of the finished tests ...`                                                 | `questionsFromModel` in `src/app/open-test-work.ts`, and `questionsWritten` in the script                                                |
 | `everything on the assessments, on the topics and in an open-ended test ...`                                                         | The rules for `.page`, `.course` and `.open-test` in `src/app/app.css`                                                                   |
 | `before anything is sent ...`, `the approved sign-in ...`, `nothing that GitHub got ...`, `Disconnect ...`                           | `src/app/intake-delivery.ts`, `src/app/IntakeGithub.tsx`, `src/github/`, `src/testing/fake-github.ts`                                    |
 | `the link to ... may open in the browser`                                                                                            | `opener:allow-open-url` in `src-tauri/capabilities/main.json`                                                                            |

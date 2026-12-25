@@ -29,7 +29,6 @@ import {
   type ModelReplies,
   type Outcome,
   type QuestionsWanted,
-  questionsFromDevice,
   questionsFromModel,
 } from './open-test-work';
 
@@ -42,7 +41,20 @@ const OLLAMA: ProviderSettings = {
 /** No prefix that `redactApiKeys` knows. */
 const KEY = 'T3stOnly0Pa1b2c3d4e5f6g7h8';
 const NOW = Date.parse('2026-12-23T10:00:00Z');
-const subject = studySubject();
+const both = (text: string) => ({ pl: text, en: text });
+const sample = studySubject();
+/** Its texts say something to ask about. */
+const subject: StudySubject = {
+  ...sample,
+  topics: sample.topics.map((topic) => ({
+    ...topic,
+    body: both('Ciało zwalnia, gdy działa na nie tarcie.'),
+  })),
+  glossary: sample.glossary.map((entry) => ({
+    ...entry,
+    definition: both('Droga podzielona przez czas, w którym ciało ją przebyło.'),
+  })),
+};
 
 const notes: TopicRecord = sampleTopic(1, {
   map: null,
@@ -53,7 +65,7 @@ const notes: TopicRecord = sampleTopic(1, {
       pages: [
         {
           number: 1,
-          text: '# Odwołanie\n\n## Termin\n\nTermin biegnie od doręczenia.\n\n## Organ\n\nSprawę bada organ wyższego stopnia.',
+          text: '# Odwołanie\n\n## Termin\n\nTermin biegnie od dnia, w którym strona dostała decyzję.\n\n## Organ\n\nSprawę rozpatruje organ wyższego stopnia, jeśli odwołanie jest ważne.',
         },
       ],
       addedAt: 200,
@@ -66,26 +78,34 @@ const says = (content: unknown): MockAnswer => ({
     choices: [{ message: { content: JSON.stringify(content) }, finish_reason: 'stop' }],
   }),
 });
-function passagesIn(body: string): readonly string[] {
+function sentIn(body: string): readonly { about: string; start: string }[] {
   const { messages } = JSON.parse(body) as { messages: { content: string }[] };
   const text = messages.at(-1)?.content ?? '';
-  return [...text.matchAll(/^<passage number="\d+">\nAbout: (.+)$/gm)].map(
-    ([, about = '']) => about,
-  );
+  const pattern =
+    /^<passage number="\d+">\nAbout: (.+)\n(?:Part of: .+\n)?(?:Terms: .+\n)?(?:Question .+\n)?(.+)/gm;
+  return [...text.matchAll(pattern)].map(([, about = '', line = '']) => ({
+    about,
+    start: line.split(' ').slice(0, 3).join(' '),
+  }));
 }
+const bodiesOf = (server: MockAiServer) => server.requests.map(({ body }) => body);
+const passagesIn = (body: string) => sentIn(body).map(({ about }) => about);
+/** Quotes the passage, so that it is about something in it. A letter stands for the request. */
+const questionOf = (start: string, request: number) =>
+  `Kiedy „${start}”, wersja ${String.fromCharCode(64 + request)}?`;
 
 function asking(hasQuestion = (_about: string, _request: number) => true) {
   let requests = 0;
-  return ({ body }: ReceivedRequest): MockAnswer => {
-    requests += 1;
+  return ({ body }: ReceivedRequest, round = requests + 1): MockAnswer => {
+    requests = round;
     return says({
-      questions: passagesIn(body).flatMap((about, index) =>
+      questions: sentIn(body).flatMap(({ about, start }, index) =>
         hasQuestion(about, requests)
           ? [
               {
                 passage: index + 1,
-                question: `Co mówi „${about}” ${requests}?`,
-                reference: `Wzór: ${about}.`,
+                question: questionOf(start, requests),
+                reference: 'Gdy pada deszcz.',
                 terms: [],
               },
             ]
@@ -98,12 +118,11 @@ function asking(hasQuestion = (_about: string, _request: number) => true) {
 function subjectOf(count: number): StudySubject {
   const [topic] = subject.topics;
   if (topic === undefined) throw new Error('expected a topic');
-  const both = (text: string) => ({ pl: text, en: text });
   const topics = Array.from({ length: count }, (_, index) => ({
     ...topic,
     id: `t${index}`,
     title: both(`Temat ${index}`),
-    body: both(`To jest treść numer ${index}.`),
+    body: both(`Punkt P${index} działa, gdy pada deszcz.`),
     glossaryIds: [],
   }));
   return { ...subject, topics, glossary: [], flashcards: [] };
@@ -112,7 +131,11 @@ function subjectOf(count: number): StudySubject {
 const LARGE: StudySubject = {
   ...subjectOf(12),
   glossary: subject.glossary,
-  flashcards: sampleStudySet().flashcards,
+  flashcards: sampleStudySet().flashcards.map((card, index) => ({
+    ...card,
+    question: both(`Kiedy rower ${index} hamuje?`),
+    answer: both(`Rower ${index} hamuje, gdy klocki dotykają obręczy.`),
+  })),
 };
 const gradeReply = says({ score: 72, right: ['Dobry termin.'], missing: ['Brak organu.'] });
 
@@ -167,63 +190,46 @@ const access = (
 const abouts = (outcome: Outcome<readonly OpenQuestion[]>) =>
   outcome.ok ? outcome.value.map(({ about }) => about) : outcome.failure;
 
-async function aboutOf(request: QuestionsWanted): Promise<readonly string[]> {
-  const outcome = await questionsFromDevice(request);
-  return outcome.ok ? outcome.value.map(({ about }) => about) : [];
+/** What the model gets to ask about. */
+async function offered(request: QuestionsWanted): Promise<readonly string[]> {
+  const server = await modelSaying(asking());
+  await questionsFromModel(request, access(), environment());
+  return [...new Set(bodiesOf(server).flatMap(passagesIn))];
 }
 
-describe('questions from the device', () => {
-  it('come from the knowledge base and from the files of the topics, without a request', async () => {
-    const server = await modelSaying(asking());
-    const about = await aboutOf(await wanted([notes]));
+describe('the material of a test', () => {
+  it('comes from the knowledge base and from the files of the topics', async () => {
+    const about = await offered(await wanted([notes]));
     expect(about).toEqual(expect.arrayContaining(['Motion (pl)', 'speed (pl)', 'Termin', 'Organ']));
-    expect(server.requests).toEqual([]);
   });
 
-  it('are about the chosen topic alone', async () => {
+  it('is that of the chosen topic alone', async () => {
     const own = await wanted([notes], { scopeId: courseScope(notes.id) });
-    expect(await aboutOf(own)).toEqual(expect.arrayContaining(['Termin', 'Organ']));
-    expect(await aboutOf(own)).not.toContain('Motion (pl)');
-    const inBase = await aboutOf({ ...own, scopeId: kbScope('motion') });
+    expect(await offered(own)).toEqual(['Termin', 'Organ']);
+    const inBase = await offered({ ...own, scopeId: kbScope('motion') });
     expect(inBase).toContain('Motion (pl)');
     expect(inBase).not.toContain('Termin');
   });
 
-  it('use the map of a topic while it is up to date', async () => {
+  it('is the map of a topic while it is up to date', async () => {
     const mapped = sampleTopic(1);
     const request = await wanted([mapped], { scopeId: courseScope(mapped.id) });
     const titles = mapped.map?.set.subject.topics.map(({ title }) => title.pl) ?? [];
-    expect(await aboutOf(request)).toEqual(expect.arrayContaining(titles));
+    expect(titles).not.toEqual([]);
+    expect(await offered(request)).toEqual(expect.arrayContaining(titles));
   });
 
-  it('cover every topic, term and flashcard of the subject once', async () => {
-    const outcome = await questionsFromDevice(await wanted([notes], { subject: LARGE }));
-    if (!outcome.ok) throw new Error('expected questions');
-    const texts = outcome.value.map(({ text }) => text);
-    expect(new Set(texts).size).toBe(texts.length);
-    for (const { title } of LARGE.topics) expect(texts.join()).toContain(`temat „${title.pl}”`);
-    for (const { term } of LARGE.glossary) expect(texts.join()).toContain(`pojęcie „${term.pl}”`);
-    for (const { question } of LARGE.flashcards) expect(texts).toContain(question.pl);
-    const inFiles = 2;
-    expect(texts).toHaveLength(
-      LARGE.topics.length + LARGE.glossary.length + LARGE.flashcards.length + inFiles,
-    );
+  it('holds every topic, term and flashcard of the subject', async () => {
+    const server = await modelSaying(asking());
+    await questionsFromModel(await wanted([notes], { subject: LARGE }), access(), environment());
+    const sent = bodiesOf(server);
+    const about = sent.flatMap(passagesIn);
+    for (const { title } of LARGE.topics) expect(about).toContain(title.pl);
+    for (const { term } of LARGE.glossary) expect(about).toContain(term.pl);
+    for (const { question } of LARGE.flashcards) expect(sent.join()).toContain(question.pl);
   });
 
-  it('stop at a hundred, and the next test starts with the rest', async () => {
-    const request = await wanted([], { subject: subjectOf(130) });
-    const first = await questionsFromDevice(request);
-    if (!first.ok) throw new Error('expected questions');
-    expect(first.value).toHaveLength(100);
-    const answers = first.value.map((question) => sampleAnswer({ question }));
-    const second = await aboutOf({ ...request, earlier: [sampleOpenTest(1, { answers })] });
-    const all = request.subject.topics.map(({ title }) => title.pl);
-    const left = all.filter((title) => first.value.every(({ about }) => about !== title));
-    expect(left).toHaveLength(30);
-    expect(second.slice(0, 30)).toEqual(left);
-  });
-
-  it('reach the text that a saved map had no room for', async () => {
+  it('reaches the text that a saved map had no room for', async () => {
     const lines = Array.from({ length: 200 }, (_, index) => `Zdanie ${index} mówi o popycie.`);
     const text = `# A\n\n${lines.join(' ')}\n\n## B\n\nTekst.\n\n# C\n\nTekst.`;
     const files = [
@@ -251,10 +257,11 @@ describe('questions from the device', () => {
     });
     const request = await wanted([empty], { scopeId: courseScope(topicId(2)) });
     const server = await modelSaying(asking());
-    const nothing = { ok: false, failure: 'nothing-to-ask' };
-    expect(await questionsFromDevice(request)).toEqual(nothing);
-    const { readKey, ...others } = environment();
-    expect(await questionsFromModel(request, access(), { readKey, ...others })).toEqual(nothing);
+    const { readKey, isOnline } = environment();
+    expect(await questionsFromModel(request, access(), { readKey, isOnline })).toEqual({
+      ok: false,
+      failure: 'nothing-to-ask',
+    });
     expect(server.requests).toEqual([]);
     expect(readKey).not.toHaveBeenCalled();
   });
@@ -270,11 +277,11 @@ describe('questions from a model', () => {
     const outcome = await questionsFromModel(request, access(), environment());
     expect(outcome).toMatchObject({
       ok: true,
-      value: [{ text: 'Co mówi „Termin” 1?' }, { text: 'Co mówi „Organ” 1?' }],
+      value: [{ about: 'Termin' }, { about: 'Organ' }],
     });
-    expect(server.requests).toHaveLength(1);
+    expect(bodiesOf(server)).toHaveLength(1);
     const body = server.requests[0]?.body ?? '';
-    expect(body).toContain('Termin biegnie od doręczenia.');
+    expect(body).toContain('Termin biegnie od dnia');
     expect(body).toContain('Czym jest');
     expect(body).toContain('Ruch jednostajny');
   });
@@ -294,12 +301,49 @@ describe('questions from a model', () => {
     expect(outcome.value.map(({ about }) => about)).toEqual(
       request.subject.topics.map(({ title }) => title.pl),
     );
-    expect(server.requests.map(({ body }) => passagesIn(body).length)).toEqual([8, 8, 4]);
+    expect(bodiesOf(server).map((body) => passagesIn(body).length)).toEqual([8, 8, 4]);
     expect(progress).toEqual([0, 1, 2].map((finished) => ({ finished, total: 3 })));
     // The keychain can ask the student each time.
     expect(readKey).toHaveBeenCalledTimes(1);
     // The questions of this test come before those of the finished ones.
-    expect(server.requests[1]?.body).toContain('Co mówi „Temat 7” 1?');
+    expect(server.requests[1]?.body).toContain('Kiedy „Punkt P7 działa,”, wersja A?');
+  });
+
+  it('are asked for again when they only name the topic, and never reach the test', async () => {
+    const server = await modelSaying((request) => {
+      if (server.requests.length > 1) return asking()(request);
+      return says({
+        questions: passagesIn(request.body).map((about, index) => ({
+          passage: index + 1,
+          question: `Wyjaśnij własnymi słowami temat „${about}”.`,
+          reference: 'Punkt działa.',
+          terms: [],
+        })),
+      });
+    });
+    const request = await wanted([], { subject: subjectOf(3) });
+    const outcome = await questionsFromModel(request, access(), environment());
+    if (!outcome.ok) throw new Error(outcome.failure);
+    expect(outcome.value.map(({ text }) => text)).toEqual(
+      [0, 1, 2].map((index) => questionOf(`Punkt P${index} działa,`, 1)),
+    );
+    expect(server.requests[0]?.body).not.toContain('was refused');
+    expect(server.requests[1]?.body).toContain('was refused');
+  });
+
+  it('are about what says something first, and a list of links does not end the test', async () => {
+    const links = subjectOf(20).topics.map((topic, index) => ({
+      ...topic,
+      id: `l${index}`,
+      title: both(`Linki ${index}`),
+      body: both(`Zobacz też:\nhttps://example.com/strona/${index}`),
+    }));
+    const { topics, ...rest } = subjectOf(9);
+    const server = await modelSaying(asking((about) => about.startsWith('Temat')));
+    const request = await wanted([], { subject: { ...rest, topics: [...links, ...topics] } });
+    const outcome = await questionsFromModel(request, access(), environment());
+    expect(abouts(outcome)).toEqual(topics.map(({ title }) => title.pl));
+    expect(passagesIn(server.requests[0]?.body ?? '')[0]).toBe('Temat 0');
   });
 
   it('stop at a hundred', async () => {
@@ -319,10 +363,18 @@ describe('questions from a model', () => {
       environment(),
     );
     expect(abouts(outcome)).toEqual(['Temat 0', 'Temat 1', 'Temat 2']);
-    expect(server.requests.map(({ body }) => passagesIn(body))).toEqual([
+    expect(bodiesOf(server).map(passagesIn)).toEqual([
       ['Temat 0', 'Temat 1', 'Temat 2'],
       ['Temat 1'],
     ]);
+  });
+
+  it('are asked for again while a model that writes one at a time still adds some', async () => {
+    const server = await modelSaying(asking((about, request) => about === `Temat ${request - 1}`));
+    const request = await wanted([], { subject: subjectOf(5) });
+    const outcome = await questionsFromModel(request, access(), environment());
+    expect(abouts(outcome)).toEqual([0, 1, 2, 3, 4].map((index) => `Temat ${index}`));
+    expect(server.requests).toHaveLength(5);
   });
 
   it('leave out a passage that a model twice has no question about', async () => {
@@ -333,7 +385,7 @@ describe('questions from a model', () => {
       environment(),
     );
     expect(abouts(outcome)).toEqual(['Temat 0', 'Temat 2']);
-    expect(server.requests).toHaveLength(2);
+    expect(bodiesOf(server)).toHaveLength(2);
   });
 
   it('do without a passage that is alone in its request, unless it is the only one', async () => {
@@ -345,14 +397,29 @@ describe('questions from a model', () => {
     expect(abouts(await questionsFromModel(one, access(), environment()))).toBe('unusable-reply');
   });
 
+  it.each([
+    ['first two requests hold', 0],
+    ['last two requests hold', 8],
+  ])('go on when the %s nothing to ask about', async (_, start) => {
+    const silent = Array.from({ length: 16 }, (_none, index) => `Temat ${start + index}`);
+    await modelSaying(asking((about) => !silent.includes(about)));
+    const request = await wanted([], { subject: subjectOf(24) });
+    expect(abouts(await questionsFromModel(request, access(), environment()))).toHaveLength(8);
+  });
+
   it('hold the same question once, also when it comes in two requests', async () => {
-    const question = { question: 'Ciągle to samo?', reference: 'Tak.', terms: [] };
+    const question = {
+      question: 'Co działa, gdy pada deszcz?',
+      reference: 'Dzwonek alarmowy.',
+      terms: [],
+    };
     const same = await modelSaying(({ body }) =>
       says({
-        questions: passagesIn(body).map((about, index) => ({
+        questions: sentIn(body).map(({ about, start }, index) => ({
           passage: index + 1,
           ...question,
-          question: about === 'Temat 0' || about === 'Temat 8' ? question.question : `${about}?`,
+          question:
+            about === 'Temat 0' || about === 'Temat 8' ? question.question : `Kiedy „${start}”?`,
         })),
       }),
     );
@@ -365,23 +432,21 @@ describe('questions from a model', () => {
     const texts = outcome.value.map(({ text }) => text);
     expect(texts.filter((text) => text === question.question)).toHaveLength(1);
     expect(texts).toHaveLength(9);
-    expect(same.requests).toHaveLength(3);
+    expect(bodiesOf(same)).toHaveLength(3);
   });
 
   it.each<[string, MockAnswer, string, number]>([
-    ['twice has nothing to use', says({ questions: [] }), 'unusable-reply', 2],
+    ['finds nothing to ask about', says({ questions: [] }), 'unusable-reply', 6],
+    ['cannot be read twice', says({ answer: 'no' }), 'unusable-reply', 2],
     ['refuses the key', { status: 401, body: '{}' }, 'rejected-key', 1],
     ['is down', { status: 503, body: '' }, 'provider-error', 1],
-  ])(
-    'fail when it %s, and none from the device take their place',
-    async (_, answer, code, sent) => {
-      const server = await modelSaying(answer);
-      const request = await wanted([], { subject: subjectOf(20) });
-      const outcome = await questionsFromModel(request, access(), environment());
-      expect(outcome).toEqual({ ok: false, failure: code });
-      expect(server.requests).toHaveLength(sent);
-    },
-  );
+  ])('fail when it %s, and no others take their place', async (_, answer, code, sent) => {
+    const server = await modelSaying(answer);
+    const request = await wanted([], { subject: subjectOf(20) });
+    const outcome = await questionsFromModel(request, access(), environment());
+    expect(outcome).toEqual({ ok: false, failure: code });
+    expect(server.requests).toHaveLength(sent);
+  });
 
   it('are not asked for again after a failure in the middle', async () => {
     let isDown = true;
@@ -400,12 +465,16 @@ describe('questions from a model', () => {
     isDown = false;
     const outcome = await questionsFromModel(request, { ...access(), replies }, environment());
     expect(abouts(outcome)).toHaveLength(19);
-    expect(server.requests.slice(4).map(({ body }) => passagesIn(body)[0])).toEqual(['Temat 16']);
+    expect(
+      bodiesOf(server)
+        .slice(4)
+        .map((body) => passagesIn(body)[0]),
+    ).toEqual(['Temat 16']);
 
     // Another model gets nothing that this one wrote.
     const other = { ...OPENAI, model: 'other-model' };
     await questionsFromModel(request, { ...access(other), replies }, environment());
-    expect(server.requests).toHaveLength(9);
+    expect(bodiesOf(server)).toHaveLength(9);
   });
 
   it('stop between two requests on Cancel, and go on from there', async () => {
@@ -423,7 +492,7 @@ describe('questions from a model', () => {
     });
     expect(server.requests).toHaveLength(1);
     await questionsFromModel(request, { ...access(), replies }, environment());
-    expect(server.requests).toHaveLength(3);
+    expect(bodiesOf(server)).toHaveLength(3);
   });
 
   it('start in the next test with what the first had no room for', async () => {
@@ -438,6 +507,52 @@ describe('questions from a model', () => {
     expect(passagesIn(server.requests[before]?.body ?? '').slice(0, 4)).toEqual(
       [100, 101, 102, 103].map((index) => `Temat ${index}`),
     );
+  });
+
+  it('go on past what gets no question, so that no test stops at it', async () => {
+    const isSilent = (about: string) => Number(about.replace('Temat ', '')) < 110;
+    const server = await modelSaying(asking((about) => !isSilent(about)));
+    const request = await wanted([], { subject: subjectOf(130) });
+    const outcome = await questionsFromModel(request, access(), environment());
+    expect(abouts(outcome)).toEqual(Array.from({ length: 20 }, (_, i) => `Temat ${i + 110}`));
+    expect(bodiesOf(server).flatMap(passagesIn)).toContain('Temat 129');
+  });
+
+  it('start in the next test with a passage that got no question', async () => {
+    const server = await modelSaying(
+      asking((about, request) => about !== 'Temat 1' || request > 2),
+    );
+    const request = await wanted([], { subject: subjectOf(5) });
+    const first = await questionsFromModel(request, access(), environment());
+    if (!first.ok) throw new Error(first.failure);
+    expect(abouts(first)).toEqual(['Temat 0', 'Temat 2', 'Temat 3', 'Temat 4']);
+    const answers = first.value.map((question) => sampleAnswer({ question }));
+    const earlier = [sampleOpenTest(1, { answers })];
+    const second = await questionsFromModel({ ...request, earlier }, access(), environment());
+    expect(abouts(second)).toContain('Temat 1');
+    expect(passagesIn(server.requests[2]?.body ?? '')[0]).toBe('Temat 1');
+  });
+
+  it('cover a whole large subject over tests in a row', async () => {
+    await modelSaying(asking());
+    const request = await wanted([], { subject: subjectOf(250) });
+    const asked = new Set<string>();
+    let earlier: QuestionsWanted['earlier'] = [];
+    for (const covered of [100, 200, 250]) {
+      const outcome = await questionsFromModel({ ...request, earlier }, access(), environment());
+      if (!outcome.ok) throw new Error(outcome.failure);
+      for (const { about } of outcome.value) asked.add(about);
+      expect(asked.size).toBe(covered);
+      const answers = outcome.value.map((question) => sampleAnswer({ question }));
+      earlier = [sampleOpenTest(earlier.length + 1, { answers }), ...earlier];
+    }
+  });
+
+  it('are asked for in one request for each batch, and nothing judges them', async () => {
+    const server = await modelSaying(asking());
+    const request = await wanted([], { subject: subjectOf(5) });
+    expect(abouts(await questionsFromModel(request, access(), environment()))).toHaveLength(5);
+    expect(server.requests).toHaveLength(1);
   });
 
   it('stop on Cancel', async () => {
@@ -519,12 +634,26 @@ describe('an answer that nobody sends', () => {
   });
 });
 
-it('saves a test made of questions from the device', async () => {
-  const outcome = await questionsFromDevice(await wanted([notes]));
-  if (!outcome.ok) throw new Error('expected questions');
+it('fails without internet before anything is sent, unless the model is on this computer', async () => {
+  const server = await modelSaying(asking());
+  const offline = environment({ isOnline: () => false });
+  const request = await wanted([notes], { scopeId: courseScope(notes.id) });
+  expect(await questionsFromModel(request, access(), offline)).toEqual({
+    ok: false,
+    failure: 'offline',
+  });
+  expect(server.requests).toEqual([]);
+  const here = await questionsFromModel(request, access(OLLAMA), offline);
+  expect(abouts(here)).toEqual(['Termin', 'Organ']);
+});
+
+it('saves a test made of questions from a model', async () => {
+  await modelSaying(asking());
+  const outcome = await questionsFromModel(await wanted([notes]), access(), environment());
+  if (!outcome.ok) throw new Error(outcome.failure);
   const answers = outcome.value.map((question) =>
     sampleAnswer({ question, text: '', grade: { by: 'self', verdict: 'partial' } }),
   );
-  const test = sampleOpenTest(1, { answers, madeBy: 'device' });
+  const test = sampleOpenTest(1, { answers });
   expect(await saveOpenTest(database, test)).toEqual(test);
 });

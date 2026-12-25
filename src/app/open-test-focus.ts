@@ -8,7 +8,6 @@ export type TestView = 'setup' | 'preparing' | 'review' | TestStep['name'];
 export interface TestMoment {
   readonly view: TestView;
   readonly panel: OpenTestPanel | null;
-  readonly preparing: 'device' | 'model' | null;
 }
 
 /** A panel about a test that is not there counts as closed. */
@@ -19,16 +18,14 @@ export function testMoment(
 ): TestMoment {
   const isOpen = panel?.type === 'test' ? hasTest : state.status === 'running';
   const shown = isOpen ? panel : null;
-  const preparing =
-    state.status !== 'preparing' ? null : state.provider === null ? 'device' : 'model';
-  if (shown?.type === 'test') return { view: 'review', panel: shown, preparing };
+  if (shown?.type === 'test') return { view: 'review', panel: shown };
   switch (state.status) {
     case 'idle':
-      return { view: 'setup', panel: shown, preparing };
+      return { view: 'setup', panel: shown };
     case 'preparing':
-      return { view: 'preparing', panel: shown, preparing };
+      return { view: 'preparing', panel: shown };
     case 'running':
-      return { view: state.run.step.name, panel: shown, preparing };
+      return { view: state.run.step.name, panel: shown };
   }
 }
 
@@ -56,7 +53,7 @@ export function focusAfter(before: TestMoment, after: TestMoment): FocusMove | n
     case 'grading':
       return back(action('cancel-test-request'));
     case 'setup':
-      return back(action(`start-${before.preparing ?? 'device'}-test`), heading('setup'));
+      return back(action('start-model-test'), heading('setup'));
     case 'answering':
       // The button that asks a model and the one that stops it take turns.
       return back(before.view === 'grading' ? action('grade-with-model') : heading('question'));
