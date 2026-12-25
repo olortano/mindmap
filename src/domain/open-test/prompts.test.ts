@@ -196,6 +196,7 @@ describe('the reply with questions', () => {
   it.each([
     ['only names the topic', { question: 'Wyjaśnij temat „Popyt”. Co jest najważniejsze?' }],
     ['ends in a gap', { question: 'Popyt maleje wraz ze wzrostem. Z czym jest to związane?' }],
+    ['asks for a question', { question: 'Na jakie pytanie odpowiada popyt, gdy cena rośnie?' }],
     ['only asks what a word means', { question: 'Czym jest popyt?' }],
     ['asks about something else', { question: 'Jak nazywa się stolica Francji?' }],
     ['has a number of its own', { question: 'Kiedy popyt maleje o 40%?' }],
