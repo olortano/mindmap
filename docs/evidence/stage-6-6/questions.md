@@ -23,11 +23,16 @@ the material does not say, does not fit its answer, or repeats another one.
 | 6.6d, compared with the whole subject                 | 455       | 6      |
 | 6.6d, with a last look at all questions               | 391       | 2      |
 | 6.6d, with the rules from the two rounds above        | 425       | 0      |
+| 6.6d, after a code review changed the rules           | 461       | 1      |
 
-The readers called all 8 faults of 6.6d borderline. The first round led to the last look at all
+The readers called all 9 faults of 6.6d borderline. The first round led to the last look at all
 questions and to a rule against sentences with their end cut off. The second led to rules against
-asking which question to answer and against asking what a training recommends. The second test on
-health and safety was read only in the last round.
+asking which question to answer and against asking what a training recommends. The fourth led to no
+questions about the parts that tell about the course itself, such as "Zakres materiału": these parts
+had given two questions in four rounds, both faulty. The second test on health and safety was not read
+in the first two rounds.
+
+Each round is a new set of questions. No round can prove that a model never writes a faulty one.
 
 ## Why the check compares with the whole subject
 
