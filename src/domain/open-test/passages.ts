@@ -135,7 +135,7 @@ export function leastAsked(
         reference === question.reference &&
         (passage.question === null || passage.question === question.text),
     );
-    // The device quotes the sentence that it asked about, and `referenceOf` can end it with "…".
+    // Older tests made on the device quote the sentence that they asked about, which can end with "…".
     const quoted = question.reference.replace(/…$/, '');
     const source = place.filter(({ passage }) => passage.text.includes(quoted)).toSorted(byUse)[0];
     // A model writes a reference of its own, but it was given the passages of a place in this order.

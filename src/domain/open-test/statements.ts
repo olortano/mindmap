@@ -1,13 +1,13 @@
-import { hasText, sentenceEnds, withoutMarkup } from '../course/sections';
+import { hasText, withoutMarkup } from '../course/sections';
 
 /** A piece of a text. `text` is what a student reads, without bullets, markup and slide references. */
-export interface Span {
+interface Span {
   readonly start: number;
   readonly end: number;
   readonly text: string;
 }
 
-export interface Line extends Span {
+interface Line extends Span {
   readonly isItem: boolean;
   /** Lines without a blank one between them share it. */
   readonly paragraph: number;
@@ -54,19 +54,6 @@ export function linesOf(source: string): readonly Line[] {
   return lines;
 }
 
-/**
- * A file loses its links and addresses on the way into the app. This takes out what they leave behind,
- * "(tel. 4444, e-mail )" and "a szkodę mailem na .", so the rest of the sentence can be asked about.
- */
-export function withoutHoles(text: string): string {
-  return text
-    .replace(/,\s\p{L}+\.?:?\s+(?=\))/gu, '')
-    .replace(/\s?\(\s*\)/g, '')
-    .replace(/,\s(?:a|i|oraz)\s[^,.;()\n]{3,80}\s(?:na|pod|przez)\s+(?=\.)/giu, '')
-    .replace(/,\s(?:spoza|z)\s\p{L}+\s+(?=\.)/giu, '')
-    .replace(/(?<=\p{L}|\d)\s+(?=\.(?:\s|$))/gu, '');
-}
-
 /** A model asks how to report a damage, and the answer can only say "to the address meant for it". */
 export const withoutLostAddresses = (text: string): string =>
   text
@@ -77,14 +64,14 @@ const LOST_ADDRESS = /(?<!\p{L})(?:adres(?:em)?|address):[\s.,]*$/iu;
 const isEnd = (gap: string | undefined) => gap !== '\n';
 
 /** The same length, so that every position still fits the material. */
-export function withoutNoise(text: string): string {
+function withoutNoise(text: string): string {
   return NOISE.reduce(
     (rest, pattern) => rest.replace(pattern, (found) => found.replace(/[^\n]/g, ' ')),
     text,
   );
 }
 
-export function spanOf(text: string, from: number, to: number): Span {
+function spanOf(text: string, from: number, to: number): Span {
   const raw = text.slice(from, to);
   const start = from + raw.length - raw.trimStart().length;
   return { start, end: from + raw.trimEnd().length, text: withoutMarkup(raw) };
@@ -105,25 +92,6 @@ function goesOn(line: Line, next: Line): boolean {
   );
 }
 
-export const isRow = ({ text }: Span) => text.includes(' | ');
+const isRow = ({ text }: Span) => text.includes(' | ');
 
-export const isBalanced = (text: string) => text.split('(').length === text.split(')').length;
-
-/** What is in brackets does not count when a sentence is cut. The positions stay the same. */
-export function withoutBrackets(text: string): string {
-  return text.replace(/\([^()]*\)/g, (found) => `(${'_'.repeat(found.length - 2)})`);
-}
-
-/** "Biuro ds. Studentów", "pok. 126": the sentence goes on. */
-const SHORTENED = /(?<!\p{L})(?:ds|pok|godz|tel|poz|maks|max|min|lit|dz|wewn|zewn)\.$/iu;
-
-/** The sentences of a place in `text`, and the parts of a sentence between semicolons. */
-export function sentencesOf(text: string, { start, end }: Omit<Span, 'text'>): readonly Span[] {
-  const bare = withoutBrackets(text.slice(start, end));
-  const semicolons = [...bare.matchAll(/;(?=\s)/g)].map(({ index }) => index + 1);
-  const marks = sentenceEnds(bare).filter((at) => !SHORTENED.test(bare.slice(0, at)));
-  const ends = [...marks, ...semicolons, bare.length].sort((a, b) => a - b);
-  return ends
-    .map((to, index) => spanOf(text, start + (ends[index - 1] ?? 0), start + to))
-    .filter((span) => hasText(span.text));
-}
+const isBalanced = (text: string) => text.split('(').length === text.split(')').length;

@@ -14,11 +14,6 @@ const MIN_STEMS = 5;
 /** A summary says the same as the lecture, in nearly the same words. */
 const SAME_SHARE = 0.7;
 
-/** One sentence can hold many numbers, and only the missing one is the answer. */
-export const stemsWithNumber = (quote: string, missing: string): Stems =>
-  new Set([...[...stemsOf(quote)].filter((stem) => !/\d/.test(stem)), `${NUMBER_MARK}${missing}`]);
-const NUMBER_MARK = '#';
-
 export function isSameAnswer(one: Stems, other: Stems): boolean {
   // "Do 2020 r. 5%" and "do 2021 r. 7%" are two facts in the same words.
   if (numbersOf(one) !== numbersOf(other)) return false;

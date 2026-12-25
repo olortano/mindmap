@@ -5,7 +5,7 @@ import { askModel } from '../ai/ask-model';
 import { parseCivilDate } from '../domain/calendar/civil-date';
 import type { KbDraft } from '../domain/kb-contrib/draft';
 import { passageParts, questionBatches } from '../domain/open-test/batches';
-import { deviceQuestions } from '../domain/open-test/device-questions';
+import type { OpenQuestion } from '../domain/open-test/open-test';
 import type { Passage } from '../domain/open-test/passages';
 import {
   buildGradingPrompt,
@@ -327,11 +327,16 @@ describe.each(Object.entries(SECRETS).filter(([name]) => name !== 'custom'))(
       const grade = parseGradeReply(
         JSON.stringify({ score: 50, right: [pasted], missing: pasted }),
       );
-      const [own] = deviceQuestions([{ ...passage, about: pasted }], 'pl');
-      if (!question || !grade || !own) throw new Error('expected two questions and a grade');
-      expect(own.reference).toContain(secret);
+      if (!question || !grade) throw new Error('expected a question and a grade');
       expect(leaksIn(JSON.stringify([question, grade]))).toEqual([]);
 
+      // As the device once quoted the material, with nothing taken out.
+      const own: OpenQuestion = {
+        about: pasted,
+        text: `Kiedy klucz leży w notatce ${secret}?`,
+        reference: text,
+        terms: [pasted],
+      };
       const test = sampleOpenTest(1, {
         answers: [
           { question, text: pasted, grade },

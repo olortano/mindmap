@@ -6,7 +6,6 @@ import type { StudySubject } from '../domain/kb-intake/study-set';
 import { fold } from '../domain/knowledge/fold';
 import { passageParts, questionBatches } from '../domain/open-test/batches';
 import { doubtfulNumbers } from '../domain/open-test/concrete';
-import { saysSomething } from '../domain/open-test/facts';
 import {
   type Grade,
   MAX_QUESTIONS,
@@ -30,6 +29,7 @@ import {
   sourceBatches,
 } from '../domain/open-test/prompts';
 import { isSameAnswer, type Stems, stemsOf } from '../domain/open-test/same-answer';
+import { saysSomething } from '../domain/open-test/says-something';
 import { redactApiKeys } from '../domain/redaction/redact-api-keys';
 import type { TutorPrompt } from '../domain/tutor/prompt';
 import { isOnDevice, type ProviderSettings } from '../domain/tutor/provider';
@@ -104,10 +104,9 @@ export async function questionsFromModel(
   const { subject, topics, earlier, scopeId, locale } = wanted;
   const maxCharacters = chunkCharacters(settings);
   const inOrder = leastAsked(passageParts(await passagesFor(wanted), maxCharacters), earlier);
-  const known = subject.title[locale];
   // A list of links gets no question, so it is never asked about. It would come first in every test.
   const [saying, rest] = [true, false].map((says) =>
-    inOrder.filter((part) => saysSomething(part, locale, known) === says),
+    inOrder.filter((part) => saysSomething(part) === says),
   );
   const parts = [...(saying ?? []), ...(rest ?? [])].slice(0, MAX_QUESTIONS);
   if (parts.length === 0) return failed('nothing-to-ask');
