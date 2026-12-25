@@ -158,14 +158,17 @@ export function describePassage(
 
 /** "Kryteria opisują kandydata. Z czym mają być związane?" is a sentence with a gap at its end. */
 const GAP =
-  /^(.+[.!][”"»)]*)\s+((?:(?:w|z|ze|do|od|na|o|po|przed|za|dla|przez|bez|to|for|with|from|of)\s)?(?:co|czego|czemu|czym|kogo|komu|kim|kto|czyj\p{L}*|what|who|whose)(?!\p{L})[^.?]*)\?$/isu;
+  /^(.+(?<!(?<!\p{L})(?:r|w|nr|art|ust|pkt|np|tzw|tj|ok|no|e\.g|i\.e)\.)(?<=[.!])[”"»)]*)\s+((?:(?:w|z|ze|do|od|na|o|po|przed|za|dla|przez|bez|to|for|with|from|of)\s)?(?:co|czego|czemu|czym|kogo|komu|kim|kto|czyj\p{L}*|what|who|whose)(?!\p{L})[^.?]*)\?$/isu;
 const MODAL = /^(?:powin|należy|dokładnie|should)/iu;
+/** "Cena rośnie, a sprzedaż spada. O czym to świadczy?" asks for a conclusion. */
+const CONCLUDING = /(?<!\p{L})(?:świadcz|dowodz|wynika|in this case)/iu;
 const MAX_GAP_WORDS = 8;
 const MAX_NEW_IN_GAP = 1;
 /** "Cena rośnie o 5%. Co mówi o tym elastyczność popytu?" brings something new, so it is no gap. */
 function isGap(question: string): boolean {
   const [, statement = '', asked = ''] = GAP.exec(question.trim()) ?? [];
-  if (asked === '' || asked.trim().split(/\s+/).length > MAX_GAP_WORDS) return false;
+  if (asked === '' || CONCLUDING.test(asked)) return false;
+  if (asked.trim().split(/\s+/).length > MAX_GAP_WORDS) return false;
   const said = stemsOf(statement);
   const isNew = (word: string) => [...stemsOf(word)].some((stem) => !said.has(stem));
   const words = asked.match(/\p{L}{6,}/gu) ?? [];
@@ -174,11 +177,15 @@ function isGap(question: string): boolean {
 
 const ASKING =
   /(?<!\p{L})(?:jak(?:i|a|ie|ą|ich|im|imi|iej|iego|iemu)|któr\p{L}+|czego|czemu|czym|kogo|komu|kim|co|ile|ilu|what|which|who|whom|whose)(?!\p{L})/iu;
+/** "Dlaczego spis robi się co 4 lata?" asks with its first word. */
+const ASKS_FIRST =
+  /^(?:kiedy|dlaczego|gdzie|skąd|dokąd|jak|czy|po co|why|how|when|where|is|are|does|do|can)(?!\p{L})/iu;
 const MAX_AFTER_ASKING = 2;
 /** "Rachunek obejmuje operacje związane z jaką działalnością?" is a sentence with its end cut off. */
-function asksAtItsEnd(question: string): boolean {
+function asksAtItsEnd(text: string): boolean {
+  const question = text.split(/[.!]\s+(?=\p{Lu})/u).at(-1) ?? text;
   const at = ASKING.exec(question);
-  if (at === null || at.index === 0) return false;
+  if (at === null || at.index === 0 || ASKS_FIRST.test(question)) return false;
   const start = question.slice(0, at.index).trim();
   const rest = question.slice(at.index + at[0].length).match(/\p{L}+/gu) ?? [];
   const isAfterClause = /,(?:\s\p{L}{1,4})?$/u.test(start);
@@ -187,7 +194,7 @@ function asksAtItsEnd(question: string): boolean {
 
 /** "Na jakie pytanie ma odpowiedzieć firma?" has as many answers as the material has questions. */
 const ASKS_FOR_QUESTION =
-  /(?<!\p{L})(?:(?:jak(?:i|ie|ich|im|imi|iego|iemu)|któr\p{L}+) pytani(?:e|a|u|em|ach)|(?:what|which) questions?)(?!\p{L})/iu;
+  /(?<!\p{L})(?:(?:jak(?:i|ie|ich|im|imi|iego|iemu)|któr\p{L}+) pytani(?:e|a|u|em|ach)(?!\p{L}).*(?:odpowi|rozstrzyg)|(?:what|which) questions?(?!\p{L}).*(?:answer|settle))/isu;
 
 /** "Czego ludzie pragną oprócz prywatności?" with "prywatności" as the answer. */
 function givesAnswerAway(question: string, reference: string): boolean {
@@ -198,18 +205,18 @@ function givesAnswerAway(question: string, reference: string): boolean {
 
 /** The student does not see the passage, so "w analizowanym przykładzie" says nothing to them. */
 const UNNAMED_CASE =
-  /(?<!\p{L})(?:(?:analizowan|omawian|opisan|przedstawion|podan)\p{L}+ (?:przykład|przypad)\p{L}*|(?:this|the (?:analy[sz]ed|discussed|described|given)) (?:example|case))(?!\p{L})/iu;
+  /(?<!\p{L})(?:(?:analizowan|omawian|opisan|przedstawion|podan)\p{L}+ (?:przykład|przypad)\p{L}*|the (?:analy[sz]ed|discussed|described|given) (?:example|case))(?!\p{L})|^[^.!]*\bthis (?:example|case)\b/iu;
 
-/**
- * One place for each passage of the request, null when no question about it can be used. A question
- * that only names the topic, or that brings a number of its own, cannot.
- */
 /** A list without a question is an answer too: the passages may hold nothing to ask about. */
 export function isQuestionsReply(reply: string): boolean {
   const data = readObject(reply);
   return isRecord(data) && Array.isArray(data.questions);
 }
 
+/**
+ * One place for each passage of the request, null when no question about it can be used. A question
+ * that only names the topic, or that brings a number of its own, cannot.
+ */
 export function parseQuestionsReply(
   reply: string,
   passages: readonly Passage[],
@@ -481,7 +488,6 @@ function rivalsOf(
   return [...byTitle].map(([title, texts]) => `${title}: ${texts.join(' … ')}`);
 }
 
-/** One place for each question of the request: what is wrong with it, or null when nothing is. */
 const checksIn = (reply: string): readonly unknown[] | null => {
   const data = readObject(reply);
   return isRecord(data) && Array.isArray(data.checks) ? data.checks : null;
@@ -490,14 +496,15 @@ const checksIn = (reply: string): readonly unknown[] | null => {
 /** A reply that cannot be read says nothing about the questions, and not that they are good. */
 export const isReviewReply = (reply: string): boolean => checksIn(reply) !== null;
 
+/** One place for each question of the request: what is wrong with it, or null when nothing is. */
 export function parseReviewReply(
   reply: string,
   questions: readonly unknown[],
 ): readonly (string | null)[] {
-  const faults = new Map<unknown, string>();
+  const faults = new Map<number, string>();
   for (const item of checksIn(reply) ?? []) {
     if (isRecord(item) && item.faulty === true)
-      faults.set(item.number, remark(item.why, MAX_REMARK));
+      faults.set(Number(item.number), remark(item.why, MAX_REMARK));
   }
   return questions.map((_, index) => faults.get(index + 1) ?? null);
 }

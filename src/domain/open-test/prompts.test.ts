@@ -226,6 +226,19 @@ describe('the reply with questions', () => {
     expect(readItems(item({ question: text, reference: 'Ceny.' }))[0] !== null).toBe(isTaken);
   });
 
+  it.each([
+    ['pl', 'Kiedy pracownik dostaje co najmniej 26 dni urlopu?', 'Po dziesięciu latach stażu.'],
+    ['pl', 'Jakie pytania są zakazane podczas rozmowy z kandydatem?', 'O wyznanie i poglądy.'],
+    ['pl', 'Zgodnie z ustawą z 2018 r. kto nadzoruje ochronę danych?', 'Prezes urzędu.'],
+    ['pl', 'Cena rośnie i sprzedaż spada. O czym to świadczy?', 'Popyt jest elastyczny.'],
+    ['en', 'Why must a manager listen to workers who disagree?', 'They see risks.'],
+    ['en', 'A worker falls on the way to work. Who pays the leave in this case?', 'The fund.'],
+  ] as const)('keeps a good question that looks like a bad one: %s, %s', (locale, text, answer) => {
+    const about = passage('Zasady', { text: `${text} ${answer}` });
+    const reply = JSON.stringify({ questions: [item({ question: text, reference: answer })] });
+    expect(parseQuestionsReply(reply, [about], locale)[0]?.text).toBe(text);
+  });
+
   it('follows the same rule in English', () => {
     const supply = passage('Supply', { text: 'Supply grows when the price goes up.' });
     const ask = (text: string) =>
