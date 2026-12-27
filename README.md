@@ -65,8 +65,8 @@ system:
 ## What works offline
 
 Everything except a cloud AI provider and sending a study set to GitHub. Maps, reviews, exercises, the
-organizer, the material studio by hand, and export and import need no connection. With Ollama or LM
-Studio, the Tutor works offline too. `pnpm verify:offline` starts the real app with the network cut off
+organizer, the material studio by hand, and export and import need no connection. An AI model writes
+the questions of open-ended tests. With Ollama or LM Studio, those tests and the Tutor work offline too. `pnpm verify:offline` starts the real app with the network cut off
 and fails if the app sends a request.
 
 ## Set up the AI Tutor

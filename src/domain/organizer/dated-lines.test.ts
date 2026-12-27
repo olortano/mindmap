@@ -299,12 +299,18 @@ it('puts every line in one list, with a real date and a clean title, for any tex
 });
 
 const LONGEST_FILE = 512 * 1024;
+/** The slowest piece takes 4 to 6 seconds on the CI runner. */
+const SOON = 15_000;
 const fill = (piece: string) => piece.repeat(Math.ceil(LONGEST_FILE / piece.length));
 
-it('reads a long file soon', () => {
-  const line = '15.06.2026 | Statystyka | egzamin | 10:00\n';
-  expect(readAll(fill(line)).read.length).toBeGreaterThan(12_000);
-}, 5000);
+it(
+  'reads a long file soon',
+  () => {
+    const line = '15.06.2026 | Statystyka | egzamin | 10:00\n';
+    expect(readAll(fill(line)).read.length).toBeGreaterThan(12_000);
+  },
+  SOON,
+);
 
 it.each([
   'a',
@@ -327,5 +333,5 @@ it.each([
     const { read: drafts, unread } = readAll(`15.06.2026 ${fill(piece)}`);
     expect(drafts.length + unread.length).toBe(1);
   },
-  5000,
+  SOON,
 );

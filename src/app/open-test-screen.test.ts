@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { newSubject } from '../domain/course/new-subject';
 import type { ProviderSettings } from '../domain/tutor/provider';
-import type { Locale } from '../i18n/translate';
+import { LOCALES, type Locale } from '../i18n/translate';
 import { openTestId, sampleOpenTest, sampleQuestion } from '../testing/sample-open-tests';
 import { studySubject } from '../testing/sample-study-set';
 import { listed, sampleTopic } from '../testing/sample-topics';
@@ -60,20 +60,23 @@ function show(shown: Shown = {}): string {
   );
 }
 
+const FAILURES = ['offline', 'timeout', 'unreachable', 'unusable-reply'] as const;
+const actionsIn = (html: string) =>
+  [...html.matchAll(/data-action="([^"]+)"/g)].map(([, action]) => action);
+
 /** The opening tag of the button with this action. */
 const button = (html: string, action: string) =>
   html.match(/<button[^>]*>/g)?.find((tag) => tag.includes(`data-action="${action}"`)) ?? '';
 
 const begin = (...actions: readonly TestAction[]): TestState =>
   [
-    { type: 'prepare', provider: null } as const,
+    { type: 'prepare', provider: OPENAI } as const,
     {
       type: 'prepared',
       run: {
         id: openTestId(1),
         subjectId: subject.id,
         locale: 'pl',
-        madeBy: 'device',
         startedAt: 1,
         questions: [sampleQuestion()],
       },
@@ -82,12 +85,33 @@ const begin = (...actions: readonly TestAction[]): TestState =>
   ].reduce(updateTest, NO_TEST);
 
 describe('the start', () => {
-  it('works without a provider, which it offers quietly', () => {
-    const html = show();
-    expect(html).toContain('data-open-test="setup"');
-    expect(button(html, 'start-device-test')).toContain('class="primary"');
-    expect(button(html, 'start-model-test')).toBe('');
-    expect(button(html, 'open-provider')).toContain('class="quiet"');
+  it.each([
+    ['pl', 'Pytania układa model AI', 'Wybierz model'],
+    ['en', 'An AI model writes the questions', 'Choose a model'],
+  ] as const)(
+    'has only a message without a provider, and leads to the choice of one, in %s',
+    (locale, who, what) => {
+      const html = show({ locale });
+      expect(html).toContain('data-open-test="setup"');
+      expect(html).toMatch(new RegExp(`data-test-no-provider="true">[^<]*${who}[^<]*${what}`));
+      expect(html).not.toContain('<select');
+      expect(actionsIn(html)).toEqual(['open-provider']);
+      expect(button(html, 'open-provider')).toContain('class="quiet"');
+    },
+  );
+
+  it.each([
+    ['pl', 'offline cloud model', { isOnline: false }],
+    ['en', 'offline cloud model', { isOnline: false }],
+    ...FAILURES.flatMap((failure) =>
+      LOCALES.map((locale) => [locale, failure, { state: { status: 'idle', failure } }] as const),
+    ),
+  ] as const)('leaves no way to a test without AI in %s after: %s', (locale, _, shown) => {
+    const html = show({ locale, provider: OPENAI, ...shown });
+    expect(actionsIn(html)).toEqual(['test-scope', 'start-model-test', 'open-provider']);
+    expect(html).not.toMatch(
+      /bez AI|bez internetu|bez niego|na tym urządzeniu|z materiałów|without|on this device/i,
+    );
   });
 
   it('says where the material goes before the button that sends it', () => {
@@ -97,7 +121,7 @@ describe('the start', () => {
     const offline = show({ provider: OPENAI, isOnline: false });
     expect(offline).toContain('data-provider-place="offline"');
     expect(button(offline, 'start-model-test')).toContain('aria-disabled="true"');
-    expect(button(offline, 'start-device-test')).not.toContain('aria-disabled');
+    expect(offline).toContain('gdy wróci połączenie');
   });
 
   it.each([
@@ -118,7 +142,7 @@ describe('the start', () => {
 
   it('offers the topics with files and those of the knowledge base', () => {
     const topics = [sampleTopic(1), sampleTopic(2, { files: [], map: null })].map(listed);
-    const html = show({ topics });
+    const html = show({ topics, provider: OPENAI });
     expect(html).toContain(`value="course:${topics[0]?.id}"`);
     expect(html).not.toContain(`value="course:${topics[1]?.id}"`);
     expect(html).toContain('value="kb:motion"');
@@ -128,7 +152,7 @@ describe('the start', () => {
     const empty = studySubject(newSubject('Nowy', { pl: 'Opis', en: 'Text' }, []));
     const html = show({ of: empty, tests: [sampleOpenTest()] });
     expect(button(html, 'go-topics')).toContain('class="primary"');
-    expect(button(html, 'start-device-test')).toBe('');
+    expect(button(html, 'start-model-test')).toBe('');
     expect(html).toContain(`data-test-row="${openTestId(1)}"`);
   });
 

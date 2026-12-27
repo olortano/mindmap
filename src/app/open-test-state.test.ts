@@ -22,7 +22,6 @@ const fresh: NewRun = {
   id: openTestId(1),
   subjectId: 'physics',
   locale: 'pl',
-  madeBy: 'device',
   startedAt: 100,
   questions,
 };
@@ -37,7 +36,7 @@ const save: TestAction = { type: 'save' };
 const next: TestAction = { type: 'next' };
 
 const start: readonly TestAction[] = [
-  { type: 'prepare', provider: null },
+  { type: 'prepare', provider: OPENAI },
   { type: 'prepared', run: fresh },
 ];
 const reach = (...actions: readonly TestAction[]) => actions.reduce(updateTest, NO_TEST);
@@ -68,7 +67,7 @@ it('goes through every question to a finished test', () => {
     id: fresh.id,
     subjectId: 'physics',
     locale: 'pl',
-    madeBy: 'device',
+    madeBy: 'model',
     startedAt: 100,
     finishedAt: 500,
     answers: [
@@ -90,9 +89,9 @@ it('says why it did not start, until the student leaves or starts again', () => 
   );
   expect(failed).toEqual({ status: 'idle', failure: 'timeout' });
   expect(updateTest(failed, { type: 'leave' })).toBe(NO_TEST);
-  expect(updateTest(failed, { type: 'prepare', provider: null })).toEqual({
+  expect(updateTest(failed, { type: 'prepare', provider: OPENAI })).toEqual({
     status: 'preparing',
-    provider: null,
+    provider: OPENAI,
     progress: null,
   });
   const running = begun(write('Droga.'));

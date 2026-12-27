@@ -5,7 +5,6 @@ import { type ListedTopic, topicStatus } from '../domain/course/topic';
 import type { StudySubject } from '../domain/kb-intake/study-set';
 import { fold } from '../domain/knowledge/fold';
 import { passageParts, questionBatches } from '../domain/open-test/batches';
-import { deviceQuestions } from '../domain/open-test/device-questions';
 import {
   type Grade,
   MAX_QUESTIONS,
@@ -16,9 +15,13 @@ import { leastAsked, type Passage, passagesOf } from '../domain/open-test/passag
 import {
   buildGradingPrompt,
   buildQuestionsPrompt,
+  isQuestionsReply,
   parseGradeReply,
   parseQuestionsReply,
 } from '../domain/open-test/prompts';
+import { isSameAnswer, type Stems, stemsOf } from '../domain/open-test/same-answer';
+import { saysSomething } from '../domain/open-test/says-something';
+import { redactApiKeys } from '../domain/redaction/redact-api-keys';
 import { isOnDevice, type ProviderSettings } from '../domain/tutor/provider';
 import type { Locale } from '../i18n/translate';
 import { readTopicFiles } from '../storage/course-topics';
@@ -42,14 +45,22 @@ export interface QuestionsWanted {
   readonly now: number;
 }
 
-/** It is given no provider, no key and no way to send anything. */
-export async function questionsFromDevice(
-  wanted: QuestionsWanted,
-): Promise<Outcome<readonly OpenQuestion[]>> {
-  const passages = leastAsked(await passagesFor(wanted), wanted.earlier);
-  const questions = deviceQuestions(passages, wanted.locale);
-  return questions.length === 0 ? failed('nothing-to-ask') : { ok: true, value: questions };
+/** A summary of a lecture leads to the questions of the lecture once more. */
+function withoutRepeats(questions: readonly OpenQuestion[]): readonly OpenQuestion[] {
+  const kept: { question: OpenQuestion; stems: readonly [Stems, Stems] }[] = [];
+  for (const question of questions) {
+    const stems = [stemsOf(question.text), stemsOf(question.reference)] as const;
+    const isRepeat = kept.some(
+      ({ stems: [text, reference] }) =>
+        isSameAnswer(stems[0], text) && isSameAnswer(stems[1], reference),
+    );
+    if (!isRepeat) kept.push({ question, stems });
+  }
+  return kept.map(({ question }) => question);
 }
+
+const textsOf = (tests: readonly OpenTest[]) =>
+  tests.flatMap(({ answers }) => answers.map(({ question }) => question.text));
 
 export interface ModelAccess {
   readonly settings: ProviderSettings;
@@ -60,13 +71,14 @@ export interface ModelAccess {
  * What a model wrote for each request, by the settings and the prompt. Another try after a failure
  * takes it from here instead of asking again. It quotes the material, so it stays in memory only.
  */
-export type ModelReplies = Map<string, readonly (OpenQuestion | null)[]>;
+export type ModelReplies = Map<string, string>;
 
 export interface QuestionsAccess extends ModelAccess {
   readonly replies: ModelReplies;
   readonly onProgress: (progress: TestProgress) => void;
 }
 
+/** For passages without a question. A try that adds one is followed by another one. */
 const TRIES = 2;
 
 /**
@@ -80,51 +92,86 @@ export async function questionsFromModel(
 ): Promise<Outcome<readonly OpenQuestion[]>> {
   const { subject, topics, earlier, scopeId, locale } = wanted;
   const maxCharacters = chunkCharacters(settings);
-  const parts = leastAsked(passageParts(await passagesFor(wanted), maxCharacters), earlier).slice(
-    0,
-    MAX_QUESTIONS,
+  const inOrder = leastAsked(passageParts(await passagesFor(wanted), maxCharacters), earlier);
+  // A list of links gets no question, so it is never asked about. It would come first in every test.
+  const [saying, rest] = [true, false].map((says) =>
+    inOrder.filter((part) => saysSomething(part) === says),
   );
-  if (parts.length === 0) return failed('nothing-to-ask');
+  const queue = [...(saying ?? []), ...(rest ?? [])];
+  if (queue.length === 0) return failed('nothing-to-ask');
   const title = scopeTitle(scopeOf(scopeId, subject, topics), subject, locale);
-  const inEarlierTests = earlier.flatMap(({ answers }) =>
-    answers.map(({ question }) => question.text),
-  );
+  const inEarlierTests = textsOf(earlier);
   const asking = { ...environment, readKey: readingOnce(environment.readKey) };
   const made = new Map<Passage, OpenQuestion>();
   const hasQuestion = (part: Passage) => made.has(part);
+  let finished = 0;
+  let total = 0;
 
-  const batches = questionBatches(parts, maxCharacters);
-  for (const [finished, batch] of batches.entries()) {
-    onProgress({ finished, total: batches.length });
-    for (let attempt = 0; attempt < TRIES && !batch.every(hasQuestion); attempt += 1) {
-      const passages = batch.filter((part) => !hasQuestion(part));
-      const inThisTest = [...made.values()].map(({ text }) => text).reverse();
-      const prompt = buildQuestionsPrompt({
-        title,
-        passages,
-        earlier: [...inThisTest, ...inEarlierTests],
-        locale,
-      });
-      const request = JSON.stringify([settings, prompt]);
-      let found = replies.get(request);
-      if (found === undefined) {
-        const reply = await askModel({ settings, prompt, signal }, asking);
-        if (!reply.ok) return failed(reply.code);
-        found = parseQuestionsReply(reply.text, passages);
+  const write = async (asked: readonly Passage[]): Promise<TestFailure | null> => {
+    const batches = questionBatches(asked, maxCharacters);
+    total += batches.length;
+    for (const batch of batches) {
+      onProgress({ finished, total });
+      let isReadable = false;
+      let isAdding = true;
+      for (
+        let attempt = 0;
+        (attempt < TRIES || isAdding) && !batch.every(hasQuestion);
+        attempt += 1
+      ) {
+        const before = made.size;
+        const passages = batch.filter((part) => !hasQuestion(part));
+        const inThisTest = [...made.values()].map(({ text }) => text).reverse();
+        const prompt = buildQuestionsPrompt({
+          title,
+          passages,
+          earlier: [...inThisTest, ...inEarlierTests],
+          locale,
+          isSecondTry: attempt > 0,
+        });
+        const request = JSON.stringify([settings, prompt]);
+        let text = replies.get(request);
+        if (text === undefined) {
+          const reply = await askModel({ settings, prompt, signal }, asking);
+          if (!reply.ok) return reply.code;
+          text = redactApiKeys(reply.text);
+        }
+        isReadable ||= isQuestionsReply(text);
+        const found = parseQuestionsReply(text, passages, locale);
+        const taken = new Set(inThisTest.map(fold));
+        for (const [index, part] of passages.entries()) {
+          const question = found[index];
+          if (question && !taken.has(fold(question.text))) made.set(part, question);
+        }
+        isAdding = made.size > before;
+        // Also when a second try added nothing, or the requests after it would not be the same again.
+        if (batch.some(hasQuestion)) replies.set(request, text);
       }
-      const taken = new Set(inThisTest.map(fold));
-      for (const [index, part] of passages.entries()) {
-        const question = found[index];
-        if (question && !taken.has(fold(question.text))) made.set(part, question);
-      }
-      // Also when a second try added nothing, or the requests after it would not be the same again.
-      if (batch.some(hasQuestion)) replies.set(request, found);
+      // What earlier tests left out comes first and may hold nothing to ask about, so only a reply
+      // that cannot be read ends the test.
+      if (!isReadable && !batch.some(hasQuestion)) return 'unusable-reply';
+      finished += 1;
     }
-    // One passage alone may hold nothing to ask about.
-    if (batch.length > 1 && !batch.some(hasQuestion)) return failed('unusable-reply');
+    return null;
+  };
+
+  const parts: Passage[] = [];
+  // What gets no question comes first in every test, so a test that is mostly empty goes on past it.
+  while (queue.length > 0 && made.size < MAX_QUESTIONS / 2) {
+    const next = queue.splice(0, MAX_QUESTIONS - made.size);
+    parts.push(...next);
+    const failure = await write(next);
+    if (failure !== null) return failed(failure);
+    // A passage without a question counts as never asked, so the next test starts with it.
+    dropRepeats(made, parts);
   }
   if (made.size === 0) return failed('unusable-reply');
   return { ok: true, value: parts.flatMap((part) => made.get(part) ?? []) };
+}
+
+function dropRepeats(made: Map<Passage, OpenQuestion>, parts: readonly Passage[]): void {
+  const kept = new Set(withoutRepeats(parts.flatMap((part) => made.get(part) ?? [])));
+  for (const [part, question] of made) if (!kept.has(question)) made.delete(part);
 }
 
 export interface AnswerToGrade {

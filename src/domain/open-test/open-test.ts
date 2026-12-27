@@ -41,6 +41,7 @@ export interface OpenTest {
   readonly subjectId: string;
   /** The language of the questions. */
   readonly locale: Locale;
+  /** Every new test is made by a model. Older versions of the app also made them on the device. */
   readonly madeBy: 'device' | 'model';
   /** Epoch milliseconds. */
   readonly startedAt: number;

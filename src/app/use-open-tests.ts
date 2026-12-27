@@ -24,7 +24,6 @@ import {
   hasPastedKey,
   type ModelReplies,
   type QuestionsWanted,
-  questionsFromDevice,
   questionsFromModel,
 } from './open-test-work';
 
@@ -33,7 +32,7 @@ export interface OpenTestControls {
   readonly state: TestState;
   readonly provider: ProviderSettings | null;
   readonly isOnline: boolean;
-  readonly start: (madeBy: 'device' | 'model') => void;
+  readonly start: () => void;
   /** Stops the request. What was typed stays. */
   readonly cancel: () => void;
   readonly write: (text: string) => void;
@@ -101,12 +100,11 @@ export function useOpenTests(
 
   const canAsk = provider !== null && (isOnline || isOnDevice(provider));
 
-  function start(madeBy: 'device' | 'model') {
+  function start() {
     if (ready === null || subject === null || ready.screen.name !== 'open-test') return;
-    if (current.status !== 'idle' || (madeBy === 'model' && !canAsk)) return;
+    if (current.status !== 'idle' || provider === null || !canAsk) return;
     const { scopeId } = ready.screen;
     const { openTests } = ready.session.saved;
-    const settings = madeBy === 'model' ? provider : null;
     run(
       { type: 'not-prepared', failure: 'unexpected' },
       async (database, signal, tell) => {
@@ -123,22 +121,19 @@ export function useOpenTests(
         const replies: ModelReplies = savedReplies.get(subject.id) ?? new Map();
         savedReplies.set(subject.id, replies);
         const onProgress = (progress: TestProgress) => tell({ type: 'progress', progress });
-        const outcome =
-          settings === null
-            ? await questionsFromDevice(wanted)
-            : await questionsFromModel(
-                wanted,
-                { settings, signal, replies, onProgress },
-                ENVIRONMENT,
-              );
+        const outcome = await questionsFromModel(
+          wanted,
+          { settings: provider, signal, replies, onProgress },
+          ENVIRONMENT,
+        );
         if (!outcome.ok) return { type: 'not-prepared', failure: outcome.failure };
         if (!signal.aborted) savedReplies.delete(subject.id);
         const id = crypto.randomUUID();
         const questions = outcome.value;
-        const run = { id, subjectId: subject.id, locale, madeBy, startedAt, questions };
+        const run = { id, subjectId: subject.id, locale, startedAt, questions };
         return { type: 'prepared', run };
       },
-      { type: 'prepare', provider: settings },
+      { type: 'prepare', provider },
     );
   }
 

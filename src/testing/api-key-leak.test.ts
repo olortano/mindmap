@@ -5,8 +5,8 @@ import { askModel } from '../ai/ask-model';
 import { parseCivilDate } from '../domain/calendar/civil-date';
 import type { KbDraft } from '../domain/kb-contrib/draft';
 import { passageParts, questionBatches } from '../domain/open-test/batches';
-import { deviceQuestions } from '../domain/open-test/device-questions';
-import { type Passage, passagesOf } from '../domain/open-test/passages';
+import type { OpenQuestion } from '../domain/open-test/open-test';
+import type { Passage } from '../domain/open-test/passages';
 import {
   buildGradingPrompt,
   buildQuestionsPrompt,
@@ -39,7 +39,6 @@ import { inMemoryDatabase } from './in-memory-database';
 import { divertTo, type MockAiServer, mockAiServer, type ReceivedRequest } from './mock-ai-server';
 import { sampleKbDrafts } from './sample-kb-drafts';
 import { openTestId, sampleOpenTest } from './sample-open-tests';
-import { sampleStudySet, studySubject } from './sample-study-set';
 import { seededRandom } from './seeded-random';
 
 // Lives here because it joins src/secrets/, src/ai/, src/domain/tutor/ and src/storage/.
@@ -309,19 +308,39 @@ describe.each(Object.entries(SECRETS).filter(([name]) => name !== 'custom'))(
     });
 
     it('keeps no piece of it from a reply, an answer or a file', async () => {
-      const passages = passagesOf([studySubject(sampleStudySet().subject)], 'pl');
-      const reply = { passage: 1, question: pasted, reference: pasted, terms: [pasted] };
-      const [question] = parseQuestionsReply(JSON.stringify({ questions: [reply] }), passages);
+      const text = `Klucz leży w notatce, gdy student wklei ${secret} obok opisu.`;
+      const passage: Passage = {
+        about: 'Hasła',
+        kind: 'topic',
+        text,
+        terms: [pasted],
+        question: null,
+      };
+      const asked = `Kiedy klucz leży w notatce?\n${pasted}`;
+      const answer = `Gdy student wklei go obok opisu.\n${pasted}`;
+      const reply = { passage: 1, question: asked, reference: answer, terms: [pasted] };
+      const [question] = parseQuestionsReply(
+        JSON.stringify({ questions: [reply] }),
+        [passage],
+        'pl',
+      );
       const grade = parseGradeReply(
         JSON.stringify({ score: 50, right: [pasted], missing: pasted }),
       );
-      const [own] = deviceQuestions(passages, 'pl');
-      if (!question || !grade || !own) throw new Error('expected two questions and a grade');
+      if (!question || !grade) throw new Error('expected a question and a grade');
       expect(leaksIn(JSON.stringify([question, grade]))).toEqual([]);
 
+      // As the device once quoted the material, with nothing taken out.
+      const own: OpenQuestion = {
+        about: pasted,
+        text: `Kiedy klucz leży w notatce ${secret}?`,
+        reference: text,
+        terms: [pasted],
+      };
       const test = sampleOpenTest(1, {
         answers: [
           { question, text: pasted, grade },
+          { question: own, text: pasted, grade },
           { question: { ...own, reference: pasted }, text: pasted, grade },
         ],
       });

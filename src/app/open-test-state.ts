@@ -15,8 +15,7 @@ export type TestStep =
   | { readonly name: 'saving' }
   | { readonly name: 'not-saved' };
 
-export interface NewRun
-  extends Pick<OpenTest, 'id' | 'subjectId' | 'locale' | 'madeBy' | 'startedAt'> {
+export interface NewRun extends Pick<OpenTest, 'id' | 'subjectId' | 'locale' | 'startedAt'> {
   /** At least one. */
   readonly questions: readonly OpenQuestion[];
 }
@@ -28,7 +27,7 @@ export interface TestRun extends NewRun {
   readonly step: TestStep;
 }
 
-/** Requests to a model for the questions of one test. */
+/** Requests for the questions of one test. */
 export interface TestProgress {
   readonly finished: number;
   readonly total: number;
@@ -39,9 +38,8 @@ export type TestState =
   | { readonly status: 'idle'; readonly failure: TestFailure | null }
   | {
       readonly status: 'preparing';
-      /** Null writes the questions on the device. */
-      readonly provider: ProviderSettings | null;
-      /** Null until the first request to a model. */
+      readonly provider: ProviderSettings;
+      /** Null until the first request. */
       readonly progress: TestProgress | null;
     }
   | { readonly status: 'running'; readonly run: TestRun };
@@ -50,7 +48,7 @@ export type TestState =
 export type TestStates = ReadonlyMap<string, TestState>;
 
 export type TestAction =
-  | { readonly type: 'prepare'; readonly provider: ProviderSettings | null }
+  | { readonly type: 'prepare'; readonly provider: ProviderSettings }
   | { readonly type: 'progress'; readonly progress: TestProgress }
   /** Null when the student cancelled it. The same goes for `not-graded`. */
   | { readonly type: 'not-prepared'; readonly failure: TestFailure | null }
@@ -174,12 +172,12 @@ export function canSave(run: TestRun): boolean {
 
 /** The clock of the computer may have been set back since the start. */
 export function finishedTest(run: TestRun, now: number): OpenTest {
-  const { id, subjectId, locale, madeBy, startedAt, answers } = run;
+  const { id, subjectId, locale, startedAt, answers } = run;
   return {
     id,
     subjectId,
     locale,
-    madeBy,
+    madeBy: 'model',
     startedAt,
     finishedAt: Math.max(now, startedAt),
     answers,
